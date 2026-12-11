@@ -1,0 +1,315 @@
+@ \chapter{ANSI C and C++20}
+
+\notebooklink{ch06-c-cpp}
+\presentationlink{6}
+
+% ===================================================================
+\section{Count the words, and mean it}
+% ===================================================================
+
+Python counted log levels by building a dictionary and trusting the
+runtime. C makes you say where the characters live. That is not a
+moral position. It is the right next language once a program is small
+enough to understand and explicit enough that you want to see every
+byte.
+
+This program reads words from standard input, stores them in a fixed
+table, and prints counts. It is ANSI C, the language of the 1989
+standard: no \texttt{//comments} required, no variable-length tricks
+you have to explain. (The source uses \texttt{//} anyway, which C99
+made legal and which every compiler you will meet accepts. The
+library use is the C89 subset.)
+
+<<c:wordcount>>=
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+#define MAXW 1024
+#define MAXL 64
+
+typedef struct {
+    char word[MAXL];
+    int n;
+} Entry;
+
+static Entry table[MAXW];
+static int ntable;
+
+static void add_word(const char *word) {
+    int i;
+    for (i = 0; i < ntable; i++) {
+        if (strcmp(table[i].word, word) == 0) {
+            table[i].n++;
+            return;
+        }
+    }
+    if (ntable >= MAXW) {
+        return;
+    }
+    snprintf(table[ntable].word, MAXL, "%s", word);
+    table[ntable].n = 1;
+    ntable++;
+}
+
+int main(void) {
+    char word[MAXL];
+    int c, len = 0;
+    int i;
+    while ((c = getchar()) != EOF) {
+        if (isalpha((unsigned char)c)) {
+            if (len < MAXL - 1) {
+                word[len++] = (char)tolower((unsigned char)c);
+            }
+        } else if (len > 0) {
+            word[len] = '\0';
+            add_word(word);
+            len = 0;
+        }
+    }
+    if (len > 0) {
+        word[len] = '\0';
+        add_word(word);
+    }
+    for (i = 0; i < ntable; i++) {
+        printf("%7d  %s\n", table[i].n, table[i].word);
+    }
+    return 0;
+}
+@
+
+\marginphoto{kernighan.jpg}{Brian Kernighan. The C he and Dennis Ritchie described is still the language of the kernel and of this chapter's first program.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Feed it a sentence. The table is a linear search, which is the honest
+data structure when you have not yet earned a hash table.
+\texttt{isalpha((unsigned char)c)} is the cast that keeps a negative
+byte from being an index into the ctype tables. \texttt{snprintf}
+is how you copy a string without writing past the end of the array.
+A C string is a pointer to a char whose last meaningful neighbor is a
+zero byte. There is no length stored beside it. Every bug in this
+chapter is some version of forgetting that.
+
+<<cookbook:compile-c>>=
+{
+  "title": "Compile a single file",
+  "steps": [
+    "gcc -std=c11 -Wall -Wextra -o wordcount wordcount.c",
+    "./wordcount < notes.txt"
+  ],
+  "note": "Wall and Wextra are not pedantry. They are the compiler reading the program a second time. -std=c11 asks for a dialect this century. The redirect attaches the file to standard input, which is the interface the program actually has."
+}
+@
+
+% ===================================================================
+\section{Pointers, arrays, and the stack}
+% ===================================================================
+
+An array of \texttt{Entry} is a block of those structs laid out one
+after another. The name \texttt{table} in an expression decays to a
+pointer to the first element. \texttt{table[i]} is
+\texttt{*(table + i)}, with the addition scaled by the size of
+\texttt{Entry}. A pointer is an address. It is not a length, not a
+owner, and not a string. The three things you must keep in separate
+columns of your head are the address, the number of elements you are
+allowed to touch, and the lifetime of the memory.
+
+\texttt{table} and \texttt{word} in the program above live for the
+whole run or for the call, respectively. \texttt{table} is static:
+one copy, alive for the process. \texttt{word} is an automatic
+variable: it lives in \texttt{main}'s stack frame and dies when
+\texttt{main} returns. Returning the address of \texttt{word} would
+be a bug the compiler sometimes warns about and the language does not
+stop. Chapter~19 comes back to why the stack works this way. For now,
+do not return pointers to local arrays, and do not write past
+\texttt{MAXL}.
+
+\marginphoto{stroustrup.jpg}{Bjarne Stroustrup, who began C++ in 1979 as a way to add types and abstraction to C without giving up the machine.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+% ===================================================================
+\section{The same program in C++20}
+% ===================================================================
+
+C++20 can say the same thing with a string and a hash map, and it can
+say it without making you manage the zero byte. The cost is that you
+must know which types own their memory. \texttt{std::string} owns a
+buffer. \texttt{std::unordered\_map} owns its nodes.
+\texttt{std::string\_view} owns nothing: it is a pointer and a
+length into somebody else's characters, and it is exactly as dangerous
+as a C pointer if the somebody else goes away.
+
+<<cpp:wordcount>>=
+#include <cstdio>
+#include <cctype>
+#include <string>
+#include <unordered_map>
+
+int main() {
+    std::unordered_map<std::string, int> counts;
+    std::string word;
+    int c;
+    while ((c = std::getchar()) != EOF) {
+        unsigned char uc = static_cast<unsigned char>(c);
+        if (std::isalpha(uc)) {
+            word.push_back(static_cast<char>(std::tolower(uc)));
+        } else if (!word.empty()) {
+            counts[word] += 1;
+            word.clear();
+        }
+    }
+    if (!word.empty()) {
+        counts[word] += 1;
+    }
+    for (const auto& item : counts) {
+        std::printf("%7d  %s\n", item.second, item.first.c_str());
+    }
+    return 0;
+}
+@
+
+The range-based \texttt{for} walks every pair in the map. The order
+is not alphabetical. If you need the order you had in the C program,
+you are looking at a different type, or at a sort of the keys after
+the fact. Say which one you want. \texttt{std::printf} is used here
+so the chapter does not depend on the stream operators, which are a
+story about overloading rather than about counting words.
+
+<<quiz:string>>=
+{
+  "question": "A C string's length is stored where?",
+  "choices": [
+    "In a header word just before the characters",
+    "It is not stored. The length is the distance to the first zero byte.",
+    "In the pointer, which knows how long its target is",
+    "In the type char, which is always one character"
+  ],
+  "answer": 1,
+  "hint": "strlen walks until it sees a zero. That is the definition, not an implementation detail.",
+  "context": "Pascal strings stored a length. C, following BCPL and B, stored a terminator. The choice makes concatenation and slicing easy to get wrong, and it is the choice the Unix kernel is built on."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+Compile the C program and run it on a sentence. The started C++ file
+compiles, prints \texttt{TODO}, and leaves the map for you. Match the
+counts, not the order, unless you sort both.
+
+<<project:labs/ch06-c-cpp/README.md>>=
+# Lab: words in C and C++20
+
+    gcc -std=c11 -Wall -Wextra -o /tmp/wc \
+        labs/ch06-c-cpp/projects/complete/wordcount.c
+    printf 'One one two.\n' | /tmp/wc
+
+Finish `projects/started/wordcount.cpp` so it counts words.
+A finished version is in `projects/complete/wordcount.cpp`.
+
+    g++ -std=c++20 -Wall -Wextra -o /tmp/wcpp \
+        labs/ch06-c-cpp/projects/started/wordcount.cpp
+
+Notebook: `notebooks/ch06-c-cpp.ipynb`.
+@
+
+<<project:labs/ch06-c-cpp/projects/complete/wordcount.c>>=
+<<c:wordcount>>
+@
+
+<<project:labs/ch06-c-cpp/projects/complete/wordcount.cpp>>=
+<<cpp:wordcount>>
+@
+
+<<project:labs/ch06-c-cpp/projects/started/wordcount.cpp>>=
+#include <cstdio>
+#include <string>
+
+int main() {
+    std::string word;
+    int c;
+    /* TODO: count words the way the C program does, using
+       std::unordered_map<std::string, int>, and print the counts.
+       Keep reading with getchar so the interface stays the same. */
+    while ((c = std::getchar()) != EOF) {
+        (void)c;
+        break;
+    }
+    std::puts("TODO");
+    (void)word;
+    return 0;
+}
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch06-ctype>>=
+{
+  "question": "Why does the C program pass (unsigned char)c to isalpha?",
+  "choices": [
+    "isalpha only accepts unsigned types in the prototype, so the cast is a style choice",
+    "A char may be signed, and a negative value must not be used as an index into the ctype tables",
+    "ASCII is unsigned by definition",
+    "getchar returns unsigned char"
+  ],
+  "answer": 1,
+  "hint": "getchar returns an int, because it must be able to return EOF. A byte with the high bit set becomes negative if char is signed.",
+  "context": "This is the sort of bug that hides on machines where char is unsigned and appears the day the program moves. The cast is the portable habit."
+}
+@
+
+<<quiz:ch06-view>>=
+{
+  "question": "What does std::string_view own?",
+  "choices": [
+    "A copy of the characters",
+    "Nothing. It refers to characters owned by someone else.",
+    "A reference-counted buffer",
+    "The map that contains the string"
+  ],
+  "answer": 1,
+  "hint": "The type is a pointer and a length. Lifetime is your problem.",
+  "context": "C++20's view types are the library admitting the C fact in a checked vocabulary: looking at memory is not the same as owning it. string_view is wonderful in an interface and dangerous as a member of a long-lived object."
+}
+@
+
+<<quiz:ch06-table>>=
+{
+  "question": "The C word counter stops recording new words after MAXW of them. What does the program do then?",
+  "choices": [
+    "It reallocates the table",
+    "It returns from add_word without recording the new word",
+    "It aborts",
+    "It writes past the end of the array"
+  ],
+  "answer": 1,
+  "hint": "Look at the guard before snprintf.",
+  "context": "A fixed table that refuses extra input is a policy you can explain. A fixed table that writes past its end is a vulnerability. Chapter 18 is what you do when the policy was wrong and the program misbehaves anyway."
+}
+@
+
+<<beamer:ch06>>=
+\title{Chapter 6}
+\subtitle{C and C++20}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{C}
+  \begin{itemize}
+    \item A string is a pointer to characters ending in a zero byte.
+    \item An array decays to a pointer. The length is a separate fact.
+    \item \texttt{snprintf} and the \texttt{unsigned char} cast are habits, not decorations.
+  \end{itemize}
+\end{frame}
+\begin{frame}{C++20}
+  \begin{itemize}
+    \item \texttt{std::string} and \texttt{unordered\_map} own their memory.
+    \item \texttt{string\_view} does not.
+    \item Say which order you need. A hash map does not promise one.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

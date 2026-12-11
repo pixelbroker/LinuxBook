@@ -1,0 +1,27 @@
+name: book
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install noweb, Python, and TeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            noweb python3 \
+            texlive-latex-recommended \
+            texlive-latex-extra \
+            texlive-fonts-recommended \
+            texlive-fonts-extra \
+            texlive-science
+      - name: Build the PDF
+        run: make pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-software-development-on-linux
+          path: main.pdf

@@ -1,0 +1,278 @@
+@ \chapter{Basics of computer architecture}
+
+\notebooklink{ch19-architecture}
+\presentationlink{19}
+
+% ===================================================================
+\section{What a C program assumes}
+% ===================================================================
+
+The C in Chapter~6 is not a list of keywords. It is a claim about a
+machine. There is a processor that executes one instruction sequence.
+There is a memory of bytes, addressed by integers. There is a stack
+of frames that grows and shrinks with calls. There is a heap for
+storage whose lifetime you manage. The compiler's job is to map your
+functions onto that machine. When the mapping surprises you, the
+surprise is usually one of those four claims.
+
+Print the sizes. They are the machine's answer, not the textbook's.
+
+<<c:sizes>>=
+#include <stdio.h>
+
+int main(void) {
+    int on_stack = 1;
+    printf("char %zu\n", sizeof(char));
+    printf("int %zu\n", sizeof(int));
+    printf("pointer %zu\n", sizeof(void *));
+    printf("stack variable lives at %p\n", (void *)&on_stack);
+    return 0;
+}
+@
+
+\marginphoto{von-neumann.jpg}{John von Neumann. The machine this chapter describes is the one his 1945 draft made the common plan: one memory, holding both instructions and data.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+A \texttt{char} is one byte, because C says so. An \texttt{int} is
+not required to be four bytes, though it will be on any machine you
+are likely to use for this book. A pointer's size is the width of an
+address: 8 bytes on a 64-bit system, 4 on a 32-bit one. The stack
+address will change from run to run if the kernel randomizes layouts,
+which it does, on purpose, so that a buffer overrun is harder to aim.
+
+<<cookbook:sizes>>=
+{
+  "title": "Ask the compiler what it thinks",
+  "steps": [
+    "gcc -std=c11 -Wall -o sizes sizes.c",
+    "./sizes",
+    "gcc -E -dM - </dev/null | grep -E 'INT|LONG|PTR'"
+  ],
+  "note": "The predefined macros name the widths the compiler was built with. The program names the widths of the types you actually used. Believe the program when they disagree with your memory."
+}
+@
+
+% ===================================================================
+\section{A hierarchy of memory}
+% ===================================================================
+
+The address space looks flat. The hardware is not. A register is a
+handful of words inside the processor. A cache is a small fast copy
+of recently used lines of memory. Main memory is large and slower.
+A disk is a file, from the program's point of view, and it is nowhere
+near the speed of a cache. The reason a loop that jumps around an
+array is slower than a loop that walks it in order is this hierarchy.
+The cache fetches a line, a few dozen bytes, not a single int. If
+your next access is in that line, it is cheap. If it is far away, the
+processor waits.
+
+\marginphoto{core-memory.jpg}{Magnetic-core memory. Before caches and DRAM, this was what a machine's working storage looked like.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+The experiment below adds every element, then every 16th element, of
+the same array, the same number of additions. It is not a benchmark
+you should publish. It is a way to see that ``one array, one cost''
+is false. Run it, and treat the times as a hint about the machine
+under you, not as a law.
+
+<<c:stride>>=
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+enum { N = 1 << 22 };
+
+static double seconds_since(struct timespec start) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (now.tv_sec - start.tv_sec) +
+           (now.tv_nsec - start.tv_nsec) / 1e9;
+}
+
+static long touch(int *a, int stride) {
+    long sum = 0;
+    int i, steps = 0;
+    for (i = 0; i < N && steps < N / 16; i += stride) {
+        sum += a[i];
+        steps++;
+    }
+    return sum;
+}
+
+int main(void) {
+    int *a = calloc(N, sizeof *a);
+    struct timespec start;
+    int stride;
+    if (a == NULL) {
+        return 1;
+    }
+    for (stride = 1; stride <= 16; stride *= 16) {
+        clock_gettime(CLOCK_MONOTONIC, &start);
+        printf("stride %2d  sum %ld  %.4fs\n",
+               stride, touch(a, stride), seconds_since(start));
+    }
+    free(a);
+    return 0;
+}
+@
+
+Both loops do the same number of additions. They do not move the same
+amount of memory through the cache. The dense loop uses each fetched
+line many times. The sparse loop uses one int and throws the rest of
+the line away. That is the entire phenomenon. Chapter~6's linear
+search through a word table is fine when the table is small enough to
+stay hot. It is the wrong shape when the table is a database, which
+is why Chapter~9 exists.
+
+<<quiz:byte>>=
+{
+  "question": "On the machine this book expects, a pointer is how wide, and why does the C standard refuse to promise it?",
+  "choices": [
+    "Always 4 bytes, because int is 4 bytes",
+    "Usually 8 bytes on a 64-bit system, and the standard refuses because C is older than that system and still runs on others",
+    "Always the size of a cache line",
+    "Zero. Pointers are not data."
+  ],
+  "answer": 1,
+  "hint": "Print sizeof(void *). Then remember that you printed one machine.",
+  "context": "The C abstract machine is a contract between you and every compiler. The concrete machine is what the contract is mapped onto. Bugs start when a program relies on a mapping it did not write down."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The complete program is the stride experiment. The started program
+walks the array with stride 1 only. Add the second stride, and write
+one sentence in a comment about which one you expect to move more
+memory per addition, and whether your sentence survived contact with
+the timer.
+
+<<project:labs/ch19-architecture/README.md>>=
+# Lab: two strides
+
+    gcc -std=c11 -O2 -Wall -o /tmp/stride \
+        labs/ch19-architecture/projects/complete/stride.c
+    /tmp/stride
+
+Finish `projects/started/stride.c` so it also times stride 16.
+Do not treat the times as more precise than the clock you used.
+
+Notebook: `notebooks/ch19-architecture.ipynb`.
+@
+
+<<project:labs/ch19-architecture/projects/complete/stride.c>>=
+<<c:stride>>
+@
+
+<<project:labs/ch19-architecture/projects/started/stride.c>>=
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+enum { N = 1 << 22 };
+
+static double seconds_since(struct timespec start) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (now.tv_sec - start.tv_sec) +
+           (now.tv_nsec - start.tv_nsec) / 1e9;
+}
+
+static long touch(int *a, int stride) {
+    long sum = 0;
+    int i, steps = 0;
+    for (i = 0; i < N && steps < N / 16; i += stride) {
+        sum += a[i];
+        steps++;
+    }
+    return sum;
+}
+
+int main(void) {
+    int *a = calloc(N, sizeof *a);
+    struct timespec start;
+    if (a == NULL) {
+        return 1;
+    }
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    printf("stride  1  sum %ld  %.4fs\n", touch(a, 1), seconds_since(start));
+    /* TODO: time touch(a, 16) the same way.
+       Which stride moves more memory per addition? */
+    free(a);
+    return 0;
+}
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch19-stack>>=
+{
+  "question": "A local array in C lives where, and what is wrong with returning its address?",
+  "choices": [
+    "On the heap, and nothing is wrong",
+    "In the call's stack frame, which is reused after the function returns",
+    "In a register, which the caller can read forever",
+    "In the text segment, with the instructions"
+  ],
+  "answer": 1,
+  "hint": "Chapter 6 told you not to return pointers to local arrays. This is why.",
+  "context": "The stack is a moving region of the same flat address space. The address remains a number after the frame is gone. The number no longer refers to your array. That is a dangling pointer, and it is undefined behavior, which is the standard's way of saying the mapping has ended."
+}
+@
+
+<<quiz:ch19-cache>>=
+{
+  "question": "Why can a stride-16 loop be slower per addition than a stride-1 loop over the same array?",
+  "choices": [
+    "Addition is slower for larger indexes",
+    "The cache fetches a line of neighbors. The wide stride uses one int from the line and waits for another line.",
+    "calloc refuses large arrays",
+    "The compiler deletes stride-1 loops"
+  ],
+  "answer": 1,
+  "hint": "The address space is flat. The hardware that implements it is not.",
+  "context": "This is the practical content of the memory hierarchy for a programmer. Algorithms textbooks count operations. Machines also count cache misses. A program that is theoretically fine and practically slow is often walking memory in the wrong order."
+}
+@
+
+<<quiz:ch19-aslr>>=
+{
+  "question": "The address of a stack variable changes between runs. Why do modern kernels do that?",
+  "choices": [
+    "The stack is stored on disk",
+    "A predictable address makes some memory-corruption bugs easier to exploit, so the kernel randomizes layouts",
+    "printf requires it",
+    "C forbids a stable address"
+  ],
+  "answer": 1,
+  "hint": "The feature is a defense, not a bug in printf.",
+  "context": "Address space layout randomization is one of several defenses (along with non-executable stacks) that assume programmers will ship bugs. It does not make an overrun safe. It makes one class of overrun harder to aim. The repair is still the bounds check."
+}
+@
+
+<<beamer:ch19>>=
+\title{Chapter 19}
+\subtitle{Architecture, enough to read C}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{The machine C assumes}
+  \begin{itemize}
+    \item Bytes, addresses, a stack, a heap.
+    \item \texttt{sizeof} is the width on this compiler, not a law of nature.
+    \item A local variable dies with its frame.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The machine the hardware is}
+  \begin{itemize}
+    \item Registers, cache lines, main memory, disk.
+    \item A wide stride wastes the line the cache fetched.
+    \item Layout randomization is a defense. It is not a repair.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

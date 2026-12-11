@@ -1,0 +1,81 @@
+@ \chapter{User accounts and groups}
+
+\notebooklink{appendix-accounts}
+
+% ===================================================================
+\section{A name, a number, a group}
+% ===================================================================
+
+The kernel does not know your login name. It knows a numeric user id
+and a numeric group id. The files \texttt{/etc/passwd} and
+\texttt{/etc/group} are the maps from numbers to names, and
+\texttt{/etc/shadow} holds password hashes, readable by root. A
+process carries the ids of the user who started it. The permission
+bits on a file, from Chapter~1, are interpreted against those ids.
+
+\texttt{sudo} runs a command as another user, usually root, after a
+policy check. It is not a shell you leave open. The habit is one
+command, then you are yourself again.
+
+<<bash:who>>=
+#!/bin/sh
+id
+echo "--- groups ---"
+id -Gn
+echo "--- passwd entry (no shadow) ---"
+getent passwd "$(id -un)" || true
+@
+
+<<cookbook:a-user>>=
+{
+  "title": "Add a user, on a machine you administer",
+  "steps": [
+    "sudo useradd --create-home --shell /bin/bash learner",
+    "sudo passwd learner"
+  ],
+  "note": "useradd is the low-level tool. adduser on Debian asks questions and calls it. Do this on the practice machine. Giving that user sudo is a second decision, made in the sudoers policy, not by editing /etc/shadow."
+}
+@
+
+\marginphoto{punchcard.jpg}{A box of IBM punched cards. Identity on this machine is a number in a file, carried by the process.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+A group is how you share a directory without making it world-writable.
+Create a group, add the people, \texttt{chgrp} the directory, and set
+the setgid bit if new files should inherit the group. World-writable
+directories are how a shared lab machine becomes a mess. Prefer the
+group.
+
+<<project:labs/appendix-accounts/README.md>>=
+# Lab: who is this process
+
+    sh labs/appendix-accounts/projects/complete/who.sh
+
+The started script prints the user name only. Add the numeric id
+and the group list.
+@
+
+<<project:labs/appendix-accounts/projects/complete/who.sh>>=
+<<bash:who>>
+@
+
+<<project:labs/appendix-accounts/projects/started/who.sh>>=
+#!/bin/sh
+# TODO: print the numeric uid and the group names as well.
+id -un
+@
+
+<<quiz:sudo>>=
+{
+  "question": "sudo is best used as:",
+  "choices": [
+    "A shell you keep open for the day",
+    "A way to run one administrative command, then return to your own user",
+    "A replacement for a password on a shared account",
+    "The owner of your source code"
+  ],
+  "answer": 1,
+  "hint": "Root is a capability. Leave it when the command is done.",
+  "context": "A shared root password, or a sudo policy that lets every user do everything, is how a programming lab loses the distinction Chapter 1 drew between users. The files you compile do not need to be owned by root."
+}
+@
+@

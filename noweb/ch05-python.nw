@@ -1,0 +1,287 @@
+@ \chapter{Python 3}
+
+\notebooklink{ch05-python}
+\presentationlink{5}
+
+% ===================================================================
+\section{The log grew a structure}
+% ===================================================================
+
+The shell pipeline in Chapter~2 counts identical lines. The moment a
+log grows a field you care about, a timestamp plus a level plus a
+message, you want a parser. Python is the language this book uses
+when the program should be obvious to the next reader and the
+runtime cost does not matter yet.
+
+<<py:count-levels>>=
+from pathlib import Path
+
+log = Path("labs/ch02-text/projects/complete/access.log")
+counts = {}
+for line in log.read_text().splitlines():
+    parts = line.split()
+    if len(parts) < 2 or not parts[0][:4].isdigit():
+        continue
+    level = parts[1]
+    counts[level] = counts.get(level, 0) + 1
+for level, n in sorted(counts.items()):
+    print(f"{n:4d}  {level}")
+@
+
+\marginphoto{guido.jpg}{Guido van Rossum, who started Python in 1989 and released it in 1991.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+\texttt{pathlib.Path} is the file object you should reach for.
+\texttt{read\_text} returns the whole file as a string, which is the
+right trade for a log that fits in memory. A dictionary is the count
+you previously built with \texttt{sort | uniq -c}. You gave up the
+constant memory of the pipeline and gained the ability to look at a
+column.
+
+<<cookbook:venv>>=
+{
+  "title": "A project-local Python",
+  "steps": [
+    "python3 -m venv .venv",
+    ". .venv/bin/activate",
+    "python3 -m pip install -r requirements.txt"
+  ],
+  "note": "The venv is a directory of interpreters and libraries. Activate it in the shell you are working in. Do not install a project's libraries into the system Python. This book's requirements.txt lists what the notebooks need."
+}
+@
+
+% ===================================================================
+\section{The language, briefly and honestly}
+% ===================================================================
+
+Python is indentation-sensitive because Guido van Rossum was tired of
+languages that made block structure a matter of braces the eye could
+miss. The block under \texttt{if}, \texttt{for}, \texttt{while}, and
+\texttt{def} is the indented suite that follows the colon. Tabs and
+spaces must not mix. Configure your editor to insert spaces.
+
+Names point at objects. Assignment does not copy. \texttt{a = b}
+makes two names for one object, which matters the first time you
+mutate a list you thought you had duplicated. \texttt{b.copy()} or
+\texttt{b[:]} is the shallow copy. Integers and strings are
+immutable, so the surprise usually arrives as a list or a dictionary.
+
+Python 3, which is the only Python this book uses, made \texttt{print}
+a function and made text Unicode. A \texttt{str} is text. A
+\texttt{bytes} is bytes. The boundary is \texttt{encode} and
+\texttt{decode}, and the usual codec on Linux is UTF-8. If you open a
+file in text mode, Python decodes it for you. If a log is not UTF-8,
+say so: \texttt{Path.read\_text(encoding="latin-1")} or, better, find
+out why the log is lying.
+
+Functions are values. A \texttt{def} binds a name. The standard
+library is large and dull on purpose: \texttt{json}, \texttt{csv},
+\texttt{sqlite3}, \texttt{subprocess}, \texttt{argparse}. Prefer it
+to a third-party package until the standard library is actually the
+thing in your way. Chapter~21 uses \texttt{csv} and \texttt{statistics}
+for that reason.
+
+<<py:alias>>=
+left = ["a"]
+right = left
+right.append("b")
+print("same object:", left)
+copied = left.copy()
+copied.append("c")
+print("left unchanged by the copy:", left)
+print("copied:", copied)
+@
+
+<<quiz:bytes>>=
+{
+  "question": "What does a Python 3 str store?",
+  "choices": [
+    "Bytes in whatever encoding the file happened to use",
+    "Unicode text. Bytes are a separate type, and UTF-8 is a codec.",
+    "Always Latin-1",
+    "A C array of char that you free by hand"
+  ],
+  "answer": 1,
+  "hint": "The language distinguishes text from the encoding of text.",
+  "context": "The Python 2 confusion between byte strings and text was one of the reasons Python 3 existed. The cost was a long migration. The benefit is that you now have to say, out loud, when you are crossing the boundary."
+}
+@
+
+% ===================================================================
+\section{Worked example: a tiny log parser}
+% ===================================================================
+
+The script reads a log path from the command line, skips lines that
+do not start with a date, and prints a count by level. It uses only
+the standard library, so the lab does not need a virtual environment.
+
+<<py:level-counts>>=
+def level_counts(text):
+    """Count log levels. A line must start with a date, then a word."""
+    counts = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or len(parts[0]) < 10:
+            continue
+        if not parts[0][0].isdigit():
+            continue
+        level = parts[1]
+        counts[level] = counts.get(level, 0) + 1
+    return counts
+@
+
+The notebook can call that function on the sample log. The program you
+ship is the function plus a \texttt{main} that understands a path.
+
+<<py:level-demo>>=
+from pathlib import Path
+sample = Path("labs/ch02-text/projects/complete/access.log")
+if sample.exists():
+    for level, n in sorted(level_counts(sample.read_text()).items()):
+        print(f"{n:4d}  {level}")
+else:
+    print("run make labs, and start Jupyter from the repository root")
+@
+
+The function \texttt{level\_counts} does not know about files. The
+function \texttt{main} does not know about splitting. That split is
+what makes the function testable in Chapter~17 without creating a
+file. \texttt{raise SystemExit} is how a Python program returns a
+status code the shell can see.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The started module defines \texttt{level\_counts} and returns an empty
+dictionary. Make it match the complete parser on the Chapter~2 log.
+
+<<project:labs/ch05-python/README.md>>=
+# Lab: parse a log
+
+    python3 labs/ch05-python/projects/complete/parse_log.py \
+        labs/ch02-text/projects/complete/access.log
+
+Finish `level_counts` in `projects/started/parse_log.py`.
+Keep `main` as it is. Run the started program on the same log
+and compare.
+
+Notebook: `notebooks/ch05-python.ipynb`.
+@
+
+<<project:labs/ch05-python/projects/complete/parse_log.py>>=
+import sys
+from pathlib import Path
+
+<<py:level-counts>>
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: parse_log.py access.log", file=sys.stderr)
+        return 2
+    text = Path(argv[1]).read_text(encoding="utf-8")
+    for level, n in sorted(level_counts(text).items()):
+        print(f"{n:4d}  {level}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+<<project:labs/ch05-python/projects/started/parse_log.py>>=
+import sys
+from pathlib import Path
+
+def level_counts(text):
+    """Return a dict mapping log level to a count.
+
+    A usable line starts with a date and then a level word.
+    TODO: implement this. Return {} until you do.
+    """
+    return {}
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: parse_log.py access.log", file=sys.stderr)
+        return 2
+    text = Path(argv[1]).read_text(encoding="utf-8")
+    for level, n in sorted(level_counts(text).items()):
+        print(f"{n:4d}  {level}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch05-assign>>=
+{
+  "question": "After b = a, you append to b, and a is a list. What happens to a?",
+  "choices": [
+    "Nothing. Assignment copied the list.",
+    "a sees the new element, because a and b name the same list.",
+    "Python raises an error, because two names cannot share an object.",
+    "a becomes a tuple."
+  ],
+  "answer": 1,
+  "hint": "Assignment binds a name. It does not clone the object.",
+  "context": "This is the usual first bug in Python, and it is the same fact as aliasing in every language with references. The language is not hiding a copy from you. It is refusing to do an expensive one without being asked."
+}
+@
+
+<<quiz:ch05-exit>>=
+{
+  "question": "Why does the parser raise SystemExit(main(...)) instead of calling sys.exit in the middle of the file?",
+  "choices": [
+    "SystemExit is the only way to print",
+    "main stays a function that returns a status, and the bottom of the file is the only place that turns that status into a process exit",
+    "sys.exit is removed in Python 3",
+    "The shell cannot see sys.exit"
+  ],
+  "answer": 1,
+  "hint": "Tests want to call main and look at the number. They do not want the test runner to exit.",
+  "context": "The if __name__ == '__main__' guard is what lets a file be both a program and a module another file can import. Chapter 17 depends on it."
+}
+@
+
+<<quiz:ch05-stdlib>>=
+{
+  "question": "The chapter's parser imports only pathlib and sys. Why avoid a third-party library here?",
+  "choices": [
+    "Third-party libraries are forbidden on Linux",
+    "The standard library already reads text and splits lines, and a dependency is a thing you then have to install, version, and explain",
+    "pathlib cannot open files",
+    "pip does not work in a virtual environment"
+  ],
+  "answer": 1,
+  "hint": "Add a dependency when it buys a real capability, not when it replaces two lines.",
+  "context": "Python's packaging story is better than it was and still worth respecting. A virtual environment per project is the habit. A global pip install is how you discover, months later, that two projects needed two versions of the same library."
+}
+@
+
+<<beamer:ch05>>=
+\title{Chapter 5}
+\subtitle{Python 3}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Text and names}
+  \begin{itemize}
+    \item A \texttt{str} is Unicode text. A \texttt{bytes} is bytes.
+    \item Assignment binds another name. It does not copy.
+    \item Indentation is the block structure. Do not mix tabs and spaces.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Programs}
+  \begin{itemize}
+    \item \texttt{pathlib} for files. The standard library first.
+    \item \texttt{main} returns a status. \texttt{SystemExit} reports it.
+    \item A venv keeps a project's libraries off the system interpreter.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

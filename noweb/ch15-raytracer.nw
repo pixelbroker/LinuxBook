@@ -1,0 +1,449 @@
+@ \chapter{Project: a ray tracer}
+
+\notebooklink{ch15-raytracer}
+\presentationlink{15}
+
+% ===================================================================
+\section{Follow one ray}
+% ===================================================================
+
+A ray tracer answers, for each pixel, a physical question. A ray
+leaves the camera through that pixel. What does it hit first, and how
+much light does that point reflect toward the camera? The modeler
+drew edges. The tracer paints surfaces. The output is again a PPM, so
+the lab is a file you can inspect.
+
+There is no window and no SDL. Compile the complete program, run it,
+and open \texttt{trace.ppm}. You should see two colored spheres and a
+large grey ground, with shadows.
+
+\marginphoto{pillars.jpg}{The Pillars of Creation, Hubble, 2014. A photograph is also a record of rays. The program in this chapter invents a much smaller one.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+<<cookbook:trace>>=
+{
+  "title": "Render the scene",
+  "steps": [
+    "make -C labs/ch15-raytracer/projects/complete",
+    "labs/ch15-raytracer/projects/complete/trace",
+    "ls -l trace.ppm"
+  ],
+  "note": "A 160 by 120 image is intentional. The algorithm is the lesson, and it is slow in the honest way: one ray, then a shadow ray, per pixel. Raise WIDTH in the source when you want a larger picture."
+}
+@
+
+% ===================================================================
+\section{A hit is a quadratic}
+% ===================================================================
+
+A ray is an origin and a direction. A sphere is a center and a
+radius. The points on the ray are \(o + td\). The points on the
+sphere are the vectors \(p\) with \(|p - c| = r\). Substitute and you
+have a quadratic in \(t\). A negative discriminant means a miss. The
+smaller positive \(t\) is the nearer hit. A tiny positive threshold
+rejects the hit you get from numerical dust when a shadow ray starts
+on the surface it just hit.
+
+\[
+t = \frac{-b \pm \sqrt{b^2 - 4c}}{2}
+\]
+
+with \(b = 2(o-c)\cdot d\) and \(c = |o-c|^2 - r^2\), and with \(d\) a
+unit vector so the leading coefficient is 1.
+
+Shading here is Lambert's: the brightness is the cosine of the angle
+between the surface normal and the direction to the light, or zero if
+the light is behind the surface. A shadow ray is a second ray from the
+hit toward the light. If it hits anything first, the point is dark.
+That second ray is the whole of the started lab.
+
+<<cfrag:tracer>>=
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+enum { WIDTH = 160, HEIGHT = 120 };
+
+typedef struct { double x, y, z; } Vec;
+typedef struct { Vec c; double r; Vec color; } Sphere;
+
+static Vec v3(double x, double y, double z) {
+    Vec v;
+    v.x = x;
+    v.y = y;
+    v.z = z;
+    return v;
+}
+static Vec vadd(Vec a, Vec b) { return v3(a.x + b.x, a.y + b.y, a.z + b.z); }
+static Vec vsub(Vec a, Vec b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
+static Vec vmul(Vec a, double s) { return v3(a.x * s, a.y * s, a.z * s); }
+static double vdot(Vec a, Vec b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static Vec vnorm(Vec a) {
+    double n = sqrt(vdot(a, a));
+    return vmul(a, 1.0 / n);
+}
+
+static double hit_sphere(Sphere s, Vec origin, Vec dir) {
+    Vec oc = vsub(origin, s.c);
+    double b = 2.0 * vdot(oc, dir);
+    double c = vdot(oc, oc) - s.r * s.r;
+    double disc = b * b - 4.0 * c;
+    double t;
+    if (disc < 0.0) {
+        return -1.0;
+    }
+    t = (-b - sqrt(disc)) * 0.5;
+    if (t > 1e-4) {
+        return t;
+    }
+    t = (-b + sqrt(disc)) * 0.5;
+    if (t > 1e-4) {
+        return t;
+    }
+    return -1.0;
+}
+
+static int closest_hit(Sphere *scene, int n, Vec origin, Vec dir,
+                       int *which, double *t_hit) {
+    int i, found = 0;
+    double best = 1e30;
+    for (i = 0; i < n; i++) {
+        double t = hit_sphere(scene[i], origin, dir);
+        if (t > 0.0 && t < best) {
+            best = t;
+            *which = i;
+            found = 1;
+        }
+    }
+    if (found) {
+        *t_hit = best;
+    }
+    return found;
+}
+
+static int shadowed(Vec point, Vec light, Sphere *scene, int n) {
+    Vec dir = vnorm(vsub(light, point));
+    double reach = sqrt(vdot(vsub(light, point), vsub(light, point)));
+    Vec origin = vadd(point, vmul(dir, 1e-3));
+    int i;
+    for (i = 0; i < n; i++) {
+        double t = hit_sphere(scene[i], origin, dir);
+        if (t > 0.0 && t < reach) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static Vec shade(Vec point, Vec normal, Vec albedo, Vec light,
+                 Sphere *scene, int n) {
+    Vec to_light = vnorm(vsub(light, point));
+    double lambert = vdot(normal, to_light);
+    if (lambert < 0.0) {
+        lambert = 0.0;
+    }
+    if (shadowed(point, light, scene, n)) {
+        lambert *= 0.15;
+    }
+    return vmul(albedo, lambert);
+}
+
+int main(void) {
+    Sphere scene[3];
+    Vec light = v3(-2.0, 4.0, -1.0);
+    Vec cam = v3(0.0, 0.4, 0.0);
+    unsigned char *img = calloc((size_t)WIDTH * HEIGHT * 3, 1);
+    int y, x;
+    FILE *fp;
+    scene[0].c = v3(0.0, 0.0, -3.2);
+    scene[0].r = 0.7;
+    scene[0].color = v3(0.85, 0.25, 0.2);
+    scene[1].c = v3(1.0, -0.1, -3.8);
+    scene[1].r = 0.45;
+    scene[1].color = v3(0.2, 0.35, 0.85);
+    scene[2].c = v3(0.0, -100.5, -3.2);
+    scene[2].r = 100.0;
+    scene[2].color = v3(0.75, 0.75, 0.72);
+    if (img == NULL) {
+        return 1;
+    }
+    for (y = 0; y < HEIGHT; y++) {
+        for (x = 0; x < WIDTH; x++) {
+            double px = (2.0 * ((x + 0.5) / WIDTH) - 1.0) * (WIDTH / (double)HEIGHT);
+            double py = 1.0 - 2.0 * ((y + 0.5) / HEIGHT);
+            Vec dir = vnorm(v3(px, py, -1.5));
+            int which = 0;
+            double t = 0;
+            Vec color = v3(0.55, 0.65, 0.85);
+            unsigned char *pixel = img + (y * WIDTH + x) * 3;
+            if (closest_hit(scene, 3, cam, dir, &which, &t)) {
+                Vec point = vadd(cam, vmul(dir, t));
+                Vec normal = vnorm(vsub(point, scene[which].c));
+                color = shade(point, normal, scene[which].color, light, scene, 3);
+            } else {
+                color = vmul(color, 0.4 + 0.6 * (1.0 - (y / (double)HEIGHT)));
+            }
+            if (color.x > 1) color.x = 1;
+            if (color.y > 1) color.y = 1;
+            if (color.z > 1) color.z = 1;
+            pixel[0] = (unsigned char)(255 * color.x);
+            pixel[1] = (unsigned char)(255 * color.y);
+            pixel[2] = (unsigned char)(255 * color.z);
+        }
+    }
+    fp = fopen("trace.ppm", "wb");
+    if (fp == NULL) {
+        free(img);
+        return 1;
+    }
+    fprintf(fp, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
+    fwrite(img, 1, (size_t)WIDTH * HEIGHT * 3, fp);
+    fclose(fp);
+    free(img);
+    printf("wrote trace.ppm\n");
+    return 0;
+}
+@
+
+The ground is a sphere with radius 100 whose center is 100.5 units
+below the origin. Locally it is a floor. This is a trick as old as
+the first weekend ray tracers, and it means the program needs only
+one intersection routine.
+
+<<quiz:quadratic>>=
+{
+  "question": "A negative discriminant in hit_sphere means:",
+  "choices": [
+    "The ray hits the sphere twice",
+    "The ray misses the sphere",
+    "The hit is in shadow",
+    "The color should be clamped"
+  ],
+  "answer": 1,
+  "hint": "The square root is the distance between the two roots. No real root, no hit.",
+  "context": "The same quadratic is the collision test in a surprising number of games, because spheres are cheap and everything else can be a pile of them until it cannot."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The started tracer never reports a shadow, so the spheres look lit
+from the light even where the other sphere should block it. Make
+\texttt{shadowed} return 1 when a sphere lies between the point and
+the light. Compare the two PPM files. They should differ.
+
+<<project:labs/ch15-raytracer/README.md>>=
+# Lab: shadow rays
+
+    make -C labs/ch15-raytracer/projects/complete
+    cd labs/ch15-raytracer/projects/complete && ./trace
+
+`trace.ppm` is the picture. The started program compiles and
+renders, and its shadows are missing. Fix `shadowed` in
+`projects/started/trace.c`.
+
+Notebook: `notebooks/ch15-raytracer.ipynb`.
+@
+
+<<project:labs/ch15-raytracer/projects/complete/trace.c>>=
+<<cfrag:tracer>>
+@
+
+<<project:labs/ch15-raytracer/projects/complete/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+trace: trace.c
+	$(CC) $(CFLAGS) -o trace trace.c -lm
+@
+
+<<project:labs/ch15-raytracer/projects/started/trace.c>>=
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+enum { WIDTH = 160, HEIGHT = 120 };
+
+typedef struct { double x, y, z; } Vec;
+typedef struct { Vec c; double r; Vec color; } Sphere;
+
+static Vec v3(double x, double y, double z) {
+    Vec v; v.x = x; v.y = y; v.z = z; return v;
+}
+static Vec vadd(Vec a, Vec b) { return v3(a.x+b.x, a.y+b.y, a.z+b.z); }
+static Vec vsub(Vec a, Vec b) { return v3(a.x-b.x, a.y-b.y, a.z-b.z); }
+static Vec vmul(Vec a, double s) { return v3(a.x*s, a.y*s, a.z*s); }
+static double vdot(Vec a, Vec b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+static Vec vnorm(Vec a) { return vmul(a, 1.0 / sqrt(vdot(a, a))); }
+
+static double hit_sphere(Sphere s, Vec origin, Vec dir) {
+    Vec oc = vsub(origin, s.c);
+    double b = 2.0 * vdot(oc, dir);
+    double c = vdot(oc, oc) - s.r * s.r;
+    double disc = b * b - 4.0 * c;
+    double t;
+    if (disc < 0.0) return -1.0;
+    t = (-b - sqrt(disc)) * 0.5;
+    if (t > 1e-4) return t;
+    t = (-b + sqrt(disc)) * 0.5;
+    return t > 1e-4 ? t : -1.0;
+}
+
+static int closest_hit(Sphere *scene, int n, Vec origin, Vec dir,
+                       int *which, double *t_hit) {
+    int i, found = 0;
+    double best = 1e30;
+    for (i = 0; i < n; i++) {
+        double t = hit_sphere(scene[i], origin, dir);
+        if (t > 0.0 && t < best) {
+            best = t; *which = i; found = 1;
+        }
+    }
+    if (found) *t_hit = best;
+    return found;
+}
+
+static int shadowed(Vec point, Vec light, Sphere *scene, int n) {
+    /* TODO: cast a ray from point toward light. Return 1 if any
+       sphere is hit before the light. The complete program is
+       the reference. Until then the scene has no shadows. */
+    (void)point; (void)light; (void)scene; (void)n;
+    return 0;
+}
+
+static Vec shade(Vec point, Vec normal, Vec albedo, Vec light,
+                 Sphere *scene, int n) {
+    Vec to_light = vnorm(vsub(light, point));
+    double lambert = vdot(normal, to_light);
+    if (lambert < 0.0) lambert = 0.0;
+    if (shadowed(point, light, scene, n)) lambert *= 0.15;
+    return vmul(albedo, lambert);
+}
+
+int main(void) {
+    Sphere scene[3];
+    Vec light = v3(-2.0, 4.0, -1.0);
+    Vec cam = v3(0.0, 0.4, 0.0);
+    unsigned char *img = calloc((size_t)WIDTH * HEIGHT * 3, 1);
+    int y, x;
+    FILE *fp;
+    scene[0].c = v3(0.0, 0.0, -3.2); scene[0].r = 0.7;
+    scene[0].color = v3(0.85, 0.25, 0.2);
+    scene[1].c = v3(1.0, -0.1, -3.8); scene[1].r = 0.45;
+    scene[1].color = v3(0.2, 0.35, 0.85);
+    scene[2].c = v3(0.0, -100.5, -3.2); scene[2].r = 100.0;
+    scene[2].color = v3(0.75, 0.75, 0.72);
+    if (img == NULL) return 1;
+    for (y = 0; y < HEIGHT; y++) {
+        for (x = 0; x < WIDTH; x++) {
+            double px = (2.0 * ((x + 0.5) / WIDTH) - 1.0) * (WIDTH / (double)HEIGHT);
+            double py = 1.0 - 2.0 * ((y + 0.5) / HEIGHT);
+            Vec dir = vnorm(v3(px, py, -1.5));
+            int which = 0;
+            double t = 0;
+            Vec color;
+            unsigned char *pixel = img + (y * WIDTH + x) * 3;
+            if (closest_hit(scene, 3, cam, dir, &which, &t)) {
+                Vec point = vadd(cam, vmul(dir, t));
+                Vec normal = vnorm(vsub(point, scene[which].c));
+                color = shade(point, normal, scene[which].color, light, scene, 3);
+            } else {
+                color = v3(0.4, 0.5, 0.7);
+            }
+            if (color.x > 1) color.x = 1;
+            if (color.y > 1) color.y = 1;
+            if (color.z > 1) color.z = 1;
+            pixel[0] = (unsigned char)(255 * color.x);
+            pixel[1] = (unsigned char)(255 * color.y);
+            pixel[2] = (unsigned char)(255 * color.z);
+        }
+    }
+    fp = fopen("trace.ppm", "wb");
+    if (fp == NULL) { free(img); return 1; }
+    fprintf(fp, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
+    fwrite(img, 1, (size_t)WIDTH * HEIGHT * 3, fp);
+    fclose(fp);
+    free(img);
+    printf("wrote trace.ppm\n");
+    return 0;
+}
+@
+
+<<project:labs/ch15-raytracer/projects/started/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+trace: trace.c
+	$(CC) $(CFLAGS) -o trace trace.c -lm
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch15-shadow>>=
+{
+  "question": "A shadow ray starts a little off the surface, along its direction. Why not start exactly at the hit point?",
+  "choices": [
+    "The light is a sphere",
+    "A ray that starts on a surface often reports an immediate hit against that same surface, because of rounding",
+    "PPM cannot store black",
+    "Lambert's law forbids a zero-length ray"
+  ],
+  "answer": 1,
+  "hint": "The epsilon in hit_sphere and the nudge in shadowed are the same bug, seen twice.",
+  "context": "This self-intersection acne is the first numerical bug every ray tracer grows. Moving the origin is the simple cure. Being more careful about the quadratic is the durable one."
+}
+@
+
+<<quiz:ch15-ground>>=
+{
+  "question": "The floor is implemented as:",
+  "choices": [
+    "A special case in the pixel loop",
+    "A sphere so large, and centered so far below, that the visible part is almost flat",
+    "A triangle mesh from Chapter 14",
+    "The background gradient"
+  ],
+  "answer": 1,
+  "hint": "How many intersection routines does the program have?",
+  "context": "Special cases are how a weekend tracer becomes unreadable. One primitive, used inventively, keeps the quadratic in one function. A plane is the right next primitive, and it should be a second function with the same kind of result: a t, or a miss."
+}
+@
+
+<<quiz:ch15-cost>>=
+{
+  "question": "The picture is 160 by 120. Roughly how many sphere tests does a pixel perform, in this program, when the camera ray hits something?",
+  "choices": [
+    "One",
+    "Three for the camera ray, and up to three more for the shadow ray",
+    "One per byte of the PPM",
+    "None; the GPU does them"
+  ],
+  "answer": 1,
+  "hint": "closest_hit tests every sphere. shadowed tests every sphere again.",
+  "context": "This is why production tracers use a spatial index. The chapter leaves the index out so you can see the rays. Adding a bounding box is a good second afternoon, and it is a data structure, not a new kind of optics."
+}
+@
+
+<<beamer:ch15>>=
+\title{Chapter 15}
+\subtitle{A ray tracer}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{One pixel}
+  \begin{itemize}
+    \item A ray through the pixel. A quadratic against each sphere.
+    \item The nearest positive hit wins.
+    \item Lambert shading, then a shadow ray toward the light.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Numbers}
+  \begin{itemize}
+    \item Start the shadow ray a hair off the surface.
+    \item A huge sphere makes a floor.
+    \item The picture is a PPM, so the result is a file.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

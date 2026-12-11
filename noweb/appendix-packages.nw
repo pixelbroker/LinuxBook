@@ -1,0 +1,84 @@
+@ \chapter{Package management}
+
+\notebooklink{appendix-packages}
+
+% ===================================================================
+\section{The distribution's database}
+% ===================================================================
+
+A package is a set of files plus a record of what they depend on.
+The package manager is the program that installs them into known
+places and can remove them again. \texttt{apt} is Debian's and
+Ubuntu's. \texttt{dnf} is Fedora's. \texttt{pacman} is Arch's. They
+disagree about flags and agree about the idea: you do not copy a
+binary into \texttt{/usr/bin} by hand if the distribution ships it.
+
+The database is why \texttt{apt remove} can undo \texttt{apt install},
+and why a file that appears in no package is a file you must remember
+yourself. Prefer the database.
+
+<<bash:which-pm>>=
+#!/bin/sh
+if command -v apt-get >/dev/null 2>&1; then
+  echo "debian-family apt"
+elif command -v dnf >/dev/null 2>&1; then
+  echo "fedora-family dnf"
+elif command -v pacman >/dev/null 2>&1; then
+  echo "arch-family pacman"
+else
+  echo "no known package manager on PATH"
+fi
+@
+
+<<cookbook:install-gdb>>=
+{
+  "title": "Install gdb the boring way",
+  "steps": [
+    "sudo apt install gdb",
+    "sudo dnf install gdb",
+    "sudo pacman -S gdb"
+  ],
+  "note": "Use the one line that matches the previous script. The other two will fail, correctly, on a machine that does not have that manager. Refresh the package index first if the manager says it cannot find gdb (apt update, dnf check-update, pacman -Sy)."
+}
+@
+
+A language's own installer, \texttt{pip} or a toolchain fetched from
+the web, is a second database. Keep it inside a virtual environment
+or a project directory, as Chapter~5 said, so it does not fight the
+distribution's Python. When a tutorial tells you to \texttt{curl} a
+script into a shell, read the script. The package manager is the
+path that leaves a record.
+
+<<project:labs/appendix-packages/README.md>>=
+# Lab: name the package manager
+
+    sh labs/appendix-packages/projects/complete/which-pm.sh
+
+The started script always prints unknown. Detect apt, dnf, or pacman.
+@
+
+<<project:labs/appendix-packages/projects/complete/which-pm.sh>>=
+<<bash:which-pm>>
+@
+
+<<project:labs/appendix-packages/projects/started/which-pm.sh>>=
+#!/bin/sh
+# TODO: print which of apt-get, dnf, or pacman is installed.
+echo "unknown"
+@
+
+<<quiz:why-packages>>=
+{
+  "question": "Why prefer the distribution's gdb over a copy you found on a website?",
+  "choices": [
+    "Website binaries are faster",
+    "The package is built for this system, its dependencies are recorded, and it can be removed",
+    "gdb only runs from apt",
+    "Packages are not executable"
+  ],
+  "answer": 1,
+  "hint": "The database is the feature. The file is the payload.",
+  "context": "This is the installation appendix's checksum, one level up. A package has a maintainer and a removal path. A loose binary has a story."
+}
+@
+@

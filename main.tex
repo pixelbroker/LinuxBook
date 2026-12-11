@@ -1,0 +1,116 @@
+\documentclass[
+  fontsize=11pt,
+  twoside=true,
+  open=any,
+  numbers=noenddot,
+]{kaobook}
+
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{noweb}
+\usepackage{graphicx}
+\graphicspath{{images/photos/}}
+
+\newtcolorbox{quizsidebar}[1][]{%
+  breakable,
+  before skip=1.2\topskip,
+  after skip=1.2\topskip,
+  sharp corners,
+  boxrule=0pt,
+  leftrule=3pt,
+  colback=teal!6,
+  colframe=teal!60!black,
+  colbacktitle=teal!15,
+  coltitle=teal!60!black,
+  fonttitle=\bfseries\sffamily\small,
+  title={Quiz},
+  left=6pt, right=4pt, top=4pt, bottom=4pt,
+  fontupper=\small\sffamily,
+  #1%
+}
+
+\newtcolorbox{cookbookbox}[1][]{%
+  breakable,
+  before skip=1.0\topskip,
+  after skip=1.0\topskip,
+  sharp corners,
+  boxrule=0pt,
+  leftrule=3pt,
+  colback=orange!8,
+  colframe=orange!70!black,
+  colbacktitle=orange!18,
+  coltitle=orange!50!black,
+  fonttitle=\bfseries\sffamily\small,
+  left=6pt, right=4pt, top=4pt, bottom=4pt,
+  fontupper=\small,
+  #1%
+}
+
+\newcommand{\marginphoto}[3]{%
+  \IfFileExists{images/photos/#1}{%
+    \begin{marginfigure}%
+      \centering
+      \includegraphics[width=\linewidth]{#1}%
+      \caption{#2}%
+      {\raggedright\footnotesize\itshape #3}%
+    \end{marginfigure}%
+  }{}%
+}
+
+\newcommand{\notebooklink}[1]{%
+  \sidenote{\textsf{\small Notebook: \texttt{notebooks/#1.ipynb}}}%
+}
+
+\newcommand{\presentationlink}[1]{%
+  \footnote{Slides: \texttt{presentations/chapter\_#1.pdf}.}%
+}
+
+\title[Learning Software Development on Linux]{%
+  \textbf{Learning Software Development on Linux}\\[8pt]
+  {\normalfont\large A literate workshop in the Unix tradition}%
+}
+\author{}
+\date{}
+
+\begin{document}
+
+\frontmatter
+\maketitle
+\tableofcontents
+
+\mainmatter
+
+\input{chapters/ch00-overview.tex}
+\input{chapters/ch01-files-shells.tex}
+\input{chapters/ch02-text.tex}
+\input{chapters/ch03-shell-scripting.tex}
+\input{chapters/ch04-git.tex}
+\input{chapters/ch05-python.tex}
+\input{chapters/ch06-c-cpp.tex}
+\input{chapters/ch07-html-js.tex}
+\input{chapters/ch08-noweb.tex}
+\input{chapters/ch09-databases.tex}
+\input{chapters/ch10-build.tex}
+\input{chapters/ch11-agents.tex}
+\input{chapters/ch12-graphics.tex}
+\input{chapters/ch13-space-shooter.tex}
+\input{chapters/ch14-modeler.tex}
+\input{chapters/ch15-raytracer.tex}
+\input{chapters/ch16-qt.tex}
+\input{chapters/ch17-tdd.tex}
+\input{chapters/ch18-debugging.tex}
+\input{chapters/ch19-architecture.tex}
+\input{chapters/ch20-engineering.tex}
+\input{chapters/ch21-datascience.tex}
+
+\appendix
+\input{chapters/appendix-install.tex}
+\input{chapters/appendix-boot.tex}
+\input{chapters/appendix-accounts.tex}
+\input{chapters/appendix-packages.tex}
+\input{chapters/appendix-config.tex}
+\input{chapters/appendix-backups.tex}
+\input{chapters/appendix-glossary.tex}
+
+\end{document}

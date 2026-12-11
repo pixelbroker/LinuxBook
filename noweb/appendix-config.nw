@@ -1,0 +1,87 @@
+@ \chapter{Configuration and settings}
+
+\notebooklink{appendix-config}
+
+% ===================================================================
+\section{Two places a setting lives}
+% ===================================================================
+
+System configuration lives in \texttt{/etc}, owned by root, shared by
+every user. Your configuration lives in your home directory, in files
+whose names start with a dot, owned by you. A shell reads
+\texttt{.bashrc} or \texttt{.zshrc} when it starts as an interactive
+shell. It does not necessarily read that file when it runs a script.
+A script that depends on an alias from your startup file is a script
+that works only for you, only at a prompt.
+
+Environment variables are a third place: a list of names and values a
+process inherits from its parent. \texttt{PATH} is the list of
+directories searched for a command. \texttt{HOME} is your directory.
+Changing \texttt{PATH} in a script should be deliberate and should
+not be required for the labs in this book.
+
+<<bash:show-config>>=
+#!/bin/sh
+echo "HOME=$HOME"
+echo "PATH has $(printf '%s' "$PATH" | tr ':' '\n' | wc -l) directories"
+echo "shell startup files present:"
+for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.tcshrc" "$HOME/.cshrc"; do
+  if [ -f "$f" ]; then
+    echo "  $f"
+  fi
+done
+@
+
+<<cookbook:which-config>>=
+{
+  "title": "Which file did I just change",
+  "steps": [
+    "ls -la ~/.bashrc ~/.zshrc ~/.profile",
+    "echo $PATH"
+  ],
+  "note": "Some of those files will be absent. That is an answer. A new shell picks up a startup file; the shell you already have does not, until you start another one or source the file. Scripts do not source it unless they say so."
+}
+@
+
+\texttt{/etc} is not a place to experiment on a machine other people
+use. On your practice machine, the distribution's files there are the
+ones its packages will edit. A local change belongs in a file the
+distribution promised to leave alone, often something like
+\texttt{/etc/something/conf.d}, when the software has that pattern.
+Read the software's note before you add a line to a file a package
+update might replace.
+
+<<project:labs/appendix-config/README.md>>=
+# Lab: where settings are
+
+    sh labs/appendix-config/projects/complete/show-config.sh
+
+The started script prints HOME only. Add PATH's directory count and
+the list of startup files that exist.
+@
+
+<<project:labs/appendix-config/projects/complete/show-config.sh>>=
+<<bash:show-config>>
+@
+
+<<project:labs/appendix-config/projects/started/show-config.sh>>=
+#!/bin/sh
+echo "HOME=$HOME"
+# TODO: count PATH entries and list the startup files that exist.
+@
+
+<<quiz:script-rc>>=
+{
+  "question": "A script works in your terminal and fails under sh script.sh. A likely cause is:",
+  "choices": [
+    "The kernel refuses scripts",
+    "The terminal's behavior came from a startup file the script never read",
+    "PATH is illegal in scripts",
+    "Dotfiles are only read by root"
+  ],
+  "answer": 1,
+  "hint": "Interactive startup and script execution are different paths through the shell.",
+  "context": "This is why Chapter 3's scripts set their own flags and use full behavior, instead of assuming an alias. An alias is a personal convenience. A script is a program."
+}
+@
+@

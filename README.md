@@ -1,0 +1,71 @@
+# Learning Software Development on Linux
+
+A literate-programming book. The noweb files in `noweb/` are the source.
+From them the build produces a kaobook PDF, a Jupyter notebook for every
+chapter, and a lab directory with a finished program and a started one.
+
+The book moves from the shell to C, Python, the web, databases, build
+tools, graphics, and three projects (a shooter, a modeler, a ray tracer),
+then to testing, debugging, and the ideas underneath: architecture,
+engineering judgment, and an honest look at a table. Each chapter opens
+with something to run, then the mechanism, with cookbook sidebars, margin
+photographs, and quizzes.
+
+## Build
+
+You need `noweave` (the `noweb` package), Python 3, and a TeX installation
+that can build a [kaobook](https://github.com/fmarotta/kaobook).
+
+```bash
+make            # PDF, notebooks, and labs
+make pdf        # the book only
+make labs       # notebooks and project files
+make slides     # short decks in presentations/
+make clean
+```
+
+Notebooks expect Jupyter to be started from the repository root, so
+paths such as `labs/...` resolve:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements.txt
+jupyter lab
+```
+
+Open `notebooks/ch01-files-shells.ipynb`. Quizzes use `ipywidgets`.
+Shell, C, and SQL cells use the tools on your machine.
+
+## Labs
+
+`make labs` writes, for each chapter:
+
+```
+labs/<chapter>/README.md
+labs/<chapter>/projects/complete/    # a finished version
+labs/<chapter>/projects/started/     # the same program with a TODO
+```
+
+Edit the noweb source and tangle again. Editing a tangled file does not
+last: the next `make` rebuilds it from the chunk.
+
+## Photographs
+
+Margin photographs are from Wikimedia Commons, public domain or
+CC BY / CC BY-SA. Credits are in `images/photos/CREDITS.md`.
+A missing file is omitted from the PDF rather than failing the build.
+
+## Layout
+
+```
+noweb/          source
+chapters/       woven LaTeX (generated)
+notebooks/      Jupyter notebooks (generated)
+labs/           project files (generated)
+images/photos/  margin photographs and credits
+tools/          tangle, weave post-process, notebook converter
+```
+
+The class files `kaobook.cls` and `kao*.sty` are the kaobook class
+(LPPL). `noweb.sty` is the noweb LaTeX style.

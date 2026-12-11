@@ -1,0 +1,361 @@
+@ \chapter{Graphics with SDL and OpenGL}
+
+\notebooklink{ch12-graphics}
+\presentationlink{12}
+
+% ===================================================================
+\section{A window, then a moving rectangle}
+% ===================================================================
+
+A graphics program is a loop. Poll events, update a little state,
+draw, wait until the next frame. SDL is a library that gives you the
+window, the events, and a rectangle renderer without asking you to
+talk to the window system yourself. SDL2 is the version most existing
+games speak. SDL3 is the rewrite: the same ideas, a callback-shaped
+main, and floating-point rectangles in the renderer. This chapter's
+code is SDL2, and the differences are named so you can read SDL3 when
+you meet it.
+
+The first program draws one rectangle and bounces it off the edges.
+There is no game yet. There is a frame.
+
+<<cfrag:bounce>>=
+#include <SDL.h>
+#include <stdbool.h>
+
+int main(void) {
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        SDL_Log("SDL_Init: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_Window *window = SDL_CreateWindow(
+        "bounce",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        640, 480, 0);
+    if (window == NULL) {
+        SDL_Log("window: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_Renderer *renderer = SDL_CreateRenderer(
+        window, -1, SDL_RENDERER_ACCELERATED);
+    if (renderer == NULL) {
+        SDL_Log("renderer: %s", SDL_GetError());
+        return 1;
+    }
+
+    SDL_Rect box = {40, 40, 24, 24};
+    int vx = 4;
+    int vy = 3;
+    bool run = true;
+    while (run) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                run = false;
+            }
+            if (event.type == SDL_KEYDOWN &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                run = false;
+            }
+        }
+        box.x += vx;
+        box.y += vy;
+        if (box.x < 0 || box.x + box.w > 640) {
+            vx = -vx;
+        }
+        if (box.y < 0 || box.y + box.h > 480) {
+            vy = -vy;
+        }
+        SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
+        SDL_RenderClear(renderer);
+        SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+        SDL_RenderFillRect(renderer, &box);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(16);
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+@
+
+\marginphoto{sgi.jpg}{A Silicon Graphics Spaceball. The machines OpenGL grew up on were driven by tools like this, not by a mouse alone.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Install the development package before you compile. On Debian and
+Ubuntu the package is \texttt{libsdl2-dev}. On Fedora it is
+\texttt{SDL2-devel}. The Makefile asks \texttt{sdl2-config} for the
+flags, so you do not copy them by hand.
+
+<<cookbook:sdl-build>>=
+{
+  "title": "Build the bounce program",
+  "steps": [
+    "sudo apt install libsdl2-dev",
+    "make -C labs/ch12-graphics/projects/complete",
+    "./labs/ch12-graphics/projects/complete/bounce"
+  ],
+  "note": "apt is Debian's command. The packages appendix names the equivalents. Escape quits. If sdl2-config is missing, the Makefile stops before it invents a compiler line."
+}
+@
+
+% ===================================================================
+\section{SDL2 and SDL3}
+% ===================================================================
+
+SDL2 programs poll. Your \texttt{while} loop calls
+\texttt{SDL\_PollEvent} until the queue is empty, then draws. SDL3
+prefers callbacks: you define \texttt{SDL\_AppInit},
+\texttt{SDL\_AppEvent}, \texttt{SDL\_AppIterate}, and
+\texttt{SDL\_AppQuit}, and the library owns the loop. The iterate
+callback is your frame. Events arrive one at a time in the event
+callback. You can still poll in SDL3, and a great deal of SDL2 code
+has a mechanical translation, but the types moved. A rectangle passed
+to the SDL3 renderer is an \texttt{SDL\_FRect}, with floating-point
+coordinates. Several functions gained an extra parameter or a clearer
+name. When you port, change one call, compile, and read the error.
+Do not port from memory.
+
+The event model is the part worth understanding in either version.
+The window system posts events. Your program drains them. If you
+stop draining, the window manager decides the application is stuck.
+Input, a request to close, and a resize are all events. The rectangle
+moving is not an event. It is your state, advanced once per frame.
+
+% ===================================================================
+\section{Classic OpenGL and modern OpenGL}
+% ===================================================================
+
+OpenGL is an API for drawing, originally from Silicon Graphics, later
+a multi-vendor standard. It is not a window. SDL (or GLFW, or the
+platform itself) creates a window and an OpenGL context, and then
+you issue GL calls.
+
+Classic OpenGL, the kind taught for a decade with \texttt{glBegin},
+is an immediate-mode API. You announce a primitive, you list
+vertices, you stop. The library remembers a matrix stack and a fixed
+set of lights. It is easy to read and it is not how a modern driver
+wants to be used. The profile that still accepts \texttt{glBegin} is
+the compatibility profile, and on some platforms it is simply gone.
+
+<<cfrag:gl-classic>>=
+glBegin(GL_TRIANGLES);
+glColor3f(1.f, 0.8f, 0.2f);
+glVertex2f(-0.4f, -0.4f);
+glVertex2f( 0.4f, -0.4f);
+glVertex2f( 0.0f,  0.4f);
+glEnd();
+@
+
+Modern OpenGL, from about version 3.3 in the core profile, does not
+have that path. You put vertices in a buffer object, you describe
+their layout with a vertex array object, and you write two programs
+that run on the GPU: a vertex shader, which transforms each vertex,
+and a fragment shader, which chooses the color of each pixel the
+triangle covers. The CPU's job is to load those programs and to
+update the uniforms (the small values, such as a transformation
+matrix) once per frame.
+
+<<cfrag:gl-modern>>=
+/* A vertex shader transforms one vertex.
+   in_pos arrives from a buffer. u_mvp arrives from the CPU. */
+const char *vertex_shader =
+    "#version 330 core\n"
+    "layout (location = 0) in vec2 in_pos;\n"
+    "uniform mat4 u_mvp;\n"
+    "void main() {\n"
+    "  gl_Position = u_mvp * vec4(in_pos, 0.0, 1.0);\n"
+    "}\n";
+@
+
+You will not memorize the boilerplate that compiles a shader. You
+will memorize the division of labor. The buffer is geometry. The
+vertex shader is the transform. The fragment shader is the color.
+Textures, framebuffers, and blending are later refinements of the
+fragment stage. The projects that follow use SDL's rectangle renderer
+on purpose, so the game loop is visible before the GPU pipeline is.
+Chapter~14 draws with no GPU at all, into an image file, which is the
+same pipeline with the hardware drawn as code.
+
+<<quiz:frame>>=
+{
+  "question": "In the bounce program, what advances the rectangle?",
+  "choices": [
+    "An SDL event posted by the window system each frame",
+    "The program itself, once per trip around the loop, after it has drained events",
+    "OpenGL, because SDL always uses it",
+    "SDL_Delay, which moves every rectangle"
+  ],
+  "answer": 1,
+  "hint": "Events are input and window requests. Motion is state you update.",
+  "context": "A frame loop that does input, update, and draw, in that order, is the structure of the shooter in the next chapter and of most games written since the arcade. The delay is a crude way to avoid drawing a thousand frames a second. A real game measures the elapsed time and steps the simulation by that amount."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+Build the complete program and watch the rectangle. The started
+program draws the rectangle and never reverses the velocity. Put the
+edge tests back.
+
+<<project:labs/ch12-graphics/README.md>>=
+# Lab: bounce
+
+Install the SDL2 development headers, then:
+
+    make -C labs/ch12-graphics/projects/complete
+    labs/ch12-graphics/projects/complete/bounce
+
+Escape quits. Finish `projects/started/bounce.c` so the rectangle
+stays inside the window. The Makefile is the same in both directories.
+
+Notebook: `notebooks/ch12-graphics.ipynb`.
+@
+
+<<project:labs/ch12-graphics/projects/complete/bounce.c>>=
+<<cfrag:bounce>>
+@
+
+<<project:labs/ch12-graphics/projects/complete/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+
+.PHONY: bounce
+bounce: bounce.c
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
+@
+
+<<project:labs/ch12-graphics/projects/started/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+
+.PHONY: bounce
+bounce: bounce.c
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
+@
+
+<<project:labs/ch12-graphics/projects/started/bounce.c>>=
+#include <SDL.h>
+#include <stdbool.h>
+
+int main(void) {
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        return 1;
+    }
+    SDL_Window *window = SDL_CreateWindow(
+        "bounce", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        640, 480, 0);
+    SDL_Renderer *renderer = SDL_CreateRenderer(
+        window, -1, SDL_RENDERER_ACCELERATED);
+    SDL_Rect box = {40, 40, 24, 24};
+    int vx = 4;
+    int vy = 3;
+    bool run = true;
+    while (run) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                run = false;
+            }
+            if (event.type == SDL_KEYDOWN &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                run = false;
+            }
+        }
+        box.x += vx;
+        box.y += vy;
+        /* TODO: if the rectangle crosses an edge, reverse vx or vy
+           so it stays inside the 640 by 480 window. */
+        SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
+        SDL_RenderClear(renderer);
+        SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+        SDL_RenderFillRect(renderer, &box);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(16);
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch12-sdl3>>=
+{
+  "question": "What is the main structural difference between an SDL2 game loop and the SDL3 callback style?",
+  "choices": [
+    "SDL3 removes events",
+    "SDL2 polls inside your loop. SDL3 prefers to call your init, event, iterate, and quit functions.",
+    "SDL3 cannot draw rectangles",
+    "SDL2 requires OpenGL and SDL3 forbids it"
+  ],
+  "answer": 1,
+  "hint": "Who owns the loop?",
+  "context": "SDL3 also moved the renderer toward floating-point rectangles. The port is mostly mechanical, and it is still a port. Compile after each renamed call."
+}
+@
+
+<<quiz:ch12-gl>>=
+{
+  "question": "In modern core-profile OpenGL, where does a triangle's color get decided?",
+  "choices": [
+    "In glBegin, before the vertices",
+    "In a fragment shader, for each pixel the triangle covers, after a vertex shader has transformed the vertices",
+    "In the Makefile",
+    "SDL_RenderFillRect, which is an OpenGL call"
+  ],
+  "answer": 1,
+  "hint": "The fixed-function path, including glBegin, is what the core profile removed.",
+  "context": "The programmable pipeline is more code for a single triangle and far less code for a scene in which every object shares a shader. The projects in the next chapters stay on the CPU so the algorithm is visible. The GPU version is this division of labor applied to the same math."
+}
+@
+
+<<quiz:ch12-delay>>=
+{
+  "question": "SDL_Delay(16) at the bottom of the loop is there to:",
+  "choices": [
+    "Wait for the next input event",
+    "Keep the loop from spinning as fast as the CPU allows, roughly sixty times a second",
+    "Swap the OpenGL buffers",
+    "Reverse the rectangle's velocity"
+  ],
+  "answer": 1,
+  "hint": "Sixteen milliseconds is about one frame at 60 Hz, and it is a nap, not a clock.",
+  "context": "A delay is the wrong clock if the update sometimes takes longer than the delay. Measuring elapsed time with SDL_GetTicks and advancing the simulation by that amount is the repair, and it is the repair the shooter should grow once the rectangle is no longer the whole game."
+}
+@
+
+<<beamer:ch12>>=
+\title{Chapter 12}
+\subtitle{SDL and OpenGL}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{A frame}
+  \begin{itemize}
+    \item Drain events. Update your state. Draw. Wait.
+    \item Motion is not an event. A close request is.
+    \item SDL2 polls. SDL3 prefers callbacks, and floating-point rectangles.
+  \end{itemize}
+\end{frame}
+\begin{frame}{OpenGL}
+  \begin{itemize}
+    \item Classic immediate mode listed vertices between \texttt{glBegin} and \texttt{glEnd}.
+    \item The core profile wants buffers and two shaders: vertex, then fragment.
+    \item SDL can draw rectangles without GL. Use that until the loop is boring.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

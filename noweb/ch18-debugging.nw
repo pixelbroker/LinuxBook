@@ -1,0 +1,252 @@
+@ \chapter{The art of debugging}
+
+\notebooklink{ch18-debugging}
+\presentationlink{18}
+
+% ===================================================================
+\section{The sum is wrong, and the program is calm}
+% ===================================================================
+
+A bug is a disagreement between what you believe the program does and
+what it does. The work is to make the disagreement visible at a
+particular line, and then to stop believing the thing that was false.
+Printing is a legitimate tool. A log file is printing you can keep.
+A debugger is printing you did not have to insert, aimed at a process
+that is stopped.
+
+This function is supposed to add the integers from 1 through \(n\).
+It does not. Run it before you fix it.
+
+<<c:sum-bug>>=
+#include <stdio.h>
+
+static int sum_through(int n) {
+    int total = 0;
+    int i;
+    FILE *log = fopen("/tmp/linuxbook-sum.log", "w");
+    for (i = 1; i < n; i++) {
+        total += i;
+        if (log) {
+            fprintf(log, "i=%d total=%d\n", i, total);
+        }
+    }
+    if (log) {
+        fclose(log);
+    }
+    return total;
+}
+
+int main(void) {
+    printf("%d\n", sum_through(5));
+    return 0;
+}
+@
+
+\marginphoto{eniac.jpg}{ENIAC in operation, a U.S. Army photograph. Debugging is older than the word for it: look at the state.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+For \(n = 5\) the closed form is 15. The program prints 10. The log
+says the loop stopped at 4. You now have a fact, which is worth more
+than a guess about off-by-one errors in the abstract. The comparison
+is \texttt{i < n}. The last value you wanted is \texttt{n}.
+
+<<cookbook:gdb>>=
+{
+  "title": "Stop inside the function",
+  "steps": [
+    "gcc -std=c11 -g -O0 -o sum sum.c",
+    "gdb -q ./sum",
+    "break sum_through",
+    "run",
+    "next",
+    "print i",
+    "quit"
+  ],
+  "note": "-g writes line numbers into the binary. -O0 stops the compiler from deleting the variable you wanted to print. next steps over a call. step steps into it. print reads state. The program is stopped; the rest of the machine is not."
+}
+@
+
+% ===================================================================
+\section{Logs, traces, and a debugger}
+% ===================================================================
+
+A log line should say the state you will wish you had: the index, the
+total, the branch taken. A log line that says ``here'' is a worse
+version of a breakpoint, because you cannot ask it a follow-up
+question. Write the log in the same terms as the bug. If the bug is
+about a missing last element, log the bound and the index.
+
+A trace you can replay is a log with a grammar. The file
+\texttt{/tmp/linuxbook-sum.log} is one: each line is an iteration.
+You can write a second program that reads it. You can also just read
+it. The point of a format is that tomorrow's program can read it
+without you.
+
+\texttt{gdb} attaches to a process and stops it at a breakpoint. While
+it is stopped you may print variables, move up the stack of calls,
+and continue. It does not fix the program. It lets you check a belief
+at a line. The belief here is ``the loop reaches \texttt{i == 5}.''
+It does not. Once you have seen that, the repair is a character.
+
+<<cfrag:sum-fixed>>=
+static int sum_through(int n) {
+    int total = 0;
+    int i;
+    for (i = 1; i <= n; i++) {
+        total += i;
+    }
+    return total;
+}
+@
+
+Add the capability to the program when the bug is the kind you will
+have again. A \texttt{--trace} flag that writes the log, off by
+default, is a feature. A \texttt{printf} left in a hot loop is a
+performance bug and a noise bug. The difference is whether you can
+turn it off without an edit.
+
+<<quiz:optimize>>=
+{
+  "question": "Why compile with -O0 as well as -g when you are about to use gdb?",
+  "choices": [
+    "-g disables the C language",
+    "Optimizations can delete or merge the variables and the line structure you wanted to inspect",
+    "gdb cannot read an optimized binary's output",
+    "-O0 turns on the log file"
+  ],
+  "answer": 1,
+  "hint": "The debugger shows the program the compiler actually produced.",
+  "context": "A bug that disappears at -O0 is a real bug, often undefined behavior the optimizer exploited. Do not 'fix' it by shipping -O0. Find the line the language does not define. Chapter 6's unsigned-char cast is that kind of line."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The started program is the buggy sum, with the log. The complete
+program returns 15 for an argument of 5 and does not need the log to
+be believed, though you may keep a trace flag if you want one. Fix
+the comparison. Then run it under gdb once, on the buggy version,
+before you fix it, so you have seen a breakpoint in a program you
+understand.
+
+<<project:labs/ch18-debugging/README.md>>=
+# Lab: a wrong total
+
+    gcc -std=c11 -Wall -Wextra -g -O0 -o /tmp/sum \
+        labs/ch18-debugging/projects/started/sum.c
+    /tmp/sum
+    cat /tmp/linuxbook-sum.log
+
+The program prints 10. It should print 15 for the built-in call
+sum_through(5). Fix the started program. The complete program is
+the reference. Try gdb on the buggy binary before you change the
+source: break sum_through, run, and print i across a few nexts.
+
+Notebook: `notebooks/ch18-debugging.ipynb`.
+@
+
+<<project:labs/ch18-debugging/projects/started/sum.c>>=
+<<c:sum-bug>>
+@
+
+<<project:labs/ch18-debugging/projects/complete/sum.c>>=
+#include <stdio.h>
+
+static int sum_through(int n) {
+    int total = 0;
+    int i;
+    for (i = 1; i <= n; i++) {
+        total += i;
+    }
+    return total;
+}
+
+int main(void) {
+    int n = 5;
+    int got = sum_through(n);
+    printf("%d\n", got);
+    return got == 15 ? 0 : 1;
+}
+@
+
+<<project:labs/ch18-debugging/projects/complete/debug.gdb>>=
+break sum_through
+run
+next
+print n
+quit
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch18-log>>=
+{
+  "question": "The log file shows i stopping at 4 when n is 5. What do you know?",
+  "choices": [
+    "printf is broken",
+    "The loop condition excludes n",
+    "The file was truncated by the kernel at random",
+    "gdb would have printed a different i"
+  ],
+  "answer": 1,
+  "hint": "Believe the log over your memory of the operator you meant to type.",
+  "context": "Off-by-one errors survive because the loop looks plausible. A trace of the bound is the cheapest way to make them implausible."
+}
+@
+
+<<quiz:ch18-break>>=
+{
+  "question": "A breakpoint differs from a log line because:",
+  "choices": [
+    "It edits the source",
+    "The process stops, and you can ask about state you did not think to print",
+    "It only works on optimized builds",
+    "It deletes the log"
+  ],
+  "answer": 1,
+  "hint": "The log contains what you predicted you would need. The debugger lets you change the question.",
+  "context": "gdb is the GNU debugger, part of the toolchain Stallman's project set out to build. It is not the only one. lldb and a tracer such as strace answer different questions: one about your variables, one about the system calls you actually made."
+}
+@
+
+<<quiz:ch18-feature>>=
+{
+  "question": "When should a trace become a flag in the program, rather than a printf you delete?",
+  "choices": [
+    "When the bug is already fixed and will never return",
+    "When you expect to need the same trace the next time this part of the program misbehaves",
+    "When gdb is not installed",
+    "Never. Traces are unprofessional."
+  ],
+  "answer": 1,
+  "hint": "A feature has a switch. A leftover print does not.",
+  "context": "The shooter could log spawns. The ray tracer could log a single pixel's ray. Both are better as a flag than as a comment that says 'uncomment this.' The art is knowing which state is worth keeping."
+}
+@
+
+<<beamer:ch18>>=
+\title{Chapter 18}
+\subtitle{Debugging}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Make the disagreement visible}
+  \begin{itemize}
+    \item A log records the state you predicted you would need.
+    \item A breakpoint lets you ask a new question while the process is stopped.
+    \item Compile \texttt{-g -O0} when you want the source and the binary to match.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Then fix the belief}
+  \begin{itemize}
+    \item The loop stopped at 4. The comparison was the bug.
+    \item Keep a trace that you will need again. Delete a print that is noise.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

@@ -1,0 +1,36 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+.jupyter-runtime/
+
+# LaTeX intermediates
+*.aux
+*.log
+*.toc
+*.out
+*.mw
+*.lof
+*.lot
+*.bbl
+*.blg
+*.idx
+*.ilg
+*.ind
+*.nav
+*.snm
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Generated from noweb
+chapters/*.tex
+notebooks/*.ipynb
+labs/**/projects/**
+labs/*/README.md
+code/**
+main.pdf
+presentations/*.pdf
+slides/*
+!slides/preamble.tex

@@ -1,0 +1,93 @@
+@ \chapter{Backups}
+
+\notebooklink{appendix-backups}
+
+% ===================================================================
+\section{A copy you have restored}
+% ===================================================================
+
+A backup you have never restored is a hope. The practice is: copy the
+files to a different device, keep more than one generation, and
+sometimes pull a file back to prove the copy is a file. The slogan
+3-2-1 is a memory aid. Three copies, on two kinds of media, with one
+copy somewhere that a fire in the room does not reach. A directory
+next to the original, on the same disk, fails all three counts.
+
+\texttt{rsync} copies trees and can be told to change nothing.
+
+<<bash:dry-run>>=
+#!/bin/sh
+set -eu
+src=${1:?usage: dry-run.sh source dest}
+dest=${2:?usage: dry-run.sh source dest}
+rsync -a --dry-run --itemize-changes "$src"/ "$dest"/
+@
+
+\marginphoto{library.jpg}{A catalog is an index of copies. A backup is the copy. The index is not the book.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+\texttt{-a} means archive: preserve the structure and the usual
+metadata. \texttt{--dry-run} prints the plan and writes nothing.
+\texttt{--itemize-changes} says what the real run would do. Read that
+plan before you remove \texttt{--dry-run}. A trailing slash on the
+source means ``the contents,'' not ``the directory itself.'' The
+difference is a directory you did not expect.
+
+The backup script in Chapter~3 is the small version of this, using
+\texttt{tar}. \texttt{rsync} is the version you want for a tree you
+will update. Either one should refuse to delete the source. Neither
+one is a backup until the destination is a different device and you
+have read a file back from it.
+
+<<cookbook:restore-one>>=
+{
+  "title": "Prove a copy",
+  "steps": [
+    "rsync -a --dry-run --itemize-changes ./notes/ /backup/notes/",
+    "mkdir -p /tmp/restore-test && cp /backup/notes/one.txt /tmp/restore-test/",
+    "cmp notes/one.txt /tmp/restore-test/one.txt"
+  ],
+  "note": "cmp exits 0 when the bytes match. Pick a real backup path, not the placeholder. If you cannot name the device the copy lives on, you do not have a backup yet."
+}
+@
+
+<<project:labs/appendix-backups/README.md>>=
+# Lab: a dry run
+
+Make two directories under /tmp, put a file in one, and:
+
+    sh labs/appendix-backups/projects/complete/dry-run.sh /tmp/src /tmp/dest
+
+The started script runs rsync without --dry-run. Put the dry run
+back so a first invocation cannot change the destination. Then run
+once for real, on purpose, and cmp a file.
+@
+
+<<project:labs/appendix-backups/projects/complete/dry-run.sh>>=
+<<bash:dry-run>>
+@
+
+<<project:labs/appendix-backups/projects/started/dry-run.sh>>=
+#!/bin/sh
+set -eu
+src=${1:?usage: dry-run.sh source dest}
+dest=${2:?usage: dry-run.sh source dest}
+# TODO: this copies for real. Make the default invocation a dry run
+# that only prints the plan.
+rsync -a "$src"/ "$dest"/
+@
+
+<<quiz:slash>>=
+{
+  "question": "rsync -a source/ dest/ differs from rsync -a source dest/ because:",
+  "choices": [
+    "The slash selects a different algorithm",
+    "A trailing slash copies the contents of source into dest. Without it, dest receives a directory named source.",
+    "The slash enables deletion",
+    "They are identical"
+  ],
+  "answer": 1,
+  "hint": "The plan from --itemize-changes will show you which one you asked for.",
+  "context": "This is the sort of flag that eats an afternoon. A dry run is the cheap way to see it. Chapter 3's refusal to overwrite an archive is the same instinct: a copy command should show its work before it does something hard to undo."
+}
+@
+@

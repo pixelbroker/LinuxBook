@@ -1,0 +1,93 @@
+@ \chapter{Boot managers}
+
+\notebooklink{appendix-boot}
+
+% ===================================================================
+\section{What happens between power and a prompt}
+% ===================================================================
+
+Firmware runs first. On a current machine that firmware is UEFI. It
+looks for a boot loader on the EFI system partition. GRUB is the
+loader most of the distributions in the previous appendix install.
+GRUB loads a kernel and an initial ramdisk, and passes a command
+line. The kernel starts, mounts a real root filesystem, and starts
+the first user process, which on a systemd distribution is
+\texttt{systemd}. Only then do you have a login.
+
+You do not need to reconfigure this to write the programs in the
+book. You need to recognize it when a machine stops at a menu, or
+when a kernel update leaves you a list of versions. The menu is
+GRUB's. The newest kernel is usually the default. An older entry is
+how you boot last week's kernel when today's does not. Prefer the
+distribution's tool for changing the default (\texttt{grub-set-default},
+or the configuration in \texttt{/etc/default/grub} followed by
+\texttt{update-grub} on Debian) over editing a generated
+\texttt{grub.cfg} by hand. The generated file is replaced.
+
+\marginphoto{grub.jpg}{A Linux console during boot, after the loader has handed the machine to the kernel.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+On Linux, the kernel's command line is visible after boot:
+
+<<bash:cmdline>>=
+#!/bin/sh
+if [ -r /proc/cmdline ]; then
+  echo "kernel command line:"
+  cat /proc/cmdline
+else
+  echo "This is not a Linux /proc. The command line lives with the kernel."
+fi
+@
+
+<<cookbook:which-kernel>>=
+{
+  "title": "Which kernel booted",
+  "steps": [
+    "uname -r",
+    "cat /proc/cmdline"
+  ],
+  "note": "uname -r is the release string. The command line is the arguments GRUB handed over, including the root device. If /proc/cmdline does not exist, you are not looking at a Linux kernel's procfs."
+}
+@
+
+Changing boot configuration can make a machine unbootable. Do it on
+the virtual machine from the installation appendix, and know how you
+will boot an older menu entry before you change the default. This
+book does not walk through disabling firmware security features.
+Those features are not in your way for any lab here.
+
+<<project:labs/appendix-boot/README.md>>=
+# Lab: what did the firmware start
+
+    sh labs/appendix-boot/projects/complete/cmdline.sh
+
+On Linux this prints /proc/cmdline. The started script is a TODO
+until you point it at that file, with a fallback sentence when the
+file is absent.
+@
+
+<<project:labs/appendix-boot/projects/complete/cmdline.sh>>=
+<<bash:cmdline>>
+@
+
+<<project:labs/appendix-boot/projects/started/cmdline.sh>>=
+#!/bin/sh
+# TODO: if /proc/cmdline is readable, print it.
+# Otherwise say that this machine has no Linux procfs.
+echo "TODO"
+@
+
+<<quiz:grub-cfg>>=
+{
+  "question": "Why avoid hand-editing the generated grub.cfg?",
+  "choices": [
+    "GRUB cannot read it",
+    "The distribution regenerates it. Your edit disappears, or fights the next kernel install.",
+    "The file is the kernel",
+    "UEFI forbids text"
+  ],
+  "answer": 1,
+  "hint": "Generated files are downstream, as the tangled labs are downstream of noweb.",
+  "context": "The editable file is the one the distribution documents, often /etc/default/grub, plus any snippets in /etc/grub.d. Then the tool rewrites grub.cfg. Editing the output is the same mistake as editing a file tangle will overwrite."
+}
+@
+@

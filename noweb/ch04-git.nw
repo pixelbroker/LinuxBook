@@ -1,0 +1,282 @@
+@ \chapter{Version control with Git}
+
+\notebooklink{ch04-git}
+\presentationlink{4}
+
+% ===================================================================
+\section{You need yesterday}
+% ===================================================================
+
+Make a repository that is not your real work. The script below
+creates a temporary directory, writes two commits, branches, and
+merges. Then it prints the log. Nothing in your home directory is
+configured: the name and email are set only inside that repository.
+
+<<bash:git-demo>>=
+#!/bin/sh
+set -eu
+demo=$(mktemp -d)
+cd "$demo"
+git init -q
+git config user.email demo@example.com
+git config user.name "Linux Book"
+echo one > notes.txt
+git add notes.txt
+git commit -q -m "start the notes"
+echo two >> notes.txt
+git commit -q -am "record a second line"
+git checkout -q -b side
+echo "a side note" > side.txt
+git add side.txt
+git commit -q -m "add a side note"
+git checkout -q -
+git merge -q --no-ff side -m "merge the side note"
+echo "repository: $demo"
+git log --oneline --decorate
+@
+
+\marginphoto{linus.jpg}{Linus Torvalds wrote Git in 2005, after the kernel project lost its license to use BitKeeper.}{Wikimedia Commons. CC BY-SA 3.0.}
+
+Read the log from the bottom. Each line is a commit: a snapshot of
+the whole tree, not a pile of edits. The merge commit has two
+parents. The branch names on the right are stickers on commits.
+They move. The commits do not.
+
+<<cookbook:daily-git>>=
+{
+  "title": "A day's commits",
+  "steps": [
+    "git status",
+    "git diff",
+    "git add -p",
+    "git commit",
+    "git log --oneline -5"
+  ],
+  "note": "status tells you what is staged. diff shows the unstaged edit. add -p lets you stage a hunk at a time, which is how a commit stays about one thing. commit records the index. log shows what you just claimed."
+}
+@
+
+% ===================================================================
+\section{Objects, the index, and branches}
+% ===================================================================
+
+Git stores four kinds of object, each named by a cryptographic hash
+of its contents.
+
+\begin{itemize}
+\item A \emph{blob} is the bytes of a file, without the file's name.
+\item A \emph{tree} is a directory: names, modes, and the hashes of
+      blobs or of other trees.
+\item A \emph{commit} points at one tree, at zero or more parent
+      commits, and at a message and an author.
+\item A \emph{tag} is a name pinned to an object, often a commit you
+      are willing to call a release.
+\end{itemize}
+
+Because the name is the contents, two files with the same bytes are
+stored once, and a commit that changes one file shares every
+unchanged blob with its parent. History is cheap because it is a
+graph of hashes, not a directory of copies.
+
+The \emph{index} is the staging area, a tree you are assembling for
+the next commit. \texttt{git add} copies the working file into the
+index. \texttt{git commit} writes a tree from the index and a commit
+that points at it. Until you add, the working file and the index
+disagree, and \texttt{git diff} shows that disagreement.
+\texttt{git diff --staged} shows the disagreement between the index
+and the last commit.
+
+A branch is a file in \texttt{.git/refs/heads} that contains a commit
+hash. \texttt{git checkout} (or \texttt{git switch}) points your
+working tree at that commit and moves \texttt{HEAD} to the branch.
+Creating a branch does not copy files. It writes one more sticker.
+
+<<bash:git-look>>=
+#!/bin/sh
+set -eu
+# Run from inside the demo repository printed by the previous script,
+# or pass that directory as the argument.
+demo=${1:?usage: pass the demo repository path}
+cd "$demo"
+echo "HEAD is $(git rev-parse --short HEAD) ($(git cat-file -t HEAD))"
+echo "---- branches ----"
+git branch
+echo "---- files in HEAD ----"
+git ls-tree --name-only HEAD
+@
+
+<<quiz:branch>>=
+{
+  "question": "What is a Git branch?",
+  "choices": [
+    "A copy of the working tree",
+    "A movable pointer to a commit",
+    "A diff against the first commit",
+    "The index"
+  ],
+  "answer": 1,
+  "hint": "Creating one does not duplicate your files. It records a hash.",
+  "context": "The 2005 design had to serve the kernel, which already had a large history and many people merging at once. Content-addressed snapshots make merges a graph operation rather than a ritual."
+}
+@
+
+% ===================================================================
+\section{Worked example: one change, one commit}
+% ===================================================================
+
+A commit message answers ``why,'' because \texttt{git log -p} can
+already show ``what.'' Write the message as an order to the code:
+``reject empty names,'' not ``updates.'' Stage only the hunks that
+serve that sentence. If the index contains two ideas, make two
+commits. Future you, reading \texttt{git bisect} output at a bad
+hour, will use the boundary.
+
+The demo script is that discipline in miniature. The first commit
+creates the file. The second changes it. The side commit adds a
+different file, so the merge has nothing to conflict on. When you
+want a conflict, make both branches edit the same line and run the
+merge again. Git will stop and ask you to edit the file. The conflict
+markers are text. Remove them, leave the line you meant, \texttt{git
+add} the file, and commit. There is no special conflict object. There
+is only a file you have not staged.
+
+<<cookbook:undo>>=
+{
+  "title": "Undo the thing you just did",
+  "steps": [
+    "git restore file",
+    "git restore --staged file",
+    "git revert COMMIT"
+  ],
+  "note": "restore throws away unstaged edits to a file. restore --staged unstages without throwing the edit away. revert adds a new commit that undoes an old one. Prefer revert on a branch anyone else has fetched. Reserve git reset --hard for a repository you have not shared, and do not use it out of habit."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The complete script is the demo above. The started script makes the
+first two commits and stops. Add the side branch and the merge.
+Confirm with \texttt{git log --oneline --graph} that the merge has
+two parents.
+
+<<project:labs/ch04-git/README.md>>=
+# Lab: three commits and a merge
+
+    sh labs/ch04-git/projects/complete/make-repo.sh
+
+The script prints a temporary directory. Inspect it:
+
+    git -C /that/directory log --oneline --graph --decorate
+
+Finish `projects/started/make-repo.sh` so it grows a side branch
+and merges it. Do not set a global user.name. Configure the
+temporary repository only.
+
+Notebook: `notebooks/ch04-git.ipynb`.
+@
+
+<<project:labs/ch04-git/projects/complete/make-repo.sh>>=
+<<bash:git-demo>>
+@
+
+<<project:labs/ch04-git/projects/started/make-repo.sh>>=
+#!/bin/sh
+set -eu
+demo=$(mktemp -d)
+cd "$demo"
+git init -q
+git config user.email demo@example.com
+git config user.name "Linux Book"
+echo one > notes.txt
+git add notes.txt
+git commit -q -m "start the notes"
+echo two >> notes.txt
+git commit -q -am "record a second line"
+# TODO: create a branch named side, commit a new file on it,
+# return to the previous branch, and merge side with --no-ff.
+echo "repository: $demo"
+git log --oneline --decorate
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch04-index>>=
+{
+  "question": "You edit a file and do not run git add. What does git commit record?",
+  "choices": [
+    "The working file, always",
+    "The index, which still has the previous contents of that file",
+    "Nothing, because commit refuses to run",
+    "A diff, which Git will apply later"
+  ],
+  "answer": 1,
+  "hint": "Commit writes whatever you staged, not whatever is on disk, unless you passed a flag that says otherwise.",
+  "context": "The index feels like bureaucracy until the first time you want a commit to contain half of the edits in a file. git add -p is the tool that makes the index worth having."
+}
+@
+
+<<quiz:ch04-hash>>=
+{
+  "question": "Two commits contain identical copies of a source file. How many blobs does Git store for that file?",
+  "choices": [
+    "Two, one per commit",
+    "One, because the blob is named by its contents",
+    "None, because Git stores only diffs",
+    "One per branch that can see the file"
+  ],
+  "answer": 1,
+  "hint": "The hash is the name. The same bytes are the same object.",
+  "context": "Packfiles later compress objects against each other for transfer. The model you program against is still content-addressed snapshots. Diffs are computed when you ask for them."
+}
+@
+
+<<quiz:ch04-revert>>=
+{
+  "question": "A bad commit is already on a shared branch. What is the safest undo?",
+  "choices": [
+    "git reset --hard to the parent, then force-push",
+    "Delete the .git directory",
+    "git revert, which adds a new commit that undoes the bad one",
+    "Edit the commit message in place"
+  ],
+  "answer": 2,
+  "hint": "Add history. Do not rewrite history that other people have based work on.",
+  "context": "Rewriting shared history is sometimes the right call on a private branch. It is a coordination problem, not a Git trick. revert is the tool that does not require the coordination."
+}
+@
+
+<<beamer:ch04>>=
+\title{Chapter 4}
+\subtitle{Git}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Snapshots}
+  \begin{itemize}
+    \item A blob is file bytes. A tree is a directory of names.
+    \item A commit points at a tree and at its parents.
+    \item The name of an object is a hash of its contents.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The index and the branch}
+  \begin{itemize}
+    \item \texttt{git add} updates the index. \texttt{git commit} records the index.
+    \item A branch is a pointer. Checking it out does not copy the project.
+    \item A merge commit has two parents.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Habit}
+  \begin{itemize}
+    \item One idea per commit. The message says why.
+    \item \texttt{git revert} on shared branches.
+    \item Set \texttt{user.name} inside the repository when you are experimenting.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

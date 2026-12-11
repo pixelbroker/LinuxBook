@@ -1,0 +1,225 @@
+@ \chapter{Basics of software engineering}
+
+\notebooklink{ch20-engineering}
+\presentationlink{20}
+
+% ===================================================================
+\section{A program that more than one person can change}
+% ===================================================================
+
+Software engineering is the work of keeping a program changeable:
+by you next month, and by someone who was not in the room. The tools
+in the earlier chapters are the instruments. This chapter is the
+judgment about when to use them.
+
+Fred Brooks, in 1986, separated essential difficulty from accidental
+difficulty. The essential part is the problem: what the shooter should
+do when a bullet meets an invader, what a stack should do when it is
+empty, what a backup should refuse to overwrite. No tool removes that.
+The accidental part is the labor of expressing the decision in a
+language, a build, a file format. Good tools shrink the accidental
+part. They do not answer the essential question, which is why an agent
+with a fast editor is not a design.
+
+\marginphoto{brooks.jpg}{Fred Brooks. His argument was that there is no single tool that removes the hard part of building software, because the hard part is deciding what the software should do.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Take the shooter. The essential decision is the overlap test and the
+rule that a hit scores one and respawns the invader. Everything else,
+the fixed arrays, the cooldown, the cleanup label, is a way of
+expressing that decision so a frame stays predictable. If you cannot
+write the decision in a paragraph, you are not ready to add a feature.
+
+<<cookbook:one-paragraph>>=
+{
+  "title": "Before you add a feature",
+  "steps": [
+    "Write the behavior in one paragraph",
+    "Name the function that will own it",
+    "Name the test or the command that would show it is wrong"
+  ],
+  "note": "If the paragraph needs the word 'and' more than once, you have two features. The test is the one from Chapter 17, or a command from the shell chapters. A feature without a check is a wish."
+}
+@
+
+% ===================================================================
+\section{Interfaces and reviews}
+% ===================================================================
+
+An interface is the set of facts a caller may rely on. \texttt{overlap}
+returns 0 or 1 and does not move the rectangles. \texttt{pop} on an
+empty stack raises. \texttt{make} rebuilds when a listed prerequisite
+is newer. Callers are written against those sentences. Changing a
+sentence is a migration, not a cleanup. Chapter~17's rule about not
+testing private attributes is the same rule from the other side: the
+interface is what the tests pin down, and the rest may move.
+
+A review is another person, or you tomorrow, reading the diff against
+the paragraph. The questions are short. Does the diff do what the
+paragraph said? Does it do anything else? Is the check among the
+changes, or was it only run once on a laptop? Chapter~11's review list
+is this practice with an agent as the author of the diff. The list
+does not change when the author is a person.
+
+<<text:shooter-design>>=
+# Shooter: one screen
+
+## Behavior
+
+A ship moves left and right. Space fires a bullet, at most one new
+bullet every twelve frames. An invader that overlaps a bullet is
+removed, the score increases by one, and a new invader appears above
+the window. Escape ends the program and releases the window.
+
+## Interface
+
+overlap(a, b) is true when two rectangles meet.
+It does not modify them.
+The frame loop is the only caller.
+
+## Check
+
+Build with the SDL2 flags from Chapter 12.
+Play: a shot that meets an invader increases the title score.
+A build of the started overlap, which always returns 0, does not.
+
+## Out of scope
+
+Sound, levels, a menu, a network.
+@
+
+<<quiz:essential>>=
+{
+  "question": "In Brooks's terms, which of these is essential rather than accidental?",
+  "choices": [
+    "Whether a hit scores one point and respawns the invader",
+    "Whether the build uses Make or Ninja",
+    "Whether the editor is vi or Emacs",
+    "Whether the bullets live in an array or a list, given the same visible behavior"
+  ],
+  "answer": 0,
+  "hint": "Which decision would still exist if the language and the tools were perfect?",
+  "context": "Brooks called the hope of a single remedy 'no silver bullet.' The decades since have produced better accidental tools, including the ones in this book. The essential part is still a decision about behavior."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The complete directory holds the shooter paragraph. The started file
+is a form. Fill it in for one change you would actually want: a pause
+key, a bound on the score, a second weapon. One paragraph. Name the
+function. Name the check. Do not implement it unless the paragraph is
+boring, which is a good sign.
+
+<<project:labs/ch20-engineering/README.md>>=
+# Lab: write the decision
+
+Read `projects/complete/shooter-design.md`.
+Fill `projects/started/change.md` for one change to the shooter
+or to the ray tracer. Stop when a classmate could implement it
+without asking you what you meant. Implementing it is optional.
+
+Notebook: `notebooks/ch20-engineering.ipynb`.
+@
+
+<<project:labs/ch20-engineering/projects/complete/shooter-design.md>>=
+<<text:shooter-design>>
+@
+
+<<project:labs/ch20-engineering/projects/started/change.md>>=
+# Change
+
+## Behavior
+
+TODO: one paragraph. What does the program do after the change
+that it did not do before? What does it still refuse to do?
+
+## Interface
+
+TODO: the function or command that owns the decision,
+and the facts a caller may rely on.
+
+## Check
+
+TODO: the command or the play step that would show the change
+is wrong.
+
+## Out of scope
+
+TODO: one tempting addition you are not making.
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch20-interface>>=
+{
+  "question": "overlap's interface includes which fact?",
+  "choices": [
+    "The rectangles are stored in a global array",
+    "The function returns 0 or 1 and does not modify its arguments",
+    "The score is an integer",
+    "SDL_Delay is 16"
+  ],
+  "answer": 1,
+  "hint": "An interface is what a caller is allowed to depend on.",
+  "context": "If a later change makes overlap nudge a rectangle to resolve the hit, every caller becomes a liar. That is an interface change even if the function's name stays. Reviews exist to catch that kind of quiet expansion."
+}
+@
+
+<<quiz:ch20-and>>=
+{
+  "question": "Your paragraph says the program will pause and will also save a high score. What should you do?",
+  "choices": [
+    "Implement both, since they are one sentence",
+    "Split them. Each behavior gets its own paragraph and its own check.",
+    "Drop the checks, because two features share a file",
+    "Add a build system first"
+  ],
+  "answer": 1,
+  "hint": "Count the decisions. A paragraph that decides two things will be reviewed as one diff that is hard to revert.",
+  "context": "This is why Chapter 4 asked for one idea per commit. The engineering rule and the version-control rule are the same rule at two scales."
+}
+@
+
+<<quiz:ch20-review>>=
+{
+  "question": "A review's first question is:",
+  "choices": [
+    "Is the author senior enough",
+    "Does the diff do what was asked, and does it do anything else",
+    "Does the code use the reviewer's favorite editor",
+    "Is the program written in C"
+  ],
+  "answer": 1,
+  "hint": "The paragraph is the spec. The diff is the proposal. The check is the evidence.",
+  "context": "Code review, practised well, is a second reading of a decision, not a hunt for brace style. Style matters when it hides the decision. It does not replace the decision."
+}
+@
+
+<<beamer:ch20>>=
+\title{Chapter 20}
+\subtitle{Software engineering}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Essential and accidental}
+  \begin{itemize}
+    \item The essential part is the behavior you decided.
+    \item Tools shrink the labor of expressing it. They do not choose it.
+    \item One paragraph, one owner, one check.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Interfaces}
+  \begin{itemize}
+    \item Callers depend on sentences, not on private storage.
+    \item Changing a sentence is a migration.
+    \item A review asks whether the diff matches the paragraph, and whether it does more.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

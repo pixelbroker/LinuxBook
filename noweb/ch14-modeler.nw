@@ -1,0 +1,484 @@
+@ \chapter{Project: a 3D modeler}
+
+\notebooklink{ch14-modeler}
+\presentationlink{14}
+
+% ===================================================================
+\section{A tetrahedron, on paper}
+% ===================================================================
+
+A modeler, reduced to the part you can finish in an afternoon, reads a
+list of points and a list of triangles, rotates the points, projects
+them onto a plane, and draws the edges into an image. There is no
+window. The image is a PPM file, which is a header and then pixels.
+You can open it with any viewer, and you can diff two runs because
+the file is deterministic.
+
+The mesh format is plain text. A count, then that many
+\texttt{x y z} lines, then a count, then that many index triples.
+Indexes start at 0.
+
+<<text:mesh>>=
+4
+0 0 0
+1 0 0
+0.2 1 0
+0.4 0.2 1
+4
+0 1 2
+0 1 3
+0 2 3
+1 2 3
+@
+
+\marginphoto{teapot.jpg}{The Utah teapot, Martin Newell's 1975 test model. A tetrahedron is the same kind of object with fewer triangles.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Build the complete program and look at the picture before you read
+the projection. An angle of \texttt{0.6} radians is enough to see
+that the shape has depth.
+
+<<cookbook:render-mesh>>=
+{
+  "title": "Render the tetrahedron",
+  "steps": [
+    "make -C labs/ch14-modeler/projects/complete",
+    "labs/ch14-modeler/projects/complete/model 0.6",
+    "ls -l model.ppm"
+  ],
+  "note": "The program writes model.ppm in the current directory. A PPM is viewable with most image tools. The number is a rotation in radians around the vertical axis."
+}
+@
+
+% ===================================================================
+\section{Rotation, then perspective}
+% ===================================================================
+
+A point \texttt{(x, y, z)} rotated around the vertical axis by an
+angle \(a\) is
+
+\[
+x' = x\cos a - z\sin a, \qquad z' = x\sin a + z\cos a, \qquad y' = y.
+\]
+
+Perspective is a division. Put the camera at the origin, looking down
+the negative... here the camera sits back along \(z\), and a point at
+depth \(d\) is scaled by \(f/d\). Near points grow. Far points shrink.
+If you skip the division, you have drawn an orthographic picture: a
+useful technical drawing, and not what a person means by a view of an
+object. The started program skips it, on purpose.
+
+<<cfrag:project-point>>=
+static void project_point(double x, double y, double z, double angle,
+                          int *sx, int *sy) {
+    double xr = x * cos(angle) - z * sin(angle);
+    double zr = x * sin(angle) + z * cos(angle);
+    double depth = zr + 3.0;
+    double f;
+    if (depth < 0.2) {
+        depth = 0.2;
+    }
+    f = 280.0 / depth;
+    *sx = (int)(320.0 + xr * f);
+    *sy = (int)(240.0 - y * f);
+}
+@
+
+The constant 3 pushes the object in front of the camera. The constant
+280 is a focal length in pixels, chosen so the tetrahedron fills the
+640 by 480 frame and does not spill off it. Both numbers are policy.
+Change them and the picture changes. That is the whole user interface
+of this modeler: an angle, and two constants you can see.
+
+% ===================================================================
+\section{Edges}
+% ===================================================================
+
+Each triangle contributes three line segments. A line is Bresenham's
+algorithm: walk the pixels from one projected point to the other,
+stepping in x or in y according to the accumulated error, and write
+white into a buffer of bytes. The buffer is row-major, three bytes
+per pixel, red then green then blue. The PPM header \texttt{P6} says
+the bytes are binary. \texttt{P3} would be decimal text, which is
+easier to read and much larger. We write \texttt{P6}.
+
+<<cfrag:modeler>>=
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+enum { IMG_W = 640, IMG_H = 480 };
+
+static void put_pixel(unsigned char *img, int x, int y) {
+    unsigned char *p;
+    if (x < 0 || y < 0 || x >= IMG_W || y >= IMG_H) {
+        return;
+    }
+    p = img + (y * IMG_W + x) * 3;
+    p[0] = 240;
+    p[1] = 220;
+    p[2] = 180;
+}
+
+static void draw_line(unsigned char *img, int x0, int y0, int x1, int y1) {
+    int dx = abs(x1 - x0);
+    int sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0);
+    int sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    for (;;) {
+        int e2;
+        put_pixel(img, x0, y0);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+
+<<cfrag:project-point>>
+
+static int load_mesh(const char *path, double *xs, double *ys, double *zs,
+                     int *idx, int *nv, int *nt) {
+    FILE *fp = fopen(path, "r");
+    int i;
+    if (fp == NULL) {
+        return 0;
+    }
+    if (fscanf(fp, "%d", nv) != 1 || *nv < 1 || *nv > 64) {
+        fclose(fp);
+        return 0;
+    }
+    for (i = 0; i < *nv; i++) {
+        if (fscanf(fp, "%lf %lf %lf", &xs[i], &ys[i], &zs[i]) != 3) {
+            fclose(fp);
+            return 0;
+        }
+    }
+    if (fscanf(fp, "%d", nt) != 1 || *nt < 1 || *nt > 64) {
+        fclose(fp);
+        return 0;
+    }
+    for (i = 0; i < *nt; i++) {
+        if (fscanf(fp, "%d %d %d", &idx[i*3], &idx[i*3+1], &idx[i*3+2]) != 3) {
+            fclose(fp);
+            return 0;
+        }
+    }
+    fclose(fp);
+    return 1;
+}
+
+static void write_ppm(const char *path, unsigned char *img) {
+    FILE *fp = fopen(path, "wb");
+    if (fp == NULL) {
+        perror(path);
+        return;
+    }
+    fprintf(fp, "P6\n%d %d\n255\n", IMG_W, IMG_H);
+    fwrite(img, 1, (size_t)IMG_W * IMG_H * 3, fp);
+    fclose(fp);
+}
+
+int main(int argc, char **argv) {
+    double angle = argc > 1 ? atof(argv[1]) : 0.5;
+    const char *mesh_path = argc > 2 ? argv[2] : "tetra.obj.txt";
+    double xs[64], ys[64], zs[64];
+    int idx[64 * 3];
+    int nv = 0, nt = 0, t, k;
+    unsigned char *img;
+    if (!load_mesh(mesh_path, xs, ys, zs, idx, &nv, &nt)) {
+        fprintf(stderr, "could not read %s\n", mesh_path);
+        return 1;
+    }
+    img = calloc((size_t)IMG_W * IMG_H * 3, 1);
+    if (img == NULL) {
+        return 1;
+    }
+    for (t = 0; t < nt; t++) {
+        int p[3][2];
+        for (k = 0; k < 3; k++) {
+            int v = idx[t * 3 + k];
+            project_point(xs[v], ys[v], zs[v], angle, &p[k][0], &p[k][1]);
+        }
+        draw_line(img, p[0][0], p[0][1], p[1][0], p[1][1]);
+        draw_line(img, p[1][0], p[1][1], p[2][0], p[2][1]);
+        draw_line(img, p[2][0], p[2][1], p[0][0], p[0][1]);
+    }
+    write_ppm("model.ppm", img);
+    free(img);
+    printf("wrote model.ppm (%d vertices, %d triangles)\n", nv, nt);
+    return 0;
+}
+@
+
+The nested chunk is deliberate. The projection is discussed on its
+own, and the program includes it, so the file the compiler sees is
+one translation unit. This is the noweb habit from Chapter~8 applied
+to a picture.
+
+<<quiz:perspective>>=
+{
+  "question": "What does dividing by depth do to the picture?",
+  "choices": [
+    "It rotates the model around y",
+    "It makes nearer points larger than farther points",
+    "It writes the PPM header",
+    "It rejects triangles that face away"
+  ],
+  "answer": 1,
+  "hint": "Orthographic projection skips that division. The started program is orthographic until you repair it.",
+  "context": "Painters knew the effect long before computers. The graphics pipeline, classic or modern, is this division followed by a clip against the window. Chapter 12's vertex shader is where a GPU does the same multiply."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The started projection ignores \(z\) after the rotation. The
+tetrahedron looks flat. Put the division back, and confirm that two
+different angles write two different files.
+
+<<project:labs/ch14-modeler/README.md>>=
+# Lab: project a tetrahedron
+
+    make -C labs/ch14-modeler/projects/complete
+    cd labs/ch14-modeler/projects/complete && ./model 0.6
+
+The picture is `model.ppm`. The started program builds a flat
+projection. Fix `project_point` in `projects/started/model.c`.
+
+Notebook: `notebooks/ch14-modeler.ipynb`.
+@
+
+<<project:labs/ch14-modeler/projects/complete/tetra.obj.txt>>=
+<<text:mesh>>
+@
+
+<<project:labs/ch14-modeler/projects/complete/model.c>>=
+<<cfrag:modeler>>
+@
+
+<<project:labs/ch14-modeler/projects/complete/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+model: model.c
+	$(CC) $(CFLAGS) -o model model.c -lm
+@
+
+<<project:labs/ch14-modeler/projects/started/tetra.obj.txt>>=
+<<text:mesh>>
+@
+
+<<project:labs/ch14-modeler/projects/started/model.c>>=
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+enum { IMG_W = 640, IMG_H = 480 };
+
+static void put_pixel(unsigned char *img, int x, int y) {
+    unsigned char *p;
+    if (x < 0 || y < 0 || x >= IMG_W || y >= IMG_H) {
+        return;
+    }
+    p = img + (y * IMG_W + x) * 3;
+    p[0] = 240;
+    p[1] = 220;
+    p[2] = 180;
+}
+
+static void draw_line(unsigned char *img, int x0, int y0, int x1, int y1) {
+    int dx = abs(x1 - x0);
+    int sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0);
+    int sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    for (;;) {
+        int e2;
+        put_pixel(img, x0, y0);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+
+static void project_point(double x, double y, double z, double angle,
+                          int *sx, int *sy) {
+    double xr = x * cos(angle) - z * sin(angle);
+    /* TODO: rotate z as well, then divide by depth so nearer
+       points are larger. The complete program is the reference. */
+    (void)z;
+    *sx = (int)(320.0 + xr * 120.0);
+    *sy = (int)(240.0 - y * 120.0);
+}
+
+static int load_mesh(const char *path, double *xs, double *ys, double *zs,
+                     int *idx, int *nv, int *nt) {
+    FILE *fp = fopen(path, "r");
+    int i;
+    if (fp == NULL) {
+        return 0;
+    }
+    if (fscanf(fp, "%d", nv) != 1 || *nv < 1 || *nv > 64) {
+        fclose(fp);
+        return 0;
+    }
+    for (i = 0; i < *nv; i++) {
+        if (fscanf(fp, "%lf %lf %lf", &xs[i], &ys[i], &zs[i]) != 3) {
+            fclose(fp);
+            return 0;
+        }
+    }
+    if (fscanf(fp, "%d", nt) != 1 || *nt < 1 || *nt > 64) {
+        fclose(fp);
+        return 0;
+    }
+    for (i = 0; i < *nt; i++) {
+        if (fscanf(fp, "%d %d %d",
+                   &idx[i * 3], &idx[i * 3 + 1], &idx[i * 3 + 2]) != 3) {
+            fclose(fp);
+            return 0;
+        }
+    }
+    fclose(fp);
+    return 1;
+}
+
+static void write_ppm(const char *path, unsigned char *img) {
+    FILE *fp = fopen(path, "wb");
+    if (fp == NULL) {
+        return;
+    }
+    fprintf(fp, "P6\n%d %d\n255\n", IMG_W, IMG_H);
+    fwrite(img, 1, (size_t)IMG_W * IMG_H * 3, fp);
+    fclose(fp);
+}
+
+int main(int argc, char **argv) {
+    double angle = argc > 1 ? atof(argv[1]) : 0.5;
+    const char *mesh_path = argc > 2 ? argv[2] : "tetra.obj.txt";
+    double xs[64], ys[64], zs[64];
+    int idx[64 * 3];
+    int nv = 0, nt = 0, t, k;
+    unsigned char *img;
+    if (!load_mesh(mesh_path, xs, ys, zs, idx, &nv, &nt)) {
+        fprintf(stderr, "could not read %s\n", mesh_path);
+        return 1;
+    }
+    img = calloc((size_t)IMG_W * IMG_H * 3, 1);
+    if (img == NULL) {
+        return 1;
+    }
+    for (t = 0; t < nt; t++) {
+        int p[3][2];
+        for (k = 0; k < 3; k++) {
+            int v = idx[t * 3 + k];
+            project_point(xs[v], ys[v], zs[v], angle, &p[k][0], &p[k][1]);
+        }
+        draw_line(img, p[0][0], p[0][1], p[1][0], p[1][1]);
+        draw_line(img, p[1][0], p[1][1], p[2][0], p[2][1]);
+        draw_line(img, p[2][0], p[2][1], p[0][0], p[0][1]);
+    }
+    write_ppm("model.ppm", img);
+    free(img);
+    printf("wrote model.ppm\n");
+    return 0;
+}
+@
+
+<<project:labs/ch14-modeler/projects/started/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+model: model.c
+	$(CC) $(CFLAGS) -o model model.c -lm
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch14-index>>=
+{
+  "question": "A triangle in the mesh file stores what?",
+  "choices": [
+    "Nine coordinates, copied from the vertex list",
+    "Three integer indexes into the vertex list",
+    "A PPM header",
+    "A rotation angle"
+  ],
+  "answer": 1,
+  "hint": "The vertices are stored once. The faces point at them.",
+  "context": "This is the same choice Git makes with blobs and trees, and the same choice a relational table makes with a foreign key. Geometry got there early because duplicating every vertex per face wastes memory and tears the model when a point moves."
+}
+@
+
+<<quiz:ch14-ppm>>=
+{
+  "question": "Why write a PPM instead of opening a window?",
+  "choices": [
+    "PPM files are faster to draw than SDL",
+    "The output is a file you can keep, compare, and open without a window system",
+    "Bresenham's algorithm requires it",
+    "OpenGL cannot draw lines"
+  ],
+  "answer": 1,
+  "hint": "The lab has to be checkable. A window is not a file.",
+  "context": "PPM is a teaching format because the header is three lines of text and the body is pixels. PNG is what you would ship. The pixels would be the same pixels."
+}
+@
+
+<<quiz:ch14-clip>>=
+{
+  "question": "put_pixel returns immediately when a coordinate is outside the image. What bug does that prevent?",
+  "choices": [
+    "A division by zero in the projection",
+    "Writing past the end of the pixel buffer",
+    "A mesh with more than 64 vertices",
+    "An angle of zero"
+  ],
+  "answer": 1,
+  "hint": "The buffer is exactly width times height times three bytes.",
+  "context": "Clipping is the unglamorous half of graphics. The GPU does it in hardware after the vertex shader. On the CPU you do it before you index an array, or you do not do it and Chapter 18 begins."
+}
+@
+
+<<beamer:ch14>>=
+\title{Chapter 14}
+\subtitle{A small modeler}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{The picture}
+  \begin{itemize}
+    \item Vertices, then triangles as indexes.
+    \item Rotate around \(y\), then divide by depth.
+    \item Draw edges with Bresenham into a PPM.
+  \end{itemize}
+\end{frame}
+\begin{frame}{What you are practicing}
+  \begin{itemize}
+    \item A file format small enough to type.
+    \item A pure projection function the lab can break on purpose.
+    \item Pixels as an array, with a bounds check.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

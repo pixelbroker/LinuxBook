@@ -1,0 +1,265 @@
+@ \chapter{HTML and JavaScript}
+
+\notebooklink{ch07-html-js}
+\presentationlink{7}
+
+% ===================================================================
+\section{Publish the notes}
+% ===================================================================
+
+A page is a tree of elements, described in HTML, drawn by a browser.
+JavaScript is the language that runs in that browser and changes the
+tree after the page has loaded. You do not need a server to learn the
+mechanism. A file on disk, opened in a browser, is a page.
+
+The useful fragment is a filter. Given a list of notes and a query,
+keep the notes that contain the query. The browser version and the
+terminal version should be the same function.
+
+<<js:filter-notes>>=
+function filterNotes(notes, query) {
+  const q = query.toLowerCase();
+  return notes.filter((note) => note.toLowerCase().includes(q));
+}
+
+const sample = ["pipes and files", "ANSI C", "a ray tracer"];
+console.log(filterNotes(sample, "a").join(" | "));
+@
+
+\marginphoto{tbl.jpg}{Tim Berners-Lee, who wrote the first web client and server at CERN in 1990.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Berners-Lee's original proposal was a way for physicists to link
+documents. HTML is the markup that survived. The browser parses tags
+into a document object model, a tree you can walk. JavaScript, which
+arrived later from Netscape and from Brendan Eich's ten-day design,
+is how a page reacts. Treat the page as a document first and as a
+program second. If the notes are readable with JavaScript turned off,
+you have not lost the plot.
+
+<<cookbook:open-a-page>>=
+{
+  "title": "Open the lab page",
+  "steps": [
+    "python3 -m http.server -d labs/ch07-html-js/projects/complete 8000"
+  ],
+  "note": "Then visit http://127.0.0.1:8000/ . A local server avoids the browser's restrictions on file URLs, which sometimes refuse to load a script next to the page. Ctrl-C stops the server."
+}
+@
+
+% ===================================================================
+\section{Markup, then behavior}
+% ===================================================================
+
+An HTML document has a head and a body. The head carries the title
+and the link to the script. The body carries the text a reader sees.
+\texttt{<input>} is a control. \texttt{<ul id="notes">} is the list
+the script will rewrite. Identifiers are the contract between the
+markup and the program. Change an id in one place only and the page
+goes quiet, which is a miserable bug. Say the ids out loud.
+
+<<html:page>>=
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Notes</title>
+</head>
+<body>
+  <h1>Notes</h1>
+  <input id="q" type="search" placeholder="filter">
+  <ul id="notes"></ul>
+  <script src="filter.js"></script>
+</body>
+</html>
+@
+
+The script keeps the full list in a variable and redraws the items
+that pass the filter. It does not store the list in the DOM and try
+to remember which rows were hidden. The document is a rendering of
+the data. The data lives in the program.
+
+<<jsfrag:page-script>>=
+const NOTES = [
+  "pipes and files",
+  "ANSI C",
+  "a ray tracer",
+  "version control"
+];
+
+function filterNotes(notes, query) {
+  const q = query.toLowerCase();
+  return notes.filter((note) => note.toLowerCase().includes(q));
+}
+
+function render(query) {
+  const list = document.querySelector("#notes");
+  list.replaceChildren();
+  for (const note of filterNotes(NOTES, query)) {
+    const item = document.createElement("li");
+    item.textContent = note;
+    list.append(item);
+  }
+}
+
+document.querySelector("#q").addEventListener("input", (event) => {
+  render(event.target.value);
+});
+render("");
+@
+
+\texttt{textContent} writes text. It does not parse HTML. Use it.
+The moment you assign to \texttt{innerHTML} with text that came from
+a person, you have built a way for that person to inject markup.
+This chapter's notes are yours. The habit still matters.
+
+<<quiz:dom>>=
+{
+  "question": "The filter keeps a JavaScript array of notes and rebuilds the list. Why not hide DOM nodes instead?",
+  "choices": [
+    "The DOM cannot hide nodes",
+    "The array is the source of truth, and the list is a rendering of a query against it",
+    "Browsers forbid querySelector",
+    "HTML lists cannot be changed after load"
+  ],
+  "answer": 1,
+  "hint": "If the data and the pixels disagree, which one will you debug?",
+  "context": "This is the same split as the shell pipeline: data in, a pure filter, text out. The DOM is the output device."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The complete page filters as you type. The started script renders
+every note and leaves \texttt{filterNotes} returning the whole list.
+Make a query keep only the matching lines. Confirm in a browser, and
+confirm that the node cell in the notebook prints the same selections.
+
+<<project:labs/ch07-html-js/README.md>>=
+# Lab: a filterable page
+
+    python3 -m http.server -d labs/ch07-html-js/projects/complete 8000
+
+Finish `filterNotes` in `projects/started/filter.js` so the started
+page matches the complete one. Open the started page on another port
+if you want them side by side.
+
+Notebook: `notebooks/ch07-html-js.ipynb`.
+@
+
+<<project:labs/ch07-html-js/projects/complete/index.html>>=
+<<html:page>>
+@
+
+<<project:labs/ch07-html-js/projects/complete/filter.js>>=
+<<jsfrag:page-script>>
+@
+
+<<project:labs/ch07-html-js/projects/started/index.html>>=
+<<html:page>>
+@
+
+<<project:labs/ch07-html-js/projects/started/filter.js>>=
+const NOTES = [
+  "pipes and files",
+  "ANSI C",
+  "a ray tracer",
+  "version control"
+];
+
+function filterNotes(notes, query) {
+  /* TODO: return only the notes whose text contains query,
+     ignoring case. */
+  return notes;
+}
+
+function render(query) {
+  const list = document.querySelector("#notes");
+  list.replaceChildren();
+  for (const note of filterNotes(NOTES, query)) {
+    const item = document.createElement("li");
+    item.textContent = note;
+    list.append(item);
+  }
+}
+
+document.querySelector("#q").addEventListener("input", (event) => {
+  render(event.target.value);
+});
+render("");
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch07-text>>=
+{
+  "question": "Why does the script set textContent rather than innerHTML?",
+  "choices": [
+    "textContent is faster for images",
+    "textContent inserts text. innerHTML parses markup, which is dangerous when the text is not yours.",
+    "innerHTML cannot change a list",
+    "The HTML specification removed innerHTML"
+  ],
+  "answer": 1,
+  "hint": "One property parses. The other does not.",
+  "context": "Cross-site scripting is what happens when a page treats data as code. The defense in this chapter is small because the page is small: do not parse, and do not build a server that echoes form input into HTML without an encoder."
+}
+@
+
+<<quiz:ch07-file>>=
+{
+  "question": "Tim Berners-Lee's 1990 system was mainly for what?",
+  "choices": [
+    "Running Unix pipelines in a browser",
+    "Linking documents so a reader could move from one to another",
+    "Replacing the C compiler",
+    "Displaying 3D models"
+  ],
+  "answer": 1,
+  "hint": "The web is a document system that grew a programming environment.",
+  "context": "The first browser was also an editor. The read-only web that followed was a historical accident the later platforms have been trying, loudly, to reverse."
+}
+@
+
+<<quiz:ch07-server>>=
+{
+  "question": "Why does the lab suggest python3 -m http.server instead of double-clicking the HTML file?",
+  "choices": [
+    "Browsers cannot open files",
+    "A page loaded from a file URL is sometimes forbidden from loading a neighboring script",
+    "http.server compiles JavaScript",
+    "Port 8000 is required by the HTML specification"
+  ],
+  "answer": 1,
+  "hint": "The page and the script are two files. The browser's security rules for file URLs differ from its rules for http URLs.",
+  "context": "The tiny Python server is not a deployment. It is a way to give the page an origin, which is the unit browsers use when they decide what a script is allowed to read."
+}
+@
+
+<<beamer:ch07>>=
+\title{Chapter 7}
+\subtitle{HTML and JavaScript}
+\author{Learning Software Development on Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{A page}
+  \begin{itemize}
+    \item HTML is a tree. The browser builds the DOM from it.
+    \item JavaScript changes the tree after load.
+    \item Keep the notes in an array. Render the array. Do not scrape the pixels back.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Habit}
+  \begin{itemize}
+    \item \texttt{textContent} for text. Not \texttt{innerHTML}.
+    \item The same filter should run under node and in the page.
+    \item Serve the lab with \texttt{python3 -m http.server} when file URLs get in the way.
+  \end{itemize}
+\end{frame}
+\end{document}
+@
