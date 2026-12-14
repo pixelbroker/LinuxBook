@@ -1,6 +1,6 @@
 @ \chapter{Text}
+\label{ch:text}
 
-\notebooklink{ch02-text}
 \presentationlink{2}
 
 % ===================================================================
@@ -8,10 +8,12 @@
 % ===================================================================
 
 Before you reach for a programming language, look at the text.
-Most of the evidence a running system leaves behind is lines in a
-file: logs, configuration, diffs, the output of the last command.
-The tools in this chapter are older than Linux and they are still
-the fastest way to see what a file actually says.
+A story you are writing with a friend, a list of high scores, the
+output of the last command: if it is lines in a file, the tools in
+this chapter can see it. They are older than Linux, and they are
+still the fastest way to answer ``what does this file actually say?''
+A server log is one example of that shape. It is not the only one,
+and it is not the interesting one. Your draft is.
 
 The lab ships a small access log. Count the interesting lines
 without writing a program:
@@ -196,8 +198,124 @@ a sentence, what changed.
 @
 
 % ===================================================================
+\section{How long, what is at the end, and what your friend changed}
+% ===================================================================
+
+Three questions come up the moment the file is yours.
+
+How long is it? \texttt{wc} counts lines, words, and bytes.
+\texttt{wc -w story.txt} is the honest answer to ``is this essay
+long enough?'' It counts words the way a typewriter would, by
+splitting on whitespace. It will not do your English homework. It
+will stop you from guessing.
+
+What did I just add? \texttt{tail} prints the end of a file.
+\texttt{tail -n 20 story.txt} is the last twenty lines, which is
+the part you want to reread after a writing session. \texttt{tail -f}
+keeps the file open and prints new lines as they appear. That is
+how you watch a game you wrote, if the game appends a line every
+time something happens. You are not ``monitoring a server.'' You
+are watching your own program talk.
+
+What did my friend change? \texttt{diff -u} prints the edit.
+\texttt{patch} applies that edit to your copy. Your friend does
+not have to send the whole story back. They send the diff. You
+read it, and if you agree, you apply it. If you do not agree, you
+do not apply it. That is the whole social contract, and it is the
+same contract Git uses later, with more bookkeeping.
+
+<<bash:story-tools>>=
+#!/bin/sh
+dir=$(mktemp -d)
+story=$dir/story.txt
+cat > "$story" << 'EOF'
+The hallway was dark.
+Mia checked her phone.
+The lights came on.
+The lights came on.
+EOF
+echo "== words, lines, bytes =="
+wc "$story"
+echo "== just the ending =="
+tail -n 2 "$story"
+cp "$story" "$dir/story-friend.txt"
+printf '%s\n' "Then the phone rang." >> "$dir/story-friend.txt"
+echo "== what the friend added =="
+diff -u "$story" "$dir/story-friend.txt" > "$dir/friend.diff" || true
+cat "$dir/friend.diff"
+patch "$story" "$dir/friend.diff"
+echo "== story after patch =="
+cat "$story"
+rm -rf "$dir"
+@
+
+<<package:grep>>=
+{
+  "name": "GNU grep",
+  "install": "sudo apt install grep",
+  "home": "https://www.gnu.org/software/grep/",
+  "docs": "https://www.gnu.org/software/grep/manual/",
+  "tour": "https://www.gnu.org/software/grep/manual/html_node/Introduction.html",
+  "note": "grep is Essential on Debian, so it is already there. The manual is worth reading once, especially the chapter on regular expressions.",
+  "fedora": "sudo dnf install grep"
+}
+@
+
+<<package:diffutils>>=
+{
+  "name": "GNU diffutils",
+  "install": "sudo apt install diffutils",
+  "home": "https://www.gnu.org/software/diffutils/",
+  "docs": "https://www.gnu.org/software/diffutils/manual/",
+  "tour": "https://www.gnu.org/software/diffutils/manual/html_node/Overview.html",
+  "note": "This package is diff, cmp, and sdiff. patch is a separate package, next.",
+  "fedora": "sudo dnf install diffutils"
+}
+@
+
+<<package:patch>>=
+{
+  "name": "GNU patch",
+  "install": "sudo apt install patch",
+  "home": "https://savannah.gnu.org/projects/patch/",
+  "docs": "https://www.gnu.org/software/diffutils/manual/html_node/Merging-with-patch.html",
+  "tour": "https://www.gnu.org/software/diffutils/manual/html_node/Invoking-patch.html",
+  "note": "patch reads a unified diff and edits the file it names. Run it from the directory the diff expects, and read the diff before you apply it.",
+  "fedora": "sudo dnf install patch"
+}
+@
+
+<<package:vim>>=
+{
+  "name": "Vim",
+  "install": "sudo apt install vim",
+  "home": "https://www.vim.org/",
+  "docs": "https://www.vim.org/docs.php",
+  "tour": "https://vimhelp.org/usr_01.txt.html",
+  "note": "On Debian, vim.tiny is sometimes what vi runs. The vim package is the one with the tutorial. Type vimtutor in a terminal and do the first lesson before you decide you hate it.",
+  "fedora": "sudo dnf install vim-enhanced"
+}
+@
+
+<<package:emacs>>=
+{
+  "name": "GNU Emacs",
+  "install": "sudo apt install emacs",
+  "home": "https://www.gnu.org/software/emacs/",
+  "docs": "https://www.gnu.org/software/emacs/manual/",
+  "tour": "https://www.gnu.org/software/emacs/tour/index.html",
+  "note": "The tour is the right first hour. C-h t inside Emacs starts the tutorial, which is the same idea as vimtutor: the editor teaching itself.",
+  "fedora": "sudo dnf install emacs"
+}
+@
+
+% ===================================================================
 \section{Worked example: clean the log}
 % ===================================================================
+
+The sample below is a log because the shape is the same as the
+story: lines you did not write by hand, some of them repeated, some
+of them noise. The skill is the skill you just used on the story.
 
 The sample log has blank lines, comments, and repeated events. A
 report wants dated lines only, one of each, with a count. This is the
@@ -222,8 +340,21 @@ The next tool that needs the message can be a real parser. This one
 only needed the date and the equality of lines.
 
 % ===================================================================
+\section{Tables, pages, and type}
+% ===================================================================
+
+The files in this chapter are lines. Chapter~\ref{ch:sheets} is next,
+and it is a table that recalculates. Chapter~\ref{ch:words} stores
+the page you see while you type. Chapter~\ref{ch:tex} is how this
+book is typeset: you write what the words mean, and a program places
+them. That motive is called WYSIWYM, and that chapter is where it
+is explained.
+
+% ===================================================================
 \section{Lab}
 % ===================================================================
+
+\notebooklink{ch02-text}{Change one word in vi and in Emacs, then save and quit without leaving a swap file.}
 
 Open \texttt{access.log} in vi, then in Emacs, using the survival
 sets above. You are not trying to become fast. You are trying to
@@ -249,6 +380,7 @@ matches the complete script. Also run `diff -u` on the two config
 files in `projects/complete/`.
 
 Open the log in vi and in Emacs. Change nothing you cannot explain.
+
 Notebook: `notebooks/ch02-text.ipynb`.
 @
 
@@ -339,10 +471,43 @@ sort "$log" | uniq -c
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The GNU grep manual's introduction to regular expressions is the
+page to keep open:
+\url{https://www.gnu.org/software/grep/manual/html_node/Regular-Expressions.html}.
+\emph{vimtutor} and the Emacs tour linked in the sidebars are the
+getting-started guides. Do one of them all the way through.
+Chapter~\ref{ch:tex} is the typesetting, and the place the name
+WYSIWYM is explained.
+
+\subsection{References}
+
+\begin{itemize}
+\item \texttt{man grep}, \texttt{man diff}, \texttt{man patch}, \texttt{man wc}, \texttt{man tail}.
+\item Ken Thompson, ``Regular Expression Search Algorithm,'' \emph{Communications of the ACM}, 1968.
+\item James Hunt and Douglas McIlroy, ``An Algorithm for Differential File Comparison,'' Bell Laboratories Computing Science Technical Report 41, 1976.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{diff.} A program that prints an edit which would turn one file into another.
+\paragraph{Emacs.} A programmable editor. The program you run is a Lisp interpreter that happens to edit.
+\paragraph{grep.} A program that prints the lines of a file that match a pattern.
+\paragraph{Pager.} A program that shows text one screen at a time. less and more are pagers.
+\paragraph{patch.} A program that applies a diff to a file.
+\paragraph{Regular expression.} A small language for describing a set of strings. Not the same language as a shell glob.
+\paragraph{tail.} A program that prints the end of a file, or follows the file as it grows.
+\paragraph{uniq.} A program that collapses adjacent duplicate lines. It does not search the whole file. sort first.
+\paragraph{vi.} A modal editor. Vim is the version you are likely to have. \texttt{vimtutor} is the lesson.
+\paragraph{wc.} Word count. It also counts lines and bytes.
+
 <<beamer:ch02>>=
 \title{Chapter 2}
 \subtitle{Text}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

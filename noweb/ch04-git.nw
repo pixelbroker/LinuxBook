@@ -1,11 +1,23 @@
 @ \chapter{Version control with Git}
+\label{ch:git}
 
-\notebooklink{ch04-git}
 \presentationlink{4}
 
 % ===================================================================
 \section{You need yesterday}
 % ===================================================================
+
+<<package:git>>=
+{
+  "name": "Git",
+  "install": "sudo apt install git",
+  "home": "https://git-scm.com/",
+  "docs": "https://git-scm.com/doc",
+  "tour": "https://git-scm.com/book/en/v2",
+  "note": "The book linked as the tour is Pro Git, and it is free. Set your name and email inside a repository while you are learning, not with --global, until you mean it.",
+  "fedora": "sudo dnf install git"
+}
+@
 
 Make a repository that is not your real work. The script below
 creates a temporary directory, writes two commits, branches, and
@@ -40,7 +52,10 @@ git log --oneline --decorate
 Read the log from the bottom. Each line is a commit: a snapshot of
 the whole tree, not a pile of edits. The merge commit has two
 parents. The branch names on the right are stickers on commits.
-They move. The commits do not.
+They move. The commits do not. That side branch was a second
+name for a second line of commits. The sections after the object
+model are about when that name is worth making, and about a second
+directory when you need two checkouts at once.
 
 <<cookbook:daily-git>>=
 {
@@ -121,6 +136,179 @@ git ls-tree --name-only HEAD
 @
 
 % ===================================================================
+\section{When to make a branch}
+% ===================================================================
+
+You can already get yesterday back with one branch. Every commit is
+a snapshot, and you can check that snapshot out by its hash. A
+branch is the name you and your classmates mean when you say ``the
+game'' or ``the lab.'' While \texttt{main} points at a snapshot you
+are willing to call current, anyone who checks out \texttt{main}
+gets a version that runs.
+
+A brand-new repository may name that first branch \texttt{master}
+until you rename it. The tool does not care what the letters are.
+\texttt{git branch --show-current} prints the name you are on. This
+book says \texttt{main} for the line you would hand in.
+
+Make a branch when the next stretch of work should leave that name
+where it is.
+
+\begin{itemize}
+\item The change is an experiment. A new weapon, a different ending
+      of the story, a parser you might throw away. The branch is the
+      handle for the whole experiment. If you like the result, you
+      merge it. If you do not, you switch back and delete the name.
+\item The change will take several commits, and you want the old
+      name to keep meaning ``this runs.'' Half a weapon on
+      \texttt{main} means \texttt{main} is the half-finished weapon.
+      The version that ran in class is still in the log, and it no
+      longer has the name anyone looks up.
+\item Two people are starting from the same snapshot. Each person
+      commits on a branch. The merge is where the lines meet. Taking
+      turns in one directory, on one branch, is how you overwrite
+      each other's uncommitted edits.
+\item You want someone to review one change as its own sequence
+      before that sequence becomes the current version.
+\end{itemize}
+
+A one-commit spelling fix, on a project only you have, can stay on
+the branch you are already on. You have looked at the diff, and the
+whole of it belongs on that line. A branch for every typo is a name
+you then have to merge. The expensive mistake runs the other way: a
+week of unfinished commits on the only name the project has.
+
+\texttt{git switch -c weapon} creates the branch and checks it out.
+\texttt{git checkout -b weapon} is the older spelling of the same
+step. The demo at the start of the chapter uses the older one.
+\texttt{git switch main} moves this directory back onto the playable
+line, when the working tree is clean. If you have uncommitted edits
+that would be overwritten, Git stops. That stop is the moment for a
+worktree, which is the next section, or for a commit on the branch
+you are already on, if the edits are ready.
+
+Deleting a branch deletes the sticker. \texttt{git branch -d weapon}
+refuses when the branch has commits that are not merged into the
+branch you are on. The refusal is the moment to look again.
+\texttt{git branch -D weapon} deletes the name anyway. The commits
+stay in the reflog for a while, and they drop out of
+\texttt{git branch}. If you meant to keep the experiment, the
+sticker was the easy way to find it.
+
+<<cookbook:make-a-branch>>=
+{
+  "title": "A branch for an experiment",
+  "steps": [
+    "git status",
+    "git switch -c weapon",
+    "git switch main"
+  ],
+  "note": "status names the branch you are about to leave. switch -c creates the experiment and checks it out. switch main brings this directory back when the working tree is clean. If this directory is dirty and you need the other branch at the same time, add a worktree."
+}
+@
+
+% ===================================================================
+\section{Worktrees}
+% ===================================================================
+
+A worktree is a second working directory attached to the same
+repository. It has its own checked-out commit, its own index, and
+its own uncommitted edits. The objects, the branches, and the
+commits are the ones in the original \texttt{.git}. The new
+directory's \texttt{.git} is a file that points back at that
+database. Delete the original \texttt{.git} and every worktree
+breaks with it.
+
+Use one when this directory should stay where it is.
+
+You are on \texttt{weapon}. The collision code is half edited, and
+the edits are not something you are willing to commit or to trust
+to a stash you will forget. Someone reports that the version from
+class does not reset the score. You need a clean checkout of
+\texttt{main}, one real commit, and you need the experiment
+directory to remain the experiment. \texttt{git worktree add
+../game-score main} creates that directory on \texttt{main}. You
+fix the score there. The weapon files in the first directory stay
+dirty and unstaged.
+
+A worktree is also the way to have both trees at once. You can run
+yesterday's game from one directory and today's experiment from the
+other, or leave a long build running on \texttt{main} while you
+edit the branch. Switching the first directory would have stopped
+the build, or carried the dirty files onto \texttt{main}, or
+refused.
+
+When the first directory is clean and you simply want to be on the
+other branch, \texttt{git switch} is the whole tool. A worktree is
+a second checkout, and a second checkout is what you want when one
+checkout is not enough. A second clone is a second copy of the
+database, for another machine or a sandbox you are willing to
+throw away entirely. For two views of one repository, the worktree
+is the smaller machine.
+
+Git will refuse to check out a branch that is already checked out
+in another worktree. Both directories would be moving one sticker.
+A commit in the first would change what the second thinks the
+branch is. Let the refusal stand. If you need the same snapshot in
+two directories, add the worktree at a new branch name.
+
+The script below does this in a temporary repository, so nothing in
+your home directory moves. It leaves the experiment directory dirty,
+commits the score fix in the second directory, and prints both
+paths. The last line of the experiment file is still the uncommitted
+idea.
+
+<<bash:git-worktree>>=
+#!/bin/sh
+set -eu
+demo=$(mktemp -d)
+cd "$demo"
+git init -q
+git config user.email demo@example.com
+git config user.name "Linux Book"
+echo playable > game.txt
+git add game.txt
+git commit -q -m "a version that runs"
+base=$(git branch --show-current)
+git checkout -q -b experiment
+echo "half an idea" >> game.txt
+parent=$(mktemp -d)
+wt="$parent/score-fix"
+git worktree add -q "$wt" "$base"
+echo "score resets" >> "$wt/game.txt"
+git -C "$wt" commit -q -am "reset the score when a life is lost"
+echo "repository: $demo"
+echo "worktree: $wt"
+echo "---- worktree list ----"
+git worktree list
+echo "---- experiment (dirty, uncommitted) ----"
+git status --short
+echo "---- $base, committed in the worktree ----"
+git -C "$wt" log --oneline --decorate
+echo "---- last line still in the experiment file ----"
+tail -n 1 game.txt
+@
+
+When you are finished with the extra directory and it is clean,
+\texttt{git worktree remove ../game-score} deletes it.
+\texttt{git worktree list} is how you remember what you added.
+Edits you have not committed live only in that directory. Commit
+them, or decide you mean to discard them, before you remove the
+worktree.
+
+<<cookbook:add-a-worktree>>=
+{
+  "title": "A second checkout",
+  "steps": [
+    "git worktree list",
+    "git worktree add ../game-score main",
+    "git worktree remove ../game-score"
+  ],
+  "note": "Run the add from the repository, while the first directory is on another branch. The new directory is on main. If your first branch is named master, pass that name instead. remove deletes the extra directory once it is clean."
+}
+@
+
+% ===================================================================
 \section{Worked example: one change, one commit}
 % ===================================================================
 
@@ -153,13 +341,155 @@ is only a file you have not staged.
 @
 
 % ===================================================================
+\section{A bestiary}
+% ===================================================================
+
+These are habits that produce a lost edit, a password sitting in a
+public history, or a branch your classmate can no longer pull. The
+commands feel efficient the first time. The damage shows up when
+someone else, or tomorrow's you, has to live with the repository.
+
+\subsection*{The committed password}
+
+A token, a homework-site password, a \texttt{.env} file, a key you
+needed for one afternoon. \texttt{git commit} stores a snapshot.
+A later commit that deletes the file stores a new snapshot without
+it. The older snapshot still has the password, and
+\texttt{git log -p} will print it. If you have pushed, treat the
+password as copied. Change it. A \texttt{.gitignore} line keeps the
+next file of that name out of \texttt{git add}. It does nothing to
+a commit that already exists. Keep secrets out of the tree you
+commit. A scratch file outside the repository is a fine place for
+one afternoon's token.
+
+\subsection*{The message that says updates}
+
+``Updates,'' ``fix,'' ``WIP,'' and a commit that contains the new
+weapon and the score bug together. \texttt{git log -p} can show the
+diff. It cannot tell your classmate which half of the diff was the
+point, and \texttt{git bisect} will hand you a commit that changes
+two things when you are hunting one bug. Write the message as the
+reason. Stage only the hunks that serve that reason. The demo
+script uses \texttt{git commit -am} because the whole of the one
+tracked file is the commit, and you just watched the line get
+written. \texttt{-a} stages every modification to every tracked
+file. Used without a look at \texttt{git diff}, it is how a debug
+print you meant to keep local rides into the history.
+
+\subsection*{The add-everything}
+
+\texttt{git add .} stages whatever is in the directory and not
+ignored: the password file, the PDF you built, Python's bytecode
+cache, the editor's swap file, a video the animation chapter just
+wrote. Run \texttt{git status} and name the files you mean.
+\texttt{git add -p} is there when one file contains two ideas.
+Write the ignore rules for generated junk before the junk exists.
+The book's PDF is generated from the noweb sources. The sources are
+what the repository is for.
+
+\subsection*{The commit on the wrong name}
+
+\texttt{git status} names the branch in the first line. A commit
+you meant for \texttt{weapon} lands on \texttt{main} if that is the
+name you have checked out, and \texttt{main} now means the
+experiment. Moving those commits onto the right name is possible
+and it is a worse afternoon than reading one line of status. Look
+before you commit.
+
+\subsection*{The hard reset}
+
+\texttt{git reset --hard} moves the branch and throws the index and
+the working tree away to match it. Edits that were never committed
+and never stashed are gone. There is no object for Git to find.
+\texttt{git clean} deletes untracked files with the same finality.
+The undo cookbook is the smaller set: \texttt{git restore} for one
+file, \texttt{git restore --staged} to unstage, \texttt{git revert}
+for a commit that should stay in the history while its effect is
+undone. Keep \texttt{reset --hard} for a repository you have not
+shared, in the moment you have decided the uncommitted work is
+trash. It is a bad gesture for ``I want to go back.''
+
+\subsection*{The force-push}
+
+\texttt{git push --force} moves a branch on the remote to a history
+that is not a descendant of the history the remote already had.
+On \texttt{main}, or on any branch other people have pulled, their
+next fetch does not simply add your new commits. The shared name
+now points somewhere else. Commits they made on top of the old name
+are stranded off to the side. On a shared branch, \texttt{git
+revert} adds a commit that undoes the bad one, and the old commit
+stays so everyone can see it. A force-push belongs on a branch only
+you use, when you mean to throw away the remote copy of those
+commits. \texttt{--force-with-lease} refuses the push when someone
+else has updated the remote branch since you last fetched. It is
+still a rewrite. It is the spelling to use on a personal branch,
+and it is the wrong tool on \texttt{main}.
+
+\subsection*{The published rewrite}
+
+\texttt{git commit --amend} and \texttt{git rebase} build new
+commits with new hashes. On commits that exist only on your
+machine, that is how a fixup becomes one clean commit before anyone
+else has based work on the old hash. After you have pushed, and
+after a classmate has pulled, those commands are the force-push
+problem in disguise. Their repository still has the old hashes.
+Yours has new ones. Pulling does not reconcile that by itself.
+Amend and rebase the work you have not shared. Revert the work you
+have.
+
+\subsection*{The file the build wrote}
+
+A PDF, a video, a dependency directory, a binary that changes every
+time you compile. Git will store every version you commit, forever,
+because a commit names the bytes. The diff of a binary is noise.
+Merge conflicts in a generated file are conflicts in a file no
+person edited. Commit the script that builds the file. Leave the
+output untracked, or listed in \texttt{.gitignore}.
+
+\subsection*{The unread conflict}
+
+A merge that touches the same lines stops and writes marker lines
+into the file, rows of less-than signs and equals signs and
+greater-than signs, with both sides of the edit in between. The
+markers are text. Deleting them without reading keeps both
+behaviors stacked in the file, or one of them, by accident. The
+file may run. Read both sides, leave the lines you meant,
+\texttt{git add} the file, and commit. The chapter's worked example
+is that sequence. Committing the marker lines publishes the
+unfinished merge as if it were the decision.
+
+\subsection*{The detached HEAD}
+
+You checked out a hash or a tag, and \texttt{git status} says
+detached HEAD. HEAD is the commit itself. It is not a branch name.
+Commits you make in that state have no sticker. Switch away and
+\texttt{git branch} will not list them. The reflog remembers for a
+while, which is a poor place to keep the only copy of an evening's
+work. When status says detached, \texttt{git switch -c notes} makes
+a branch at this commit before you commit anything you mean to
+keep.
+
+\subsection*{One branch, two worktrees}
+
+Git refuses to check a branch out in a second worktree when the
+first directory already has it. Forcing that lock open puts two
+directories on one sticker. A commit in one moves the branch under
+the other, and the other directory's notion of ``what this branch
+is'' changes underneath uncommitted work. Leave the refusal in
+place. Add the worktree at a new branch name when you need a second
+directory at the same snapshot.
+
+% ===================================================================
 \section{Lab}
 % ===================================================================
+
+\notebooklink{ch04-git}{Add the side branch and the merge, and check that the merge has two parents.}
 
 The complete script is the demo above. The started script makes the
 first two commits and stops. Add the side branch and the merge.
 Confirm with \texttt{git log --oneline --graph} that the merge has
-two parents.
+two parents. The worktree script is a second demo, in its own
+temporary directories. Run it. You do not have to extend it.
 
 <<project:labs/ch04-git/README.md>>=
 # Lab: three commits and a merge
@@ -174,11 +504,19 @@ Finish `projects/started/make-repo.sh` so it grows a side branch
 and merges it. Do not set a global user.name. Configure the
 temporary repository only.
 
+The worktree demo uses temporary directories too:
+
+    sh labs/ch04-git/projects/complete/worktree-demo.sh
+
 Notebook: `notebooks/ch04-git.ipynb`.
 @
 
 <<project:labs/ch04-git/projects/complete/make-repo.sh>>=
 <<bash:git-demo>>
+@
+
+<<project:labs/ch04-git/projects/complete/worktree-demo.sh>>=
+<<bash:git-worktree>>
 @
 
 <<project:labs/ch04-git/projects/started/make-repo.sh>>=
@@ -249,10 +587,70 @@ git log --oneline --decorate
 }
 @
 
+<<quiz:ch04-worktree>>=
+{
+  "question": "You are halfway through an edit on a branch. The edit is not ready to commit. You need a clean checkout of main to fix a bug, and you need the half-done edit to stay as it is. What fits?",
+  "choices": [
+    "git reset --hard, fix the bug, and hope the edit is still in the editor's undo",
+    "git worktree add, so this directory stays dirty and the new directory is on main",
+    "Commit the half-done edit onto main so you can switch",
+    "Copy the whole repository by hand into a second folder and sort the files out later"
+  ],
+  "answer": 1,
+  "hint": "A worktree is a second checkout of the same repository. switch would have to move this directory.",
+  "context": "If the working tree is clean, git switch main is enough and a worktree is extra machinery. The worktree earns its directory when you want this checkout to stay put, or when you want both trees open at once. Git will refuse to put the same branch in both directories."
+}
+@
+
+<<quiz:ch04-secret>>=
+{
+  "question": "You committed a password, pushed, and then committed a deletion of the file. Where is the password?",
+  "choices": [
+    "Gone. A deletion removes the file from every commit",
+    "Still in the older commit. Change the password. The deletion stored a new snapshot and left the old one in place",
+    "Removed by .gitignore as soon as you write the ignore rule",
+    "Hidden from git log, which shows only the latest snapshot"
+  ],
+  "answer": 1,
+  "hint": "A commit is a snapshot. A new snapshot does not edit the old one.",
+  "context": "This is the committed-password entry in the bestiary. History is the point of the tool, which is why a secret in a commit is a secret with a permanent address. Rotate the credential. Keep the next one outside the tree you add."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\emph{Pro Git} is free, and its branching chapters are the next
+reading after this one:
+\url{https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell}.
+\texttt{git help worktree} is the short manual for a second
+checkout.
+
+\subsection{References}
+
+\begin{itemize}
+\item Scott Chacon and Ben Straub, \emph{Pro Git}. \url{https://git-scm.com/book/en/v2}
+\item \texttt{man git}, \texttt{git help everyday}, and \texttt{git help worktree}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Branch.} A name for a commit, which moves forward as you commit.
+\paragraph{Commit.} A snapshot of the project, with a message and a parent.
+\paragraph{Detached HEAD.} HEAD points at a commit, and at no branch name. New commits in that state have no sticker. Make a branch before you keep them.
+\paragraph{Force-push.} A push that moves a remote branch to a history that does not descend from the history the remote already had. It rewrites the shared name.
+\paragraph{Git.} A distributed version-control system. The repository on your machine is a full copy.
+\paragraph{Hash.} The fingerprint of a commit's contents. Change a byte and the hash changes.
+\paragraph{HEAD.} The commit currently checked out. On a branch, HEAD follows that branch's pointer.
+\paragraph{Index.} The staging area. \texttt{git add} copies a change into it. \texttt{git commit} records the index.
+\paragraph{Repository.} The database of commits, usually the \texttt{.git} directory.
+\paragraph{Worktree.} A second working directory attached to the same repository, with its own checkout and its own uncommitted edits.
+
 <<beamer:ch04>>=
 \title{Chapter 4}
 \subtitle{Git}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
@@ -276,6 +674,22 @@ git log --oneline --decorate
     \item One idea per commit. The message says why.
     \item \texttt{git revert} on shared branches.
     \item Set \texttt{user.name} inside the repository when you are experimenting.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Branches and worktrees}
+  \begin{itemize}
+    \item A branch is the name of the line you would hand in, or the name of an experiment.
+    \item Make one when the experiment should leave that first name where it is.
+    \item \texttt{git switch} moves this directory, when the tree is clean.
+    \item A worktree is a second directory. Git will not check one branch out in both.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Bestiary}
+  \begin{itemize}
+    \item A deletion leaves the old snapshot in place. A committed password has to be changed.
+    \item One reason per commit. Read \texttt{git status} before you commit.
+    \item \texttt{git revert} on a shared branch. Force-push rewrites the shared name.
+    \item A detached HEAD has no branch sticker. Make one before you commit.
   \end{itemize}
 \end{frame}
 \end{document}

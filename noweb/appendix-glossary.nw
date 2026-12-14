@@ -1,66 +1,16 @@
-@ \chapter{Glossary}
+@ \chapter{Comprehensive glossary}
+\label{app:glossary}
 
-\notebooklink{appendix-glossary}
 
-The short definitions below are the ones the notebooks link. They are
-deliberately narrow. A word in a chapter may be used more loosely;
-the chapter is the longer explanation.
+This appendix is every glossary entry in the book, in one alphabet.
+The sentences are copied from the chapters when the book is built.
+A word with two meanings keeps both sentences, and each sentence is
+marked with the chapter it came from. The chapter is still the
+longer explanation. The notebooks link a shorter list, the words
+that show up everywhere: kernel, process, shell, pipe, and the rest
+of that set.
 
-\section*{kernel}
-The program that stays resident, schedules processes, and is the only
-code that directly operates devices. User programs enter it by a
-system call.
-
-\section*{process}
-A running program: an address space, open files, and at least one
-thread of execution, named by a pid. It is temporary. The files it
-writes are not.
-
-\section*{shell}
-A program that reads commands and starts other programs. \texttt{bash},
-\texttt{tcsh}, and \texttt{zsh} are shells. A shell is not the kernel.
-
-\section*{pipe}
-A kernel buffer connecting the standard output of one process to the
-standard input of another. In the shell, a vertical bar creates one.
-Both programs run.
-
-\section*{filesystem}
-The tree of names. A directory is a file that lists names. A path is
-a walk through that tree.
-
-\section*{standard input}
-File descriptor 0. The shell can attach it to the keyboard, a file,
-or a pipe before a program starts.
-
-\section*{standard output}
-File descriptor 1. Programs write their ordinary results here.
-Standard error is descriptor 2, so diagnostics can stay out of a
-pipe.
-
-\section*{regular expression}
-A language for sets of strings. \texttt{grep -E} is the dialect this
-book practises. A shell glob is a different language that shares some
-punctuation.
-
-\section*{commit}
-A Git object: one tree, zero or more parents, a message, an author,
-named by a hash of its contents. A branch is a pointer to a commit,
-not a copy of one.
-
-\section*{literate programming}
-Writing a program and its explanation as one document, then
-extracting both. This book's noweb files are that document.
-\texttt{noweave} extracts the explanation. Tangle extracts the code.
-
-\section*{test-driven development}
-The order: a failing check, then the code that makes it pass, then a
-cleanup that does not change what the check observes.
-
-\section*{compiler}
-A program that translates source into another form, usually machine
-code or an intermediate representation. It is an ordinary process.
-The warnings are part of reading the program.
+\notebooklink{appendix-glossary}{Fill the three blank definitions in your own words.}
 
 <<project:labs/appendix-glossary/README.md>>=
 # Lab: say it in a sentence
@@ -88,18 +38,24 @@ Fill them without copying, then compare.
 - literate programming: one document that produces both the essay and the code.
 @
 
-<<quiz:pipe-vs-file>>=
-{
-  "question": "Which sentence matches this book's definition of a pipe?",
-  "choices": [
-    "A directory the shell lists",
-    "A buffer between two processes, created so one writes and the other reads",
-    "A Git branch",
-    "A compiler warning"
-  ],
-  "answer": 1,
-  "hint": "Both ends are file descriptors. Neither end has to be a name in a directory.",
-  "context": "The glossary is a brake on drift. If a later chapter uses a word in a broader way, the narrow definition is still the one to return to when a command's behavior surprises you."
-}
-@
-@
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Edit a definition in its chapter. The next build recopies it into
+the list below. The Debian Handbook's glossary is a second list,
+outside this book:
+\url{https://www.debian.org/doc/manuals/debian-handbook/glossary.en.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item Debian Handbook glossary.
+\end{itemize}
+
+% ===================================================================
+\section{The entries}
+% ===================================================================
+
+\input{chapters/glossary-entries.tex}
+

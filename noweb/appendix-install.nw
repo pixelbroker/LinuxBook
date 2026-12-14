@@ -1,10 +1,11 @@
 @ \chapter{Installation}
 
-\notebooklink{appendix-install}
 
 % ===================================================================
 \section{A machine you can break}
 % ===================================================================
+
+\notebooklink{appendix-install}{Check a vendor checksum before you trust an install image.}
 
 This book assumes a Linux userland: a kernel, a shell, and the GNU
 tools. The least risky place to get one is a virtual machine, or a
@@ -21,16 +22,19 @@ appendix will not invent a better one.
 
 On a machine that already runs another system, a virtual machine
 (GNOME Boxes, virt-manager, or VirtualBox) is enough for every
-chapter except the ones that want a GPU. The shooter and the bounce
-program want a display. The ray tracer and the modeler do not.
+chapter except the ones that want a GPU. The shooter, the bounce
+program, and the modeler want a display. The ray tracer's
+command-line renderer writes a picture file and does not.
 
 <<cookbook:packages-for-the-book>>=
 {
   "title": "Packages this book uses",
   "steps": [
-    "sudo apt install build-essential gdb git python3 python3-venv sqlite3 libsdl2-dev noweb texlive-latex-recommended texlive-latex-extra texlive-fonts-extra"
+    "sudo apt install build-essential gdb git python3 python3-venv sqlite3 libsdl2-dev noweb texlive-latex-recommended texlive-latex-extra texlive-fonts-extra",
+    "sudo dnf groupinstall \"Development Tools\"",
+    "sudo dnf install gdb git python3 python3-pip sqlite SDL2-devel noweb texlive-latex texlive-collection-latexextra texlive-collection-fontsextra"
   ],
-  "note": "That line is Debian and Ubuntu. Fedora's group is similar: gcc, make, gdb, git, python3, sqlite, SDL2-devel, noweb, and a TeX collection. Install what a later chapter names when a command is missing. Do not install random packages from a website when the distribution has the tool."
+  "note": "The apt line is Debian and Ubuntu. The two dnf lines are Fedora and current RHEL cousins: the Development Tools group covers the compiler, then the second line names the rest. Install what a later chapter names when a command is missing. Do not install random packages from a website when the distribution has the tool."
 }
 @
 
@@ -79,6 +83,11 @@ else
 fi
 @
 
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
 <<quiz:image>>=
 {
   "question": "Before you write an installer image to a USB stick, what do you check?",
@@ -94,10 +103,31 @@ fi
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Debian installation guide is the document to follow, rather than
+a blog post with screenshots from a different year:
+\url{https://www.debian.org/releases/stable/installmanual}.
+Check the checksum the site publishes before you boot the image.
+
+\subsection{References}
+
+\begin{itemize}
+\item Debian installation guide. \url{https://www.debian.org/releases/stable/installmanual}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Checksum.} A fingerprint of a file. If the image you downloaded does not match the published checksum, do not install it.
+\paragraph{Image.} The file you write to a USB stick or hand to a virtual machine, containing the installer.
+\paragraph{Virtual machine.} A program that pretends to be a computer, so you can install Debian without repartitioning the machine you are reading this on.
+
 <<beamer:ch22>>=
 \title{Appendix}
 \subtitle{Installation}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

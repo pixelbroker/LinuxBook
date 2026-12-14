@@ -1,11 +1,23 @@
-@ \chapter{The art of debugging}
+@ \chapter{The art of debugging and profiling}
+\label{ch:debug}
 
-\notebooklink{ch18-debugging}
-\presentationlink{18}
+\presentationlink{21}
 
 % ===================================================================
 \section{The sum is wrong, and the program is calm}
 % ===================================================================
+
+<<package:gdb>>=
+{
+  "name": "GDB",
+  "install": "sudo apt install gdb",
+  "home": "https://www.sourceware.org/gdb/",
+  "docs": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/",
+  "tour": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html",
+  "note": "Compile with gcc -g -O0 before you believe a debugger. Optimized code will stop on lines you did not write, because the compiler moved them.",
+  "fedora": "sudo dnf install gdb"
+}
+@
 
 A bug is a disagreement between what you believe the program does and
 what it does. The work is to make the disagreement visible at a
@@ -120,8 +132,68 @@ turn it off without an edit.
 @
 
 % ===================================================================
+\section{Profiling}
+% ===================================================================
+
+A debugger answers ``what is this value?'' A profile answers ``where
+did the time go?'' They are different questions. Guessing the slow
+function feels like debugging and is usually wrong, because the time
+is often in a function you were not looking at.
+
+On Debian, \texttt{perf} counts what the CPU actually retired, down
+to a function or a line, for a program you compiled with \texttt{-g}.
+The package is \texttt{linux-perf}. The cell below does not need it.
+\texttt{cProfile} is in the Python standard library, and it counts
+calls and the time inside them. The same habit works in either tool:
+run the program, read the few lines at the top of the report, and
+only then change something.
+
+<<package:perf>>=
+{
+  "name": "perf",
+  "install": "sudo apt install linux-perf",
+  "home": "https://perf.wiki.kernel.org/",
+  "docs": "https://manpages.debian.org/perf",
+  "tour": "https://perf.wiki.kernel.org/index.php/Tutorial",
+  "note": "perf is a Linux tool. The notebook cell uses Python's cProfile so it runs before you install anything. Compile C with -g if you point perf at it.",
+  "fedora": "sudo dnf install perf"
+}
+@
+
+<<py:profile>>=
+import cProfile
+import pstats
+
+def work():
+    total = 0
+    for i in range(200000):
+        total += i * i
+    return total
+
+pr = cProfile.Profile()
+pr.enable()
+work()
+pr.disable()
+stats = pstats.Stats(pr)
+print("calls", stats.total_calls)
+print("seconds", round(stats.total_tt, 4))
+@
+
+<<cookbook:time-a-command>>=
+{
+  "title": "Time one command",
+  "steps": [
+    "time python3 -c 'sum(i*i for i in range(100000))'"
+  ],
+  "note": "time reports the clock. A profile reports which function the clock was inside. Use time to see that a program is slow, and a profile to see where."
+}
+@
+
+% ===================================================================
 \section{Lab}
 % ===================================================================
+
+\notebooklink{ch21-debugging}{Fix the off-by-one sum after you have seen the bad comparison in the debugger.}
 
 The started program is the buggy sum, with the log. The complete
 program returns 15 for an argument of 5 and does not need the log to
@@ -130,11 +202,11 @@ the comparison. Then run it under gdb once, on the buggy version,
 before you fix it, so you have seen a breakpoint in a program you
 understand.
 
-<<project:labs/ch18-debugging/README.md>>=
+<<project:labs/ch21-debugging/README.md>>=
 # Lab: a wrong total
 
     gcc -std=c11 -Wall -Wextra -g -O0 -o /tmp/sum \
-        labs/ch18-debugging/projects/started/sum.c
+        labs/ch21-debugging/projects/started/sum.c
     /tmp/sum
     cat /tmp/linuxbook-sum.log
 
@@ -143,14 +215,14 @@ sum_through(5). Fix the started program. The complete program is
 the reference. Try gdb on the buggy binary before you change the
 source: break sum_through, run, and print i across a few nexts.
 
-Notebook: `notebooks/ch18-debugging.ipynb`.
+Notebook: `notebooks/ch21-debugging.ipynb`.
 @
 
-<<project:labs/ch18-debugging/projects/started/sum.c>>=
+<<project:labs/ch21-debugging/projects/started/sum.c>>=
 <<c:sum-bug>>
 @
 
-<<project:labs/ch18-debugging/projects/complete/sum.c>>=
+<<project:labs/ch21-debugging/projects/complete/sum.c>>=
 #include <stdio.h>
 
 static int sum_through(int n) {
@@ -170,7 +242,7 @@ int main(void) {
 }
 @
 
-<<project:labs/ch18-debugging/projects/complete/debug.gdb>>=
+<<project:labs/ch21-debugging/projects/complete/debug.gdb>>=
 break sum_through
 run
 next
@@ -182,7 +254,7 @@ quit
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch18-log>>=
+<<quiz:ch21-log>>=
 {
   "question": "The log file shows i stopping at 4 when n is 5. What do you know?",
   "choices": [
@@ -197,7 +269,7 @@ quit
 }
 @
 
-<<quiz:ch18-break>>=
+<<quiz:ch21-break>>=
 {
   "question": "A breakpoint differs from a log line because:",
   "choices": [
@@ -212,7 +284,7 @@ quit
 }
 @
 
-<<quiz:ch18-feature>>=
+<<quiz:ch21-feature>>=
 {
   "question": "When should a trace become a flag in the program, rather than a printf you delete?",
   "choices": [
@@ -227,10 +299,49 @@ quit
 }
 @
 
-<<beamer:ch18>>=
-\title{Chapter 18}
-\subtitle{Debugging}
-\author{Learning Software Development on Linux}
+<<quiz:ch21-profile>>=
+{
+  "question": "A program is slow. What does a profile tell you that a breakpoint does not?",
+  "choices": [
+    "The value of a local variable at one line",
+    "Which functions the time was spent in",
+    "Whether the source matches the binary",
+    "The name of the signal that stopped the process"
+  ],
+  "answer": 1,
+  "hint": "A breakpoint is a place. A profile is a budget.",
+  "context": "perf on Linux and cProfile in Python answer the same kind of question. Change the function the report names. The function you suspected is often not the one the clock was inside."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+GDB's sample session is the tour, and it is short:
+\url{https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html}.
+After that, the section on breakpoints is the one you will reread.
+
+\subsection{References}
+
+\begin{itemize}
+\item GDB manual. \url{https://sourceware.org/gdb/documentation/}
+\item \texttt{man gdb}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Breakpoint.} A place where the debugger will stop the process.
+\paragraph{GDB.} The GNU debugger.
+\paragraph{Log.} Output the program writes for a person to read later, usually a file.
+\paragraph{Stack frame.} The record of one function call: its arguments, its locals, and where to return.
+\paragraph{Profile.} A report of where a program spent its time, or which functions it called. \texttt{perf} measures a Linux process. \texttt{cProfile} measures a Python process.
+\paragraph{Trace.} A recording of what the program did, detailed enough to replay the question you are asking.
+
+<<beamer:ch21>>=
+\title{Chapter 21}
+\subtitle{Debugging and profiling}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
@@ -246,6 +357,13 @@ quit
   \begin{itemize}
     \item The loop stopped at 4. The comparison was the bug.
     \item Keep a trace that you will need again. Delete a print that is noise.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Profiling}
+  \begin{itemize}
+    \item A debugger asks what a value is. A profile asks where the time went.
+    \item \texttt{perf} on Linux, \texttt{cProfile} in Python.
+    \item Change the function the report names, not the one you suspected.
   \end{itemize}
 \end{frame}
 \end{document}

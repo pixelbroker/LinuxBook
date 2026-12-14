@@ -1,17 +1,18 @@
 @ \chapter{User accounts and groups}
 
-\notebooklink{appendix-accounts}
 
 % ===================================================================
 \section{A name, a number, a group}
 % ===================================================================
+
+\notebooklink{appendix-accounts}{Map a login name to the numeric ids a process carries.}
 
 The kernel does not know your login name. It knows a numeric user id
 and a numeric group id. The files \texttt{/etc/passwd} and
 \texttt{/etc/group} are the maps from numbers to names, and
 \texttt{/etc/shadow} holds password hashes, readable by root. A
 process carries the ids of the user who started it. The permission
-bits on a file, from Chapter~1, are interpreted against those ids.
+bits on a file, from Chapter~\ref{ch:files}, are interpreted against those ids.
 
 \texttt{sudo} runs a command as another user, usually root, after a
 policy check. It is not a shell you leave open. The habit is one
@@ -64,6 +65,11 @@ and the group list.
 id -un
 @
 
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
 <<quiz:sudo>>=
 {
   "question": "sudo is best used as:",
@@ -79,3 +85,25 @@ id -un
 }
 @
 @
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\texttt{man 5 passwd} and \texttt{man sudoers} are the pages. The
+Debian Handbook's chapter on user accounts is the narrative version:
+\url{https://www.debian.org/doc/manuals/debian-handbook/unix-services.en.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item \texttt{man useradd}, \texttt{man sudo}, \texttt{man 5 passwd}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Group.} A name for a set of users, used in file permissions.
+\paragraph{Root.} The superuser account. \texttt{sudo} runs one command as root and then drops back.
+\paragraph{sudo.} A program that runs a single command with another user's privileges, usually root's, after checking a policy.
+\paragraph{UID.} A user id. The number the kernel stores. The name is a convenience in a file.
+

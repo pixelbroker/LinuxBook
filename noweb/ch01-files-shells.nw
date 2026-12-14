@@ -1,16 +1,18 @@
-@ \chapter{Files, directories, shells, and processes}
+@ \chapter{Files, directories, shells, processes, and daemons}
+\label{ch:files}
 
-\notebooklink{ch01-files-shells}
 \presentationlink{1}
 
 % ===================================================================
 \section{Something is filling the disk}
 % ===================================================================
 
-You will not always meet the filesystem in a tidy tutorial. You will
-meet it because a machine is full, or a program will not die, or a
-command printed a wall of text and you need one line of it. Start
-there.
+You will meet the filesystem the way you meet a messy backpack.
+There is a folder called \texttt{homework}, something in it is
+enormous, and you are not sure which file. Or a program you started
+is still running, and the terminal is scrolling so fast you cannot
+read it. The commands in this chapter are how you look, without
+writing a program yet.
 
 The lab directory for this chapter contains a small tree of sample
 files. From the repository root, after \texttt{make labs}, run:
@@ -91,7 +93,7 @@ if you can see that it is there.
 \end{marginfigure}
 
 The shell expands names before a program sees them. \texttt{*} becomes
-a list of matching files. \texttt{~} becomes your home directory.
+a list of matching files. A tilde becomes your home directory.
 Quotes suppress expansion. Double quotes allow the shell to expand
 variables. Single quotes allow almost nothing. This is why
 \texttt{rm *.txt} can surprise you, and why a cookbook later in the
@@ -182,6 +184,42 @@ print -r -- "zsh says: $name"
     "ps -p $$ -o pid,comm"
   ],
   "note": "$0 is the name the shell was started with. SHELL is your login shell, which may be different from the shell you are typing in. $$ is the shell's process id."
+}
+@
+
+<<package:bash>>=
+{
+  "name": "Bash",
+  "install": "sudo apt install bash",
+  "home": "https://www.gnu.org/software/bash/",
+  "docs": "https://www.gnu.org/software/bash/manual/",
+  "tour": "https://www.gnu.org/software/bash/manual/html_node/index.html",
+  "note": "Debian's default interactive shell is bash. /bin/sh is often a smaller shell, dash, which is why a script that starts with #!/bin/sh should stick to the common syntax.",
+  "fedora": "sudo dnf install bash"
+}
+@
+
+<<package:zsh>>=
+{
+  "name": "zsh",
+  "install": "sudo apt install zsh",
+  "home": "https://www.zsh.org/",
+  "docs": "https://zsh.sourceforge.io/Doc/",
+  "tour": "https://zsh.sourceforge.io/Intro/intro_3.html",
+  "note": "zsh is the Bourne syntax plus stronger completion. You can try it without making it your login shell: just type zsh.",
+  "fedora": "sudo dnf install zsh"
+}
+@
+
+<<package:tcsh>>=
+{
+  "name": "tcsh",
+  "install": "sudo apt install tcsh",
+  "home": "https://www.tcsh.org/",
+  "docs": "https://www.tcsh.org/tcsh.html/top.html",
+  "tour": "https://www.tcsh.org/tcsh.html/First.html",
+  "note": "tcsh is here because you will meet it, not because you should write new scripts in it. setenv is its export. The shebang, not your habit, decides which syntax a file uses.",
+  "fedora": "sudo dnf install tcsh"
 }
 @
 
@@ -289,6 +327,82 @@ program thinks it is.
 @
 
 % ===================================================================
+\section{Daemons and cron}
+% ===================================================================
+
+A background job still belongs to your terminal. Close the session
+and, unless you have gone out of your way, the job goes with it. A
+daemon is a process that was never attached to your terminal. The
+system starts it, and it waits. On Debian the starter is systemd.
+\texttt{cron} is one of those processes. Its job is to start other
+programs when the clock says so.
+
+<<package:cron>>=
+{
+  "name": "cron",
+  "install": "sudo apt install cron",
+  "home": "https://github.com/cronie-crond/cronie",
+  "docs": "https://manpages.debian.org/cron",
+  "tour": "https://manpages.debian.org/crontab",
+  "note": "Debian's cron package is usually installed already. systemctl status cron tells you whether the daemon is running. The lab does not install a job. It only reads a line.",
+  "fedora": "sudo dnf install cronie"
+}
+@
+
+\texttt{systemctl status cron} is the question ``is the daemon
+there?'' \texttt{crontab -l} is the question ``what have I asked it
+to run?'' A user crontab is five schedule fields and then a command.
+
+\begin{center}
+\ttfamily
+minute hour day month weekday command
+\end{center}
+
+A star means every. This line runs at 03:15 every day:
+
+<<text:cron-line>>=
+15 3 * * * python3 /home/you/backup-notes.py
+@
+
+The command does not inherit the directory you were standing in, and
+it does not inherit the variables you exported in an interactive
+shell. Write a full path. A percent sign in a crontab command is
+special to cron, so this chapter's example does not use one.
+
+If the machine is asleep at 03:15, cron misses that day.
+\texttt{anacron} is the scheduler that notices the miss and catches
+up. A daemon that waits for the clock, and a daemon that notices the
+clock was skipped, are the two versions of the same idea.
+
+<<py:cron-line>>=
+def split_cron(line):
+    parts = line.split()
+    if len(parts) < 6:
+        raise ValueError(
+            "need five fields and a command"
+        )
+    schedule = parts[:5]
+    command = " ".join(parts[5:])
+    return schedule, command
+
+sample = "15 3 * * * python3 /home/you/backup-notes.py"
+schedule, command = split_cron(sample)
+print(schedule)
+print(command)
+@
+
+<<cookbook:see-cron>>=
+{
+  "title": "See whether cron is running",
+  "steps": [
+    "systemctl status cron",
+    "crontab -l"
+  ],
+  "note": "An empty crontab is a normal answer. Do not remove a line you do not remember adding. The five fields are minute, hour, day of month, month, and day of week."
+}
+@
+
+% ===================================================================
 \section{Pipes and redirection}
 % ===================================================================
 
@@ -319,6 +433,80 @@ unless you redirect them.
 <<bash:tiny-pipe>>=
 #!/bin/sh
 printf 'b\na\nb\nc\na\n' | sort | uniq -c
+@
+
+The pipe will happily produce more lines than your screen can hold.
+\texttt{cat} does not care. It writes until the file ends, and the
+lines you wanted have already scrolled away. \texttt{more} and
+\texttt{less} are pagers: they show one screen and wait. You want
+\texttt{less}. \texttt{more} can only move forward. \texttt{less}
+can move backward, and it can search.
+
+Space moves forward a screen. \texttt{b} moves back. \texttt{/}
+followed by a word searches forward, and \texttt{n} repeats the
+search. \texttt{q} quits. Those four are enough to read any output
+in this book.
+
+\texttt{man} is how you ask a command for its own instructions. It
+formats a manual page and hands it to a pager. On Debian that pager
+is \texttt{less}, unless you have set the \texttt{PAGER} environment
+variable to something else. So when you run \texttt{man ls}, you are
+inside \texttt{less}, whether anyone told you or not. Try it.
+
+<<bash:man-ls>>=
+#!/bin/sh
+# man pages are long. less is what lets you read one.
+# This prints the first screen of ls(1) without waiting for a key,
+# which is the same text man would hand to less.
+man ls | col -bx | head -n 25
+@
+
+<<cookbook:read-a-manual>>=
+{
+  "title": "Read a manual page",
+  "steps": [
+    "man ls",
+    "man less",
+    "man -k copy"
+  ],
+  "note": "Inside man you are in less. Space pages forward, b pages back, slash searches, q quits. man -k searches the page titles, which is how you find a command whose name you do not know."
+}
+@
+
+<<package:less>>=
+{
+  "name": "less",
+  "install": "sudo apt install less",
+  "home": "https://www.greenwoodsoftware.com/less/",
+  "docs": "https://www.greenwoodsoftware.com/less/faq.html",
+  "tour": "https://manpages.debian.org/less",
+  "note": "less is usually already installed. The package is there if a minimal container omitted it. more, the older pager, comes from util-linux.",
+  "fedora": "sudo dnf install less"
+}
+@
+
+<<package:man-db>>=
+{
+  "name": "man-db",
+  "install": "sudo apt install man-db",
+  "home": "https://man-db.gitlab.io/man-db/",
+  "docs": "https://man-db.gitlab.io/man-db/manual/man-db.html",
+  "tour": "https://manpages.debian.org/man",
+  "note": "This is the manual-page reader. After you install a new package, its pages show up here. man -k uses the index that mandb builds.",
+  "fedora": "sudo dnf install man-db"
+}
+@
+
+<<package:coreutils>>=
+{
+  "name": "GNU coreutils",
+  "install": "sudo apt install coreutils",
+  "home": "https://www.gnu.org/software/coreutils/",
+  "docs": "https://www.gnu.org/software/coreutils/manual/coreutils.html",
+  "tour": "https://www.gnu.org/software/coreutils/manual/coreutils.html#Introduction",
+  "note": "ls, pwd, cat, head, tail, wc, sort, uniq, and env all live in this one package. Debian installs it for you. The sidebar is here so you know where the manual is when a flag surprises you.",
+  "fedora": "sudo dnf install coreutils"
+}
 @
 
 <<quiz:pipe>>=
@@ -383,6 +571,8 @@ report is nonsense, the bug is almost always in the notion of
 % ===================================================================
 \section{Lab}
 % ===================================================================
+
+\notebooklink{ch01-files-shells}{Walk a sample tree and finish the count of each kind of file.}
 
 The sample tree is part of the lab. The complete script is the one
 above. The started script walks the tree and prints names, and leaves
@@ -488,10 +678,62 @@ echo "TODO: count suffixes"
 }
 @
 
+<<quiz:ch01-cron>>=
+{
+  "question": "A crontab command cannot see the directory you were standing in when you typed crontab. Why?",
+  "choices": [
+    "cron deletes environment variables to save memory",
+    "The daemon starts the command later, with no terminal and without your interactive shell",
+    "The five schedule fields replace the environment",
+    "systemd forbids full paths"
+  ],
+  "answer": 1,
+  "hint": "A daemon is not a background job of your session.",
+  "context": "Write a full path in the command. A percent sign is also special to cron, which is why the example in the chapter does not use one. anacron is what catches a job the machine slept through."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\texttt{man hier} is a map of the filesystem, and it is worth one
+sitting. Shotts's book, linked in the overview, spends several
+chapters on the material this chapter compressed. The Bash manual's
+chapter on redirections is the reference when a pipeline does
+something you did not expect:
+\url{https://www.gnu.org/software/bash/manual/html_node/Redirections.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item \texttt{man hier}, \texttt{man bash}, \texttt{man less}, \texttt{man signal}.
+\item Brian Kernighan and Rob Pike, \emph{The UNIX Programming Environment}, 1984. Still the best short book on pipes.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{bash.} The Bourne Again Shell, GNU's shell, and the interactive default on Debian.
+\paragraph{Directory.} A file whose contents are names of other files.
+\paragraph{File descriptor.} A small integer a process uses to mean an open file. 0 is input, 1 is output, 2 is errors.
+\paragraph{Inode.} The kernel's record of a file: size, owner, timestamps, and where the bytes live.
+\paragraph{less.} A pager. It shows one screen of text and lets you move backward.
+\paragraph{man.} The manual-page reader. It usually displays the page in less.
+\paragraph{more.} An older pager that only moves forward.
+\paragraph{PATH.} The list of directories the shell searches for a command.
+\paragraph{Pipe.} A kernel buffer connecting one process's output to another's input. Both processes run at once.
+\paragraph{cron.} A daemon that starts a program when the clock matches a line in a crontab. The line has five schedule fields and then a command.
+\paragraph{Daemon.} A process with no terminal, usually started by the system, that waits for work or for the clock.
+\paragraph{Process.} A running program.
+\paragraph{Root.} The directory named \texttt{/}, or the superuser. The sentence has to say which.
+\paragraph{Signal.} A small message the kernel delivers to a process, such as ``please stop'' or ``stop now.''
+\paragraph{tcsh.} A shell with C-like syntax. You will read it. You should not start a new project in it.
+\paragraph{zsh.} A Bourne-like shell with stronger completion and globs.
+
 <<beamer:ch01>>=
 \title{Chapter 1}
-\subtitle{Files, shells, and processes}
-\author{Learning Software Development on Linux}
+\subtitle{Files, shells, processes, and daemons}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
@@ -516,6 +758,13 @@ echo "TODO: count suffixes"
     \item \texttt{fork} then \texttt{exec}. \texttt{\&} does not wait.
     \item SIGINT and SIGTERM can be caught. SIGKILL cannot.
     \item Confirm the pid with \texttt{ps} before you signal it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Daemons and cron}
+  \begin{itemize}
+    \item A daemon has no terminal. systemd starts it.
+    \item A crontab line is five schedule fields and a command.
+    \item The job does not see your shell's directory or variables.
   \end{itemize}
 \end{frame}
 \begin{frame}{Pipes}

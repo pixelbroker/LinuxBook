@@ -1,10 +1,11 @@
 @ \chapter{Boot managers}
 
-\notebooklink{appendix-boot}
 
 % ===================================================================
 \section{What happens between power and a prompt}
 % ===================================================================
+
+\notebooklink{appendix-boot}{Follow the path from firmware to a login prompt.}
 
 Firmware runs first. On a current machine that firmware is UEFI. It
 looks for a boot loader on the EFI system partition. GRUB is the
@@ -76,6 +77,11 @@ file is absent.
 echo "TODO"
 @
 
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
 <<quiz:grub-cfg>>=
 {
   "question": "Why avoid hand-editing the generated grub.cfg?",
@@ -91,3 +97,28 @@ echo "TODO"
 }
 @
 @
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The GRUB manual is the reference, and the Debian Handbook's chapter
+on the bootloader is the one written for the distribution this book
+assumes:
+\url{https://www.gnu.org/software/grub/manual/grub/grub.html}
+and
+\url{https://www.debian.org/doc/manuals/debian-handbook/sect.starting-and-stopping.en.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item GNU GRUB manual. \url{https://www.gnu.org/software/grub/manual/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Bootloader.} The program the firmware starts, which then starts the kernel. GRUB is the usual one on Debian.
+\paragraph{GRUB.} The GRand Unified Bootloader.
+\paragraph{Kernel command line.} The options the bootloader passes to the kernel. You can read the one you booted with from \texttt{/proc/cmdline}.
+\paragraph{UEFI.} The firmware interface that replaced the older BIOS on current machines.
+

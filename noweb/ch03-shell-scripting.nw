@@ -1,11 +1,18 @@
 @ \chapter{Shell scripting}
+\label{ch:shell}
 
-\notebooklink{ch03-shell-scripting}
 \presentationlink{3}
 
 % ===================================================================
 \section{The backup that failed quietly}
 % ===================================================================
+
+If you are going to do it more than twice, you probably want a
+script for it. Renaming one photo by hand is fine. Renaming three
+is a warning. Renaming the thirty photos from a field trip, with a
+date in front of each name, is a script, and you should write the
+script the second time you notice yourself doing it. The script is
+not a clever trick. It is a way to make the third time boring.
 
 A script is a file of commands the shell would have accepted at the
 prompt, plus the decisions you do not want to make at midnight.
@@ -43,6 +50,43 @@ is how quiet failures get loud later.
   ],
   "note": "The shebang selects the interpreter. set -e stops on failure. set -u rejects unset variables. ${1:?message} exits with that message if the argument is missing. Add set -o pipefail in bash so a failing command in the middle of a pipeline is not hidden by the last command."
 }
+@
+
+% ===================================================================
+\section{Environment variables}
+% ===================================================================
+
+The shell keeps a list of names and values called the environment.
+A program you start inherits a copy. That is how a program learns
+your home directory without you passing it as an argument every
+time. \texttt{HOME} is your home. \texttt{USER} is your user name.
+\texttt{PATH} is a colon-separated list of directories the shell
+searches when you type a command name. \texttt{PWD} is the current
+directory. \texttt{PAGER} is the program \texttt{man} will use,
+which is why the previous chapter's manual pages opened in
+\texttt{less}.
+
+You set a variable for the current shell with \texttt{NAME=value}.
+Nothing else can see it until you \texttt{export} it. Exporting
+puts it in the environment that child processes inherit. A script
+can read the variable as \texttt{\$HOME}. It should not depend on
+a variable you forgot to export and then fail in a confusing way.
+\texttt{set -u}, from the backup script above, turns that confusion
+into an immediate error, which is what you want.
+
+\texttt{env} prints the list. \texttt{env NAME=value command} runs
+one command with an extra variable and does not change your shell.
+That is the right way to try something. Editing a startup file to
+test one command is how a temporary experiment becomes a permanent
+mystery.
+
+<<bash:env-look>>=
+#!/bin/sh
+echo "user $USER"
+echo "home $HOME"
+echo "pager ${PAGER:-less}"
+echo "PATH has $(printf '%s\n' "$PATH" | awk -F: 'END { print NF }') directories"
+echo "first directory on PATH: $(printf '%s\n' "$PATH" | awk -F: 'NR==1 { print $1 }')"
 @
 
 % ===================================================================
@@ -185,6 +229,8 @@ logic.
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch03-shell-scripting}{Make the backup script refuse to overwrite an archive that is already there.}
+
 The started script creates the archive and does not yet refuse to
 overwrite it. Add the missing test. Do not remove \texttt{set -eu}.
 
@@ -273,10 +319,37 @@ echo "wrote $dest ($(wc -c < "$dest") bytes)"
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Bash manual is long and it is the reference:
+\url{https://www.gnu.org/software/bash/manual/}.
+The chapter you want next is ``Shell Parameter Expansion.''
+ShellCheck, at \url{https://www.shellcheck.net/}, reads a script and
+names the quoting mistakes this chapter warned you about. The Debian
+package is \texttt{shellcheck}.
+
+\subsection{References}
+
+\begin{itemize}
+\item \texttt{man bash}, and the section on the environment in \texttt{man environ}.
+\item Stephen Bourne, the Bourne shell, 1979. \texttt{sh} syntax is his.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Environment.} The list of names and values a process inherits from the process that started it.
+\paragraph{export.} The shell command that copies a variable into the environment of child processes.
+\paragraph{HOME.} The environment variable holding your home directory.
+\paragraph{PATH.} The colon-separated list of directories searched for commands.
+\paragraph{Script.} A file of commands. If you will do a task more than twice, write one.
+\paragraph{Shebang.} The \texttt{\#!} line that names the program which should run a script.
+
 <<beamer:ch03>>=
 \title{Chapter 3}
 \subtitle{Shell scripting}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

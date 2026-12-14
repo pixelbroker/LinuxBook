@@ -1,7 +1,7 @@
 @ \chapter{Cross-platform applications with Qt}
+\label{ch:qt}
 
-\notebooklink{ch16-qt}
-\presentationlink{16}
+\presentationlink{17}
 
 % ===================================================================
 \section{A window that is not a game}
@@ -9,10 +9,11 @@
 
 SDL gave you a frame loop. Most applications are not frame loops.
 They wait. A person types, and a function runs because a widget
-emitted a signal. Qt is a toolkit for that kind of program, and it
-is the same toolkit on Linux, Windows, and macOS, which is why it is
-the subject of a chapter about portability rather than a chapter
-about one more graphics API.
+emitted a signal. Chapter~\ref{ch:gtk} built a note window that way
+in GTK. Qt is the other toolkit. The KDE desktop, in
+Chapter~\ref{ch:kde}, is built on it, and the same library runs on
+Linux, Windows, and macOS. That is why this chapter is about
+portability rather than about one more graphics API.
 
 The lab is a note field. You type, you press Return, and a label
 shows the text. The logic is one connection.
@@ -50,7 +51,7 @@ if __name__ == "__main__":
   "title": "Run the note window",
   "steps": [
     "python3 -m pip install PySide6",
-    "python3 labs/ch16-qt/projects/complete/notes.py"
+    "python3 labs/ch17-qt/projects/complete/notes.py"
   ],
   "note": "Install PySide6 inside the project's virtual environment, not into the system interpreter. The C++ version of the same window is in the chapter text. The lab is the Python binding because it is the same signals with less build machinery."
 }
@@ -106,26 +107,28 @@ a function with a narrow name.
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch17-qt}{Connect the return signal so Return shows the note.}
+
 The started window builds the widgets and never connects the signal.
 Pressing Return does nothing. Connect it.
 
-<<project:labs/ch16-qt/README.md>>=
+<<project:labs/ch17-qt/README.md>>=
 # Lab: a note window
 
     python3 -m pip install PySide6
-    python3 labs/ch16-qt/projects/complete/notes.py
+    python3 labs/ch17-qt/projects/complete/notes.py
 
 Finish `projects/started/notes.py` so Return copies the line edit
 into the label.
 
-Notebook: `notebooks/ch16-qt.ipynb`.
+Notebook: `notebooks/ch17-qt.ipynb`.
 @
 
-<<project:labs/ch16-qt/projects/complete/notes.py>>=
+<<project:labs/ch17-qt/projects/complete/notes.py>>=
 <<pyfrag:notes-app>>
 @
 
-<<project:labs/ch16-qt/projects/started/notes.py>>=
+<<project:labs/ch17-qt/projects/started/notes.py>>=
 import sys
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QLineEdit, QLabel,
@@ -155,7 +158,7 @@ if __name__ == "__main__":
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch16-exec>>=
+<<quiz:ch17-exec>>=
 {
   "question": "What does app.exec() do?",
   "choices": [
@@ -170,7 +173,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch16-port>>=
+<<quiz:ch17-port>>=
 {
   "question": "Which habit actually makes the note window portable?",
   "choices": [
@@ -185,7 +188,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch16-moc>>=
+<<quiz:ch17-moc>>=
 {
   "question": "Why does a C++ Qt class often mention Q_OBJECT and a meta-object compiler?",
   "choices": [
@@ -200,10 +203,35 @@ if __name__ == "__main__":
 }
 @
 
-<<beamer:ch16>>=
-\title{Chapter 16}
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Qt for Python getting-started page is the tour:
+\url{https://doc.qt.io/qtforpython-6/quickstart.html}.
+The C++ side of the same library is documented at
+\url{https://doc.qt.io/}. The ideas, signals and slots and an event
+loop, are the same in both languages.
+
+\subsection{References}
+
+\begin{itemize}
+\item Qt for Python. \url{https://doc.qt.io/qtforpython-6/}
+\item Qt documentation. \url{https://doc.qt.io/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Event loop.} The loop inside Qt that waits for input and delivers it to your objects. You call it. You do not write it.
+\paragraph{PySide.} The official Python bindings for Qt. The Debian package is \texttt{python3-pyside6.qtwidgets} on current Debian, and a PySide2 package on Debian 12.
+\paragraph{Qt.} A cross-platform library for windows, buttons, and the event loop that serves them.
+\paragraph{Signal.} A notification an object emits. A slot is the function you connect to it.
+\paragraph{Slot.} A function connected to a signal. \texttt{returnPressed.connect(show\_note)} is that connection.
+
+<<beamer:ch17>>=
+\title{Chapter 17}
 \subtitle{Qt}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

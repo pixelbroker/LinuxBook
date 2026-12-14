@@ -1,11 +1,23 @@
 @ \chapter{Literate programming with noweb}
+\label{ch:noweb}
 
-\notebooklink{ch08-noweb}
 \presentationlink{8}
 
 % ===================================================================
 \section{This book is a program}
 % ===================================================================
+
+<<package:noweb>>=
+{
+  "name": "noweb",
+  "install": "sudo apt install noweb",
+  "home": "https://www.cs.tufts.edu/~nr/noweb/",
+  "docs": "https://www.cs.tufts.edu/~nr/noweb/guide.html",
+  "tour": "https://www.cs.tufts.edu/~nr/noweb/onepage.html",
+  "note": "noweave turns a .nw file into LaTeX. notangle extracts the code. This book uses noweave, and a small Python program in place of notangle so the lab paths stay under the repository.",
+  "fedora": "sudo dnf install noweb"
+}
+@
 
 You have been reading a noweb file. The prose, the shell scripts, the
 C, the quizzes, and the lab files are chunks in \texttt{noweb/*.nw}.
@@ -62,7 +74,7 @@ coincide, which is the right size for a first example.
 % ===================================================================
 
 Use a chunk where you would otherwise paste. The word counter in
-Chapter~6 is one chunk, and the file in the lab is a reference to it,
+Chapter~\ref{ch:cpp} is one chunk, and the file in the lab is a reference to it,
 so the book and the compiler cannot drift. Quizzes and cookbook
 recipes are chunks too. Their bodies are JSON. The weave step
 replaces them with the sidebars. The notebook step turns a quiz into
@@ -73,11 +85,11 @@ A few conventions keep the repository buildable:
 \begin{itemize}
 \item \texttt{py:}, \texttt{bash:}, \texttt{c:}, \texttt{cpp:},
       \texttt{sql:}, and \texttt{js:} are chunks the notebook runs.
-\item \texttt{cfrag:}, \texttt{html:}, \texttt{make:}, and
-      \texttt{text:} are shown and not executed.
+\item \texttt{cfrag:}, \texttt{html:}, \texttt{make:},
+      \texttt{text:}, and \texttt{tex:} are shown and not executed.
 \item \texttt{project:} followed by a relative path is a file.
       \texttt{tools/tangle.py} expands chunk references inside it.
-\item \texttt{quiz:} and \texttt{cookbook:} are sidebars.
+\item \texttt{quiz:} beside the prose is a margin note. The chapter quiz stays on the page. \texttt{cookbook:} is a sidebar.
 \item \texttt{beamer:chNN} is the slide deck, omitted from the book.
 \end{itemize}
 
@@ -104,6 +116,8 @@ written with an \texttt{@} in front of them.
 % ===================================================================
 \section{Lab}
 % ===================================================================
+
+\notebooklink{ch08-noweb}{Change the noweb chunk, then tangle and compile, so the program prints the finished line.}
 
 The started file is a program that prints \texttt{TODO}. Change the
 chunk in the noweb source, not the C file, so that it prints the same
@@ -183,10 +197,37 @@ int main(void) {
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Norman Ramsey's one-page guide is the manual this chapter is a
+commentary on:
+\url{https://www.cs.tufts.edu/~nr/noweb/onepage.html}.
+Knuth's original literate-programming paper is the reason the idea
+exists. Ramsey's tool is the one that let a book be about more than
+one language.
+
+\subsection{References}
+
+\begin{itemize}
+\item Norman Ramsey, noweb. \url{https://www.cs.tufts.edu/~nr/noweb/}
+\item Donald Knuth, ``Literate Programming,'' \emph{The Computer Journal}, 1984.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Chunk.} A named piece of a noweb file, either prose or code. A code chunk ends at a line that is only \texttt{@}.
+\paragraph{Literate programming.} Writing a program so that the explanation and the code are one document, and a tool extracts each.
+\paragraph{notangle.} The noweb program that extracts code. This book uses \texttt{tools/tangle.py} for the same job.
+\paragraph{noweave.} The noweb program that turns the file into documentation, here LaTeX.
+\paragraph{Tangle.} The step that writes the lab files from the chunks.
+\paragraph{Weave.} The step that writes the book from the same chunks.
+
 <<beamer:ch08>>=
 \title{Chapter 8}
 \subtitle{Literate programming}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

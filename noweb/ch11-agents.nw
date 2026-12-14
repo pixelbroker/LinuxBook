@@ -1,6 +1,6 @@
 @ \chapter{Agentic programming, and local models}
+\label{ch:agents}
 
-\notebooklink{ch11-agents}
 \presentationlink{11}
 
 % ===================================================================
@@ -21,7 +21,7 @@ of the diff afterward. Everything earlier in this book is the review.
 
 \marginphoto{dijkstra.jpg}{Edsger Dijkstra. His standard was that a program be something you can still explain. An agent does not lower that standard.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-Try this once, on the started word counter from Chapter~6, with
+Try this once, on the started word counter from Chapter~\ref{ch:cpp}, with
 whatever agent you have. Do not let it commit. Read the diff as if a
 stranger had mailed it to you.
 
@@ -136,7 +136,9 @@ person, do not accept it from the loop.
 \section{Lab}
 % ===================================================================
 
-Write a task file for the started Makefile in Chapter~10. The
+\notebooklink{ch11-agents}{Fill in the task file: the bug, the files to read, and the check.}
+
+Write a task file for the started Makefile in Chapter~\ref{ch:build}. The
 complete directory contains a task that names the bug, the files, and
 the check. The started task is a form with the blanks left for you.
 Filling the form is the lab. Invoking an agent on it is optional, and
@@ -264,10 +266,36 @@ TODO: name two tempting shortcuts that are not allowed
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The manuals that matter are the ones for the tools you already run.
+An agent does not replace \texttt{man git} or the test you were
+about to run. Ollama's documentation, if you want a local model, is
+at \url{https://docs.ollama.com/}. Read it as a way to run a model,
+not as permission to skip the diff. Chapter~\ref{ch:tutor} is the
+same loop with two libraries from this book: the flashcard check
+and the PDF search.
+
+\subsection{References}
+
+\begin{itemize}
+\item Ollama documentation. \url{https://docs.ollama.com/}
+\item \emph{Pro Git}, the chapter on branching, for the habit of doing the experiment on a branch. \url{https://git-scm.com/book/en/v2}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Agent.} Here, a language model in a loop with tools that can read and edit your files. It does not have authority. The diff does.
+\paragraph{LLM.} A large language model. The thing that proposes the next word, wrapped in a product.
+\paragraph{Ollama.} A program that downloads and runs models on your own machine.
+\paragraph{Prompt.} The text you hand the model. It is not a configuration file and it is not a test.
+
 <<beamer:ch11>>=
 \title{Chapter 11}
 \subtitle{Agents and local models}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

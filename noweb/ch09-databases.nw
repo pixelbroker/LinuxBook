@@ -1,6 +1,6 @@
 @ \chapter{Databases}
+\label{ch:db}
 
-\notebooklink{ch09-databases}
 \presentationlink{9}
 
 % ===================================================================
@@ -12,7 +12,57 @@ disk.'' The questions become ``which notes did Ada write in January,
 and which tags do they share with Grace's notes.'' That is a relation.
 SQLite is a database in a file, with no server, and it is the one you
 should learn first because the SQL is real and the operations are
-local.
+local. The notes in the example are yours: who wrote them, and which
+tags they share. A server log is a worse first table, because you
+did not create it and you cannot tell when it is wrong.
+
+<<package:sqlite>>=
+{
+  "name": "SQLite",
+  "install": "sudo apt install sqlite3",
+  "home": "https://www.sqlite.org/",
+  "docs": "https://www.sqlite.org/docs.html",
+  "tour": "https://www.sqlite.org/quickstart.html",
+  "note": "There is no server to start. The sqlite3 command opens a file, or :memory: if you want a database that disappears when you quit.",
+  "fedora": "sudo dnf install sqlite"
+}
+@
+
+<<package:mariadb>>=
+{
+  "name": "MariaDB",
+  "install": "sudo apt install mariadb-client",
+  "home": "https://mariadb.org/",
+  "docs": "https://mariadb.org/documentation/",
+  "tour": "https://mariadb.com/kb/en/a-mariadb-primer/",
+  "note": "Debian's mysql command is usually MariaDB. The client is enough to talk to a server. Installing the server, mariadb-server, is a separate decision and it asks you for a root password.",
+  "fedora": "sudo dnf install mariadb"
+}
+@
+
+<<package:postgresql>>=
+{
+  "name": "PostgreSQL",
+  "install": "sudo apt install postgresql",
+  "home": "https://www.postgresql.org/",
+  "docs": "https://www.postgresql.org/docs/",
+  "tour": "https://www.postgresql.org/docs/current/tutorial.html",
+  "note": "The Debian package starts a server. The tour's first commands use psql. You do not need this for the lab. SQLite covers the SQL.",
+  "fedora": "sudo dnf install postgresql"
+}
+@
+
+<<package:couchdb>>=
+{
+  "name": "Apache CouchDB",
+  "install": "sudo apt install couchdb",
+  "home": "https://couchdb.apache.org/",
+  "docs": "https://docs.couchdb.org/",
+  "tour": "https://docs.couchdb.org/en/stable/intro/tour.html",
+  "note": "CouchDB speaks HTTP and stores JSON documents. The tour is short. Skip the install until you want a server. The chapter shows the idea with a curl command.",
+  "fedora": "sudo dnf install couchdb"
+}
+@
 
 <<sql:notes>>=
 CREATE TABLE note (
@@ -151,6 +201,8 @@ learn when a bad insert succeeds. Turn the pragma on.
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch09-databases}{Insert the tags and run the join the finished program already prints.}
+
 The complete program creates a database file, loads the notes, and
 prints the join. The started program creates the tables and does not
 yet insert the tags or run the join.
@@ -241,10 +293,37 @@ CREATE TABLE tag (
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+SQLite's own documentation is unusually readable. Start at the
+quickstart in the sidebar, then ``SQL As Understood By SQLite'':
+\url{https://www.sqlite.org/lang.html}.
+The PostgreSQL tutorial is the right next server, when a file is
+no longer enough.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://www.sqlite.org/docs.html}
+\item E. F. Codd, ``A Relational Model of Data for Large Shared Data Banks,'' \emph{Communications of the ACM}, 1970.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{CouchDB.} A database that stores JSON documents and is reached over HTTP.
+\paragraph{Join.} A query that matches rows of one table to rows of another.
+\paragraph{MariaDB.} The database Debian provides where older instructions say MySQL.
+\paragraph{NULL.} A missing value. It is not zero and it is not an empty string. Comparisons with it do not behave like comparisons with either.
+\paragraph{PostgreSQL.} A relational database server. The Debian package starts it for you.
+\paragraph{SQL.} The language of relational queries.
+\paragraph{SQLite.} A relational database stored in one file, with no server.
+
 <<beamer:ch09>>=
 \title{Chapter 9}
 \subtitle{Databases}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

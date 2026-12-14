@@ -1,10 +1,11 @@
 @ \chapter{Configuration and settings}
 
-\notebooklink{appendix-config}
 
 % ===================================================================
 \section{Two places a setting lives}
 % ===================================================================
+
+\notebooklink{appendix-config}{Tell a system setting in /etc from a setting in your home directory.}
 
 System configuration lives in \texttt{/etc}, owned by root, shared by
 every user. Your configuration lives in your home directory, in files
@@ -70,6 +71,11 @@ echo "HOME=$HOME"
 # TODO: count PATH entries and list the startup files that exist.
 @
 
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
 <<quiz:script-rc>>=
 {
   "question": "A script works in your terminal and fails under sh script.sh. A likely cause is:",
@@ -85,3 +91,24 @@ echo "HOME=$HOME"
 }
 @
 @
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\texttt{man 5 bashrc} and the Bash manual's startup files section
+are the map of which file runs when:
+\url{https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item Bash manual, ``Bash Startup Files.''
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Dotfile.} A file whose name starts with a dot, usually configuration in your home directory. \texttt{ls} hides it unless you ask.
+\paragraph{/etc.} The directory of system-wide configuration.
+\paragraph{Startup file.} A script the shell runs when it starts. \texttt{.bashrc} is the usual one for interactive bash.
+

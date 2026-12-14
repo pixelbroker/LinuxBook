@@ -30,8 +30,14 @@ notebooks/%.ipynb: noweb/%.nw tools/nw2nb.py tools/glossary.py
 	mkdir -p notebooks
 	$(PYTHON) tools/nw2nb.py $< $@
 
-main.pdf: main.tex $(CHAPTERS_TEX)
+chapters/glossary-entries.tex: $(NOWEB_SRC) tools/gather_glossary.py | chapters
+	$(PYTHON) tools/gather_glossary.py $@
+
+main.pdf: main.tex $(CHAPTERS_TEX) chapters/glossary-entries.tex
 	pdflatex -interaction=nonstopmode main.tex
+	makeindex main
+	pdflatex -interaction=nonstopmode main.tex
+	makeindex main
 	pdflatex -interaction=nonstopmode main.tex
 
 chapters presentations:
@@ -39,7 +45,9 @@ chapters presentations:
 
 clean:
 	rm -rf chapters/*.tex notebooks/*.ipynb
+	rm -f chapters/glossary-entries.tex
 	rm -rf labs/*/projects labs/*/README.md code
 	rm -f main.pdf main.aux main.log main.toc main.out main.mw
-	rm -f slides/*.aux slides/*.log slides/*.nav slides/*.snm slides/*.toc slides/*.out slides/*.pdf slides/ch*.tex
+	rm -f main.idx main.ind main.ilg
+	rm -f slides/*.aux slides/*.log slides/*.nav slides/*.snm slides/*.toc slides/*.out slides/*.pdf slides/ch*.tex slides/appendix-*.tex
 	rm -f presentations/*.pdf

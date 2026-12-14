@@ -1,13 +1,23 @@
-# Learning Software Development on Linux
+# A Young Person's Guide To Development In Linux
 
-A literate-programming book. The noweb files in `noweb/` are the source.
+A literate programming workshop in the Unix tradition, by William P.
+Newhall, Jr. Copyright (C) 2026 Digital Antiquities, LLC.
+
+The noweb files in `noweb/` are the source.
 From them the build produces a kaobook PDF, a Jupyter notebook for every
 chapter, and a lab directory with a finished program and a started one.
 
-The book moves from the shell to C, Python, the web, databases, build
-tools, graphics, and three projects (a shooter, a modeler, a ray tracer),
-then to testing, debugging, and the ideas underneath: architecture,
-engineering judgment, and an honest look at a table. Each chapter opens
+The book assumes a Linux userland. Blue sidebars give a Debian
+`apt` install line and a Fedora or RHEL `dnf` install line, plus
+links to each program's home page, documentation, and a tour.
+
+The printed book is five volumes: getting around and running things,
+applications, programming, careers in computing, and appendices.
+Chapter files keep their existing names, so notebook and lab paths
+stay put when a chapter moves in the binding. The appendices cover
+installation, boot managers, accounts, packages, containers and
+Flatpak, configuration, backups, and a glossary gathered from the
+chapters. An index at the back lists the headings and those terms. Each chapter opens
 with something to run, then the mechanism, with cookbook sidebars, margin
 photographs, and quizzes.
 
@@ -31,10 +41,13 @@ paths such as `labs/...` resolve:
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements.txt
-jupyter lab
+tools/jupyter-lab.sh
 ```
 
-Open `notebooks/ch01-files-shells.ipynb`. Quizzes use `ipywidgets`.
+`tools/jupyter-lab.sh` serves the notebooks at
+`http://127.0.0.1:8888` on this machine, with no token, so the link
+in each chapter's margin opens that chapter's notebook. Quizzes use
+`ipywidgets`.
 Shell, C, and SQL cells use the tools on your machine.
 
 ## Labs

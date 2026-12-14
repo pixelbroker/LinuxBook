@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PREAMBLE = (ROOT / "slides" / "preamble.tex").read_text()
 CHUNK_START = re.compile(r"^<<(.+?)>>=\s*$")
 CHUNK_END = re.compile(r"^@\s*$")
+NOTEBOOK_LINK = re.compile(r"\\notebooklink\{([^}]+)\}")
+# The address tools/jupyter-lab.sh serves: this machine, port 8888, no token.
+LAB_URL = "http://127.0.0.1:8888/lab/tree/notebooks/{stem}.ipynb"
 
 
 def extract(path: Path, name: str) -> str | None:
@@ -31,6 +34,61 @@ def extract(path: Path, name: str) -> str | None:
             return "".join(body)
         i += 1
     return None
+
+
+def notebooks_in(path: Path) -> list[str]:
+    """Notebook stems this chapter links, in order, without duplicates."""
+    found: list[str] = []
+    for name in NOTEBOOK_LINK.findall(path.read_text()):
+        if name not in found:
+            found.append(name)
+    return found or [path.stem]
+
+
+def lab_frame(stems: list[str]) -> str:
+    """A closing slide: the Lab window, and a localhost link for each notebook."""
+    first = LAB_URL.format(stem=stems[0])
+    links = "\n".join(
+        r"\url{" + LAB_URL.format(stem=stem) + r"}\\"
+        for stem in stems
+    )
+    return (
+        "\\begin{frame}{This chapter's notebook}\n"
+        "\\centering\n"
+        "The link opens while \\texttt{tools/jupyter-lab.sh} is running "
+        "on this machine.\\par\\smallskip\n"
+        "\\href{" + first + "}{%\n"
+        "  \\includegraphics[width=0.62\\textwidth,height=0.58\\textheight,"
+        "keepaspectratio]{../images/jupyter-lab.png}%\n"
+        "}\\par\\smallskip\n"
+        "{\\small " + links + "}\n"
+        "\\end{frame}\n"
+    )
+
+
+def with_lab_slide(body: str, stems: list[str]) -> str:
+    frame = lab_frame(stems)
+    marker = "\\end{document}"
+    at = body.rfind(marker)
+    if at == -1:
+        return body + "\n" + frame + marker + "\n"
+    return body[:at] + frame + body[at:]
+
+
+def compile_tex(slides: Path, tex: Path) -> subprocess.CompletedProcess[str]:
+    """Two passes so the frame count includes the notebook slide."""
+    last: subprocess.CompletedProcess[str] | None = None
+    for _ in range(2):
+        last = subprocess.run(
+            ["pdflatex", "-interaction=nonstopmode", "-output-directory", str(slides), tex.name],
+            cwd=slides,
+            capture_output=True,
+            text=True,
+        )
+        if last.returncode != 0:
+            break
+    assert last is not None
+    return last
 
 
 def main() -> None:
@@ -50,13 +108,8 @@ def main() -> None:
             print(f"no slides in {nw.name}")
             continue
         tex = slides / f"{nw.stem}.tex"
-        tex.write_text(PREAMBLE + "\n" + body)
-        proc = subprocess.run(
-            ["pdflatex", "-interaction=nonstopmode", "-output-directory", str(slides), tex.name],
-            cwd=slides,
-            capture_output=True,
-            text=True,
-        )
+        tex.write_text(PREAMBLE + "\n" + with_lab_slide(body, notebooks_in(nw)))
+        proc = compile_tex(slides, tex)
         pdf = slides / f"{nw.stem}.pdf"
         if proc.returncode != 0 or not pdf.exists():
             failed += 1
@@ -66,6 +119,25 @@ def main() -> None:
             print("\n".join(tail))
             continue
         dest = pres / f"chapter_{number}.pdf"
+        dest.write_bytes(pdf.read_bytes())
+        built += 1
+        print(f"  {dest.name}")
+    for nw in sorted((ROOT / "noweb").glob("appendix-*.nw")):
+        body = extract(nw, f"beamer:{nw.stem}")
+        if body is None:
+            continue
+        tex = slides / f"{nw.stem}.tex"
+        tex.write_text(PREAMBLE + "\n" + with_lab_slide(body, notebooks_in(nw)))
+        proc = compile_tex(slides, tex)
+        pdf = slides / f"{nw.stem}.pdf"
+        if proc.returncode != 0 or not pdf.exists():
+            failed += 1
+            log = slides / f"{nw.stem}.log"
+            tail = log.read_text(errors="replace").splitlines()[-30:] if log.exists() else proc.stdout.splitlines()[-20:]
+            print(f"FAIL {nw.name}")
+            print("\n".join(tail))
+            continue
+        dest = pres / f"{nw.stem}.pdf"
         dest.write_bytes(pdf.read_bytes())
         built += 1
         print(f"  {dest.name}")

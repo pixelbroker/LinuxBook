@@ -1,11 +1,23 @@
 @ \chapter{Test-driven development}
+\label{ch:tdd}
 
-\notebooklink{ch17-tdd}
-\presentationlink{17}
+\presentationlink{20}
 
 % ===================================================================
 \section{Write the failure first}
 % ===================================================================
+
+<<package:pytest>>=
+{
+  "name": "pytest",
+  "install": "sudo apt install python3-pytest",
+  "home": "https://pytest.org/",
+  "docs": "https://docs.pytest.org/",
+  "tour": "https://docs.pytest.org/en/stable/getting-started.html",
+  "note": "You can also pip install pytest inside the virtual environment from Chapter 5. The Debian package is the one you want if you are not in a venv.",
+  "fedora": "sudo dnf install python3-pytest"
+}
+@
 
 A test is a small program that fails when the program under it is
 wrong. Test-driven development, as Kent Beck named and practised it,
@@ -54,7 +66,7 @@ print("stack ok")
   "title": "Run the tests",
   "steps": [
     "python3 -m pip install pytest",
-    "python3 -m pytest labs/ch17-tdd/projects/complete"
+    "python3 -m pytest labs/ch20-tdd/projects/complete"
   ],
   "note": "pytest collects functions named test_ and reports failures with the values it saw. Run it from the repository root so the imports in the lab resolve, or run it from the project directory as the README says."
 }
@@ -117,24 +129,26 @@ def test_len():
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch20-tdd}{Make the stack tests pass, and leave the tests as they are written.}
+
 The started stack raises \texttt{NotImplementedError}. The tests are
 already written. Make the tests pass. Do not edit the tests to match
 a weaker stack.
 
-<<project:labs/ch17-tdd/README.md>>=
+<<project:labs/ch20-tdd/README.md>>=
 # Lab: a stack, tests first
 
     python3 -m pip install pytest
-    python3 -m pytest labs/ch17-tdd/projects/started
+    python3 -m pytest labs/ch20-tdd/projects/started
 
 The tests fail. Implement `Stack` in `projects/started/stack.py`
 until they pass. The complete directory is a finished version.
 Do not change `test_stack.py`.
 
-Notebook: `notebooks/ch17-tdd.ipynb`.
+Notebook: `notebooks/ch20-tdd.ipynb`.
 @
 
-<<project:labs/ch17-tdd/projects/complete/stack.py>>=
+<<project:labs/ch20-tdd/projects/complete/stack.py>>=
 class Stack:
     def __init__(self):
         self._items = []
@@ -151,11 +165,11 @@ class Stack:
         return len(self._items)
 @
 
-<<project:labs/ch17-tdd/projects/complete/test_stack.py>>=
+<<project:labs/ch20-tdd/projects/complete/test_stack.py>>=
 <<pyfrag:test-stack>>
 @
 
-<<project:labs/ch17-tdd/projects/started/stack.py>>=
+<<project:labs/ch20-tdd/projects/started/stack.py>>=
 class Stack:
     def __init__(self):
         self._items = []
@@ -172,7 +186,7 @@ class Stack:
         return 0
 @
 
-<<project:labs/ch17-tdd/projects/started/test_stack.py>>=
+<<project:labs/ch20-tdd/projects/started/test_stack.py>>=
 <<pyfrag:test-stack>>
 @
 
@@ -180,7 +194,7 @@ class Stack:
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch17-private>>=
+<<quiz:ch20-private>>=
 {
   "question": "Why should the test avoid reading stack._items?",
   "choices": [
@@ -195,7 +209,7 @@ class Stack:
 }
 @
 
-<<quiz:ch17-empty>>=
+<<quiz:ch20-empty>>=
 {
   "question": "pop on an empty stack raises IndexError. Where is that decision recorded?",
   "choices": [
@@ -210,7 +224,7 @@ class Stack:
 }
 @
 
-<<quiz:ch17-least>>=
+<<quiz:ch20-least>>=
 {
   "question": "The 'least code that passes' is not the final code because:",
   "choices": [
@@ -225,10 +239,33 @@ class Stack:
 }
 @
 
-<<beamer:ch17>>=
-\title{Chapter 17}
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Kent Beck's \emph{Test-Driven Development: By Example} is the short
+book the method comes from. pytest's getting-started page is the
+reference for the tool:
+\url{https://docs.pytest.org/en/stable/getting-started.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item Kent Beck, \emph{Test-Driven Development: By Example}, 2002.
+\item pytest documentation. \url{https://docs.pytest.org/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Assertion.} A statement that fails the test when it is false.
+\paragraph{pytest.} The test runner this chapter uses.
+\paragraph{Red, green, refactor.} The order: a failing test, the least code that passes, then a cleanup that does not change the tests.
+\paragraph{TDD.} Test-driven development. The tests are written first.
+
+<<beamer:ch20>>=
+\title{Chapter 20}
 \subtitle{Test-driven development}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

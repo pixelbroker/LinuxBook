@@ -38,12 +38,14 @@ DISPLAY = {
     "make": "makefile",
     "html": "html",
     "text": "text",
+    "tex": "latex",
     "diff": "diff",
     "gdb": "text",
     "json": "json",
     "css": "css",
     "jsfrag": "javascript",
     "sqlfrag": "sql",
+    "vfrag": "verilog",
 }
 
 _BRACE = r"(?:[^{}]|\{[^{}]*\})*"
@@ -122,6 +124,7 @@ def latex_to_markdown(text: str) -> str:
             out.append(f"#### {m.group(1)}")
             continue
 
+        line = re.sub(r"\\notebooklink\{.*?\}\{.*?\}", "", line)
         line = re.sub(r"\\notebooklink\{.*?\}", "", line)
         line = re.sub(r"\\addcontentsline\{[^{}]*\}\{[^{}]*\}\{[^{}]*\}", "", line)
         line = re.sub(r"\\markboth\{[^{}]*\}\{[^{}]*\}", "", line)
@@ -260,8 +263,11 @@ def parse_nw(path: str) -> list[dict]:
                 kind = "quiz"
             elif name.startswith("cookbook:"):
                 kind = "cookbook"
+            elif name.startswith("package:"):
+                kind = "package"
             else:
                 kind = "code"
+            body = body.replace("@<<", "<<")
             segments.append({"kind": kind, "name": name, "body": body})
             continue
         ref = CHUNK_REF.match(lines[i])
@@ -272,7 +278,7 @@ def parse_nw(path: str) -> list[dict]:
                 {
                     "kind": "ref",
                     "name": name,
-                    "body": defs[name].strip("\n"),
+                    "body": defs[name].strip("\n").replace("@<<", "<<"),
                 }
             )
         else:
@@ -385,6 +391,29 @@ def quiz_source(body: str) -> str:
     )
 
 
+def package_markdown(body: str) -> str:
+    pkg = json.loads(body)
+    name = pkg.get("name", "Package")
+    install = pkg.get("install", "")
+    home = pkg.get("home", "")
+    docs = pkg.get("docs", "")
+    tour = pkg.get("tour", "")
+    note = pkg.get("note", "")
+    links = []
+    if home:
+        links.append(f"[Home]({home})")
+    if docs:
+        links.append(f"[Documentation]({docs})")
+    if tour:
+        links.append(f"[Getting started]({tour})")
+    return (
+        f"> **Debian — {name}**\n>\n"
+        f"> `{install}`\n>\n"
+        f"> {' · '.join(links)}\n>\n"
+        f"> {note}"
+    )
+
+
 def cookbook_markdown(body: str) -> str:
     recipe = json.loads(body)
     title = recipe.get("title", "Recipe")
@@ -443,6 +472,8 @@ def convert(input_path: str, output_path: str) -> None:
             cells.append(code_cell(quiz_source(seg["body"])))
         elif seg["kind"] == "cookbook":
             cells.append(md_cell(cookbook_markdown(seg["body"])))
+        elif seg["kind"] == "package":
+            cells.append(md_cell(package_markdown(seg["body"])))
         elif seg["kind"] in {"code", "ref"}:
             if seg["name"] in seen:
                 continue

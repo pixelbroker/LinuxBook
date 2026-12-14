@@ -1,13 +1,13 @@
 @ \chapter{Basics of computer architecture}
+\label{ch:arch}
 
-\notebooklink{ch19-architecture}
-\presentationlink{19}
+\presentationlink{22}
 
 % ===================================================================
 \section{What a C program assumes}
 % ===================================================================
 
-The C in Chapter~6 is not a list of keywords. It is a claim about a
+The C in Chapter~\ref{ch:cpp} is not a list of keywords. It is a claim about a
 machine. There is a processor that executes one instruction sequence.
 There is a memory of bytes, addressed by integers. There is a stack
 of frames that grows and shrinks with calls. There is a heap for
@@ -117,10 +117,10 @@ int main(void) {
 Both loops do the same number of additions. They do not move the same
 amount of memory through the cache. The dense loop uses each fetched
 line many times. The sparse loop uses one int and throws the rest of
-the line away. That is the entire phenomenon. Chapter~6's linear
+the line away. That is the entire phenomenon. Chapter~\ref{ch:cpp}'s linear
 search through a word table is fine when the table is small enough to
 stay hot. It is the wrong shape when the table is a database, which
-is why Chapter~9 exists.
+is why Chapter~\ref{ch:db} exists.
 
 <<quiz:byte>>=
 {
@@ -138,8 +138,59 @@ is why Chapter~9 exists.
 @
 
 % ===================================================================
+\section{Integers, then a moving point}
+% ===================================================================
+
+The additions in the stride experiment were integer additions, exact
+inside the width of an \texttt{int}. The next section builds that
+integer from boolean operations: an adder made of gates, a
+multiplier made of adders, and a fixed-point number whose binary
+point stays in one place. Section~\ref{ch:float} is what happens
+when the point is allowed to move. A floating-point number is not a
+new kind of circuit. It is those integer circuits, plus a field that
+records where the point sits.
+
+% ===================================================================
+\section{A few complicated cores, and a great many simple ones}
+% ===================================================================
+
+The machine described so far is a CPU. A
+core fetches an instruction, decodes it, executes it, and writes
+the result, and it works hard to do that for one stream of
+instructions. It predicts branches. It reorders work. It keeps a
+tower of caches so that the stride experiment earlier in this
+chapter comes out the way it does. A laptop has a handful of these
+cores. They are good at programs that branch, which is most
+programs, including the shell and the compiler and the ray tracer
+as written.
+
+A GPU is built for the other shape. The fragment stage of the
+graphics pipeline runs the same small program on millions of pixels
+that do not need to talk to each other much. The hardware is a
+large number of simple arithmetic units, executing the same
+instruction on many values at once. That is why a game can shade a
+screen in a frame, and why a ray tracer written against a GPU goes
+fast: each pixel's ray is the same code with different numbers.
+It is also why a GPU is a poor place to run \texttt{bash}. The
+moment neighboring pixels take different branches, the simple units
+have to wait for each other.
+
+You do not have to write GPU code to use this fact. You have to
+know which machine you are talking about. Section~\ref{ch:gpuarch}
+is that machine. The microprocessor beside it is
+Section~\ref{ch:cpu}. The stride loop is a CPU
+story about caches. The modeler's triangles are a GPU story about
+identical work. The ray tracer in Chapter~\ref{ch:trace} is the GPU
+story written so you can read it, one pixel after another, on the
+CPU. Section~\ref{ch:hw} is the other side of the same story: the
+gates, the clocks, and a Verilog description a free tool can
+simulate, and that an FPGA or an ASIC can eventually become.
+
+% ===================================================================
 \section{Lab}
 % ===================================================================
+
+\notebooklink{ch22-architecture}{Add the second stride, and say which one moves more memory per addition.}
 
 The complete program is the stride experiment. The started program
 walks the array with stride 1 only. Add the second stride, and write
@@ -147,24 +198,24 @@ one sentence in a comment about which one you expect to move more
 memory per addition, and whether your sentence survived contact with
 the timer.
 
-<<project:labs/ch19-architecture/README.md>>=
+<<project:labs/ch22-architecture/README.md>>=
 # Lab: two strides
 
     gcc -std=c11 -O2 -Wall -o /tmp/stride \
-        labs/ch19-architecture/projects/complete/stride.c
+        labs/ch22-architecture/projects/complete/stride.c
     /tmp/stride
 
 Finish `projects/started/stride.c` so it also times stride 16.
 Do not treat the times as more precise than the clock you used.
 
-Notebook: `notebooks/ch19-architecture.ipynb`.
+Notebook: `notebooks/ch22-architecture.ipynb`.
 @
 
-<<project:labs/ch19-architecture/projects/complete/stride.c>>=
+<<project:labs/ch22-architecture/projects/complete/stride.c>>=
 <<c:stride>>
 @
 
-<<project:labs/ch19-architecture/projects/started/stride.c>>=
+<<project:labs/ch22-architecture/projects/started/stride.c>>=
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -203,59 +254,10 @@ int main(void) {
 }
 @
 
-% ===================================================================
-\section{Chapter quiz}
-% ===================================================================
-
-<<quiz:ch19-stack>>=
-{
-  "question": "A local array in C lives where, and what is wrong with returning its address?",
-  "choices": [
-    "On the heap, and nothing is wrong",
-    "In the call's stack frame, which is reused after the function returns",
-    "In a register, which the caller can read forever",
-    "In the text segment, with the instructions"
-  ],
-  "answer": 1,
-  "hint": "Chapter 6 told you not to return pointers to local arrays. This is why.",
-  "context": "The stack is a moving region of the same flat address space. The address remains a number after the frame is gone. The number no longer refers to your array. That is a dangling pointer, and it is undefined behavior, which is the standard's way of saying the mapping has ended."
-}
-@
-
-<<quiz:ch19-cache>>=
-{
-  "question": "Why can a stride-16 loop be slower per addition than a stride-1 loop over the same array?",
-  "choices": [
-    "Addition is slower for larger indexes",
-    "The cache fetches a line of neighbors. The wide stride uses one int from the line and waits for another line.",
-    "calloc refuses large arrays",
-    "The compiler deletes stride-1 loops"
-  ],
-  "answer": 1,
-  "hint": "The address space is flat. The hardware that implements it is not.",
-  "context": "This is the practical content of the memory hierarchy for a programmer. Algorithms textbooks count operations. Machines also count cache misses. A program that is theoretically fine and practically slow is often walking memory in the wrong order."
-}
-@
-
-<<quiz:ch19-aslr>>=
-{
-  "question": "The address of a stack variable changes between runs. Why do modern kernels do that?",
-  "choices": [
-    "The stack is stored on disk",
-    "A predictable address makes some memory-corruption bugs easier to exploit, so the kernel randomizes layouts",
-    "printf requires it",
-    "C forbids a stable address"
-  ],
-  "answer": 1,
-  "hint": "The feature is a defense, not a bug in printf.",
-  "context": "Address space layout randomization is one of several defenses (along with non-executable stacks) that assume programmers will ship bugs. It does not make an overrun safe. It makes one class of overrun harder to aim. The repair is still the bounds check."
-}
-@
-
-<<beamer:ch19>>=
-\title{Chapter 19}
-\subtitle{Architecture, enough to read C}
-\author{Learning Software Development on Linux}
+<<beamer:ch22>>=
+\title{Computer architecture}
+\subtitle{The machine, from a gate to a GPU}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
@@ -272,6 +274,19 @@ int main(void) {
     \item Registers, cache lines, main memory, disk.
     \item A wide stride wastes the line the cache fetched.
     \item Layout randomization is a defense. It is not a repair.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Integers, then a moving point}
+  \begin{itemize}
+    \item Gates, an adder, a Wallace tree, then fixed point.
+    \item A float is those integer circuits, plus an exponent.
+  \end{itemize}
+\end{frame}
+\begin{frame}{One core, many lanes, then the gates}
+  \begin{itemize}
+    \item A microprocessor fetches, decodes, and executes.
+    \item A GPU runs one instruction across many lanes.
+    \item Hardware engineering writes those gates in Verilog and simulates them.
   \end{itemize}
 \end{frame}
 \end{document}

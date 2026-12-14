@@ -1,10 +1,11 @@
 @ \chapter{Backups}
 
-\notebooklink{appendix-backups}
 
 % ===================================================================
 \section{A copy you have restored}
 % ===================================================================
+
+\notebooklink{appendix-backups}{Copy a tree with rsync, then read a file back from the copy.}
 
 A backup you have never restored is a hope. The practice is: copy the
 files to a different device, keep more than one generation, and
@@ -32,7 +33,7 @@ plan before you remove \texttt{--dry-run}. A trailing slash on the
 source means ``the contents,'' not ``the directory itself.'' The
 difference is a directory you did not expect.
 
-The backup script in Chapter~3 is the small version of this, using
+The backup script in Chapter~\ref{ch:shell} is the small version of this, using
 \texttt{tar}. \texttt{rsync} is the version you want for a tree you
 will update. Either one should refuse to delete the source. Neither
 one is a backup until the destination is a different device and you
@@ -76,6 +77,11 @@ dest=${2:?usage: dry-run.sh source dest}
 rsync -a "$src"/ "$dest"/
 @
 
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
 <<quiz:slash>>=
 {
   "question": "rsync -a source/ dest/ differs from rsync -a source dest/ because:",
@@ -91,3 +97,24 @@ rsync -a "$src"/ "$dest"/
 }
 @
 @
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\texttt{man rsync} is the manual. The Debian Handbook's backup
+chapter is the policy around it, including what 3-2-1 means in
+practice:
+\url{https://www.debian.org/doc/manuals/debian-handbook/sect.backup.en.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item \texttt{man rsync}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{3-2-1.} Three copies, on two kinds of media, with one copy somewhere else.
+\paragraph{rsync.} A program that copies a tree and can skip the parts that already match.
+

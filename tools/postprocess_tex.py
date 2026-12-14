@@ -15,6 +15,7 @@ import sys
 CHUNK_START = re.compile(r"^<<(.+?)>>=\s*$")
 CHUNK_END = re.compile(r"^@\s*$")
 SKIP_PREFIXES = ("beamer:", "project:")
+SIDEBAR_PREFIXES = ("quiz:", "cookbook:", "package:")
 
 
 def extract_json_chunks(nw_path: str, prefix: str) -> dict[str, dict]:
@@ -55,21 +56,43 @@ def _tex_escape(text: str) -> str:
     return "".join(repl.get(ch, ch) for ch in text)
 
 
-def quiz_to_latex(quiz: dict) -> str:
+def _quiz_parts(quiz: dict) -> tuple[str, str, str, str]:
     q = _tex_escape(quiz.get("question", ""))
     choices = quiz.get("choices", [])
     answer_idx = int(quiz.get("answer", 0))
     letters = "abcdefgh"
-    rows = []
-    for i, choice in enumerate(choices):
-        rows.append(f"({letters[i]})~{_tex_escape(str(choice))}")
+    rows = [
+        f"({letters[i]})~{_tex_escape(str(choice))}"
+        for i, choice in enumerate(choices)
+    ]
     letter = letters[answer_idx] if answer_idx < len(letters) else "?"
-    answer = _tex_escape(str(choices[answer_idx])) if answer_idx < len(choices) else "?"
+    answer = (
+        _tex_escape(str(choices[answer_idx]))
+        if answer_idx < len(choices)
+        else "?"
+    )
+    return q, "\n".join(rows), letter, answer
+
+
+def quiz_to_latex(quiz: dict, *, margin: bool) -> str:
+    q, rows, letter, answer = _quiz_parts(quiz)
+    if margin:
+        choices = rows.replace("\n", "\\par\n")
+        return (
+            "\\marginquiz{%\n"
+            f"{q}\\par\\smallskip\n"
+            f"{choices}\\par\\smallskip\n"
+            "\\rotatebox{180}{\\parbox{\\linewidth}{\\raggedright"
+            "\\tiny\\sffamily\\textcolor{gray}{"
+            f"({letter})~{answer}"
+            "}}}\n"
+            "}\n"
+        )
     return (
         "\\begin{quizsidebar}\n"
         f"{q}\n\n"
         "\\smallskip\n"
-        "\\footnotesize " + " \\\\\n".join(rows) + "\n\n"
+        "\\footnotesize " + rows.replace("\n", " \\\\\n") + "\n\n"
         "\\medskip\n"
         "\\rotatebox{180}{\\tiny\\sffamily\\textcolor{gray}{"
         f"({letter})~{answer}"
@@ -78,13 +101,19 @@ def quiz_to_latex(quiz: dict) -> str:
     )
 
 
+def _breakable_tt(text: str) -> str:
+    """Typewriter text that may break at spaces and slashes."""
+    escaped = _tex_escape(text).replace("/", "/\\allowbreak{}")
+    return "{\\ttfamily\\small " + escaped + "}"
+
+
 def cookbook_to_latex(recipe: dict) -> str:
     title = _tex_escape(recipe.get("title", "Recipe"))
     steps = recipe.get("steps", [])
     note = _tex_escape(recipe.get("note", ""))
     body = []
     for step in steps:
-        body.append("\\texttt{" + _tex_escape(str(step)) + "}\\\\")
+        body.append(_breakable_tt(str(step)) + "\\par")
     if note:
         body.append("\\smallskip\\footnotesize " + note)
     return (
@@ -94,12 +123,92 @@ def cookbook_to_latex(recipe: dict) -> str:
     )
 
 
-def process(tex: str, quizzes: dict[str, dict], cookbooks: dict[str, dict]) -> str:
+def _href(url: str, label: str) -> str:
+    safe = (
+        url.replace("\\", "")
+        .replace("%", "\\%")
+        .replace("#", "\\#")
+        .replace("&", "\\&")
+    )
+    return "\\href{" + safe + "}{" + _tex_escape(label) + "}"
+
+
+def package_to_latex(pkg: dict) -> str:
+    name = _tex_escape(pkg.get("name", "Package"))
+    debian = pkg.get("install", "")
+    fedora = pkg.get("fedora", "")
+    home = pkg.get("home", "")
+    docs = pkg.get("docs", "")
+    tour = pkg.get("tour", "")
+    note = _tex_escape(pkg.get("note", ""))
+    lines: list[str] = []
+    if debian:
+        if fedora or debian.startswith("sudo apt"):
+            lines.append(
+                "{\\sffamily\\footnotesize Debian}\\par "
+                + _breakable_tt(debian)
+                + "\\par"
+            )
+        else:
+            lines.append(_breakable_tt(debian) + "\\par")
+    if fedora:
+        lines.append(
+            "{\\sffamily\\footnotesize Fedora / RHEL}\\par "
+            + _breakable_tt(fedora)
+            + "\\par"
+        )
+    links = []
+    if home:
+        links.append(_href(home, "Home"))
+    if docs:
+        links.append(_href(docs, "Documentation"))
+    if tour:
+        links.append(_href(tour, "Getting started"))
+    body = "\n".join(lines) + "\\smallskip\n" + " \\textbar\\ ".join(links)
+    if note:
+        body += "\\par\\smallskip\\footnotesize " + note
+    return (
+        "\\begin{packagebox}[title={" + name + "}]\n"
+        + body
+        + "\n\\end{packagebox}\n"
+    )
+
+
+_REGION = re.compile(
+    r"\\(chapter|section|subsection)\*?\{([^{}]*)\}"
+)
+
+
+def _end_quiz_region(line: str) -> bool | None:
+    """True inside a chapter quiz, False when a new section starts."""
+    match = _REGION.search(line)
+    if not match:
+        return None
+    title = match.group(2).strip().casefold()
+    return title in {"chapter quiz", "questions"}
+
+
+def process(
+    tex: str,
+    quizzes: dict[str, dict],
+    cookbooks: dict[str, dict],
+    packages: dict[str, dict],
+) -> str:
     lines = tex.split("\n")
     out: list[str] = []
     i = 0
+    in_code = False
+    in_end_quiz = False
     while i < len(lines):
         line = lines[i]
+        if r"\nwbegincode" in line:
+            in_code = True
+        if not in_code:
+            region = _end_quiz_region(line)
+            if region is not None:
+                in_end_quiz = region
+        if r"\nwendcode" in line:
+            in_code = False
         match = re.search(r"\\moddef\{([^~}]+)", line)
         if match:
             name = match.group(1)
@@ -107,27 +216,115 @@ def process(tex: str, quizzes: dict[str, dict], cookbooks: dict[str, dict]) -> s
             # is the chunk name up to a noweb index suffix already excluded
             # by [^~}]+. Some names still carry a trailing space.
             name = name.strip()
-            interesting = (
-                name.startswith("quiz:")
-                or name.startswith("cookbook:")
-                or name.startswith(SKIP_PREFIXES)
+            interesting = name.startswith(SIDEBAR_PREFIXES) or name.startswith(
+                SKIP_PREFIXES
             )
             if interesting:
                 while i < len(lines) and "\\nwendcode{}" not in lines[i]:
                     i += 1
+                if i < len(lines) and r"\nwendcode" in lines[i]:
+                    in_code = False
                 i += 1
                 if i < len(lines) and "\\nwbegindocs" in lines[i]:
                     i += 1
                 if i < len(lines) and "\\nwdocspar" in lines[i]:
                     i += 1
                 if name.startswith("quiz:") and name in quizzes:
-                    out.append(quiz_to_latex(quizzes[name]))
+                    out.append(
+                        quiz_to_latex(quizzes[name], margin=not in_end_quiz)
+                    )
                 elif name.startswith("cookbook:") and name in cookbooks:
                     out.append(cookbook_to_latex(cookbooks[name]))
+                elif name.startswith("package:") and name in packages:
+                    out.append(package_to_latex(packages[name]))
                 continue
         out.append(line)
         i += 1
     return "\n".join(out)
+
+
+# Repeated in every chapter. They are navigation, not terms.
+_INDEX_SKIP = {
+    "for more information",
+    "references",
+    "glossary",
+    "lab",
+    "chapter quiz",
+    "questions",
+    "the entries",
+}
+_HEADING = re.compile(
+    r"\\(chapter|section|subsection|subsubsection|paragraph)(\*)?\{([^{}]*)\}"
+)
+_MAKEINDEX_SPECIAL = set('!"@|')
+
+
+def _index_entry(raw: str) -> str | None:
+    """A makeindex entry for a heading or glossary term, or None to skip."""
+    plain = raw.strip().rstrip(".").strip()
+    if not plain or plain.casefold() in _INDEX_SKIP:
+        return None
+    sort = plain.replace(r"\LaTeX", "LaTeX").replace(r"\TeX", "TeX")
+    sort = sort.replace(r"\_", "_")
+    sort = re.sub(r"\\[a-zA-Z]+", "", sort)
+    sort = sort.replace("{", "").replace("}", "").strip()
+    if not sort:
+        return None
+
+    def quote(text: str) -> str:
+        return "".join(
+            f'"{ch}' if ch in _MAKEINDEX_SPECIAL else ch for ch in text
+        )
+
+    display: list[str] = []
+    i = 0
+    while i < len(plain):
+        if plain[i] == "\\":
+            j = i + 1
+            while j < len(plain) and plain[j].isalpha():
+                j += 1
+            display.append(plain[i:j])
+            i = j
+            continue
+        if plain[i] in _MAKEINDEX_SPECIAL:
+            display.append('"')
+        display.append(plain[i])
+        i += 1
+    shown = "".join(display)
+    if shown == quote(sort) and "\\" not in shown:
+        body = quote(sort)
+    else:
+        body = quote(sort) + "@" + shown
+    return "\\index{" + body + "}"
+
+
+def add_index_marks(text: str) -> str:
+    """Index chapter and section titles, and glossary paragraphs.
+
+    The comprehensive glossary is a later copy of those paragraphs, so
+    it is left alone: the page that matters is the chapter that
+    defined the word. Code listings are left alone too.
+    """
+    lines = text.splitlines()
+    in_code = False
+    out: list[str] = []
+    for line in lines:
+        if r"\nwbegincode" in line:
+            in_code = True
+        if not in_code:
+            match = _HEADING.search(line)
+            if match and not line.lstrip().startswith("%"):
+                entry = _index_entry(match.group(3))
+                end = match.end()
+                if entry and not line[end:].startswith("\\index"):
+                    line = line[:end] + entry + line[end:]
+        if r"\nwendcode" in line:
+            in_code = False
+        out.append(line)
+    joined = "\n".join(out)
+    if text.endswith("\n"):
+        joined += "\n"
+    return joined
 
 
 def main() -> None:
@@ -140,8 +337,10 @@ def main() -> None:
     src_tex, dst_tex, nw = sys.argv[1:]
     quizzes = extract_json_chunks(nw, "quiz:")
     cookbooks = extract_json_chunks(nw, "cookbook:")
+    packages = extract_json_chunks(nw, "package:")
     text = open(src_tex).read()
-    open(dst_tex, "w").write(process(text, quizzes, cookbooks))
+    text = process(text, quizzes, cookbooks, packages)
+    open(dst_tex, "w").write(add_index_marks(text))
 
 
 if __name__ == "__main__":

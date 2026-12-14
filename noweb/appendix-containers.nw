@@ -1,0 +1,337 @@
+@ \chapter{Containers and Flatpak}
+\label{app:containers}
+
+
+% ===================================================================
+\section{A userspace you can carry}
+% ===================================================================
+
+The package manager in the previous appendix installs programs onto
+the machine you are sitting at. That is the right default. It is a
+poor fit when a program needs a different generation of a library
+than the one Debian shipped, or when you want the lab's packages on
+a machine whose packages you do not administer. A container is one
+answer. A Flatpak is the other, aimed at a desktop application
+rather than at a service.
+
+A virtual machine pretends to be a whole computer, firmware and
+kernel included. A container does less. It is a process, or a small
+family of processes, running on the host's kernel, with its own
+idea of the filesystem, its own process ids, and often its own
+network. The kernel is shared, which is why a container starts
+quickly and why it is the wrong place to hide from a hostile
+program that can attack the kernel. Isolation here is about the
+files and the packages. It is a packaging boundary.
+
+The old form of the idea is \texttt{chroot}, from Version 7 Unix in
+1979: run a process with a different directory as its root. FreeBSD
+jails, from Poul-Henning Kamp in 2000, made that a real boundary
+with its own users and its own network. Linux grew the same
+machinery as namespaces and as cgroups, the second of those from
+Paul Menage's work at Google, merged around 2007. Docker, shown by
+Solomon Hykes in 2013, wrapped that machinery in an image you could
+build from a short file and hand to someone else. In 2015 the Open
+Container Initiative took the image format and the runtime out of
+one company's hands, which is why Podman, from Red Hat in 2018, can
+run the images people still call Docker images. Podman does it
+without a daemon running as root.
+
+<<package:podman>>=
+{
+  "name": "Podman",
+  "install": "sudo apt install podman",
+  "home": "https://podman.io/",
+  "docs": "https://docs.podman.io/",
+  "tour": "https://podman.io/",
+  "note": "The lab checks a recipe with Python. It does not pull an image and it does not start a container. Podman is the command you use on Debian when you want to.",
+  "fedora": "sudo dnf install podman"
+}
+@
+
+% ===================================================================
+\section{An image, and a container}
+% ===================================================================
+
+An image is a packed filesystem plus the command that should run
+when the filesystem is started. A container is one running copy of
+that image. You can start two containers from one image, and
+throwing a container away does not throw the image away. The file
+Podman reads is a Containerfile. Docker calls the same file a
+Dockerfile. The four lines below are a whole one: a Debian base, a
+package, and a command.
+
+<<text:containerfile>>=
+FROM debian:stable
+RUN apt-get install -y python3
+CMD ["python3"]
+@
+
+The lab uses a smaller checklist, one fact per line, so a program
+can see that the name, the base, the package, and the command are
+all present. It is the same four facts. It is not the file Podman
+builds.
+
+<<py:container-recipe>>=
+import json
+
+def fields(text):
+    found = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, value = line.split(":", 1)
+        found[key.strip()] = value.strip()
+    return found
+
+def missing(found, needed):
+    absent = []
+    for name in needed:
+        if name not in found:
+            absent.append(name)
+    return absent
+
+recipe = """name: lab
+base: debian
+package: python3
+command: python3
+"""
+manifest = (
+    '{"app-id": "org.linuxbook.Lab",'
+    ' "runtime": "org.freedesktop.Platform",'
+    ' "command": "lab"}'
+)
+need = ("name", "base", "package", "command")
+flat = ("app-id", "runtime", "command")
+print(missing(fields(recipe), need))
+print(missing(json.loads(manifest), flat))
+@
+
+Both lines print an empty list. An empty list means the required
+names were there.
+
+<<cookbook:run-container>>=
+{
+  "title": "Run a container, on your machine",
+  "steps": [
+    "sudo apt install podman",
+    "sudo dnf install podman",
+    "podman run --rm docker.io/library/debian:stable echo hello"
+  ],
+  "note": "Use the apt line on Debian or Ubuntu, or the dnf line on Fedora or RHEL. The image is the public Debian image. The container prints hello and is removed. The lab does not run this. A program you do not trust does not become safe because it is inside a container: it still uses the host kernel."
+}
+@
+
+% ===================================================================
+\section{Flatpak}
+% ===================================================================
+
+Flatpak is a format for desktop applications. Alexander Larsson
+began it as xdg-app in 2015, and the project took the name Flatpak
+in 2016. Where a container image often carries a whole userspace for
+one service, a Flatpak app names a runtime it shares with other
+apps: a Freedesktop runtime, a GNOME one, or a KDE one. The app
+carries what is peculiar to it. The runtime carries the libraries
+the desktop already agreed on.
+
+The sandbox is bubblewrap. The app sees a filesystem that is mostly
+the runtime and its own files. A permission has to say when it may
+also see your home directory, the network, or a device. A file
+dialog goes through a portal, a small helper outside the sandbox, so
+the app can ask for one file without being handed the directory.
+That list of permissions is the point of the format. An app with
+permission to read all of your home directory is an app you have
+chosen to trust with your home directory.
+
+\texttt{apt} or \texttt{dnf} remains how you install the system.
+Flatpak is how you install an application that is not packaged for
+your distribution, or that you want kept to those permissions.
+Snap, from Ubuntu, is a second system with the same ambition and a
+different store. This appendix follows Flatpak.
+
+<<package:flatpak>>=
+{
+  "name": "Flatpak",
+  "install": "sudo apt install flatpak",
+  "home": "https://flatpak.org/",
+  "docs": "https://docs.flatpak.org/",
+  "tour": "https://flatpak.org/",
+  "note": "Flathub is a public store of Flatpak applications. The lab checks a tiny manifest. It does not install an application.",
+  "fedora": "sudo dnf install flatpak"
+}
+@
+
+A manifest names the application id, the runtime, and the command.
+The checklist in the previous section accepts the same three names
+as JSON.
+
+<<text:flatpak-manifest>>=
+{
+  "app-id": "org.linuxbook.Lab",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "24.08",
+  "sdk": "org.freedesktop.Sdk",
+  "command": "lab"
+}
+@
+
+<<cookbook:flatpak-calc>>=
+{
+  "title": "Install a Flatpak calculator",
+  "steps": [
+    "sudo apt install flatpak",
+    "sudo dnf install flatpak",
+    "flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo",
+    "flatpak install flathub org.gnome.Calculator"
+  ],
+  "note": "Use the apt or dnf line for your distribution. The remote is added once. The install fetches a runtime if you do not already have it. Remove the app with flatpak uninstall org.gnome.Calculator. Read the permission list before you grant a filesystem."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{appendix-containers}{Add the missing command so the recipe check prints two empty lists.}
+
+The complete check prints two empty lists: the recipe has its four
+names, and the manifest has its three. The started recipe has no
+command. Add it.
+
+<<project:labs/appendix-containers/README.md>>=
+# Lab: a recipe names a command
+
+    python3 labs/appendix-containers/projects/complete/check_recipe.py
+
+Both lines are empty lists.
+Finish projects/started/check_recipe.py so the recipe
+includes command: python3.
+
+Notebook: `notebooks/appendix-containers.ipynb`.
+@
+
+<<project:labs/appendix-containers/projects/complete/check_recipe.py>>=
+<<py:container-recipe>>
+@
+
+<<project:labs/appendix-containers/projects/started/check_recipe.py>>=
+import json
+
+def fields(text):
+    found = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, value = line.split(":", 1)
+        found[key.strip()] = value.strip()
+    return found
+
+def missing(found, needed):
+    absent = []
+    for name in needed:
+        if name not in found:
+            absent.append(name)
+    return absent
+
+recipe = """name: lab
+base: debian
+package: python3
+# TODO: add a line, command: python3
+"""
+manifest = (
+    '{"app-id": "org.linuxbook.Lab",'
+    ' "runtime": "org.freedesktop.Platform",'
+    ' "command": "lab"}'
+)
+need = ("name", "base", "package", "command")
+flat = ("app-id", "runtime", "command")
+print(missing(fields(recipe), need))
+print(missing(json.loads(manifest), flat))
+@
+
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:container-share>>=
+{
+  "question": "What does a container share with the machine it runs on?",
+  "choices": [
+    "Nothing. It has its own firmware and its own kernel",
+    "The host kernel. It has its own view of files, process ids, and often the network",
+    "The host's /etc/passwd and nothing else",
+    "Only the display"
+  ],
+  "answer": 1,
+  "hint": "A virtual machine brings a kernel. A container is a process on the kernel you already booted.",
+  "context": "An image is the packed filesystem and the command. A container is one running copy. Podman runs OCI images without a root daemon. Sharing the kernel is why a container is a weak security boundary against a hostile program."
+}
+@
+
+<<quiz:flatpak-why>>=
+{
+  "question": "What is a Flatpak manifest's permission list for?",
+  "choices": [
+    "It chooses the Debian mirror",
+    "It says which parts of the desktop and your files the application may use",
+    "It replaces apt for the kernel",
+    "It is the same file as a Containerfile"
+  ],
+  "answer": 1,
+  "hint": "The runtime is shared. The sandbox is the application's own files plus the permissions you granted.",
+  "context": "Flatpak grew out of xdg-app. Bubblewrap builds the filesystem the app sees. A portal is how a file dialog can return one file. apt remains how the system itself is installed."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Podman's own tutorial is the place to build the Containerfile from
+this appendix and run it. Flatpak's documentation is the place to
+read a real manifest, including the permission names. The package
+appendix is still how the host system gets Podman and Flatpak in
+the first place.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://podman.io/}
+\item \url{https://docs.flatpak.org/}
+\item \url{https://flathub.org/}
+\item \url{https://opencontainers.org/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Container.} A process, or a few processes, with their own view of the filesystem and of process ids, running on the host kernel.
+\paragraph{Flatpak.} A format for desktop applications. The app names a shared runtime and a list of permissions. The project was xdg-app, and took this name in 2016.
+\paragraph{Image.} The packed filesystem and the command a container is started from. The container is the running copy.
+\paragraph{Podman.} A tool that runs OCI containers. It does not need a daemon running as root.
+
+<<beamer:appendix-containers>>=
+\title{Containers and Flatpak}
+\subtitle{A userspace you can carry}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{A process, not a second computer}
+  \begin{itemize}
+    \item A container shares the host kernel and carries its own files.
+    \item An image is the packed filesystem. A container is a running copy.
+    \item Podman runs OCI images without a root daemon.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Flatpak}
+  \begin{itemize}
+    \item A desktop app, a shared runtime, and a list of permissions.
+    \item A portal returns one file. The home directory stays out unless you grant it.
+    \item apt still installs the system.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

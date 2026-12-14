@@ -34,3 +34,4 @@ main.pdf
 presentations/*.pdf
 slides/*
 !slides/preamble.tex
+.ipynb_checkpoints/

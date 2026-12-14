@@ -2,7 +2,6 @@
 \addcontentsline{toc}{chapter}{Overview}
 \markboth{Overview}{Overview}
 
-\notebooklink{ch00-overview}
 \presentationlink{0}
 
 % ===================================================================
@@ -11,7 +10,29 @@
 
 Open a terminal. The window that appears is not the computer. It is a
 program, a \emph{shell}, waiting to read a line from you and start
-another program because you asked it to.
+another program because you asked it to. This book assumes a Linux
+userland. The examples lean on Debian and Ubuntu, and the blue
+sidebars also give the Fedora and RHEL \texttt{dnf} line. When a
+chapter introduces a program you might not have yet, that sidebar
+has the install commands and the links for its home page, its
+documentation, and a tour.
+
+\begin{cookbookbox}[title={How to read the code in this book}]
+The programs in this book are written in noweb, the same file as the
+prose. A chunk of code has a name in angle brackets, then an equals
+sign. A line that contains only \texttt{@} ends the chunk. When one
+chunk names another, the second chunk is inserted there, the way a
+function call inserts another function.
+
+You do not have to write a chunk yet. You do have to know that the
+file you are reading is the source, and that \texttt{make} turns it
+into this PDF, into the labs, and into the notebooks. The chapter
+on literate programming, Chapter~\ref{ch:noweb}, is where you write
+a chunk of your own.
+\end{cookbookbox}
+
+The same explanation is the whole of Chapter~\ref{ch:noweb}. Until
+then, treat a named chunk as a function you can read in place.
 
 Type the following, one line at a time. Do not paste a whole block
 until you have watched each line answer.
@@ -210,9 +231,10 @@ read those files.
 \texttt{make} weaves the prose into \LaTeX{} and builds this PDF,
 tangles the project files into \texttt{labs/}, and builds a notebook
 per chapter. The PDF has cookbook sidebars and photographs in the
-margin. Quizzes are printed with the answer upside down, so you can
-try before you look. In the notebook the same quiz is a widget, and
-the code cells run on your machine.
+margin. A quiz beside the text sits in the margin too, with the
+answer upside down, so you can try before you look. The chapter
+quiz at the end stays on the page. In the notebook the same quiz
+is a widget, and the code cells run on your machine.
 
 Every chapter ends with a lab. The directory
 \texttt{labs/chNN-name/projects/complete/} holds a finished version.
@@ -222,9 +244,13 @@ only after you have tried. The point of having both is that you can
 diff them.
 
 \begin{quote}
-Run \texttt{make} from the repository root. Then open
-\texttt{notebooks/ch00-overview.ipynb}, or start Jupyter from the
-repository root so later chapters can find the tangled files.
+Run \texttt{make} from the repository root. Beside each lab, the
+margin shows the Lab window, one sentence about that lab, and a
+link to its notebook. The link opens when
+\texttt{tools/jupyter-lab.sh} is running on this machine.
+Chapter~\ref{ch:python} is where that script is explained. The
+file itself, starting with \notebookhref{ch00-overview}, is also
+on disk.
 \end{quote}
 
 <<cookbook:build-the-book>>=
@@ -242,35 +268,68 @@ repository root so later chapters can find the tangled files.
 \section{The map}
 % ===================================================================
 
-\begin{enumerate}
-\item Files, directories, shells, processes, and pipes.
-\item Text: editors, search, and the small tools that surround them.
-\item Shell scripting in bash, tcsh, and zsh.
-\item Version control with Git.
-\item Python 3.
-\item ANSI C and C++20.
-\item HTML and JavaScript.
-\item Literate programming with noweb, including this book.
-\item Databases: SQLite in depth, then MySQL, PostgreSQL, and CouchDB.
-\item Build tools: Make, CMake, Autotools, and Ninja.
-\item Agentic programming, and models that run locally.
-\item Graphics with SDL2, SDL3, and OpenGL.
-\item Project: a space shooter.
-\item Project: a small 3D modeler.
-\item Project: a ray tracer.
-\item Cross-platform applications with Qt.
-\item Test-driven development.
-\item Debugging: logs, traces, and gdb.
-\item Computer architecture, enough to read a C program honestly.
-\item Software engineering, enough to keep a project coherent.
-\item Data science, enough to question a table.
-\end{enumerate}
+The printed book is four volumes. The files on disk keep the names they already had, so a notebook path such as \texttt{notebooks/ch06-c-cpp.ipynb} does not move when a chapter changes place in the binding.
 
-The appendices are the rest of system administration that a
-programmer actually does: installing the system, boot managers,
-users and groups, packages, configuration, and backups. They are
-reference chapters. Read them when a lab tells you a tool is missing,
-and read the backups appendix before you trust a disk.
+\subsection{Volume I. Getting around and running things}
+
+\begin{itemize}
+\item Files, directories, shells, processes, daemons, and cron.
+\item Version control with Git.
+\end{itemize}
+
+\subsection{Volume II. Applications}
+
+\begin{itemize}
+\item Text processing.
+\item Spreadsheets: where the grid came from, then CSV, ODS, and XLSX among Excel, Gnumeric, and Calligra Sheets.
+\item Word processing with LibreOffice Writer and Calligra Words.
+\item \TeX, \LaTeX, and LyX. The motive is WYSIWYM, and the chapter includes talks made with \LaTeX.
+\item Presentations with Calligra Stage.
+\item Graphics applications: gnuplot, Graphviz, GIMP, Krita, Inkscape, and Blender.
+\item Network applications: ssh, scp, rsync, curl, wget, Lynx, Firefox, mail clients, and a mail server that listens only on this machine.
+\item Databases, then enough data science to question a table.
+\item Notes: Org mode, Standard Notes, and a local copy of notes that started in iCloud.
+\item Web applications: a wiki and a message board, then React and Next.js, FastAPI, a personal site, and a paper-trading game that reads stock quotes.
+\end{itemize}
+
+\subsection{Volume III. Programming}
+
+\begin{itemize}
+\item Shell scripting, then ANSI C and C++20, including the way Unix and C grew up as one idea.
+\item Python 3, then Microsoft Excel from Python: COM on Windows, and file-format libraries everywhere.
+\item HTML and JavaScript, and a short tour of other languages.
+\item Mathematics with Maxima, Sage, SymPy, and Common Lisp.
+\item Build tools, then Emacs, vi, and VS Code or Cursor.
+\item Debugging and profiling, test-driven development, and literate programming with noweb.
+\item Data structures and algorithms.
+\item GTK and GNOME, then Qt and KDE.
+\item Three small projects: flashcards, a collection of books and CDs, and a search over PDFs you are allowed to keep.
+\item Graphics and games with SDL and OpenGL, then a shooter, a modeler, and a ray tracer.
+\item Agentic programming, and models that run locally, then a tutor that calls the flashcard and PDF-search programs as tools.
+\end{itemize}
+
+\subsection{Volume IV. Careers in computing}
+
+\begin{itemize}
+\item Software engineering: design patterns, APIs, concurrency and state, verification and test plans, agile practice and extreme programming, reviews, technical debt, and the tools a team uses to collaborate.
+\item Computer architecture, as one chapter: the machine, then boolean logic and integer arithmetic, floating point, a microprocessor, a GPU, and hardware engineering in Verilog.
+\item Higher education: computer science, information systems, electrical engineering and computer science, and computer engineering.
+\item The jobs: individual contributor, lead, manager, and contractor.
+\item Companies, startups, venture capital, and equity.
+\item Choosing your own path: school, a major, how to spend an internship, a first job at a large company, and a startup only later.
+\end{itemize}
+
+\subsection{Volume V. Appendices}
+
+\begin{itemize}
+\item Installation, boot managers, user accounts and groups, and package management.
+\item Containers and Flatpak.
+\item Configuration and settings, and backups.
+\item A comprehensive glossary of every term defined in the chapters, and an index of the headings and the terms.
+\end{itemize}
+
+These are reference chapters. Read them when a lab tells you a tool
+is missing, and read the backups appendix before you trust a disk.
 
 % ===================================================================
 \section{How to read a chapter}
@@ -311,12 +370,14 @@ The ideas survive the difference. A few flags do not.
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch00-overview}{Write a short inventory of the machine you are using, then diff it against the finished script.}
+
 Record the machine you are actually using. The complete script writes
 a short inventory. The started script creates the file and then stops,
 with a \texttt{TODO} where the inventory should be. Fill it in without
 looking, then \texttt{diff} the two outputs.
 
-The notebook is \texttt{notebooks/ch00-overview.ipynb}. The lab
+The notebook is \notebookhref{ch00-overview}. The lab
 directory is \texttt{labs/ch00-overview/}.
 
 <<project:labs/ch00-overview/README.md>>=
@@ -424,10 +485,40 @@ echo "wrote $out"
 % SLIDES
 % ===================================================================
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Debian Handbook is free and it is the right second book for the
+machine this one assumes:
+\url{https://www.debian.org/doc/manuals/debian-handbook/}.
+\emph{The Linux Command Line} by William Shotts is also free, and it
+is a slower walk through the shell than Chapter~\ref{ch:files}:
+\url{https://linuxcommand.org/tlcl.php}.
+
+\subsection{References}
+
+\begin{itemize}
+\item William Shotts, \emph{The Linux Command Line}. \url{https://linuxcommand.org/tlcl.php}
+\item Rapha\"el Hertzog and Roland Mas, \emph{The Debian Handbook}. \url{https://www.debian.org/doc/manuals/debian-handbook/}
+\item Dennis Ritchie and Ken Thompson, ``The UNIX Time-Sharing System,'' \emph{Communications of the ACM}, 1974.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Debian.} A Linux distribution: a kernel, the GNU tools, and a package database, assembled by the Debian project.
+\paragraph{Distribution.} A particular packaging of the kernel and the userland. Ubuntu is a distribution built from Debian.
+\paragraph{GNU.} The free Unix-like tools and, in this book's case, the compiler, the shell, and coreutils. The name is a recursive acronym, GNU's Not Unix.
+\paragraph{Kernel.} The program that stays running and mediates access to the machine.
+\paragraph{noweb.} The literate-programming tool this book is written in. One file holds the prose and the code.
+\paragraph{Process.} A running program, with its own memory.
+\paragraph{Shell.} The program that reads your commands and starts other programs.
+\paragraph{Userland.} Everything that is not the kernel: shells, compilers, libraries, and the programs you write.
+
 <<beamer:ch00>>=
 \title{Overview}
 \subtitle{The operating system and the craft}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

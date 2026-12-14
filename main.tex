@@ -9,8 +9,63 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage{noweb}
+% Chunk names in the outer margin get clipped on the opposite page,
+% and noweb's default code width is wider than this text block.
+\noweboptions{nomargintag,smallcode}
 \usepackage{graphicx}
+\usepackage{xurl}
+% marginpar decides its side before the page is known. The second
+% pass of mparhack puts each note in the outer margin, which is the
+% wide one. Without it, notes land in the narrow inner margin and
+% the page edge cuts them off.
+\usepackage{mparhack}
 \graphicspath{{images/photos/}}
+
+% Prefer a slightly stretchy line to a line that runs into the margin.
+\setlength{\emergencystretch}{3em}
+
+\makeatletter
+% Justified type in a 48mm margin overflows the page edge.
+\renewcommand{\@margin@par}{%
+  \raggedright
+  \setlength{\parindent}{0em}%
+  \setlength{\parskip}{0.45pc}%
+  \frenchspacing
+  \normalfont
+  \footnotesize
+}
+% marginnote guesses the page side too early and paints into the
+% narrow inner margin. marginpar is placed when the page is known,
+% which is the wide outer margin.
+\RenewDocumentEnvironment{marginfigure}{o}{%
+  \FloatBarrier
+  \marginskip{\kaomarginskipabove}%
+  \begin{lrbox}{\@sidenotes@marginfigurebox}%
+  \begin{minipage}{\marginparwidth}%
+    \raggedright
+    \captionsetup{type=figure,justification=raggedright,singlelinecheck=false}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \marginpar{\@margin@par\usebox{\@sidenotes@marginfigurebox}}%
+  \marginskip{\kaomarginskipbelow}%
+}
+\AtBeginDocument{%
+  \codehsize=\textwidth
+  \advance\codehsize by -\codemargin
+}
+\makeatother
+
+% A quiz beside the prose. The chapter quiz stays in the text.
+\newcommand{\marginquiz}[1]{%
+  \marginpar{%
+    \raggedright
+    \footnotesize
+    \sffamily
+    \textcolor{teal!60!black}{\textbf{Quiz}}\par\smallskip
+    #1%
+  }%
+}
 
 \newtcolorbox{quizsidebar}[1][]{%
   breakable,
@@ -25,8 +80,8 @@
   coltitle=teal!60!black,
   fonttitle=\bfseries\sffamily\small,
   title={Quiz},
-  left=6pt, right=4pt, top=4pt, bottom=4pt,
-  fontupper=\small\sffamily,
+  left=6pt, right=8pt, top=4pt, bottom=4pt,
+  fontupper=\small\sffamily\raggedright,
   #1%
 }
 
@@ -42,8 +97,25 @@
   colbacktitle=orange!18,
   coltitle=orange!50!black,
   fonttitle=\bfseries\sffamily\small,
-  left=6pt, right=4pt, top=4pt, bottom=4pt,
-  fontupper=\small,
+  left=6pt, right=8pt, top=4pt, bottom=4pt,
+  fontupper=\small\raggedright,
+  #1%
+}
+
+\newtcolorbox{packagebox}[1][]{%
+  breakable,
+  before skip=1.0\topskip,
+  after skip=1.0\topskip,
+  sharp corners,
+  boxrule=0pt,
+  leftrule=3pt,
+  colback=blue!4,
+  colframe=blue!45!black,
+  colbacktitle=blue!12,
+  coltitle=blue!45!black,
+  fonttitle=\bfseries\sffamily\small,
+  left=6pt, right=8pt, top=4pt, bottom=4pt,
+  fontupper=\small\raggedright,
   #1%
 }
 
@@ -58,22 +130,88 @@
   }{}%
 }
 
-\newcommand{\notebooklink}[1]{%
-  \sidenote{\textsf{\small Notebook: \texttt{notebooks/#1.ipynb}}}%
+% Break a notebook stem at hyphens, and keep .ipynb with the last piece.
+\def\nbhyphen#1{\nbhyphenA#1-\nbend}
+\def\nbhyphenA#1-#2\nbend{%
+  \ifx\nbend#2\nbend
+    \texttt{#1.ipynb}%
+  \else
+    \texttt{#1-}\allowbreak
+    \nbhyphenA#2\nbend
+  \fi
+}
+% main.pdf sits in the repository root, so this path is relative to the file.
+\newcommand{\notebookhref}[1]{%
+  \href{notebooks/#1.ipynb}{\texttt{notebooks/}\allowbreak\nbhyphen{#1}}%
+}
+% The lab URL is the address tools/jupyter-lab.sh serves. The link
+% opens when that script is running on this machine.
+\newcommand{\notebookurl}[1]{%
+  http://127.0.0.1:8888/lab/tree/notebooks/#1.ipynb%
+}
+\newcommand{\notebooklinktext}[3]{%
+  \marginpar{%
+    \raggedright
+    \footnotesize
+    \textsf{Jupyter Lab}\par\smallskip
+    #1%
+    #3\par\smallskip
+    \href{\notebookurl{#2}}{Open this notebook.}\par
+    While \texttt{tools/}\allowbreak\texttt{jupyter-lab.sh} is running.\par
+  }%
+}
+% #1 is the notebook stem, #2 is one sentence about that lab.
+\newcommand{\notebooklink}[2]{%
+  \IfFileExists{images/jupyter-lab.png}{%
+    \notebooklinktext{%
+      \href{\notebookurl{#1}}{%
+        \includegraphics[width=\linewidth,height=16mm,keepaspectratio]{images/jupyter-lab.png}%
+      }\par\smallskip
+    }{#1}{#2}%
+  }{%
+    \notebooklinktext{}{#1}{#2}%
+  }%
 }
 
 \newcommand{\presentationlink}[1]{%
   \footnote{Slides: \texttt{presentations/chapter\_#1.pdf}.}%
 }
 
-\title[Learning Software Development on Linux]{%
-  \textbf{Learning Software Development on Linux}\\[8pt]
-  {\normalfont\large A literate workshop in the Unix tradition}%
+\title[A Young Person's Guide To Development In Linux]{%
+  \textbf{A Young Person's Guide To Development In Linux}\\[8pt]
+  {\normalfont\large A literate programming workshop in the Unix tradition}%
 }
-\author{}
-\date{}
+\author{by William P.\ Newhall, Jr.}
+\date{Copyright (C) 2026 Digital Antiquities, LLC}
+\makeindex[intoc]
 
 \begin{document}
+\renewcommand{\partname}{Volume}
+\DeclareTOCStyleEntry[entrynumberformat=\volumetoc,numwidth=7.2em]{tocline}{part}
+\newcommand*{\volumetoc}[1]{\partname~#1}
+% Appendix chapters are children of the Appendices volume. The
+% shared chapter style has no indent, so a lettered chapter sits on
+% the same left edge as the volume. These entries are indented.
+\DeclareTOCStyleEntry[level=\chaptertocdepth,indent=7.2em,numwidth=2.4em,dynnumwidth=yes,pagenumberwidth=2.5em]{tocline}{appendix}
+\DeclareTOCStyleEntry[level=\sectiontocdepth,indent=9.6em,numwidth=3.4em,dynnumwidth=yes,pagenumberwidth=2.1em]{tocline}{appendixsection}
+\DeclareTOCStyleEntry[level=\subsectiontocdepth,indent=13em,numwidth=4.2em,dynnumwidth=yes,pagenumberwidth=2.1em]{tocline}{appendixsubsection}
+% etoc reads every contents line, including these, when it builds a
+% margin table of contents. The level has to be a number.
+\etocsetlevel{appendix}{0}
+\etocsetlevel{appendixsection}{1}
+\etocsetlevel{appendixsubsection}{2}
+% A margin table of contents lists mtocsection, not these. Leave the
+% lettered entries out of that list so an appendix page does not
+% print each section twice.
+\NewCommandCopy{\linuxbookmargintoc}{\margintoc}
+\RenewDocumentCommand{\margintoc}{O{\mtocshift}}{%
+  \begingroup
+    \etocsetlevel{appendix}{6}%
+    \etocsetlevel{appendixsection}{6}%
+    \etocsetlevel{appendixsubsection}{6}%
+    \linuxbookmargintoc[#1]%
+  \endgroup
+}
 
 \frontmatter
 \maketitle
@@ -82,35 +220,99 @@
 \mainmatter
 
 \input{chapters/ch00-overview.tex}
+
+\part{Getting around and running things}
 \input{chapters/ch01-files-shells.tex}
-\input{chapters/ch02-text.tex}
-\input{chapters/ch03-shell-scripting.tex}
 \input{chapters/ch04-git.tex}
-\input{chapters/ch05-python.tex}
-\input{chapters/ch06-c-cpp.tex}
-\input{chapters/ch07-html-js.tex}
-\input{chapters/ch08-noweb.tex}
+
+\part{Applications}
+\input{chapters/ch02-text.tex}
+\input{chapters/ch43-spreadsheets.tex}
+\input{chapters/ch44-wordproc.tex}
+\input{chapters/ch45-tex.tex}
+\input{chapters/ch46-presentations.tex}
+\input{chapters/ch30-graphics-apps.tex}
+\input{chapters/ch31-network.tex}
 \input{chapters/ch09-databases.tex}
+\input{chapters/ch26-datascience.tex}
+\input{chapters/ch32-notes.tex}
+\input{chapters/ch33-webapps.tex}
+
+\part{Programming}
+\input{chapters/ch03-shell-scripting.tex}
+\input{chapters/ch06-c-cpp.tex}
+\input{chapters/ch05-python.tex}
+\input{chapters/ch47-python-office.tex}
+\input{chapters/ch07-html-js.tex}
+\input{chapters/ch34-languages.tex}
+\input{chapters/ch27-math.tex}
 \input{chapters/ch10-build.tex}
-\input{chapters/ch11-agents.tex}
+\input{chapters/ch35-ides.tex}
+\input{chapters/ch21-debugging.tex}
+\input{chapters/ch20-tdd.tex}
+\input{chapters/ch08-noweb.tex}
+\input{chapters/ch29-algorithms.tex}
+\input{chapters/ch16-gtk.tex}
+\input{chapters/ch18-gnome.tex}
+\input{chapters/ch17-qt.tex}
+\input{chapters/ch19-kde.tex}
+\input{chapters/ch36-flashcards.tex}
+\input{chapters/ch37-collection.tex}
+\input{chapters/ch38-pdfsearch.tex}
 \input{chapters/ch12-graphics.tex}
 \input{chapters/ch13-space-shooter.tex}
 \input{chapters/ch14-modeler.tex}
 \input{chapters/ch15-raytracer.tex}
-\input{chapters/ch16-qt.tex}
-\input{chapters/ch17-tdd.tex}
-\input{chapters/ch18-debugging.tex}
-\input{chapters/ch19-architecture.tex}
-\input{chapters/ch20-engineering.tex}
-\input{chapters/ch21-datascience.tex}
+\input{chapters/ch11-agents.tex}
+\input{chapters/ch48-tutor.tex}
 
+\part{Careers in computing}
+\input{chapters/ch25-engineering.tex}
+\input{chapters/ch22-architecture.tex}
+\input{chapters/ch23-logic.tex}
+\input{chapters/ch24-float.tex}
+\input{chapters/ch39-cpu.tex}
+\input{chapters/ch40-gpu.tex}
+\input{chapters/ch50-hardware.tex}
+\input{chapters/ch28-higher-ed.tex}
+\input{chapters/ch41-roles.tex}
+\input{chapters/ch42-companies.tex}
+\input{chapters/ch49-path.tex}
+
+\part{Appendices}
 \appendix
+% kaobook's appendix sends the next bookmark to the root of the
+% outline, which lifts these chapters out of this volume.
+\bookmarksetup{startatroot=false}
+\makeatletter
+\let\linuxbook@addchaptertocentry\addchaptertocentry
+\let\linuxbook@addsectiontocentry\addsectiontocentry
+\let\linuxbook@addsubsectiontocentry\addsubsectiontocentry
+\renewcommand*{\addchaptertocentry}[2]{%
+  \addtocentrydefault{appendix}{#1}{#2}%
+}
+\renewcommand*{\addsectiontocentry}[2]{%
+  \addtocentrydefault{appendixsection}{#1}{#2}%
+}
+\renewcommand*{\addsubsectiontocentry}[2]{%
+  \addtocentrydefault{appendixsubsection}{#1}{#2}%
+}
+\makeatother
 \input{chapters/appendix-install.tex}
 \input{chapters/appendix-boot.tex}
 \input{chapters/appendix-accounts.tex}
 \input{chapters/appendix-packages.tex}
+\input{chapters/appendix-containers.tex}
 \input{chapters/appendix-config.tex}
 \input{chapters/appendix-backups.tex}
 \input{chapters/appendix-glossary.tex}
+
+\backmatter
+\makeatletter
+\let\addchaptertocentry\linuxbook@addchaptertocentry
+\let\addsectiontocentry\linuxbook@addsectiontocentry
+\let\addsubsectiontocentry\linuxbook@addsubsectiontocentry
+\makeatother
+\printindex
 
 \end{document}

@@ -1,11 +1,47 @@
 @ \chapter{Build tools}
+\label{ch:build}
 
-\notebooklink{ch10-build}
 \presentationlink{10}
 
 % ===================================================================
 \section{Four files, and you are already typing too much}
 % ===================================================================
+
+<<package:make>>=
+{
+  "name": "GNU Make",
+  "install": "sudo apt install make",
+  "home": "https://www.gnu.org/software/make/",
+  "docs": "https://www.gnu.org/software/make/manual/",
+  "tour": "https://www.gnu.org/software/make/manual/html_node/Introduction.html",
+  "note": "make is also pulled in by build-essential. The thing people get wrong is the recipe tab. It has to be a tab, not spaces.",
+  "fedora": "sudo dnf install make"
+}
+@
+
+<<package:cmake>>=
+{
+  "name": "CMake",
+  "install": "sudo apt install cmake",
+  "home": "https://cmake.org/",
+  "docs": "https://cmake.org/cmake/help/latest/",
+  "tour": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
+  "note": "CMake writes the files that a lower-level tool, often make or Ninja, actually runs.",
+  "fedora": "sudo dnf install cmake"
+}
+@
+
+<<package:ninja>>=
+{
+  "name": "Ninja",
+  "install": "sudo apt install ninja-build",
+  "home": "https://ninja-build.org/",
+  "docs": "https://ninja-build.org/manual.html",
+  "tour": "https://ninja-build.org/manual.html#_writing_your_own_ninja_files",
+  "note": "The Debian package name has a suffix because ninja was already taken. The command you run is still ninja.",
+  "fedora": "sudo dnf install ninja-build"
+}
+@
 
 A single \texttt{gcc file.c} stops being a build the day there are
 two files and a header. You will forget a flag. You will forget to
@@ -168,6 +204,8 @@ the idea. Depfiles are how you stop maintaining the lists.
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch10-build}{Name the header as a dependency so a change to it rebuilds the program.}
+
 The started Makefile builds the program and does not list
 \texttt{greet.h} as a prerequisite of the objects. Demonstrate the
 bug with \texttt{touch}, then add the prerequisites so a header
@@ -317,10 +355,34 @@ clean:
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Make manual's introduction is short and it is the one to read:
+\url{https://www.gnu.org/software/make/manual/html_node/Introduction.html}.
+CMake's tutorial is a sequence of small projects:
+\url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item GNU Make manual. \url{https://www.gnu.org/software/make/manual/}
+\item CMake tutorial. \url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}
+\item Ninja manual. \url{https://ninja-build.org/manual.html}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Autotools.} autoconf and automake, which generate a \texttt{configure} script and a makefile from templates. This chapter shows the shape and does not ask you to write one.
+\paragraph{CMake.} A tool that writes build files for Make or Ninja from a \texttt{CMakeLists.txt}.
+\paragraph{Make.} A program that rebuilds files whose sources are newer than they are. Recipes must be indented with a tab.
+\paragraph{Ninja.} A small, fast build program. CMake often generates its files. The Debian package is \texttt{ninja-build}.
+
 <<beamer:ch10>>=
 \title{Chapter 10}
 \subtitle{Build tools}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

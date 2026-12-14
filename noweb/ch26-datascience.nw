@@ -1,7 +1,7 @@
 @ \chapter{Basics of data science}
+\label{ch:data}
 
-\notebooklink{ch21-datascience}
-\presentationlink{21}
+\presentationlink{26}
 
 % ===================================================================
 \section{Look at the table before you trust it}
@@ -12,7 +12,9 @@ lying to yourself with a table. John Tukey called the first move
 exploratory data analysis: look, summarize, and let the summary
 change the question, before you fit a grand model. The table here is
 small and fictional, which is a virtue. You can check every number
-by hand.
+by hand. Each row is a friend finishing the first level of a game
+the class wrote three ways: in C, in Python, and as a shell script.
+The number is seconds. One person got stuck. A mean will hide them.
 
 <<py:summarize>>=
 import csv
@@ -20,7 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
-path = Path("labs/ch21-datascience/projects/complete/builds.csv")
+path = Path("labs/ch26-datascience/projects/complete/builds.csv")
 rows = list(csv.DictReader(path.open()))
 by_lang = defaultdict(list)
 for row in rows:
@@ -63,6 +65,8 @@ and no library answers them. Pandas and NumPy are the right tools
 when the table no longer fits in your head and you need grouped
 operations and arrays. They are not a substitute for the questions.
 This chapter uses the standard library so the questions stay visible.
+The next chapter is where NumPy becomes an array with a shape, and
+where Maxima, Sage, and SymPy keep an expression as an expression.
 
 A picture is part of the same honesty. A histogram of one language's
 times will show a lump and an outlier that the mean blended. You can
@@ -94,24 +98,26 @@ print("the mean is not a typical value here")
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch26-datascience}{Add the minimum and the maximum, and say whether one row is carrying a mean.}
+
 The complete script prints a count, a mean, a minimum, and a maximum
 for each language. The started script prints the count and the mean.
 Add the extremes, and write one sentence, in a comment, about whether
 any language's mean is being carried by a single row.
 
-<<project:labs/ch21-datascience/README.md>>=
+<<project:labs/ch26-datascience/README.md>>=
 # Lab: do not trust the mean alone
 
-    python3 labs/ch21-datascience/projects/complete/summarize.py
+    python3 labs/ch26-datascience/projects/complete/summarize.py
 
 Finish `projects/started/summarize.py` so it also prints the
 minimum and the maximum. The CSV is shared; do not edit it to
 make a mean look better.
 
-Notebook: `notebooks/ch21-datascience.ipynb`.
+Notebook: `notebooks/ch26-datascience.ipynb`.
 @
 
-<<project:labs/ch21-datascience/projects/complete/builds.csv>>=
+<<project:labs/ch26-datascience/projects/complete/builds.csv>>=
 language,program,seconds
 C,wordcount,0.02
 C,wordcount,0.03
@@ -124,7 +130,7 @@ shell,backup,0.28
 shell,backup,0.31
 @
 
-<<project:labs/ch21-datascience/projects/complete/summarize.py>>=
+<<project:labs/ch26-datascience/projects/complete/summarize.py>>=
 import csv
 from collections import defaultdict
 from pathlib import Path
@@ -160,7 +166,7 @@ if __name__ == "__main__":
     main()
 @
 
-<<project:labs/ch21-datascience/projects/started/builds.csv>>=
+<<project:labs/ch26-datascience/projects/started/builds.csv>>=
 language,program,seconds
 C,wordcount,0.02
 C,wordcount,0.03
@@ -173,7 +179,7 @@ shell,backup,0.28
 shell,backup,0.31
 @
 
-<<project:labs/ch21-datascience/projects/started/summarize.py>>=
+<<project:labs/ch26-datascience/projects/started/summarize.py>>=
 import csv
 from collections import defaultdict
 from pathlib import Path
@@ -212,7 +218,7 @@ if __name__ == "__main__":
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch21-csv>>=
+<<quiz:ch26-csv>>=
 {
   "question": "Why use the csv module instead of line.split(',')?",
   "choices": [
@@ -227,7 +233,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch21-process>>=
+<<quiz:ch26-process>>=
 {
   "question": "The table shows Python with a mean higher than C. What may you conclude?",
   "choices": [
@@ -242,7 +248,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch21-tool>>=
+<<quiz:ch26-tool>>=
 {
   "question": "When is a library such as pandas the right next step?",
   "choices": [
@@ -257,10 +263,34 @@ if __name__ == "__main__":
 }
 @
 
-<<beamer:ch21>>=
-\title{Chapter 21}
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Tukey's \emph{Exploratory Data Analysis} is the book behind the
+opening of this chapter. It is old and it is still the right
+attitude. For a free modern course that stays honest about what a
+mean is not, look at Allen Downey's \emph{Think Stats}:
+\url{https://allendowney.github.io/ThinkStats/}.
+
+\subsection{References}
+
+\begin{itemize}
+\item John W. Tukey, \emph{Exploratory Data Analysis}, 1977.
+\item Allen B. Downey, \emph{Think Stats}. \url{https://allendowney.github.io/ThinkStats/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{csv.} Comma-separated values. The module that reads them is in the Python standard library.
+\paragraph{EDA.} Exploratory data analysis. Looking at the data, with summaries that resist a few wild points, before you fit a model.
+\paragraph{Mean.} The arithmetic average. One stuck friend can move it a long way.
+\paragraph{Outlier.} A value far from the others. It may be a mistake, or it may be the interesting fact.
+
+<<beamer:ch26>>=
+\title{Chapter 26}
 \subtitle{Data, looked at honestly}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage

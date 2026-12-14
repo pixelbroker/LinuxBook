@@ -1,21 +1,26 @@
 @ \chapter{Package management}
 
-\notebooklink{appendix-packages}
 
 % ===================================================================
 \section{The distribution's database}
 % ===================================================================
 
+\notebooklink{appendix-packages}{Ask the distribution database to install a package, and to remove it.}
+
 A package is a set of files plus a record of what they depend on.
 The package manager is the program that installs them into known
 places and can remove them again. \texttt{apt} is Debian's and
-Ubuntu's. \texttt{dnf} is Fedora's. \texttt{pacman} is Arch's. They
-disagree about flags and agree about the idea: you do not copy a
-binary into \texttt{/usr/bin} by hand if the distribution ships it.
+Ubuntu's. \texttt{dnf} is Fedora's and, on current Red Hat
+Enterprise Linux and its cousins, the same family. \texttt{pacman}
+is Arch's. They disagree about flags and agree about the idea: you
+do not copy a binary into \texttt{/usr/bin} by hand if the
+distribution ships it.
 
 The database is why \texttt{apt remove} can undo \texttt{apt install},
-and why a file that appears in no package is a file you must remember
-yourself. Prefer the database.
+and why \texttt{dnf remove} can undo \texttt{dnf install}. A file
+that appears in no package is a file you must remember yourself.
+Prefer the database. The blue sidebars in this book give both the
+Debian line and the Fedora line when a chapter needs a package.
 
 <<bash:which-pm>>=
 #!/bin/sh
@@ -44,8 +49,10 @@ fi
 
 A language's own installer, \texttt{pip} or a toolchain fetched from
 the web, is a second database. Keep it inside a virtual environment
-or a project directory, as Chapter~5 said, so it does not fight the
-distribution's Python. When a tutorial tells you to \texttt{curl} a
+or a project directory, as Chapter~\ref{ch:python} said, so it does not fight the
+distribution's Python. A container, in Appendix~\ref{app:containers},
+is another place to keep a userspace of packages with the program
+that needs them. When a tutorial tells you to \texttt{curl} a
 script into a shell, read the script. The package manager is the
 path that leaves a record.
 
@@ -67,18 +74,142 @@ The started script always prints unknown. Detect apt, dnf, or pacman.
 echo "unknown"
 @
 
+% ===================================================================
+\section{Debian and Ubuntu: apt}
+% ===================================================================
+
+On Debian and Ubuntu the tool you type is \texttt{apt}. The older
+name \texttt{apt-get} still works. The index of what the servers
+offer is refreshed with \texttt{apt update}. Installing a package
+and the packages it needs is \texttt{apt install}. Removing it is
+\texttt{apt remove}. Asking which package owns a file is
+\texttt{dpkg -S}, and listing what a package put on the disk is
+\texttt{dpkg -L}.
+
+<<bash:apt-common>>=
+#!/bin/sh
+# The four verbs you will actually type.
+echo "sudo apt update"
+echo "sudo apt install gdb"
+echo "sudo apt remove gdb"
+echo "dpkg -S \$(command -v gdb)"
+@
+
+The blue sidebars label that line Debian. Use it when
+\texttt{which-pm.sh} printed \texttt{debian-family apt}.
+
+% ===================================================================
+\section{Fedora and Red Hat: dnf}
+% ===================================================================
+
+On Fedora, and on current Red Hat Enterprise Linux, CentOS Stream,
+AlmaLinux, and Rocky Linux, the tool is \texttt{dnf}. Older books
+say \texttt{yum}. On a machine from the last several years,
+\texttt{dnf} is the command. Refreshing the index is
+\texttt{dnf check-update}, or simply the next install, which
+refreshes when it needs to. Installing is \texttt{dnf install}.
+Removing is \texttt{dnf remove}. Asking which package owns a file
+is \texttt{rpm -qf}, and listing a package's files is
+\texttt{rpm -ql}.
+
+A \emph{group} is a named set of packages. Development tools, a
+desktop, and some language stacks are groups. You install one with
+\texttt{dnf groupinstall} and a quoted name:
+\texttt{sudo dnf groupinstall "Development Tools"}. The blue
+sidebars in this book use a group when Debian's
+\texttt{build-essential} or a desktop task package has no single
+Fedora twin.
+
+<<bash:dnf-common>>=
+#!/bin/sh
+echo "sudo dnf check-update"
+echo "sudo dnf install gdb"
+echo "sudo dnf remove gdb"
+echo "rpm -qf \$(command -v gdb)"
+echo "sudo dnf groupinstall \"Development Tools\""
+@
+
+<<cookbook:apt-and-dnf>>=
+{
+  "title": "The same install, two managers",
+  "steps": [
+    "sudo apt install gdb",
+    "sudo dnf install gdb",
+    "sudo apt remove gdb",
+    "sudo dnf remove gdb",
+    "dpkg -S $(command -v gdb)",
+    "rpm -qf $(command -v gdb)"
+  ],
+  "note": "Run the apt lines on Debian or Ubuntu. Run the dnf and rpm lines on Fedora or RHEL. The package name is often the same. When it is not, the sidebar in the chapter that needs the tool has both lines."
+}
+@
+
+Package names sometimes differ. Debian's \texttt{libsdl2-dev} is
+Fedora's \texttt{SDL2-devel}. Debian's \texttt{python3-gi} is
+Fedora's \texttt{python3-gobject}. Debian's \texttt{build-essential}
+is the Development Tools group. The sidebars already pick the
+Fedora name. When a chapter's prose mentions only \texttt{apt},
+the sidebar next to it still has the \texttt{dnf} line.
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
 <<quiz:why-packages>>=
 {
   "question": "Why prefer the distribution's gdb over a copy you found on a website?",
   "choices": [
     "Website binaries are faster",
     "The package is built for this system, its dependencies are recorded, and it can be removed",
-    "gdb only runs from apt",
+    "gdb only runs from apt, never from dnf",
     "Packages are not executable"
   ],
   "answer": 1,
   "hint": "The database is the feature. The file is the payload.",
-  "context": "This is the installation appendix's checksum, one level up. A package has a maintainer and a removal path. A loose binary has a story."
+  "context": "This is the installation appendix's checksum, one level up. A package has a maintainer and a removal path. A loose binary has a story. apt and dnf are two managers that keep that database."
 }
 @
+
+<<quiz:dnf-vs-apt>>=
+{
+  "question": "You are on Fedora and need gdb. Which command matches this appendix?",
+  "choices": [
+    "sudo apt install gdb",
+    "sudo dnf install gdb",
+    "sudo pacman -S gdb, because Fedora uses pacman",
+    "curl a binary into /usr/bin"
+  ],
+  "answer": 1,
+  "hint": "which-pm.sh printed fedora-family dnf. Use that manager.",
+  "context": "apt is Debian and Ubuntu. dnf is Fedora and current RHEL cousins. pacman is Arch. The package name is often the same. When it is not, the chapter sidebar has both lines."
+}
 @
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Debian Handbook's packaging chapter is the one to read for
+\texttt{apt}:
+\url{https://www.debian.org/doc/manuals/debian-handbook/packaging.en.html}.
+Fedora's documentation for \texttt{dnf} is
+\url{https://docs.fedoraproject.org/en-US/quick-docs/dnf/}.
+\texttt{man apt} and \texttt{man dnf} are enough for the verbs in
+this appendix.
+
+\subsection{References}
+
+\begin{itemize}
+\item Debian Handbook, chapter on the package manager.
+\item Fedora Docs, DNF.
+\item \texttt{man apt}, \texttt{man dnf}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{apt.} Debian's and Ubuntu's package tool. \texttt{apt install} fetches a package and the packages it needs.
+\paragraph{dnf.} Fedora's package tool, and the one on current Red Hat Enterprise Linux and its cousins. \texttt{dnf install} is the twin of \texttt{apt install}. Older books call the same family \texttt{yum}.
+\paragraph{rpm.} The package file format and query tool on Fedora and RHEL. \texttt{rpm -qf} asks which package owns a file, the way \texttt{dpkg -S} does on Debian.
+\paragraph{Package.} A file the distribution ships: a program, its files, and a record of what it depends on.
+\paragraph{Repository.} Here, the distribution's collection of packages, not a Git repository. The word is doing double duty in this book. The sentence should say which.
+

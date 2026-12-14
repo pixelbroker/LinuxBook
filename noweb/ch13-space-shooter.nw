@@ -1,6 +1,6 @@
 @ \chapter{Project: a space shooter}
+\label{ch:shooter}
 
-\notebooklink{ch13-space-shooter}
 \presentationlink{13}
 
 % ===================================================================
@@ -31,7 +31,7 @@ six. Nothing is allocated with \texttt{malloc}. When a bullet leaves
 the top of the window it is marked dead and its slot may be reused.
 When an invader leaves the bottom, or is hit, it respawns above the
 window. A fixed table with a dead flag is the same idea as the word
-table in Chapter~6: a bound you can see.
+table in Chapter~\ref{ch:cpp}: a bound you can see.
 
 % ===================================================================
 \section{Collision is a predicate}
@@ -266,6 +266,8 @@ the comment would lie the moment someone changed the number.
 \section{Lab}
 % ===================================================================
 
+\notebooklink{ch13-space-shooter}{Replace the collision test that always misses, so a shot can hit an invader.}
+
 The started program is the same game with a collision test that
 always returns 0. Shots pass through invaders and the score stays 0.
 Replace the test. Do not change the spawn rate in order to hide a
@@ -388,10 +390,32 @@ shooter: shooter.c
 }
 @
 
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Lazy Foo's SDL2 game tutorials are the natural next week of work:
+\url{https://lazyfoo.net/tutorials/SDL2/}.
+The collision test in this chapter is the axis-aligned box test.
+When the sprites stop being rectangles, you will outgrow it, and
+you will know why, because you wrote the rectangle version.
+
+\subsection{References}
+
+\begin{itemize}
+\item SDL2 wiki, \texttt{SDL\_Rect}. \url{https://wiki.libsdl.org/SDL2/SDL_Rect}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{AABB.} Axis-aligned bounding box. A rectangle whose edges are parallel to the screen, which is the collision test in this game.
+\paragraph{Frame.} One trip around the game loop: read input, move, draw.
+\paragraph{SDL2.} The version of SDL this game is written against.
+
 <<beamer:ch13>>=
 \title{Chapter 13}
 \subtitle{Space shooter}
-\author{Learning Software Development on Linux}
+\author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
