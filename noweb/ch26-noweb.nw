@@ -14,20 +14,41 @@
   "home": "https://www.cs.tufts.edu/~nr/noweb/",
   "docs": "https://www.cs.tufts.edu/~nr/noweb/guide.html",
   "tour": "https://www.cs.tufts.edu/~nr/noweb/onepage.html",
-  "note": "noweave turns a .nw file into LaTeX. notangle extracts the code. This book uses noweave, and a small Python program in place of notangle so the lab paths stay under the repository.",
-  "fedora": "sudo dnf install noweb"
+  "note": "noweave turns a .nw file into LaTeX. notangle extracts the code. Fedora and RHEL do not package noweb. You do not need it to build this book: when noweave is missing, make runs tools/nnw.py, which writes the same LaTeX."
 }
 @
 
 You have been reading a noweb file. The prose, the shell scripts, the
 C, the quizzes, and the lab files are chunks in \texttt{noweb/*.nw}.
 \texttt{make} runs \texttt{noweave} to produce the chapter you are
-holding and \texttt{notangle}, via \texttt{tools/tangle.py}, to
-produce the files under \texttt{labs/}. A third tool,
-\texttt{tools/nw2nb.py}, builds the notebook. None of those outputs
+holding, and \texttt{tools/tangle.py}, a small Python program that
+does \texttt{notangle}'s job, to produce the files under
+\texttt{labs/}. A third tool, \texttt{tools/nw2nb.py}, builds the
+notebook. None of those outputs
 is the source. If you fix a bug in a tangled file and do not fix the
 chunk, the next \texttt{make} will erase your fix. That is the
 discipline, and it is the point.
+
+noweb is old, and not every distribution packages it. Fedora does
+not. When \texttt{noweave} is missing, \texttt{make} runs
+\texttt{tools/nnw.py} instead. nnw, for ``not now web,'' is one
+Python file that reads a \texttt{.nw} file and writes the same bytes
+\texttt{noweave} writes. \texttt{make check-weave} runs both on
+every chapter and compares them, so you do not have to take that on
+trust. nnw tangles too, the way \texttt{notangle} does.
+
+<<cookbook:nnw>>=
+{
+  "title": "Weave and tangle without noweb",
+  "steps": [
+    "python3 tools/nnw.py weave -latex -delay noweb/ch26-noweb.nw | head",
+    "python3 tools/nnw.py roots noweb/ch26-noweb.nw",
+    "python3 tools/nnw.py tangle -Rcfrag:hello-main noweb/ch26-noweb.nw",
+    "make check-weave"
+  ],
+  "note": "weave writes LaTeX, as noweave -latex -delay does. roots lists the chunks nothing else uses: the files a tangle can write. tangle -R writes one chunk with everything it includes. check-weave needs noweave installed, since it compares the two."
+}
+@
 
 \marginphoto{knuth.jpg}{Donald Knuth, who argued in 1984 that a program should be written as an essay that happens to compile.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 

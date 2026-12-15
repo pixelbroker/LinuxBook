@@ -19,6 +19,8 @@ jobs:
             texlive-fonts-recommended \
             texlive-fonts-extra \
             texlive-science
+      - name: Check that nnw weaves what noweave weaves
+        run: make check-weave
       - name: Build the PDF
         run: make pdf
       - uses: actions/upload-artifact@v4

@@ -3,7 +3,15 @@ NOWEB_SRC := $(sort $(wildcard noweb/*.nw))
 CHAPTERS_TEX := $(patsubst noweb/%.nw,chapters/%.tex,$(NOWEB_SRC))
 NOTEBOOKS := $(patsubst noweb/%.nw,notebooks/%.ipynb,$(NOWEB_SRC))
 
-.PHONY: all weave tangle build-notebooks pdf slides labs clean
+# noweave when it is installed, and otherwise tools/nnw.py, which
+# writes the same bytes. make check-weave compares the two.
+# tools/nnw.py is a copy of nnw.py from the nnw repository.
+NNW_WEAVE := python3 tools/nnw.py weave -latex -delay
+ifeq ($(origin NOWEAVE),undefined)
+NOWEAVE := $(if $(shell command -v noweave),noweave -latex -delay,$(NNW_WEAVE))
+endif
+
+.PHONY: all weave tangle build-notebooks pdf slides labs clean check-weave
 
 all: weave tangle build-notebooks pdf
 
@@ -22,7 +30,7 @@ slides: $(NOWEB_SRC) tools/build_slides.py slides/preamble.tex
 labs: tangle build-notebooks
 
 chapters/%.tex: noweb/%.nw tools/postprocess_tex.py | chapters
-	noweave -latex -delay $< > $@.raw
+	$(NOWEAVE) $< > $@.raw
 	$(PYTHON) tools/postprocess_tex.py $@.raw $@ $<
 	rm -f $@.raw
 
@@ -39,6 +47,17 @@ main.pdf: main.tex $(CHAPTERS_TEX) chapters/glossary-entries.tex
 	pdflatex -interaction=nonstopmode main.tex
 	makeindex main
 	pdflatex -interaction=nonstopmode main.tex
+
+check-weave:
+	@command -v noweave >/dev/null 2>&1 || { echo "check-weave needs noweave"; exit 1; }
+	@status=0; for nw in $(NOWEB_SRC); do \
+	  noweave -latex -delay $$nw > /tmp/check-weave.noweb; \
+	  $(NNW_WEAVE) $$nw > /tmp/check-weave.nnw; \
+	  cmp -s /tmp/check-weave.noweb /tmp/check-weave.nnw \
+	    || { echo "differs: $$nw"; status=1; }; \
+	done; rm -f /tmp/check-weave.noweb /tmp/check-weave.nnw; \
+	[ $$status = 0 ] && echo "nnw and noweave agree on $(words $(NOWEB_SRC)) files"; \
+	exit $$status
 
 chapters presentations:
 	mkdir -p $@
