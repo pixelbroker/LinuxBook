@@ -9,7 +9,7 @@
 
 Firmware runs first. On a current machine that firmware is UEFI. It
 looks for a boot loader on the EFI system partition. GRUB is the
-loader most of the distributions in the previous appendix install.
+loader most of the distributions in Chapter~\ref{ch:install} set up.
 GRUB loads a kernel and an initial ramdisk, and passes a command
 line. The kernel starts, mounts a real root filesystem, and starts
 the first user process, which on a systemd distribution is
@@ -51,7 +51,7 @@ fi
 @
 
 Changing boot configuration can make a machine unbootable. Do it on
-the virtual machine from the installation appendix, and know how you
+the virtual machine from Chapter~\ref{ch:install}, and know how you
 will boot an older menu entry before you change the default. This
 book does not walk through disabling firmware security features.
 Those features are not in your way for any lab here.

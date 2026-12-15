@@ -1,0 +1,213 @@
+@ \chapter{Notes}
+\label{ch:notes}
+
+\presentationlink{19}
+
+% ===================================================================
+\section{A note is a text file with a habit}
+% ===================================================================
+
+A note program is a text file plus a promise about how you will find
+it later. Emacs Org mode keeps that promise inside a file you can
+grep. Standard Notes keeps it inside an encrypted store. Apple's
+Notes keeps it inside iCloud. This chapter treats all three as text
+you can read on this machine, because a password typed into a lab
+is a password you have given away.
+
+<<package:emacs-org>>=
+{
+  "name": "Emacs",
+  "install": "sudo apt install emacs-nox",
+  "home": "https://www.gnu.org/software/emacs/",
+  "docs": "https://www.gnu.org/software/emacs/manual/",
+  "tour": "https://www.gnu.org/software/emacs/tour/",
+  "note": "emacs-nox is Emacs without a graphical toolkit, which is enough for Org mode in a terminal. The integrated-development-environments chapter comes back to the editor itself.",
+  "fedora": "sudo dnf install emacs-nox"
+}
+@
+
+An Org file is outlines. A star starts a heading. TODO on that line
+is a heading you have not finished. The parser below collects those
+headings and ignores the rest.
+
+<<text:today-org>>=
+* Class
+** TODO Read the shell chapter
+Some notes under the heading.
+** DONE Install git
+* TODO Backup the notes file
+@
+
+<<py:org-todos>>=
+def todos(text):
+    found = []
+    for line in text.splitlines():
+        if line.lstrip("* ").startswith("TODO"):
+            rest = line.split("TODO", 1)[1]
+            found.append(rest.strip())
+    return found
+
+sample = "\n".join([
+    "* Class",
+    "** TODO Read the shell chapter",
+    "** DONE Install git",
+    "",
+])
+print(todos(sample))
+@
+
+The strip of stars is so a heading that begins with asterisks still
+counts. DONE is a different word, so it stays out of the list.
+
+% ===================================================================
+\section{Standard Notes}
+% ===================================================================
+
+Standard Notes is an editor whose store is encrypted text. The
+Debian archive may not carry it. The project site is where the
+application comes from. What matters for this book is the export:
+a folder of notes you can read without the application running.
+A script that asks for the account password is not a lab. It is a
+place the password gets logged.
+
+<<package:standardnotes>>=
+{
+  "name": "Standard Notes",
+  "install": "see the project site; it may not be an apt package",
+  "home": "https://standardnotes.com/",
+  "docs": "https://standardnotes.com/help",
+  "tour": "https://standardnotes.com/",
+  "note": "Export the notes, then point the lab at the export folder. Do not put an account password in a script.",
+  "fedora": "see the project site; it may not be an apt package"
+}
+@
+
+% ===================================================================
+\section{Apple Notes, from a folder you exported}
+% ===================================================================
+
+Apple Notes lives in iCloud. There is no stable public interface
+for a script to log in and read it. Programs that offer one are
+asking for an Apple ID and a password, and then they are holding
+them. The approach this chapter will stand behind is the one that
+never sees the password: export the notes, or copy the text into a
+folder on this machine, and read that folder.
+
+The export is a list of file names. A name that contains a slash,
+or that starts with a dot, is not a note in the folder. It is a
+path, and a path is how a program is talked into reading something
+outside the folder. The function below keeps the text files and
+drops the other names.
+
+<<py:list-export>>=
+def titles(names):
+    found = []
+    for name in names:
+        if "/" in name or name.startswith("."):
+            continue
+        if name.endswith(".txt"):
+            found.append(name[:-4])
+    return found
+
+names = [
+    "Monday.txt",
+    "../secret.txt",
+    ".hidden.txt",
+]
+print(titles(names))
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch19-notes}{List the TODO headings, and skip the line that is already done.}
+
+The complete program lists TODO headings from an Org sample and the
+stems of text files in an export folder it creates beside itself.
+The started program returns an empty list from \texttt{todos}. Fill
+it in so the TODO lines come back and the DONE line does not.
+
+<<project:labs/ch19-notes/README.md>>=
+# Lab: list the unfinished headings
+
+    python3 labs/ch19-notes/projects/complete/todos.py
+
+Finish todos in projects/started/todos.py.
+The list should contain the TODO headings and not the DONE one.
+
+Notebook: `notebooks/ch19-notes.ipynb`.
+@
+
+<<project:labs/ch19-notes/projects/complete/todos.py>>=
+<<py:org-todos>>
+print(todos("* TODO Backup\n** DONE Installed\n"))
+@
+
+<<project:labs/ch19-notes/projects/started/todos.py>>=
+def todos(text):
+    # TODO: return the text after TODO on each heading, and skip DONE.
+    return []
+
+print(todos("* TODO Backup\n** DONE Installed\n"))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch32-export>>=
+{
+  "question": "Why does this chapter read an exported folder instead of logging in to iCloud?",
+  "choices": [
+    "Exported text is a smaller font",
+    "A script that asks for an Apple ID password is holding a password it should never see",
+    "Org mode cannot store a heading",
+    "Standard Notes refuses text files"
+  ],
+  "answer": 1,
+  "hint": "The note is the text. The password is not part of the note.",
+  "context": "Org mode is a text file. Standard Notes can export. Apple Notes does not offer a stable public login for a student script. Read the export."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Org mode compact guide is the page that matches this chapter.
+The Emacs tour is the editor. Standard Notes' help pages describe
+the export. Apple's own notes application is where the export
+starts, on the machine that is already signed in.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://orgmode.org/}
+\item \url{https://www.gnu.org/software/emacs/}
+\item \url{https://standardnotes.com/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Export.} A copy of your notes as ordinary files, made while you are already signed in, so a later script never has to be.
+\paragraph{Org mode.} Emacs's outline format. A line of stars is a heading. TODO on that line is an unfinished one.
+\paragraph{TODO.} The marker on an Org heading you still mean to do. The lab collects these and leaves DONE lines out.
+
+<<beamer:ch19>>=
+\title{Notes}
+\subtitle{Text you can find later}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Three stores, one habit}
+  \begin{itemize}
+    \item Org mode is a text file. TODO is a heading you have not finished.
+    \item Standard Notes encrypts its store. Read the export.
+    \item Apple Notes stays in iCloud. Copy the text out. Do not collect the password.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

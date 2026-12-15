@@ -1,7 +1,10 @@
 # Chapter structure
 
 Noweb files in `noweb/` are the source. Each chapter is `chNN-slug.nw`
-or `appendix-slug.nw`.
+or `appendix-slug.nw`. `NN` is the chapter's number in the book. A
+chapter kept in several files uses a letter per section file, as
+`ch42a-architecture.nw` through `ch42f-hardware.nw` do; only the first
+of those opens with `\chapter`.
 
 A chapter opens with a task, then the mechanism, then a worked example.
 Cookbook recipes are JSON chunks named `cookbook:...`. Quizzes are JSON

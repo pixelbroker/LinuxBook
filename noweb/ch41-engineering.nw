@@ -1,0 +1,771 @@
+@ \chapter{Basics of software engineering}
+\label{ch:eng}
+
+\presentationlink{41}
+
+% ===================================================================
+\section{A program that more than one person can change}
+% ===================================================================
+
+Software engineering is the work of keeping a program changeable:
+by you next month, and by someone who was not in the room. The tools
+in the earlier chapters are the instruments. This chapter is the
+judgment about when to use them.
+
+Fred Brooks, in 1986, separated essential difficulty from accidental
+difficulty. The essential part is the problem: what the shooter should
+do when a bullet meets an invader, what a stack should do when it is
+empty, what a backup should refuse to overwrite. No tool removes that.
+The accidental part is the labor of expressing the decision in a
+language, a build, a file format. Good tools shrink the accidental
+part. They do not answer the essential question, which is why an agent
+with a fast editor is not a design.
+
+\marginphoto{brooks.jpg}{Fred Brooks. His argument was that there is no single tool that removes the hard part of building software, because the hard part is deciding what the software should do.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Take the shooter. The essential decision is the overlap test and the
+rule that a hit scores one and respawns the invader. Everything else,
+the fixed arrays, the cooldown, the cleanup label, is a way of
+expressing that decision so a frame stays predictable. If you cannot
+write the decision in a paragraph, you are not ready to add a feature.
+
+<<cookbook:one-paragraph>>=
+{
+  "title": "Before you add a feature",
+  "steps": [
+    "Write the behavior in one paragraph",
+    "Name the function that will own it",
+    "Name the test or the command that would show it is wrong"
+  ],
+  "note": "If the paragraph needs the word 'and' more than once, you have two features. The test is the one from the test-driven development chapter, or a command from the shell chapters. A feature without a check is a wish."
+}
+@
+
+% ===================================================================
+\section{Interfaces and reviews}
+% ===================================================================
+
+An interface is the set of facts a caller may rely on. \texttt{overlap}
+returns 0 or 1 and does not move the rectangles. \texttt{pop} on an
+empty stack raises. \texttt{make} rebuilds when a listed prerequisite
+is newer. Callers are written against those sentences. Changing a
+sentence is a migration, not a cleanup. Chapter~\ref{ch:tdd}'s rule about not
+testing private attributes is the same rule from the other side: the
+interface is what the tests pin down, and the rest may move.
+
+A review is another person, or you tomorrow, reading the diff against
+the paragraph. The questions are short. Does the diff do what the
+paragraph said? Does it do anything else? Is the check among the
+changes, or was it only run once on a laptop? Chapter~\ref{ch:agents}'s review list
+is this practice with an agent as the author of the diff. The list
+does not change when the author is a person. The section on code
+review, later in this chapter, is the same list with a history and
+with the ways a review goes stale.
+
+% ===================================================================
+\section{Design patterns}
+% ===================================================================
+
+A pattern is a shape with a name, so that two people can point at
+the same decision. Christopher Alexander published a pattern
+language for buildings in 1977. Erich Gamma, Richard Helm, Ralph
+Johnson, and John Vlissides carried the idea into programs in
+\emph{Design Patterns} (1994), the book people call the Gang of
+Four. It names twenty-three shapes. Three of them already appear
+in this book, which is enough to learn the habit.
+
+A facade is a small front on a larger mechanism. \texttt{buy} in
+the trading game of Chapter~\ref{ch:webapps} is the mechanism. An
+HTTP route that calls \texttt{buy} is the facade. The lab and the
+route share one rule about cash. The table names stay inside the
+function.
+
+An adapter makes one source look like another. A saved JSON quote
+and a sample price do not arrive in the same envelope. A function
+that returns a symbol and a price in cents lets the rest of the
+game ignore which envelope it was.
+
+A strategy is a choice among functions that share a shape. The
+frame loop calls \texttt{overlap}. The complete version measures
+the rectangles. The started version always returns 0. The loop
+stays. The function is the decision.
+
+<<py:eng-quote>>=
+def saved_quote():
+    return "AAPL", 1000
+
+def sample_quote():
+    return "AAPL", 1000
+
+def order(quote):
+    symbol, price = quote()
+    return symbol + " " + str(price)
+
+print(order(saved_quote))
+print(order(sample_quote))
+@
+
+Both lines print the same order. Swapping the function is the whole
+change. A pattern name is useful when you have seen the shape
+twice. Before that, it is a word in search of a program.
+
+% ===================================================================
+\section{APIs and API design}
+% ===================================================================
+
+An API is an interface that other people are invited to call. It
+might be a Python function, a C function, or an HTTP path. The
+design work is the sentences a caller may rely on: the arguments,
+the units, the errors, and the promises you intend to keep.
+
+Take a withdrawal. The cash and the cost are integer cents, for the
+reason in Section~\ref{ch:float}. A cost that is not positive is an
+error. A cost above the cash is an error, and the cash does not
+change. A successful call returns the cash that remains. A caller
+learns nothing about where the balance is stored.
+
+<<py:eng-withdraw>>=
+def withdraw(cash, cost):
+    if cost <= 0:
+        raise ValueError("cost")
+    if cash < cost:
+        raise ValueError("not enough cash")
+    return cash - cost
+
+print(withdraw(1000, 1000))
+try:
+    withdraw(1000, 2000)
+    print("accepted")
+except ValueError:
+    print("rejected")
+@
+
+The first call prints 0. The second prints \texttt{rejected}.
+Changing a sentence is a new API. Spending cash the caller does not
+have would be a new sentence, even if the function's name stayed.
+Renaming a local variable inside the function is the same API. A
+small surface is easier to keep: the wiki's \texttt{write} takes a
+name and a body, and refuses a slash. That contract is the whole
+function. A third argument that every existing call must learn is a
+migration, and the migration belongs in the paragraph before it
+belongs in the code.
+
+% ===================================================================
+\section{Concurrency and state}
+% ===================================================================
+
+State is the memory a program is in the middle of. The shooter's
+score, the cash in an account, the pages in the wiki. State
+management is the decision about who is allowed to change that
+memory. In the shooter, the frame loop is the only writer. In
+\texttt{withdraw}, the caller holds the cash and writes back the
+value the function returns. One writer, and the story is easy to
+read.
+
+Concurrency is two writers whose steps can overlap. The trading
+game in Chapter~\ref{ch:webapps} finishes one order before it
+starts the next, so the cash check sees the balance the previous
+order left. The moment two orders can overlap, both of them can
+read 1000 cents, both can decide that 600 is affordable, and both
+can write 400 back. The account shows 400. Two purchases went
+through. The second read never saw the first write. That is a lost
+update, and the balance looks plausible while the share count is
+wrong.
+
+<<py:eng-orders>>=
+def lost_update():
+    cash = 1000
+    shares = 0
+    seen_a = cash
+    seen_b = cash
+    if seen_a >= 600:
+        shares += 1
+    if seen_b >= 600:
+        shares += 1
+    cash = seen_b - 600
+    return shares, cash
+
+def in_order():
+    cash = 1000
+    shares = 0
+    for _ in range(2):
+        if cash < 600:
+            continue
+        cash = cash - 600
+        shares += 1
+    return shares, cash
+
+print("interleaved", *lost_update())
+print("in order", *in_order())
+@
+
+The interleaved story prints 2 shares and 400 cents. The ordered
+story prints 1 share and 400 cents. The repair, when the two orders
+really run together, is a lock around the whole story: the read of
+the cash, the decision, and the write. \texttt{threading.Lock} in
+Python is that tool. Taking it only around the subtraction leaves
+the check outside, and the lost update remains. One owner of the
+state is still the simpler design. A lock is how you recover that
+shape when you truly have two owners.
+
+% ===================================================================
+\section{Verification, validation, and a test plan}
+% ===================================================================
+
+Verification asks whether the program matches the specification you
+wrote. Validation asks whether that specification is the one the
+people using the program needed. Barry Boehm put the pair in those
+words so a team would stop proving, very carefully, that it had
+built the wrong thing. Edsger Dijkstra's limit on testing is the
+sentence to keep next to any green run: testing can show that a
+bug is present, and it cannot show that every bug is absent.
+
+A test plan is the list of cases, written while you are still
+willing to think of the ones that should fail. For
+\texttt{withdraw} the plan is three lines. A cost equal to the cash
+returns 0. A cost above the cash is refused. A cost of 0 is
+refused. Running those lines is the verification. Asking whether a
+player should be allowed to spend the last cent is the validation.
+The plan does not answer the second question.
+
+<<py:eng-plan>>=
+def withdraw(cash, cost):
+    if cost <= 0 or cash < cost:
+        raise ValueError("refused")
+    return cash - cost
+
+def accepted(cash, cost):
+    try:
+        withdraw(cash, cost)
+        return True
+    except ValueError:
+        return False
+
+print(accepted(1000, 1000))
+print(accepted(1000, 2000))
+print(accepted(1000, 0))
+@
+
+The cell prints \texttt{True}, then \texttt{False}, then
+\texttt{False}. Formal verification is the step past that list.
+Hoare's logic, from 1969, writes a precondition, the
+statement, and a postcondition, and a proof is supposed to cover
+every input that meets the precondition. seL4, a kernel proved at
+NICTA and then Data61, is a real system that went through that
+work, over years. A class project will not. The use of the idea
+here is honesty about the plan. The three cases are evidence about
+three pairs of integers. A proof of ``every cost above the cash is
+refused'' would have to talk about every pair. Write the property
+in a sentence even when the evidence is only the cases you ran.
+
+<<text:test-plan>>=
+# Test plan: withdraw
+
+Cash and cost are integer cents.
+The function returns cash minus cost
+when the cost is positive and the cash
+covers it. Otherwise it raises, and
+the caller keeps the old cash.
+
+## Cases
+
+- 1000 cents, cost 1000, returns 0
+- 1000 cents, cost 2000, raises
+- 1000 cents, cost 0, raises
+
+## Out of scope
+
+Two orders at once. That needs one
+owner of the cash, or a lock around
+the check and the write together.
+@
+
+% ===================================================================
+\section{Agile and extreme programming}
+% ===================================================================
+
+A methodology is how a group agrees to spend the week. Winston
+Royce, in 1970, drew the sequence that later got the name
+waterfall: write the whole specification, then build, then test.
+He drew it in order to warn that a design on paper survives
+contact with a working system only if you are willing to go back.
+The failure people remember is the other habit. The team learns in
+the last month that the paragraph was wrong, with the code already
+built.
+
+The Agile Manifesto, in 2001, was seventeen software developers,
+Kent Beck among them. They wrote down a preference for working
+software, and for changing the plan when they learned something,
+over following a document that had gone stale. Extreme programming
+is Beck's version of that preference, in a book from 1999. The
+practices that touch the code are short releases, two people at
+one keyboard, and tests written before the code they describe.
+Chapter~\ref{ch:tdd} is that last practice on its own.
+
+A student team can take the part that fits in a week. Write the
+paragraph. Build the smallest thing that makes the check pass.
+Show it to someone who wants the program. Rewrite the paragraph
+when that someone wanted a different thing. A stand-up meeting, a
+board of tickets, and a one-week sprint can carry that loop. The
+same calendar, with no paragraph and no check, is a schedule. The
+manifesto was a preference about where the learning goes. The
+learning still has to land in the paragraph and in the diff.
+
+% ===================================================================
+\section{Code review}
+% ===================================================================
+
+Michael Fagan, at IBM in 1976, wrote down a formal inspection:
+roles, a meeting, and the defects recorded as defects. A pull
+request is that idea with the meeting often replaced by comments
+on a diff. The questions from the start of this chapter are the
+ones the comments should answer. Does the diff do what the
+paragraph said? Does it do anything else? Is the check in the
+change?
+
+A review earns its time when a second reading catches the extra
+change, the interface sentence that moved, or the case the plan
+forgot. It wastes its time when the comments are about brace style
+while a lost update ships, when the review sits so long that the
+author has forgotten the paragraph, and when the only reviewer is
+the only person who understands the file. Read the diff against
+the paragraph. When the layout is hiding the decision, say how.
+Leave one or two sentences the author can act on.
+
+% ===================================================================
+\section{Technical debt}
+% ===================================================================
+
+Ward Cunningham coined technical debt in 1992, talking about a
+finance program. The metaphor is a loan. You ship a shortcut you
+understand, you gain the time, and every later change in that area
+pays interest. The started \texttt{buy} in
+Chapter~\ref{ch:webapps}, the one that spends cash the account
+does not hold, is a debt if the TODO is still there and you mean
+to close it. The interest is the next feature, a second player or
+a sale, built on a balance that can lie.
+
+Debt you can name is a line next to the paragraph: what was
+simplified, which case the check skips, and what would repay it.
+Debt you cannot find shows up as a reluctance to edit the file.
+The repayment Cunningham was pointing at is usually a cleaner
+interface, written once you understand the problem, which is the
+thing the shortcut bought you time to learn. A shortcut that
+pretends to be finished is how the interest compounds. The labs
+in this book keep the gap in a TODO so the debt stays visible.
+
+% ===================================================================
+\section{Tools for collaboration}
+% ===================================================================
+
+The work has to live where the group can see it. The tool holds a
+copy. The copy is useful while it matches the program, and it
+misleads the next person when it does not.
+
+Jira, released by Atlassian in 2002, is an issue tracker. A ticket
+can hold the paragraph, the check, and a status the whole team can
+see, so the list of work is not in one person's head. A workflow
+with a crowd of states, and a ticket for a one-line fix, teaches
+people to move tickets. If the paragraph is missing from the
+ticket, the ticket is a number.
+
+Linear is a newer tracker, built by a team that found that weight
+too high. Opening an issue and moving it is cheap, so the list
+stays current. An issue whose text is ``fix trading'' is still
+not a paragraph. The decision belongs with the diff, in the
+repository, and the issue should point at that commit.
+
+Slack, from 2013, is a set of chat rooms. A question can be
+answered in a minute, which is the feature. A decision about the
+buy rule, made in a channel on a Thursday, is invisible to the
+person who reads the function in May. Write the decision back
+into the paragraph, the ticket, or the commit message. The channel
+is how you reach the decision. The repository is where you keep
+it.
+
+A wiki, including Confluence, Atlassian's wiki, is the long page.
+The shooter note in this chapter's lab is that kind of page. There
+is room for the behavior, the interface, and the check. The page
+rots when the function changes and the page does not. The running
+program is what a user meets. The page is how the next author gets
+a confident wrong idea. Chapter~\ref{ch:webapps} builds a small
+wiki and spends its lab on the rule for page names. A page you do
+not revisit becomes a rumor with headings.
+
+Use the tracker for the list of work, the repository for the
+decision, the chat for the question, and the wiki for a paragraph
+you are willing to maintain. When a copy goes stale, fix it or
+remove it. A fifth place to keep the truth is another copy to
+maintain.
+
+<<cookbook:collab>>=
+{
+  "title": "After a decision in chat",
+  "steps": [
+    "Write the decision in the paragraph or the commit message",
+    "Point the ticket at that commit",
+    "Update the wiki page, or delete the sentence it got wrong"
+  ],
+  "note": "Jira and Linear hold the list. Slack holds the question. The repository holds the decision. Confluence holds the paragraph only while someone maintains it."
+}
+@
+
+<<text:shooter-design>>=
+# Shooter: one screen
+
+## Behavior
+
+A ship moves left and right. Space fires a bullet, at most one new
+bullet every twelve frames. An invader that overlaps a bullet is
+removed, the score increases by one, and a new invader appears above
+the window. Escape ends the program and releases the window.
+
+## Interface
+
+overlap(a, b) is true when two rectangles meet.
+It does not modify them.
+The frame loop is the only caller.
+
+## Check
+
+Build with the SDL2 flags from Chapter 35.
+Play: a shot that meets an invader increases the title score.
+A build of the started overlap, which always returns 0, does not.
+
+## Out of scope
+
+Sound, levels, a menu, a network.
+@
+
+<<quiz:essential>>=
+{
+  "question": "In Brooks's terms, which of these is essential rather than accidental?",
+  "choices": [
+    "Whether a hit scores one point and respawns the invader",
+    "Whether the build uses Make or Ninja",
+    "Whether the editor is vi or Emacs",
+    "Whether the bullets live in an array or a list, given the same visible behavior"
+  ],
+  "answer": 0,
+  "hint": "Which decision would still exist if the language and the tools were perfect?",
+  "context": "Brooks called the hope of a single remedy 'no silver bullet.' The decades since have produced better accidental tools, including the ones in this book. The essential part is still a decision about behavior."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch41-engineering}{Write one change note, and add the missing case to the withdraw test plan.}
+
+The complete directory holds the shooter paragraph and a test plan
+for \texttt{withdraw}. The started files are forms. Fill the change
+note for one change you would actually want: a pause key, a bound
+on the score, a second weapon. One paragraph. Name the function.
+Name the check. Leave the program unimplemented unless the
+paragraph is boring, which is a good sign. Finish the test plan so
+the case of a cost above the cash is on the list.
+
+<<project:labs/ch41-engineering/README.md>>=
+# Lab: the decision, and the cases
+
+Read `projects/complete/shooter-design.md`.
+Fill `projects/started/change.md` for one change to the shooter
+or to the ray tracer. Stop when a classmate could implement it
+without asking you what you meant. Implementing it is optional.
+
+Read `projects/complete/plan.md`.
+Finish `projects/started/plan.md` so a cost above the cash
+is a case, with the cash left unchanged.
+
+Notebook: `notebooks/ch41-engineering.ipynb`.
+@
+
+<<project:labs/ch41-engineering/projects/complete/shooter-design.md>>=
+<<text:shooter-design>>
+@
+
+<<project:labs/ch41-engineering/projects/started/change.md>>=
+# Change
+
+## Behavior
+
+TODO: one paragraph. What does the program do after the change
+that it did not do before? What does it still refuse to do?
+
+## Interface
+
+TODO: the function or command that owns the decision,
+and the facts a caller may rely on.
+
+## Check
+
+TODO: the command or the play step that would show the change
+is wrong.
+
+## Out of scope
+
+TODO: one tempting addition you are not making.
+@
+
+<<project:labs/ch41-engineering/projects/complete/plan.md>>=
+<<text:test-plan>>
+@
+
+<<project:labs/ch41-engineering/projects/started/plan.md>>=
+# Test plan: withdraw
+
+Cash and cost are integer cents.
+The function returns cash minus cost when cost is positive
+and cash is at least the cost.
+Otherwise it raises ValueError, and the caller keeps the old cash.
+
+## Cases
+
+- cash 1000, cost 1000, returns 0
+- TODO: cash 1000 and cost 2000. The call raises,
+  and the cash stays 1000.
+- cash 1000, cost 0, raises
+
+## Out of scope
+
+Two orders at once. That story needs one owner of the cash,
+or a lock around the check and the write together.
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch25-interface>>=
+{
+  "question": "overlap's interface includes which fact?",
+  "choices": [
+    "The rectangles are stored in a global array",
+    "The function returns 0 or 1 and does not modify its arguments",
+    "The score is an integer",
+    "SDL_Delay is 16"
+  ],
+  "answer": 1,
+  "hint": "An interface is what a caller is allowed to depend on.",
+  "context": "If a later change makes overlap nudge a rectangle to resolve the hit, every caller becomes a liar. That is an interface change even if the function's name stays. Reviews exist to catch that kind of quiet expansion."
+}
+@
+
+<<quiz:ch25-and>>=
+{
+  "question": "Your paragraph says the program will pause and will also save a high score. What should you do?",
+  "choices": [
+    "Implement both, since they are one sentence",
+    "Split them. Each behavior gets its own paragraph and its own check.",
+    "Drop the checks, because two features share a file",
+    "Add a build system first"
+  ],
+  "answer": 1,
+  "hint": "Count the decisions. A paragraph that decides two things will be reviewed as one diff that is hard to revert.",
+  "context": "This is why the Git chapter asked for one idea per commit. The engineering rule and the version-control rule are the same rule at two scales."
+}
+@
+
+<<quiz:ch25-review>>=
+{
+  "question": "A review's first question is:",
+  "choices": [
+    "Is the author senior enough",
+    "Does the diff do what was asked, and does it do anything else",
+    "Does the code use the reviewer's favorite editor",
+    "Is the program written in C"
+  ],
+  "answer": 1,
+  "hint": "The paragraph is the spec. The diff is the proposal. The check is the evidence.",
+  "context": "Code review, practised well, is a second reading of a decision, not a hunt for brace style. Style matters when it hides the decision. It does not replace the decision."
+}
+@
+
+<<quiz:ch25-pattern>>=
+{
+  "question": "In the order example, what is the caller allowed to depend on?",
+  "choices": [
+    "Whether the price came from a file or from a sample",
+    "That calling the function returns a symbol and a price in cents",
+    "The name of the database table",
+    "That both functions print by themselves"
+  ],
+  "answer": 1,
+  "hint": "order calls the function and uses the pair it returns.",
+  "context": "A strategy is two functions with one shape. The facade in the trading game is the same habit: routes and the lab both call buy, and the cash rule lives in one place."
+}
+@
+
+<<quiz:ch25-api>>=
+{
+  "question": "Which change breaks the withdraw API?",
+  "choices": [
+    "Renaming a local variable inside the function",
+    "Returning a smaller cash balance when the cost was above the cash, instead of raising",
+    "Writing the same three cases in a test plan",
+    "Storing the balance in a different local name"
+  ],
+  "answer": 1,
+  "hint": "Callers were promised an error, and an unchanged balance, when the cost is too high.",
+  "context": "An API is the set of sentences callers may rely on. Units, errors, and what stays unchanged are part of the sentence. A local rename is invisible to them."
+}
+@
+
+<<quiz:ch25-state>>=
+{
+  "question": "Two orders both read a cash balance of 1000 cents and both spend 600. The last write sets the cash to 400, and two shares were bought. What happened?",
+  "choices": [
+    "The second order saw the first write and was refused",
+    "A lost update: the second read never saw the first write",
+    "Integer cents rounded the second purchase away",
+    "A lock ran both purchases as one story"
+  ],
+  "answer": 1,
+  "hint": "The share count is 2. An ordered check would have refused the second buy.",
+  "context": "State management decides who writes the balance. One writer, or a lock around the read, the check, and the write together, keeps the second order from acting on a stale balance."
+}
+@
+
+<<quiz:ch25-plan>>=
+{
+  "question": "The test plan lists three withdraw cases and you run them. What have you done, and what remains open?",
+  "choices": [
+    "You have proved the function for every pair of integers",
+    "You checked three cases. A proof would cover every pair",
+    "You have validated the idea, so the cases no longer matter",
+    "You have formally verified seL4"
+  ],
+  "answer": 1,
+  "hint": "Verification compares the program to the plan. Validation asks if the plan is the right one. Three cases are evidence, not every integer.",
+  "context": "Boehm separated building the product right from building the right product. Dijkstra's warning is that a passed test shows one bug is absent from that run. Hoare logic is the shape of a proof that talks about every input."
+}
+@
+
+<<quiz:ch25-agile>>=
+{
+  "question": "What does extreme programming ask you to do with a test?",
+  "choices": [
+    "Write it after the release, when the bugs are known",
+    "Write it before the code it describes, and keep the releases short",
+    "Replace it with a sprint meeting",
+    "Skip it when two people share a keyboard"
+  ],
+  "answer": 1,
+  "hint": "The TDD chapter is this practice on its own. Pair programming and short releases sit beside it.",
+  "context": "Royce warned that a paper design has to be revised once a system runs. The Agile Manifesto preferred working software and a plan that can change. Extreme programming, from Kent Beck, puts tests first."
+}
+@
+
+<<quiz:ch25-debt>>=
+{
+  "question": "In Cunningham's metaphor, when is a shortcut technical debt?",
+  "choices": [
+    "When you have forgotten it, so the next change is a surprise",
+    "When you can name the shortcut, the case it skips, and what would repay it",
+    "When the file has no TODO and no one is allowed to edit it",
+    "When the program is already formally verified"
+  ],
+  "answer": 1,
+  "hint": "A loan you understand has a balance. A shortcut you have forgotten is just a defect waiting.",
+  "context": "The started buy that spends cash it does not hold is debt while the TODO remains and you mean to close it. The interest is the next feature built on a balance that can lie."
+}
+@
+
+<<quiz:ch25-tools>>=
+{
+  "question": "A buy-rule decision is made in a Slack channel. Where should it live afterward?",
+  "choices": [
+    "Only in the channel, because that is where it was said",
+    "In the paragraph, the ticket, or the commit, and the wiki page if that page states the rule",
+    "In a new tracker, so Jira and Linear stay empty",
+    "Nowhere, because chat is faster than a diff"
+  ],
+  "answer": 1,
+  "hint": "The channel reached the decision. The repository has to keep it.",
+  "context": "Jira and Linear can hold the list of work. Slack can hold the question. Confluence can hold the paragraph while someone maintains it. A stale page is a confident wrong copy of the program."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\emph{The Mythical Man-Month} is the book the chapter's photograph
+is pointing at. It is Fred Brooks thinking about why adding people
+to a late project makes it later, and about the difference between
+a program and a system. The second edition's essay ``No Silver
+Bullet'' is the one this chapter is in conversation with.
+\emph{Design Patterns} is the catalog. Beck's extreme-programming
+book and the Agile Manifesto are the methodology. Boehm, Dijkstra,
+and Hoare are the verification side. Cunningham's debt metaphor is
+a page, not a product.
+
+\subsection{References}
+
+\begin{itemize}
+\item Frederick P. Brooks Jr., \emph{The Mythical Man-Month}, 1975, anniversary edition 1995.
+\item Christopher Alexander, \emph{A Pattern Language}, 1977.
+\item Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, \emph{Design Patterns}, 1994.
+\item C. A. R. Hoare, ``An Axiomatic Basis for Computer Programming,'' \emph{Communications of the ACM}, 1969.
+\item Edsger W. Dijkstra, ``Notes on Structured Programming,'' 1972.
+\item Winston W. Royce, ``Managing the Development of Large Software Systems,'' 1970.
+\item Michael E. Fagan, ``Design and code inspections to reduce errors in program development,'' \emph{IBM Systems Journal}, 1976.
+\item Barry W. Boehm, ``Verifying and Validating Software Requirements and Design Specifications,'' \emph{IEEE Software}, 1984.
+\item Kent Beck, \emph{Extreme Programming Explained}, 1999.
+\item Kent Beck and sixteen others, ``Manifesto for Agile Software Development,'' 2001. \url{https://agilemanifesto.org/}
+\item Ward Cunningham, ``The WyCash Portfolio Management System,'' OOPSLA experience report, 1992.
+\item Gerwin Klein and others, ``seL4: Formal Verification of an OS Kernel,'' ACM Symposium on Operating Systems Principles, 2009.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Accidental complexity.} Difficulty that comes from the tools and the language, which might be removed.
+\paragraph{API.} An interface other people are invited to call, together with the errors and the units they may rely on.
+\paragraph{Essential complexity.} Difficulty that comes from the problem itself. Brooks's point is that it does not go away when the tools improve.
+\paragraph{Facade.} A small front that callers use, with a larger mechanism behind it.
+\paragraph{Interface.} The promises a piece of program makes to its callers, including what it will not do.
+\paragraph{Lost update.} Two writers read the same state, and the write that finishes last erases the other.
+\paragraph{Technical debt.} A shortcut you can name, shipped on purpose, whose interest is the extra cost of every later change around it.
+\paragraph{Test plan.} The cases you mean to run, written against the specification, including the cases that should fail.
+\paragraph{Validation.} The question of whether the specification is the one people needed.
+\paragraph{Verification.} The question of whether the program matches the specification. A passing case is evidence. A proof covers the inputs the property talks about.
+
+<<beamer:ch41>>=
+\title{Software engineering}
+\subtitle{Decisions a group can keep}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Essential and accidental}
+  \begin{itemize}
+    \item The essential part is the behavior you decided.
+    \item Tools shrink the labor of expressing it. They do not choose it.
+    \item One paragraph, one owner, one check.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Patterns and APIs}
+  \begin{itemize}
+    \item A facade, an adapter, and a strategy are shapes you have already built.
+    \item An API is the sentences a caller may rely on, including the errors.
+    \item Changing a sentence is a migration.
+  \end{itemize}
+\end{frame}
+\begin{frame}{State, plans, and process}
+  \begin{itemize}
+    \item One writer of the cash, or a lock around the whole story.
+    \item A test plan verifies cases. Validation asks if the plan was the right product.
+    \item Extreme programming writes the test first and keeps the release short.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Reviews, debt, and tools}
+  \begin{itemize}
+    \item Review the diff against the paragraph.
+    \item A named shortcut is a loan. A forgotten one is a surprise.
+    \item Jira and Linear list the work. Slack asks the question. The repository keeps the decision.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

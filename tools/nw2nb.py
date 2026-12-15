@@ -129,7 +129,7 @@ def latex_to_markdown(text: str) -> str:
         line = re.sub(r"\\addcontentsline\{[^{}]*\}\{[^{}]*\}\{[^{}]*\}", "", line)
         line = re.sub(r"\\markboth\{[^{}]*\}\{[^{}]*\}", "", line)
         line = re.sub(
-            r"\\presentationlink\{(\d+)\}",
+            r"\\presentationlink\{(\d+[a-z]?)\}",
             r"*Slides for this chapter:* `presentations/chapter_\1.pdf`",
             line,
         )

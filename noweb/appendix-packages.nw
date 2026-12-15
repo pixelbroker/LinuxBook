@@ -114,8 +114,10 @@ is \texttt{rpm -qf}, and listing a package's files is
 
 A \emph{group} is a named set of packages. Development tools, a
 desktop, and some language stacks are groups. You install one with
-\texttt{dnf groupinstall} and a quoted name:
-\texttt{sudo dnf groupinstall "Development Tools"}. The blue
+\texttt{dnf group install} and a quoted name:
+\texttt{sudo dnf group install "Development Tools"}. Older guides
+spell it \texttt{groupinstall}; Fedora's current dnf dropped that
+spelling. The blue
 sidebars in this book use a group when Debian's
 \texttt{build-essential} or a desktop task package has no single
 Fedora twin.
@@ -126,7 +128,7 @@ echo "sudo dnf check-update"
 echo "sudo dnf install gdb"
 echo "sudo dnf remove gdb"
 echo "rpm -qf \$(command -v gdb)"
-echo "sudo dnf groupinstall \"Development Tools\""
+echo "sudo dnf group install \"Development Tools\""
 @
 
 <<cookbook:apt-and-dnf>>=
@@ -166,7 +168,7 @@ the sidebar next to it still has the \texttt{dnf} line.
   ],
   "answer": 1,
   "hint": "The database is the feature. The file is the payload.",
-  "context": "This is the installation appendix's checksum, one level up. A package has a maintainer and a removal path. A loose binary has a story. apt and dnf are two managers that keep that database."
+  "context": "This is the checksum you run on an installer image, one level up. A package has a maintainer and a removal path. A loose binary has a story. apt and dnf are two managers that keep that database."
 }
 @
 

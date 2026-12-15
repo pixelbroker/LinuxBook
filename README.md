@@ -13,11 +13,15 @@ links to each program's home page, documentation, and a tour.
 
 The printed book is five volumes: getting around and running things,
 applications, programming, careers in computing, and appendices.
-Chapter files keep their existing names, so notebook and lab paths
-stay put when a chapter moves in the binding. The appendices cover
-installation, boot managers, accounts, packages, containers and
-Flatpak, configuration, backups, and a glossary gathered from the
-chapters. An index at the back lists the headings and those terms. Each chapter opens
+Each chapter file is named for its chapter number, `noweb/chNN-slug.nw`,
+and its notebook and lab use the same name: Chapter 12 is
+`noweb/ch12-c-cpp.nw`, `notebooks/ch12-c-cpp.ipynb`, and
+`labs/ch12-c-cpp/`. Chapter 42, computer architecture, is one chapter
+kept in lettered section files, `ch42a-architecture.nw` through
+`ch42f-hardware.nw`. The overview is `ch00-overview.nw`, and Chapter 1
+installs Linux. The appendices, `appendix-slug.nw`, cover boot
+managers, accounts, packages, containers and Flatpak, configuration,
+backups, and a glossary gathered from the chapters. An index at the back lists the headings and those terms. Each chapter opens
 with something to run, then the mechanism, with cookbook sidebars, margin
 photographs, and quizzes.
 

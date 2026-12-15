@@ -1,0 +1,370 @@
+@ \chapter{The art of debugging and profiling}
+\label{ch:debug}
+
+\presentationlink{24}
+
+% ===================================================================
+\section{The sum is wrong, and the program is calm}
+% ===================================================================
+
+<<package:gdb>>=
+{
+  "name": "GDB",
+  "install": "sudo apt install gdb",
+  "home": "https://www.sourceware.org/gdb/",
+  "docs": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/",
+  "tour": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html",
+  "note": "Compile with gcc -g -O0 before you believe a debugger. Optimized code will stop on lines you did not write, because the compiler moved them.",
+  "fedora": "sudo dnf install gdb"
+}
+@
+
+A bug is a disagreement between what you believe the program does and
+what it does. The work is to make the disagreement visible at a
+particular line, and then to stop believing the thing that was false.
+Printing is a legitimate tool. A log file is printing you can keep.
+A debugger is printing you did not have to insert, aimed at a process
+that is stopped.
+
+This function is supposed to add the integers from 1 through \(n\).
+It does not. Run it before you fix it.
+
+<<c:sum-bug>>=
+#include <stdio.h>
+
+static int sum_through(int n) {
+    int total = 0;
+    int i;
+    FILE *log = fopen("/tmp/linuxbook-sum.log", "w");
+    for (i = 1; i < n; i++) {
+        total += i;
+        if (log) {
+            fprintf(log, "i=%d total=%d\n", i, total);
+        }
+    }
+    if (log) {
+        fclose(log);
+    }
+    return total;
+}
+
+int main(void) {
+    printf("%d\n", sum_through(5));
+    return 0;
+}
+@
+
+\marginphoto{eniac.jpg}{ENIAC in operation, a U.S. Army photograph. Debugging is older than the word for it: look at the state.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+For \(n = 5\) the closed form is 15. The program prints 10. The log
+says the loop stopped at 4. You now have a fact, which is worth more
+than a guess about off-by-one errors in the abstract. The comparison
+is \texttt{i < n}. The last value you wanted is \texttt{n}.
+
+<<cookbook:gdb>>=
+{
+  "title": "Stop inside the function",
+  "steps": [
+    "gcc -std=c11 -g -O0 -o sum sum.c",
+    "gdb -q ./sum",
+    "break sum_through",
+    "run",
+    "next",
+    "print i",
+    "quit"
+  ],
+  "note": "-g writes line numbers into the binary. -O0 stops the compiler from deleting the variable you wanted to print. next steps over a call. step steps into it. print reads state. The program is stopped; the rest of the machine is not."
+}
+@
+
+% ===================================================================
+\section{Logs, traces, and a debugger}
+% ===================================================================
+
+A log line should say the state you will wish you had: the index, the
+total, the branch taken. A log line that says ``here'' is a worse
+version of a breakpoint, because you cannot ask it a follow-up
+question. Write the log in the same terms as the bug. If the bug is
+about a missing last element, log the bound and the index.
+
+A trace you can replay is a log with a grammar. The file
+\texttt{/tmp/linuxbook-sum.log} is one: each line is an iteration.
+You can write a second program that reads it. You can also just read
+it. The point of a format is that tomorrow's program can read it
+without you.
+
+\texttt{gdb} attaches to a process and stops it at a breakpoint. While
+it is stopped you may print variables, move up the stack of calls,
+and continue. It does not fix the program. It lets you check a belief
+at a line. The belief here is ``the loop reaches \texttt{i == 5}.''
+It does not. Once you have seen that, the repair is a character.
+
+<<cfrag:sum-fixed>>=
+static int sum_through(int n) {
+    int total = 0;
+    int i;
+    for (i = 1; i <= n; i++) {
+        total += i;
+    }
+    return total;
+}
+@
+
+Add the capability to the program when the bug is the kind you will
+have again. A \texttt{--trace} flag that writes the log, off by
+default, is a feature. A \texttt{printf} left in a hot loop is a
+performance bug and a noise bug. The difference is whether you can
+turn it off without an edit.
+
+<<quiz:optimize>>=
+{
+  "question": "Why compile with -O0 as well as -g when you are about to use gdb?",
+  "choices": [
+    "-g disables the C language",
+    "Optimizations can delete or merge the variables and the line structure you wanted to inspect",
+    "gdb cannot read an optimized binary's output",
+    "-O0 turns on the log file"
+  ],
+  "answer": 1,
+  "hint": "The debugger shows the program the compiler actually produced.",
+  "context": "A bug that disappears at -O0 is a real bug, often undefined behavior the optimizer exploited. Do not 'fix' it by shipping -O0. Find the line the language does not define. The C chapter's unsigned-char cast is that kind of line."
+}
+@
+
+% ===================================================================
+\section{Profiling}
+% ===================================================================
+
+A debugger answers ``what is this value?'' A profile answers ``where
+did the time go?'' They are different questions. Guessing the slow
+function feels like debugging and is usually wrong, because the time
+is often in a function you were not looking at.
+
+On Debian, \texttt{perf} counts what the CPU actually retired, down
+to a function or a line, for a program you compiled with \texttt{-g}.
+The package is \texttt{linux-perf}. The cell below does not need it.
+\texttt{cProfile} is in the Python standard library, and it counts
+calls and the time inside them. The same habit works in either tool:
+run the program, read the few lines at the top of the report, and
+only then change something.
+
+<<package:perf>>=
+{
+  "name": "perf",
+  "install": "sudo apt install linux-perf",
+  "home": "https://perf.wiki.kernel.org/",
+  "docs": "https://manpages.debian.org/perf",
+  "tour": "https://perf.wiki.kernel.org/index.php/Tutorial",
+  "note": "perf is a Linux tool. The notebook cell uses Python's cProfile so it runs before you install anything. Compile C with -g if you point perf at it.",
+  "fedora": "sudo dnf install perf"
+}
+@
+
+<<py:profile>>=
+import cProfile
+import pstats
+
+def work():
+    total = 0
+    for i in range(200000):
+        total += i * i
+    return total
+
+pr = cProfile.Profile()
+pr.enable()
+work()
+pr.disable()
+stats = pstats.Stats(pr)
+print("calls", stats.total_calls)
+print("seconds", round(stats.total_tt, 4))
+@
+
+<<cookbook:time-a-command>>=
+{
+  "title": "Time one command",
+  "steps": [
+    "time python3 -c 'sum(i*i for i in range(100000))'"
+  ],
+  "note": "time reports the clock. A profile reports which function the clock was inside. Use time to see that a program is slow, and a profile to see where."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch24-debugging}{Fix the off-by-one sum after you have seen the bad comparison in the debugger.}
+
+The started program is the buggy sum, with the log. The complete
+program returns 15 for an argument of 5 and does not need the log to
+be believed, though you may keep a trace flag if you want one. Fix
+the comparison. Then run it under gdb once, on the buggy version,
+before you fix it, so you have seen a breakpoint in a program you
+understand.
+
+<<project:labs/ch24-debugging/README.md>>=
+# Lab: a wrong total
+
+    gcc -std=c11 -Wall -Wextra -g -O0 -o /tmp/sum \
+        labs/ch24-debugging/projects/started/sum.c
+    /tmp/sum
+    cat /tmp/linuxbook-sum.log
+
+The program prints 10. It should print 15 for the built-in call
+sum_through(5). Fix the started program. The complete program is
+the reference. Try gdb on the buggy binary before you change the
+source: break sum_through, run, and print i across a few nexts.
+
+Notebook: `notebooks/ch24-debugging.ipynb`.
+@
+
+<<project:labs/ch24-debugging/projects/started/sum.c>>=
+<<c:sum-bug>>
+@
+
+<<project:labs/ch24-debugging/projects/complete/sum.c>>=
+#include <stdio.h>
+
+static int sum_through(int n) {
+    int total = 0;
+    int i;
+    for (i = 1; i <= n; i++) {
+        total += i;
+    }
+    return total;
+}
+
+int main(void) {
+    int n = 5;
+    int got = sum_through(n);
+    printf("%d\n", got);
+    return got == 15 ? 0 : 1;
+}
+@
+
+<<project:labs/ch24-debugging/projects/complete/debug.gdb>>=
+break sum_through
+run
+next
+print n
+quit
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch21-log>>=
+{
+  "question": "The log file shows i stopping at 4 when n is 5. What do you know?",
+  "choices": [
+    "printf is broken",
+    "The loop condition excludes n",
+    "The file was truncated by the kernel at random",
+    "gdb would have printed a different i"
+  ],
+  "answer": 1,
+  "hint": "Believe the log over your memory of the operator you meant to type.",
+  "context": "Off-by-one errors survive because the loop looks plausible. A trace of the bound is the cheapest way to make them implausible."
+}
+@
+
+<<quiz:ch21-break>>=
+{
+  "question": "A breakpoint differs from a log line because:",
+  "choices": [
+    "It edits the source",
+    "The process stops, and you can ask about state you did not think to print",
+    "It only works on optimized builds",
+    "It deletes the log"
+  ],
+  "answer": 1,
+  "hint": "The log contains what you predicted you would need. The debugger lets you change the question.",
+  "context": "gdb is the GNU debugger, part of the toolchain Stallman's project set out to build. It is not the only one. lldb and a tracer such as strace answer different questions: one about your variables, one about the system calls you actually made."
+}
+@
+
+<<quiz:ch21-feature>>=
+{
+  "question": "When should a trace become a flag in the program, rather than a printf you delete?",
+  "choices": [
+    "When the bug is already fixed and will never return",
+    "When you expect to need the same trace the next time this part of the program misbehaves",
+    "When gdb is not installed",
+    "Never. Traces are unprofessional."
+  ],
+  "answer": 1,
+  "hint": "A feature has a switch. A leftover print does not.",
+  "context": "The shooter could log spawns. The ray tracer could log a single pixel's ray. Both are better as a flag than as a comment that says 'uncomment this.' The art is knowing which state is worth keeping."
+}
+@
+
+<<quiz:ch21-profile>>=
+{
+  "question": "A program is slow. What does a profile tell you that a breakpoint does not?",
+  "choices": [
+    "The value of a local variable at one line",
+    "Which functions the time was spent in",
+    "Whether the source matches the binary",
+    "The name of the signal that stopped the process"
+  ],
+  "answer": 1,
+  "hint": "A breakpoint is a place. A profile is a budget.",
+  "context": "perf on Linux and cProfile in Python answer the same kind of question. Change the function the report names. The function you suspected is often not the one the clock was inside."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+GDB's sample session is the tour, and it is short:
+\url{https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html}.
+After that, the section on breakpoints is the one you will reread.
+
+\subsection{References}
+
+\begin{itemize}
+\item GDB manual. \url{https://sourceware.org/gdb/documentation/}
+\item \texttt{man gdb}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Breakpoint.} A place where the debugger will stop the process.
+\paragraph{GDB.} The GNU debugger.
+\paragraph{Log.} Output the program writes for a person to read later, usually a file.
+\paragraph{Stack frame.} The record of one function call: its arguments, its locals, and where to return.
+\paragraph{Profile.} A report of where a program spent its time, or which functions it called. \texttt{perf} measures a Linux process. \texttt{cProfile} measures a Python process.
+\paragraph{Trace.} A recording of what the program did, detailed enough to replay the question you are asking.
+
+<<beamer:ch24>>=
+\title{Chapter 24}
+\subtitle{Debugging and profiling}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Make the disagreement visible}
+  \begin{itemize}
+    \item A log records the state you predicted you would need.
+    \item A breakpoint lets you ask a new question while the process is stopped.
+    \item Compile \texttt{-g -O0} when you want the source and the binary to match.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Then fix the belief}
+  \begin{itemize}
+    \item The loop stopped at 4. The comparison was the bug.
+    \item Keep a trace that you will need again. Delete a print that is noise.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Profiling}
+  \begin{itemize}
+    \item A debugger asks what a value is. A profile asks where the time went.
+    \item \texttt{perf} on Linux, \texttt{cProfile} in Python.
+    \item Change the function the report names, not the one you suspected.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

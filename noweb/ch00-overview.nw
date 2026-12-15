@@ -28,11 +28,13 @@ You do not have to write a chunk yet. You do have to know that the
 file you are reading is the source, and that \texttt{make} turns it
 into this PDF, into the labs, and into the notebooks. The chapter
 on literate programming, Chapter~\ref{ch:noweb}, is where you write
-a chunk of your own.
-\end{cookbookbox}
+a chunk of your own. Until then, treat a named chunk as a function
+you can read in place.
 
-The same explanation is the whole of Chapter~\ref{ch:noweb}. Until
-then, treat a named chunk as a function you can read in place.
+A line too long for the page continues on the next printed line
+after an arrow, $\hookrightarrow$. It is still one line. Type it as
+one line, or copy it from the lab file, where it is whole.
+\end{cookbookbox}
 
 Type the following, one line at a time. Do not paste a whole block
 until you have watched each line answer.
@@ -119,7 +121,7 @@ restarting the machine.
 Unix, and Linux after it, made a severe simplifying choice.
 Directories, disks, keyboards, and many other devices are presented
 as files. A program that can read and write bytes can talk to all of
-them. Pipes, which you will use in the next chapter, are files that
+them. Pipes, which you will use in Chapter~\ref{ch:files}, are files that
 connect one process's output to another's input. The same three
 system calls, \texttt{read}, \texttt{write}, and \texttt{close}, move
 the bytes.
@@ -183,20 +185,26 @@ A working programmer on Linux moves in a loop:
 
 The loop is older than the current fashion for naming it. This book
 teaches the tools inside the loop in an order that lets you use each
-one before the next one depends on it. Files and processes first,
-because every later tool is a process that reads files. Text
-processing next, because you will spend more time reading output than
-writing code. Shell scripts, so the loop can be repeated without
-heroic typing. Git, so you can undo. Python, for programs that should
-be clear. C and C++, for programs that have to be explicit about
-memory. The web, literate programming, databases, and build tools
-follow, because real programs outgrow a single file. The later
-chapters are projects and the habits that keep a project alive:
-testing, debugging, a little architecture, a little engineering
-judgment, and a little data analysis.
+one before the next one depends on it. A working installation first.
+Files and processes next, because every later tool is a process that
+reads files. Git, so you can undo. Then the applications: text
+processing, because you will spend more time reading output than
+writing code, then documents, typesetting, pictures, and the network.
+The programming starts with shell scripts, so the loop can be
+repeated without heroic typing. C and C++, for programs that have to
+be explicit about memory. Python, for programs that should be clear.
+The web and a tour of other languages. Databases, data analysis,
+notes, web applications, mathematics, and build tools follow,
+because real programs outgrow a single file. Then the habits that
+keep a project alive: editors, debugging, testing, and literate
+programming. Algorithms, desktop toolkits, and projects close the
+programming volume. The last volume is a little engineering
+judgment, a little architecture, and the choices around school and
+work.
 
 Agentic tools, Cursor, Claude Code, OpenCode, and models you run on
-your own machine, sit in the middle of the book on purpose. They are
+your own machine, come at the end of the programming volume on
+purpose. They are
 useful only after you can read a diff and reject a wrong one. The
 chapter treats them as fast assistants with no authority.
 
@@ -268,11 +276,12 @@ on disk.
 \section{The map}
 % ===================================================================
 
-The printed book is four volumes. The files on disk keep the names they already had, so a notebook path such as \texttt{notebooks/ch06-c-cpp.ipynb} does not move when a chapter changes place in the binding.
+The printed book is four volumes of chapters and a fifth volume of appendices. Each file on disk carries its chapter's number, so Chapter~\ref{ch:cpp} is \texttt{noweb/ch12-c-cpp.nw} and its notebook is \texttt{notebooks/ch12-c-cpp.ipynb}. Chapter~\ref{ch:arch} is one chapter kept in six section files, \texttt{ch42a} through \texttt{ch42f}.
 
 \subsection{Volume I. Getting around and running things}
 
 \begin{itemize}
+\item Installing Linux and getting started.
 \item Files, directories, shells, processes, daemons, and cron.
 \item Version control with Git.
 \end{itemize}
@@ -287,9 +296,6 @@ The printed book is four volumes. The files on disk keep the names they already 
 \item Presentations with Calligra Stage.
 \item Graphics applications: gnuplot, Graphviz, GIMP, Krita, Inkscape, and Blender.
 \item Network applications: ssh, scp, rsync, curl, wget, Lynx, Firefox, mail clients, and a mail server that listens only on this machine.
-\item Databases, then enough data science to question a table.
-\item Notes: Org mode, Standard Notes, and a local copy of notes that started in iCloud.
-\item Web applications: a wiki and a message board, then React and Next.js, FastAPI, a personal site, and a paper-trading game that reads stock quotes.
 \end{itemize}
 
 \subsection{Volume III. Programming}
@@ -298,6 +304,9 @@ The printed book is four volumes. The files on disk keep the names they already 
 \item Shell scripting, then ANSI C and C++20, including the way Unix and C grew up as one idea.
 \item Python 3, then Microsoft Excel from Python: COM on Windows, and file-format libraries everywhere.
 \item HTML and JavaScript, and a short tour of other languages.
+\item Databases, then enough data science to question a table.
+\item Notes: Org mode, Standard Notes, and a local copy of notes that started in iCloud.
+\item Web applications: a wiki and a message board, then React and Next.js, FastAPI, a personal site, and a paper-trading game that reads stock quotes.
 \item Mathematics with Maxima, Sage, SymPy, and Common Lisp.
 \item Build tools, then Emacs, vi, and VS Code or Cursor.
 \item Debugging and profiling, test-driven development, and literate programming with noweb.
@@ -322,14 +331,16 @@ The printed book is four volumes. The files on disk keep the names they already 
 \subsection{Volume V. Appendices}
 
 \begin{itemize}
-\item Installation, boot managers, user accounts and groups, and package management.
+\item Boot managers, user accounts and groups, and package management.
 \item Containers and Flatpak.
 \item Configuration and settings, and backups.
 \item A comprehensive glossary of every term defined in the chapters, and an index of the headings and the terms.
 \end{itemize}
 
-These are reference chapters. Read them when a lab tells you a tool
-is missing, and read the backups appendix before you trust a disk.
+These are reference chapters. If Linux is not on your machine yet,
+start with Chapter~\ref{ch:install}, not here. Read the appendices
+when a lab tells you a tool is missing, and read the backups appendix
+before you trust a disk.
 
 % ===================================================================
 \section{How to read a chapter}
@@ -406,7 +417,7 @@ out=${1:-/tmp/linuxbook-inventory.txt}
   echo "uid: $(id -u)"
   echo "kernel: $(uname -srm)"
   echo "hostname: $(uname -n)"
-  echo "shell-parent: ${SHELL:-unknown}"
+  echo "login-shell: ${SHELL:-unknown}"
   echo "work: $(pwd)"
   echo "disk:"
   df -h / | tail -n 1
@@ -425,7 +436,7 @@ out=${1:-/tmp/linuxbook-inventory-started.txt}
 {
   echo "user: $(id -un)"
   # TODO: print the numeric user id, the kernel (uname -srm),
-  # the hostname, the value of SHELL, the working directory,
+  # the hostname, the login shell from SHELL, the working directory,
   # and one line from df -h /.
   echo "TODO"
 } > "$out"

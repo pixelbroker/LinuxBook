@@ -87,7 +87,7 @@ echo "HOME=$HOME"
   ],
   "answer": 1,
   "hint": "Interactive startup and script execution are different paths through the shell.",
-  "context": "This is why Chapter 3's scripts set their own flags and use full behavior, instead of assuming an alias. An alias is a personal convenience. A script is a program."
+  "context": "This is why the shell-scripting chapter's scripts set their own flags and use full behavior, instead of assuming an alias. An alias is a personal convenience. A script is a program."
 }
 @
 @

@@ -1,0 +1,312 @@
+@ \chapter{\TeX, \LaTeX, and LyX}
+\label{ch:tex}
+
+\presentationlink{7}
+
+% ===================================================================
+\section{What you see is what you mean}
+% ===================================================================
+
+A log is a list of lines. A lab note, a paper, and this book are
+text files too, and the text is instructions to a typesetter. You
+can write the note in vi. The letters on the printed page are where
+a program placed them.
+
+The name for that bargain is WYSIWYM: what you see is what you
+mean. You write the meaning. This line is a section. These words
+are emphasis. These lines are a list. A program decides the
+typeface, the margins, and the position. When a screen shows you
+the document while you type, it shows you that meaning. LyX is the
+editor that uses the phrase. A word processor, in
+Chapter~\ref{ch:words}, shows you the finished page and stores the
+page. People call that WYSIWYG, what you see is what you get. The
+two tools remember different things. This chapter is the one that
+remembers the meaning.
+
+Donald Knuth's motive was a beautiful edition of \emph{The Art of
+Computer Programming}. At the end of the 1970s a new edition was
+going to be typeset by a computer, and he disliked the result enough
+to stop and write the typesetter himself. He was chasing the page,
+and the machine he built places boxes and the stretchable space
+between boxes, which the program calls glue. \TeX{} is a
+programming language. A whole book can be set in raw \TeX. The
+structure then sits inside the placement, the way the structure of
+a large program sits inside one long list of machine instructions.
+The usual way to write is the next layer. WYSIWYM is the name we
+use for the idea underneath: you describe what the document means,
+and a program places it. Knuth did the placing. The name came with
+the editor that shows the meaning on screen.
+
+Leslie Lamport wrote \LaTeX{} in the early 1980s as commands that
+name structure. You say that a line is a section, that a span of
+words is emphasis, that a sequence of lines is a list. A document
+class decides the typeface, the margins, and the numbers. Change
+the class and the same source becomes a different-looking document.
+This book is a \LaTeX{} document. The class is called kaobook. The
+file you would edit, if you were editing the book rather than
+reading it, is a noweb file, and Chapter~\ref{ch:noweb} explains
+that extra layer. The page in front of you was compiled.
+
+LyX, begun by Matthias Ettrich in 1995, is WYSIWYM on the screen.
+You want the structure, and you pick it from a menu. The screen
+shows a heading as a heading and a list as a list. The class still
+decides the type and the margins. When you ask for a PDF, LyX
+writes \LaTeX{} and runs the same engine everyone else runs. The
+file it saves is still text. Open it in vi and you will see the
+commands the menus wrote for you. A one-word change stays a
+one-word change in that file, which is why it belongs under version
+control.
+
+The smallest note is four lines. \texttt{article} is the class for
+a short paper, a lab note, or anything that is not a book. The
+words of the note sit between the begin-document line and the
+end-document line. The section command names a role. The class
+chooses the font.
+
+<<tex:lab-notes>>=
+\documentclass{article}
+\begin{document}
+\section{Lab notes}
+Mia finished level one in 42 seconds.
+\end{document}
+@
+
+<<cookbook:typeset-a-note>>=
+{
+  "title": "Typeset one page",
+  "steps": [
+    "cd labs/ch07-tex/projects/complete",
+    "pdflatex notes.tex"
+  ],
+  "note": "The build writes notes.tex there. You can also type the listing into a file of that name. pdflatex writes notes.pdf, and also notes.aux and notes.log. The PDF is the page. The log is where a mistake is explained, with a line number."
+}
+@
+
+<<package:texlive>>=
+{
+  "name": "TeX Live (TeX and LaTeX)",
+  "install": "sudo apt install texlive-latex-recommended",
+  "home": "https://www.tug.org/texlive/",
+  "docs": "https://www.tug.org/texlive/doc/texlive-en/texlive-en.html",
+  "tour": "https://www.learnlatex.org/",
+  "note": "This package is enough for the one-page note. It includes the pdfLaTeX engine and the article class. A beamer talk needs the beamer class, which Debian ships in texlive-latex-extra. Building this book needs a larger TeX install, because the class file asks for more fonts and packages.",
+  "fedora": "sudo dnf install texlive-latex"
+}
+@
+
+<<package:lyx>>=
+{
+  "name": "LyX",
+  "install": "sudo apt install lyx",
+  "home": "https://www.lyx.org/",
+  "docs": "https://www.lyx.org/",
+  "tour": "https://www.lyx.org/",
+  "note": "LyX needs a TeX installation, and the Debian package pulls one in. The tutorials are inside the program, under Help. You pick a section from a menu. LyX writes the LaTeX. The screen shows the structure, which is WYSIWYM.",
+  "fedora": "sudo dnf install lyx"
+}
+@
+
+% ===================================================================
+\section{Presentations with \LaTeX, LyX, and noweb}
+\label{sec:tex-slides}
+% ===================================================================
+
+A talk can be written the same way as the lab note. You name the
+slides and the points. A class places them. The class is called
+beamer. A frame is one slide. This is the section
+Chapter~\ref{ch:talks} points back to. That chapter is Calligra
+Stage, where you place the boxes on the slide yourself.
+
+The smallest deck is a title slide and one claim. \texttt{beamer}
+is the document class. The titlepage frame prints the title. The
+second frame takes its title in braces and then the words you will
+have on the screen. The story you speak can be longer than the
+line on the slide. The slide holds the claim.
+
+<<tex:beamer-slide>>=
+\documentclass{beamer}
+\title{Lab notes}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{What we measured}
+  Mia finished level one in 42 seconds.
+\end{frame}
+\end{document}
+@
+
+<<cookbook:typeset-a-talk>>=
+{
+  "title": "Typeset a two-slide talk",
+  "steps": [
+    "Save the beamer listing as slides.tex",
+    "pdflatex slides.tex"
+  ],
+  "note": "This needs the beamer class. On Debian, sudo apt install texlive-latex-extra provides it. The one-page note in the lab needs only texlive-latex-recommended."
+}
+@
+
+In LyX, set the document class to a Beamer presentation. The style
+menu gains a frame. You type the title of the frame and the words,
+and LyX writes the frame environment. Exporting to PDF runs
+pdf\LaTeX, the same engine as the command above. The saved file is
+still the structural commands.
+
+This book keeps a short deck in the source of each chapter. The
+chunk is a beamer document, the same shape as the listing, and its
+name begins with \texttt{beamer:} and the chapter file's number.
+The slide build writes \texttt{presentations/chapter\_N.pdf}. N
+comes from the filename, which is why the footnote under a chapter
+title can point at a deck whose number is not the printed chapter
+number. Chapter~\ref{ch:noweb} is how chunks work. You can follow
+this section from the listing alone. The book's own decks are that
+listing, repeated once per chapter, with the points the chapter
+wanted to leave on the screen.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch07-tex}{Mark the first line as a section, then run pdfLaTeX.}
+
+The finished note marks its first line as a section. The started
+note has the sentence, and a comment where the section command
+belongs. Add the command. Then run pdf\LaTeX. The PDF should show
+a heading.
+
+<<project:labs/ch07-tex/README.md>>=
+# Lab: one section
+
+    cd labs/ch07-tex/projects/complete
+    pdflatex notes.tex
+
+That writes notes.pdf. The started file has the sentence and a
+comment where the section command belongs. Add the command, then
+run pdflatex on `projects/started/notes.tex` as well. The PDF
+should show a heading.
+
+Notebook: `notebooks/ch07-tex.ipynb`.
+@
+
+<<project:labs/ch07-tex/projects/complete/notes.tex>>=
+<<tex:lab-notes>>
+@
+
+<<project:labs/ch07-tex/projects/started/notes.tex>>=
+\documentclass{article}
+\begin{document}
+% TODO: mark the next line as a section title.
+Mia finished level one in 42 seconds.
+\end{document}
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch45-wysiwym>>=
+{
+  "question": "What does WYSIWYM mean for a document?",
+  "choices": [
+    "The file stores a picture of the finished page",
+    "You name the structure, and a program places it",
+    "You draw each letter as a bitmap",
+    "LyX stores the page and refuses to write LaTeX"
+  ],
+  "answer": 1,
+  "hint": "A section command names a role. The document class chooses the font.",
+  "context": "Knuth built TeX to place boxes and glue for a beautiful book. Lamport's LaTeX is the layer that names structure. LyX, begun by Matthias Ettrich in 1995, is the editor that shows that structure on screen and calls the idea WYSIWYM."
+}
+@
+
+<<quiz:ch45-structure>>=
+{
+  "question": "In LaTeX you mark a heading as a section, instead of choosing its font and its position on the page. What did you specify?",
+  "choices": [
+    "The printer's paper size",
+    "The structure. A document class decides how a section looks",
+    "A picture of the heading, the way a word processor stores one",
+    "A shell pipeline that will run when the PDF opens"
+  ],
+  "answer": 1,
+  "hint": "The source names the role of the line. The class file is allowed to change its mind about the type.",
+  "context": "That split is why the same LaTeX source can be restyled by changing the class, and why a one-word edit stays a one-word edit in version control. LyX edits that structure on screen. It writes LaTeX, and pdfLaTeX does the placement."
+}
+@
+
+<<quiz:ch45-frame>>=
+{
+  "question": "In a beamer document, what is a frame?",
+  "choices": [
+    "A spreadsheet cell",
+    "One slide. The class places it",
+    "A Calligra Stage animation",
+    "The log file pdflatex writes beside the PDF"
+  ],
+  "answer": 1,
+  "hint": "The titlepage frame is the first slide. The next frame environment is the next slide.",
+  "context": "LyX can use the Beamer class and still write LaTeX. noweb keeps a beamer chunk beside each chapter of this book. Calligra Stage, in the presentations chapter, is the tool where you place the boxes yourself."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The lessons at \url{https://www.learnlatex.org/} are the right next
+hour. After you install LyX, the same kind of lesson is in its Help
+menu. The beamer class manual is the reference for a talk. The
+not-so-short introduction is the book people keep beside them while
+learning \LaTeX.
+
+\subsection{References}
+
+\begin{itemize}
+\item Donald E. Knuth, \emph{The \TeX book}, Addison-Wesley, 1984.
+\item Leslie Lamport, \emph{\LaTeX: A Document Preparation System}, Addison-Wesley, 1994.
+\item Tobias Oetiker and others, \emph{The Not So Short Introduction to \LaTeX}. \url{https://tobi.oetiker.ch/lshort/lshort.pdf}
+\item The beamer class. \url{https://ctan.org/pkg/beamer}
+\item LyX. \url{https://www.lyx.org/}
+\item Chapter~\ref{ch:words}, Chapter~\ref{ch:talks}, and Chapter~\ref{ch:noweb}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{beamer.} A \LaTeX{} document class for slides. A frame is one slide. The class places it.
+\paragraph{\LaTeX.} Commands, written by Leslie Lamport, that name the structure of a document on top of \TeX. You mark a section or a list. A document class decides how it looks. This book is \LaTeX.
+\paragraph{LyX.} A visual editor that writes \LaTeX. The screen shows the structure. The saved file is still text, and the PDF is still produced by \TeX. This is the program that uses the name WYSIWYM.
+\paragraph{\TeX.} Donald Knuth's typesetting language. It places boxes and stretchable space. \LaTeX{} and this book run on top of it. \texttt{pdflatex} reads a \TeX{} file and writes a PDF.
+\paragraph{WYSIWYM.} What you see is what you mean. You name the structure of the document, and a program places it.
+<<beamer:ch07>>=
+\title{What you see is what you mean}
+\subtitle{\TeX, \LaTeX, and LyX}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{WYSIWYM}
+  \begin{itemize}
+    \item You name a section, a list, an emphasis.
+    \item A document class decides the type and the margins.
+    \item LyX shows that structure and writes \LaTeX.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Three layers}
+  \begin{itemize}
+    \item \TeX{} places boxes and glue.
+    \item \LaTeX{} names the structure.
+    \item The page in front of you was compiled.
+  \end{itemize}
+\end{frame}
+\begin{frame}{A talk is the same idea}
+  \begin{itemize}
+    \item A beamer frame is one slide.
+    \item LyX can use the Beamer class.
+    \item This book's decks are beamer chunks in the chapter source.
+    \item Calligra Stage places the boxes yourself.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

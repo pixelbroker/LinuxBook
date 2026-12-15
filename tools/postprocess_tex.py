@@ -53,7 +53,10 @@ def _tex_escape(text: str) -> str:
         "~": r"\textasciitilde{}",
         "^": r"\textasciicircum{}",
     }
-    return "".join(repl.get(ch, ch) for ch in text)
+    out = "".join(repl.get(ch, ch) for ch in text)
+    # Sidebar text is commands as often as prose. Keep -- and << >>
+    # from becoming an en dash and guillemets in the serif and sans fonts.
+    return out.replace("--", "-{}-").replace("<<", "<{}<").replace(">>", ">{}>")
 
 
 def _quiz_parts(quiz: dict) -> tuple[str, str, str, str]:
@@ -103,7 +106,12 @@ def quiz_to_latex(quiz: dict, *, margin: bool) -> str:
 
 def _breakable_tt(text: str) -> str:
     """Typewriter text that may break at spaces and slashes."""
-    escaped = _tex_escape(text).replace("/", "/\\allowbreak{}")
+    escaped = (
+        _tex_escape(text)
+        .replace("/", "/\\allowbreak{}")
+        .replace("'", "\\textquotesingle{}")
+        .replace("`", "\\textasciigrave{}")
+    )
     return "{\\ttfamily\\small " + escaped + "}"
 
 
@@ -188,6 +196,40 @@ def _end_quiz_region(line: str) -> bool | None:
     return title in {"chapter quiz", "questions"}
 
 
+# A code line wider than the text column runs off the page. The PDF
+# wraps it and marks the continuation. The tangled file keeps the
+# line whole.
+CODE_COLUMNS = 55
+_CODE_UNIT = re.compile(r"\\[\\{}]|\\[A-Za-z]+(?:\{\})?|.")
+
+
+def wrap_code_line(line: str, width: int = CODE_COLUMNS) -> list[str]:
+    units = _CODE_UNIT.findall(line)
+    if len(units) <= width:
+        return [line]
+    if any(u.startswith("\\") and u not in ("\\\\", "\\{", "\\}") for u in units):
+        return [line]
+    indent = len(line) - len(line.lstrip(" "))
+    lead = " " * (indent + 4)
+    rows: list[str] = []
+    first = True
+    while True:
+        room = width if first else width - len(lead) - 3
+        if len(units) <= room:
+            rows.append(("" if first else lead + "\\nwcontinue{}") + "".join(units))
+            return rows
+        cut = max(
+            (k for k in range(room, indent if first else 0, -1) if units[k - 1] == " "),
+            default=room,
+        )
+        head = "".join(units[:cut]).rstrip(" ")
+        rows.append(head if first else lead + "\\nwcontinue{}" + head)
+        units = units[cut:]
+        while units and units[0] == " ":
+            units.pop(0)
+        first = False
+
+
 def process(
     tex: str,
     quizzes: dict[str, dict],
@@ -238,7 +280,10 @@ def process(
                 elif name.startswith("package:") and name in packages:
                     out.append(package_to_latex(packages[name]))
                 continue
-        out.append(line)
+        if in_code and "\\nw" not in line and "\\LA{}" not in line:
+            out.extend(wrap_code_line(line))
+        else:
+            out.append(line)
         i += 1
     return "\n".join(out)
 

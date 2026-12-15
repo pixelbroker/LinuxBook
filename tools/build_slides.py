@@ -2,6 +2,7 @@
 """Weave beamer chunks into slide PDFs.
 
 Looks for a chunk named beamer:chNN and writes presentations/chapter_N.pdf.
+A section file such as ch42b-logic.nw uses beamer:ch42b and chapter_42b.pdf.
 """
 
 from __future__ import annotations
@@ -99,11 +100,11 @@ def main() -> None:
     failed = 0
     built = 0
     for nw in sorted((ROOT / "noweb").glob("ch*.nw")):
-        match = re.match(r"ch(\d+)", nw.name)
+        match = re.match(r"ch(\d+)([a-z]?)-", nw.name)
         if not match:
             continue
-        number = int(match.group(1))
-        body = extract(nw, f"beamer:ch{number:02d}")
+        number = f"{int(match.group(1))}{match.group(2)}"
+        body = extract(nw, f"beamer:ch{match.group(1)}{match.group(2)}")
         if body is None:
             print(f"no slides in {nw.name}")
             continue

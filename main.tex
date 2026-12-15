@@ -12,6 +12,22 @@
 % Chunk names in the outer margin get clipped on the opposite page,
 % and noweb's default code width is wider than this text block.
 \noweboptions{nomargintag,smallcode}
+% The T1 typewriter font turns -- into one dash, >> and << into
+% guillemets, and ' into a curly quote. Code has to print the
+% characters a reader types.
+\DisableLigatures[-,<,>,`]{encoding = T1, family = tt*}
+\makeatletter
+\let\linuxbook@setupcode\setupcode
+% 39 is ' and 96 is `. Inside this group both are active, so the
+% body names them by number.
+{\catcode39=\active \catcode96=\active
+ \gdef\setupcode{\linuxbook@setupcode
+   \catcode39=\active \def'{\textquotesingle}%
+   \catcode96=\active \def`{\textasciigrave}}}
+\makeatother
+% tools/postprocess_tex.py wraps a code line too wide for the page.
+% The continuation starts with this arrow. Type the line as one line.
+\newcommand{\nwcontinue}{{\normalfont\footnotesize\ensuremath{\hookrightarrow}}\ }
 \usepackage{graphicx}
 \usepackage{xurl}
 % marginpar decides its side before the page is known. The second
@@ -222,62 +238,63 @@
 \input{chapters/ch00-overview.tex}
 
 \part{Getting around and running things}
-\input{chapters/ch01-files-shells.tex}
-\input{chapters/ch04-git.tex}
+\input{chapters/ch01-install.tex}
+\input{chapters/ch02-files-shells.tex}
+\input{chapters/ch03-git.tex}
 
 \part{Applications}
-\input{chapters/ch02-text.tex}
-\input{chapters/ch43-spreadsheets.tex}
-\input{chapters/ch44-wordproc.tex}
-\input{chapters/ch45-tex.tex}
-\input{chapters/ch46-presentations.tex}
-\input{chapters/ch30-graphics-apps.tex}
-\input{chapters/ch31-network.tex}
-\input{chapters/ch09-databases.tex}
-\input{chapters/ch26-datascience.tex}
-\input{chapters/ch32-notes.tex}
-\input{chapters/ch33-webapps.tex}
+\input{chapters/ch04-text.tex}
+\input{chapters/ch05-spreadsheets.tex}
+\input{chapters/ch06-wordproc.tex}
+\input{chapters/ch07-tex.tex}
+\input{chapters/ch08-presentations.tex}
+\input{chapters/ch09-graphics-apps.tex}
+\input{chapters/ch10-network.tex}
 
 \part{Programming}
-\input{chapters/ch03-shell-scripting.tex}
-\input{chapters/ch06-c-cpp.tex}
-\input{chapters/ch05-python.tex}
-\input{chapters/ch47-python-office.tex}
-\input{chapters/ch07-html-js.tex}
-\input{chapters/ch34-languages.tex}
-\input{chapters/ch27-math.tex}
-\input{chapters/ch10-build.tex}
-\input{chapters/ch35-ides.tex}
-\input{chapters/ch21-debugging.tex}
-\input{chapters/ch20-tdd.tex}
-\input{chapters/ch08-noweb.tex}
-\input{chapters/ch29-algorithms.tex}
-\input{chapters/ch16-gtk.tex}
-\input{chapters/ch18-gnome.tex}
-\input{chapters/ch17-qt.tex}
-\input{chapters/ch19-kde.tex}
-\input{chapters/ch36-flashcards.tex}
-\input{chapters/ch37-collection.tex}
-\input{chapters/ch38-pdfsearch.tex}
-\input{chapters/ch12-graphics.tex}
-\input{chapters/ch13-space-shooter.tex}
-\input{chapters/ch14-modeler.tex}
-\input{chapters/ch15-raytracer.tex}
-\input{chapters/ch11-agents.tex}
-\input{chapters/ch48-tutor.tex}
+\input{chapters/ch11-shell-scripting.tex}
+\input{chapters/ch12-c-cpp.tex}
+\input{chapters/ch13-python.tex}
+\input{chapters/ch14-python-office.tex}
+\input{chapters/ch15-html-js.tex}
+\input{chapters/ch16-languages.tex}
+\input{chapters/ch17-databases.tex}
+\input{chapters/ch18-datascience.tex}
+\input{chapters/ch19-notes.tex}
+\input{chapters/ch20-webapps.tex}
+\input{chapters/ch21-math.tex}
+\input{chapters/ch22-build.tex}
+\input{chapters/ch23-ides.tex}
+\input{chapters/ch24-debugging.tex}
+\input{chapters/ch25-tdd.tex}
+\input{chapters/ch26-noweb.tex}
+\input{chapters/ch27-algorithms.tex}
+\input{chapters/ch28-gtk.tex}
+\input{chapters/ch29-gnome.tex}
+\input{chapters/ch30-qt.tex}
+\input{chapters/ch31-kde.tex}
+\input{chapters/ch32-flashcards.tex}
+\input{chapters/ch33-collection.tex}
+\input{chapters/ch34-pdfsearch.tex}
+\input{chapters/ch35-graphics.tex}
+\input{chapters/ch36-space-shooter.tex}
+\input{chapters/ch37-modeler.tex}
+\input{chapters/ch38-raytracer.tex}
+\input{chapters/ch39-agents.tex}
+\input{chapters/ch40-tutor.tex}
 
 \part{Careers in computing}
-\input{chapters/ch25-engineering.tex}
-\input{chapters/ch22-architecture.tex}
-\input{chapters/ch23-logic.tex}
-\input{chapters/ch24-float.tex}
-\input{chapters/ch39-cpu.tex}
-\input{chapters/ch40-gpu.tex}
-\input{chapters/ch50-hardware.tex}
-\input{chapters/ch28-higher-ed.tex}
-\input{chapters/ch41-roles.tex}
-\input{chapters/ch42-companies.tex}
-\input{chapters/ch49-path.tex}
+\input{chapters/ch41-engineering.tex}
+\input{chapters/ch42a-architecture.tex}
+\input{chapters/ch42b-logic.tex}
+\input{chapters/ch42c-float.tex}
+\input{chapters/ch42d-cpu.tex}
+\input{chapters/ch42e-gpu.tex}
+\input{chapters/ch42f-hardware.tex}
+\input{chapters/ch43-higher-ed.tex}
+\input{chapters/ch44-roles.tex}
+\input{chapters/ch45-companies.tex}
+\input{chapters/ch46-path.tex}
 
 \part{Appendices}
 \appendix
@@ -298,7 +315,6 @@
   \addtocentrydefault{appendixsubsection}{#1}{#2}%
 }
 \makeatother
-\input{chapters/appendix-install.tex}
 \input{chapters/appendix-boot.tex}
 \input{chapters/appendix-accounts.tex}
 \input{chapters/appendix-packages.tex}

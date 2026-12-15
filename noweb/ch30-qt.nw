@@ -1,0 +1,255 @@
+@ \chapter{Cross-platform applications with Qt}
+\label{ch:qt}
+
+\presentationlink{30}
+
+% ===================================================================
+\section{A window that is not a game}
+% ===================================================================
+
+A game runs a frame loop, and Chapter~\ref{ch:graphics} builds one with
+SDL. Most applications are not frame loops.
+They wait. A person types, and a function runs because a widget
+emitted a signal. Chapter~\ref{ch:gtk} built a note window that way
+in GTK. Qt is the other toolkit. The KDE desktop, in
+Chapter~\ref{ch:kde}, is built on it, and the same library runs on
+Linux, Windows, and macOS. That is why this chapter is about
+portability rather than about one more graphics API.
+
+The lab is a note field. You type, you press Return, and a label
+shows the text. The logic is one connection.
+
+\marginphoto{tbl.jpg}{The web made documents portable. Qt, begun by Haavard Nord and Eirik Chambe-Eng in 1991, is one answer to the same hope for applications.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+<<pyfrag:notes-app>>=
+import sys
+from PySide6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QLineEdit, QLabel,
+)
+
+def main():
+    app = QApplication(sys.argv)
+    window = QWidget()
+    window.setWindowTitle("Notes")
+    layout = QVBoxLayout(window)
+    edit = QLineEdit()
+    label = QLabel("Type a note and press Return")
+    def show_note():
+        label.setText(edit.text())
+    edit.returnPressed.connect(show_note)
+    layout.addWidget(edit)
+    layout.addWidget(label)
+    window.resize(420, 120)
+    window.show()
+    return app.exec()
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+@
+
+<<cookbook:qt-python>>=
+{
+  "title": "Run the note window",
+  "steps": [
+    "python3 -m pip install PySide6",
+    "python3 labs/ch30-qt/projects/complete/notes.py"
+  ],
+  "note": "Install PySide6 inside the project's virtual environment, not into the system interpreter. The C++ version of the same window is in the chapter text. The lab is the Python binding because it is the same signals with less build machinery."
+}
+@
+
+% ===================================================================
+\section{Signals, slots, and the event loop}
+% ===================================================================
+
+A Qt program creates widgets and then calls \texttt{exec}, which is
+an event loop not unlike SDL's poll loop, owned by the toolkit. You
+do not write the loop. You connect a signal to a function. Here the
+signal is \texttt{returnPressed} and the function is
+\texttt{show\_note}. The toolkit calls the function when the signal
+fires. That function is a slot, in Qt's vocabulary, even when it is
+an ordinary Python function.
+
+The C++ form of the same connection, so you can read a Qt codebase
+that is not Python, looks like this. The \texttt{Q\_OBJECT} macro is
+what makes the signal machinery available. The build, which
+Chapter~\ref{ch:build} prepared you for, runs the meta-object compiler
+before the C++ compiler. CMake's Qt support does that if you ask it.
+
+<<cppfrag:qt-connect>>=
+connect(edit, &QLineEdit::returnPressed, this, [this]() {
+    label->setText(edit->text());
+});
+@
+
+Portability, in practice, is the list of things you refused to call.
+The note window does not open \texttt{/etc}, does not assume a path
+separator, and does not draw its own pixels. The moment it does, you
+have a Linux program with a Qt costume. Keep the toolkit between you
+and the window system until you have a reason, and put that reason in
+a function with a narrow name.
+
+<<quiz:signal>>=
+{
+  "question": "Who calls show_note?",
+  "choices": [
+    "main, once, before the window is shown",
+    "The Qt event loop, when the line edit emits returnPressed",
+    "The shell, because of the shebang",
+    "SDL_PollEvent"
+  ],
+  "answer": 1,
+  "hint": "connect does not call the function. It records that the function should be called later.",
+  "context": "Signals and slots are Qt's version of a very old idea: a callback registered with a system that owns the wait. The game loop in the space-shooter chapter is what this looks like when you own the wait yourself."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch30-qt}{Connect the return signal so Return shows the note.}
+
+The started window builds the widgets and never connects the signal.
+Pressing Return does nothing. Connect it.
+
+<<project:labs/ch30-qt/README.md>>=
+# Lab: a note window
+
+    python3 -m pip install PySide6
+    python3 labs/ch30-qt/projects/complete/notes.py
+
+Finish `projects/started/notes.py` so Return copies the line edit
+into the label.
+
+Notebook: `notebooks/ch30-qt.ipynb`.
+@
+
+<<project:labs/ch30-qt/projects/complete/notes.py>>=
+<<pyfrag:notes-app>>
+@
+
+<<project:labs/ch30-qt/projects/started/notes.py>>=
+import sys
+from PySide6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QLineEdit, QLabel,
+)
+
+def main():
+    app = QApplication(sys.argv)
+    window = QWidget()
+    window.setWindowTitle("Notes")
+    layout = QVBoxLayout(window)
+    edit = QLineEdit()
+    label = QLabel("Type a note and press Return")
+    def show_note():
+        label.setText(edit.text())
+    # TODO: connect edit.returnPressed to show_note.
+    layout.addWidget(edit)
+    layout.addWidget(label)
+    window.resize(420, 120)
+    window.show()
+    return app.exec()
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch17-exec>>=
+{
+  "question": "What does app.exec() do?",
+  "choices": [
+    "Compiles the C++ form of the program",
+    "Runs the event loop until the window is closed",
+    "Connects every signal in the process",
+    "Installs PySide6"
+  ],
+  "answer": 1,
+  "hint": "If you never call it, the process creates a window and exits.",
+  "context": "Returning from exec is the end of a Qt program in the same way that leaving the frame loop is the end of an SDL program. Cleanup belongs after it, or in the destructors the toolkit runs as widgets go away."
+}
+@
+
+<<quiz:ch17-port>>=
+{
+  "question": "Which habit actually makes the note window portable?",
+  "choices": [
+    "Using a Linux-only path and hiding it in a Qt widget",
+    "Letting Qt own the window, and keeping the program off system-specific calls",
+    "Compiling with gcc instead of g++",
+    "Storing the note in /etc"
+  ],
+  "answer": 1,
+  "hint": "The toolkit can only port the things you asked the toolkit to do.",
+  "context": "Qt's founders wanted a C++ toolkit they could use on more than one system. The binding in this lab is a later convenience. The boundary is the same: widgets and signals on one side, your data on the other."
+}
+@
+
+<<quiz:ch17-moc>>=
+{
+  "question": "Why does a C++ Qt class often mention Q_OBJECT and a meta-object compiler?",
+  "choices": [
+    "C++ has no functions",
+    "Qt's signals are implemented by generated code, which the meta-object compiler writes before compilation",
+    "Python requires it",
+    "It disables optimizations"
+  ],
+  "answer": 1,
+  "hint": "The connection in C++ is not just a function pointer the language knew about in 1989.",
+  "context": "CMake and qmake exist in Qt projects largely to run that generator. The build-tools chapter's warning applies: if the build does not know about a generated file, you will debug the old one."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Qt for Python getting-started page is the tour:
+\url{https://doc.qt.io/qtforpython-6/quickstart.html}.
+The C++ side of the same library is documented at
+\url{https://doc.qt.io/}. The ideas, signals and slots and an event
+loop, are the same in both languages.
+
+\subsection{References}
+
+\begin{itemize}
+\item Qt for Python. \url{https://doc.qt.io/qtforpython-6/}
+\item Qt documentation. \url{https://doc.qt.io/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Event loop.} The loop inside Qt that waits for input and delivers it to your objects. You call it. You do not write it.
+\paragraph{PySide.} The official Python bindings for Qt. The Debian package is \texttt{python3-pyside6.qtwidgets} on current Debian, and a PySide2 package on Debian 12.
+\paragraph{Qt.} A cross-platform library for windows, buttons, and the event loop that serves them.
+\paragraph{Signal.} A notification an object emits. A slot is the function you connect to it.
+\paragraph{Slot.} A function connected to a signal. \texttt{returnPressed.connect(show\_note)} is that connection.
+
+<<beamer:ch30>>=
+\title{Chapter 30}
+\subtitle{Qt}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Wait, don't poll}
+  \begin{itemize}
+    \item Widgets, then \texttt{exec}.
+    \item A signal is an event. A slot is the function you connected.
+    \item The Python binding and the C++ toolkit are the same idea.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Portable means}
+  \begin{itemize}
+    \item The toolkit talks to the window system.
+    \item Your code talks to the toolkit and to your data.
+    \item A Linux path hidden in a slot is not a portable program.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

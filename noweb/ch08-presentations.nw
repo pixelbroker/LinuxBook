@@ -1,0 +1,228 @@
+@ \chapter{Presentations}
+\label{ch:talks}
+
+\presentationlink{8}
+
+% ===================================================================
+\section{A slide is a page}
+% ===================================================================
+
+Calligra Stage is the presentation program in the Calligra suite,
+with Words (Chapter~\ref{ch:words}) and Sheets
+(Chapter~\ref{ch:sheets}). You get a blank slide. You place a
+title, a list, and a picture. You see the slide as the audience
+will see it. That is the word-processor bargain, applied to a talk:
+the file remembers where you put the boxes.
+
+How to create the same kind of talk in \LaTeX, in LyX, and in the
+noweb sources of this book is part of Chapter~\ref{ch:tex}. It is
+Section~\ref{sec:tex-slides}. There you name the points and the
+beamer class places them. Here you place them yourself. A short
+talk for a class, with a picture you drag into place, is what Stage
+is for. A deck that has to be rebuilt from text, the way this
+book's decks are, is what that section is for.
+
+% ===================================================================
+\section{Calligra Stage}
+% ===================================================================
+
+Stage comes from KPresenter, the slide program in the KDE office
+suite. A new presentation already has a title box. Type the claim.
+Add a text box for the sentence the audience should remember, or a
+picture you need them to see. A slide that is a paragraph you read
+aloud is a script, and the audience can read faster than you can
+talk. Put the claim on the slide. Keep the story in your mouth.
+
+<<package:calligrastage>>=
+{
+  "name": "Calligra Stage",
+  "install": "sudo apt install calligrastage",
+  "home": "https://calligra.org/",
+  "docs": "https://calligra.org/",
+  "tour": "https://calligra.org/",
+  "note": "Stage saves ODP, the OpenDocument presentation. LibreOffice Impress opens the same file. The lab checks a text outline and does not start Stage.",
+  "fedora": "sudo dnf install calligra-stage"
+}
+@
+
+Save as ODP, the OpenDocument presentation. It is a zip of XML, in
+the same family as the ODT document and the ODS workbook. LibreOffice
+Impress opens that file. When the suite you installed is LibreOffice,
+Impress is its presentation program:
+\texttt{sudo apt install libreoffice-impress}, or
+\texttt{sudo dnf install libreoffice-impress} on Fedora.
+
+The lab checks an outline you could type into Stage: a title
+line, the words, then a line of three dashes when the next slide
+starts.
+
+<<py:talk-titles>>=
+def slide_titles(text):
+    titles = []
+    block = []
+    lines = text.splitlines() + ["---"]
+    for line in lines:
+        if line.strip() == "---":
+            title = ""
+            for item in block:
+                if item.startswith("Title: "):
+                    title = item[7:]
+            if block:
+                titles.append(title)
+            block = []
+        else:
+            block.append(line)
+    return titles
+
+sample = """Title: Lab notes
+Mia finished level one.
+---
+Title: The measurement
+42 seconds.
+"""
+print(slide_titles(sample))
+@
+
+Two slides, in order. The first claim is the lab. The second is
+the number.
+
+<<cookbook:open-stage>>=
+{
+  "title": "Count the slides in an outline",
+  "steps": [
+    "python3 labs/ch08-presentations/projects/complete/outline.py"
+  ],
+  "note": "The list has both titles. In Stage or Impress, each title becomes the title box of a slide. The TeX chapter's section on presentations is the beamer version of the same outline."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch08-presentations}{Start a new slide on a line that is only three dashes.}
+
+The finished program keeps every title, and a line that is only
+three dashes starts a new slide. The started program keeps only the
+last title. Teach it to split.
+
+<<project:labs/ch08-presentations/README.md>>=
+# Lab: two titles
+
+    python3 labs/ch08-presentations/projects/complete/outline.py
+
+The list is Lab notes, then The measurement. The started program
+keeps only the last title. A line that is only `---` starts a new
+slide. Finish `projects/started/outline.py` until both titles
+appear, in order.
+
+Notebook: `notebooks/ch08-presentations.ipynb`.
+@
+
+<<project:labs/ch08-presentations/projects/complete/outline.py>>=
+<<py:talk-titles>>
+@
+
+<<project:labs/ch08-presentations/projects/started/outline.py>>=
+def slide_titles(text):
+    # TODO: a line that is only --- starts a new slide.
+    # Keep every title, in order.
+    title = ""
+    for line in text.splitlines():
+        if line.startswith("Title: "):
+            title = line[7:]
+    if title:
+        return [title]
+    return []
+
+sample = """Title: Lab notes
+Mia finished level one.
+---
+Title: The measurement
+42 seconds.
+"""
+print(slide_titles(sample))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch46-stage>>=
+{
+  "question": "What does Calligra Stage store?",
+  "choices": [
+    "A beamer source file, with frames and a document class",
+    "An ODP file: slides whose boxes you placed",
+    "A CSV table of the words you will say",
+    "An Excel workbook"
+  ],
+  "answer": 1,
+  "hint": "ODP is the OpenDocument presentation. Impress opens it too.",
+  "context": "Stage is WYSIWYG for a talk. The beamer section of the TeX chapter is the other bargain: you name the points and a class places them."
+}
+@
+
+<<quiz:ch46-where>>=
+{
+  "question": "Where does this book show how to make a presentation in LaTeX, LyX, and noweb?",
+  "choices": [
+    "Only inside Calligra Stage",
+    "In the TeX, LaTeX, and LyX chapter, in the section on presentations",
+    "In the spreadsheet chapter, as a CSV of slide titles",
+    "In the COM listing, which requires Windows"
+  ],
+  "answer": 1,
+  "hint": "Stage places boxes. Beamer names frames. LyX can write the beamer file. noweb keeps one deck per chapter.",
+  "context": "The section is labeled so this chapter can link to it. A frame is one slide. The book's slide build writes a PDF from the beamer chunk in each chapter file."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Install Stage, or Impress if that is the suite you already have,
+and build the two-slide outline from the lab as real slides. Then
+read Section~\ref{sec:tex-slides} and typeset the same claim as a
+beamer frame. The difference you can see is the whole chapter: one
+file remembers where the boxes sit, and the other file remembers
+what the slides mean.
+
+\subsection{References}
+
+\begin{itemize}
+\item Calligra Stage. \url{https://calligra.org/}
+\item Section~\ref{sec:tex-slides} of Chapter~\ref{ch:tex}.
+\item OASIS, Open Document Format. \url{https://www.oasis-open.org/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Impress.} The presentation program in LibreOffice. It opens and writes ODP, the same file Stage uses.
+\paragraph{ODP.} An OpenDocument presentation. A zip of XML. A native file for Calligra Stage and for LibreOffice Impress.
+\paragraph{Stage.} Calligra's presentation program, descended from KPresenter. You place the title and the pictures on the slide.
+<<beamer:ch08>>=
+\title{Presentations}
+\subtitle{Calligra Stage}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Calligra Stage}
+  \begin{itemize}
+    \item A slide is a page you lay out.
+    \item The file is ODP. Impress opens it too.
+    \item Put the claim on the slide. Say the story yourself.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The other way}
+  \begin{itemize}
+    \item The \TeX{} chapter shows beamer, LyX, and noweb.
+    \item A frame is a slide the class places.
+    \item This book's decks are those beamer chunks.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

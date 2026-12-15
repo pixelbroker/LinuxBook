@@ -93,7 +93,7 @@ rsync -a "$src"/ "$dest"/
   ],
   "answer": 1,
   "hint": "The plan from --itemize-changes will show you which one you asked for.",
-  "context": "This is the sort of flag that eats an afternoon. A dry run is the cheap way to see it. Chapter 3's refusal to overwrite an archive is the same instinct: a copy command should show its work before it does something hard to undo."
+  "context": "This is the sort of flag that eats an afternoon. A dry run is the cheap way to see it. The backup script in the shell-scripting chapter refuses to overwrite an archive, out of the same instinct: a copy command should show its work before it does something hard to undo."
 }
 @
 @

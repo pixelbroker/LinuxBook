@@ -1,0 +1,150 @@
+@ \section{GPU architecture}
+\label{ch:gpuarch}
+
+\presentationlink{42e}
+
+% ===================================================================
+\subsection{The same instruction, many lanes}
+% ===================================================================
+
+A GPU is a processor built to do one instruction across many data
+lanes at once. The usual word is SIMT, single instruction, multiple
+threads. A warp is the group of lanes that share that instruction.
+The first section of this chapter said what happens when neighboring pixels take
+different branches: the simple units wait for each other. This
+section makes that concrete, without pretending the Python below is
+a GPU.
+
+<<package:gpu-python>>=
+{
+  "name": "Python",
+  "install": "sudo apt install python3",
+  "home": "https://www.python.org/",
+  "docs": "https://docs.python.org/3/",
+  "tour": "https://docs.python.org/3/tutorial/",
+  "note": "The cell counts whether a warp would have to issue both sides of a branch. It does not call CUDA, and it does not use a GPU.",
+  "fedora": "sudo dnf install python3"
+}
+@
+
+<<py:warp>>=
+def issues_both(lanes):
+    return len(set(lanes)) > 1
+
+uniform = [True, True, True, True]
+split = [True, True, False, True]
+print(issues_both(uniform))
+print(issues_both(split))
+@
+
+A uniform warp has one answer. The hardware issues that path. A
+split warp has both answers, so the hardware issues one path while
+masking off the lanes that did not take it, then issues the other
+path for the lanes that were waiting. The work is the sum of the
+paths, not the work of the busiest lane. That is why a branch that
+depends on the pixel is expensive, and a branch that the whole warp
+agrees on is cheap.
+
+Memory has the same shape. Global memory is the large store, far
+from the lanes in the way a CPU's main memory is far from a core.
+Shared memory is a scratchpad for the warp's block, close enough
+that neighbors can reuse a value one of them already loaded. The
+modeler's triangles and the ray tracer's pixels are the kind of
+work this hardware is for: the same operation, a different point,
+and a hope that neighbors agree.
+
+% ===================================================================
+\subsection{Lab}
+% ===================================================================
+
+\notebooklink{ch42e-gpu}{Report whether the lanes in a warp disagree.}
+
+The complete check prints False for a warp that agrees and True for
+a warp that does not. The started check always returns False. Make
+it look at whether the lanes disagree.
+
+<<project:labs/ch42e-gpu/README.md>>=
+# Lab: a split warp
+
+    python3 labs/ch42e-gpu/projects/complete/warp.py
+
+Finish issues_both in projects/started/warp.py.
+A warp whose lanes disagree should print True.
+
+Notebook: `notebooks/ch42e-gpu.ipynb`.
+@
+
+<<project:labs/ch42e-gpu/projects/complete/warp.py>>=
+<<py:warp>>
+@
+
+<<project:labs/ch42e-gpu/projects/started/warp.py>>=
+def issues_both(lanes):
+    # TODO: True when the lanes do not all take the same path.
+    return False
+
+uniform = [True, True, True, True]
+split = [True, True, False, True]
+print(issues_both(uniform))
+print(issues_both(split))
+@
+
+% ===================================================================
+\subsection{Questions}
+% ===================================================================
+
+<<quiz:ch40-warp>>=
+{
+  "question": "A warp of lanes reaches a branch, and half the lanes take each side. What does the hardware do?",
+  "choices": [
+    "It runs only the first lane and copies that answer to the others",
+    "It issues one side, then the other, while the lanes that did not take that side wait",
+    "It refuses the branch, because GPUs have no branches",
+    "It moves the work back to bash"
+  ],
+  "answer": 1,
+  "hint": "One instruction is issued for the group. Disagreement means the group pays for both.",
+  "context": "SIMT is one instruction, many lanes. A uniform branch is cheap. A split branch serializes the two paths. Global memory is the far store. Shared memory is the scratchpad neighbors can reuse. The modeler and the ray tracer are the chapters whose pixels have this shape. The Python here only counts the disagreement."
+}
+@
+
+% ===================================================================
+\subsection{For more information}
+% ===================================================================
+
+The vendor manuals for a real GPU are a thousand pages of the idea
+in this section. Read them when you are writing the kernel. Until
+then, the memory hierarchy earlier in this chapter and the two graphics projects are
+enough to know which machine you are talking about. The next
+section writes gates in a language a tool can turn into a chip.
+
+\subsubsection{References}
+
+\begin{itemize}
+\item Chapter~\ref{ch:modeler} and Chapter~\ref{ch:trace}. The memory hierarchy is earlier in this chapter.
+\end{itemize}
+
+\subsubsection{Glossary}
+
+\paragraph{Global memory.} The large store on a GPU, far from the lanes in the same sense that main memory is far from a CPU core.
+\paragraph{Shared memory.} A scratchpad visible to the lanes of a block, close enough that one lane's load can be reused by its neighbors.
+\paragraph{SIMT.} Single instruction, multiple threads. One instruction is issued to a group of lanes.
+\paragraph{Warp.} The group of lanes that share an instruction. If they disagree on a branch, both paths are issued.
+
+<<beamer:ch42e>>=
+\title{GPU architecture}
+\subtitle{One instruction, many lanes}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Agreement is the fast case}
+  \begin{itemize}
+    \item A warp shares an instruction. Disagreement means both paths run.
+    \item Global memory is far. Shared memory is the scratchpad.
+    \item The lab counts the split. It does not use a GPU.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

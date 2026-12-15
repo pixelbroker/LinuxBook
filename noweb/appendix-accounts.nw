@@ -81,7 +81,7 @@ id -un
   ],
   "answer": 1,
   "hint": "Root is a capability. Leave it when the command is done.",
-  "context": "A shared root password, or a sudo policy that lets every user do everything, is how a programming lab loses the distinction Chapter 1 drew between users. The files you compile do not need to be owned by root."
+  "context": "A shared root password, or a sudo policy that lets every user do everything, is how a programming lab loses the distinction between users that file ownership is built on. The files you compile do not need to be owned by root."
 }
 @
 @

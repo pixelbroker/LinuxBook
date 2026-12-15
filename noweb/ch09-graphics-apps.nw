@@ -1,0 +1,273 @@
+@ \chapter{Graphics applications}
+\label{ch:gapps}
+
+\presentationlink{9}
+
+% ===================================================================
+\section{A picture is a file}
+% ===================================================================
+
+The graphics programs in Volume III draw into a window from code you
+wrote. This chapter is the other kind: a program that already knows
+how to draw, and a file you hand it. Gnuplot and Graphviz read a
+text file and write a picture. GIMP, Krita, Inkscape, and Blender
+are the programs you open when the picture is the work, not a
+byproduct of a loop.
+
+<<package:gnuplot>>=
+{
+  "name": "gnuplot",
+  "install": "sudo apt install gnuplot",
+  "home": "https://gnuplot.sourceforge.net/",
+  "docs": "https://gnuplot.sourceforge.net/docs/current/",
+  "tour": "https://gnuplot.sourceforge.net/",
+  "note": "The lab checks a Graphviz file with Python and does not require gnuplot to be installed. The plot script is there for when the package is.",
+  "fedora": "sudo dnf install gnuplot"
+}
+@
+
+A scores file is two columns. The plot script names the output and
+the columns. Gnuplot does not show a window if you ask for a PNG.
+
+<<text:scores-dat>>=
+1 3
+2 4
+3 4
+4 7
+@
+
+<<text:scores-plt>>=
+set terminal png
+set output "scores.png"
+plot "scores.dat" using 1:2 with lines title "scores"
+@
+
+Run it, once gnuplot is installed, as
+\texttt{gnuplot scores.plt} from the directory that holds both
+files.
+
+% ===================================================================
+\section{Graphviz}
+% ===================================================================
+
+Graphviz draws a graph from a description, not from coordinates you
+measured. \texttt{dot} is the layout that puts a hierarchy in
+ranks. The arrow is the whole idea.
+
+<<package:graphviz>>=
+{
+  "name": "Graphviz",
+  "install": "sudo apt install graphviz",
+  "home": "https://graphviz.org/",
+  "docs": "https://graphviz.org/documentation/",
+  "tour": "https://graphviz.org/gallery/",
+  "note": "dot -Tpng -o proc.png proc.dot writes the picture. The Python in this chapter only checks that the description contains an edge.",
+  "fedora": "sudo dnf install graphviz"
+}
+@
+
+<<text:proc-dot>>=
+digraph g {
+  shell -> fork;
+  fork -> exec;
+}
+@
+
+<<py:has-edge>>=
+def has_edge(text):
+    return "->" in text
+
+sample = "digraph g {\n  shell -> fork;\n}\n"
+print(has_edge(sample))
+@
+
+\texttt{dot -Tpng -o proc.png proc.dot} is the command that turns
+that file into a picture. The cell only checks the text, so the
+notebook does not need Graphviz installed.
+
+% ===================================================================
+\section{GIMP, Krita, and Inkscape}
+% ===================================================================
+
+GIMP is the raster editor that GTK grew out of. You open it for a
+crop, a layer, and an export to PNG. The file it edits is pixels.
+Krita is the painting program from KDE. The file is still pixels,
+and the tools are brushes. Inkscape edits SVG, which is a text file
+of shapes. A circle in Inkscape is a circle in the file, not a
+cloud of pixels, which is why it still looks sharp when you scale
+the page.
+
+<<package:gimp>>=
+{
+  "name": "GIMP",
+  "install": "sudo apt install gimp",
+  "home": "https://www.gimp.org/",
+  "docs": "https://www.gimp.org/docs/",
+  "tour": "https://www.gimp.org/tutorials/",
+  "note": "GIMP, Krita, and Inkscape are the window. Do not start them from a notebook cell. They wait for a person.",
+  "fedora": "sudo dnf install gimp"
+}
+@
+
+<<package:krita>>=
+{
+  "name": "Krita",
+  "install": "sudo apt install krita",
+  "home": "https://krita.org/",
+  "docs": "https://docs.krita.org/",
+  "tour": "https://krita.org/en/learn/",
+  "note": "Krita is the painting program. Export a PNG when another tool needs pixels.",
+  "fedora": "sudo dnf install krita"
+}
+@
+
+<<package:inkscape>>=
+{
+  "name": "Inkscape",
+  "install": "sudo apt install inkscape",
+  "home": "https://inkscape.org/",
+  "docs": "https://inkscape.org/learn/",
+  "tour": "https://inkscape.org/",
+  "note": "An SVG from Inkscape is text. You can diff it. A PNG from GIMP is not.",
+  "fedora": "sudo dnf install inkscape"
+}
+@
+
+% ===================================================================
+\section{Blender}
+% ===================================================================
+
+Blender is the 3D program. The modeler later in the book is a small
+program you can read. Blender is the large one people ship films
+with. It has a Python interpreter inside it. Starting the window
+from a notebook cell would sit there forever, so the command to know
+is the one that does not open a window:
+\texttt{blender -b -P scene.py}. The \texttt{-b} is background. The
+script runs, writes a file, and exits.
+
+<<package:blender>>=
+{
+  "name": "Blender",
+  "install": "sudo apt install blender",
+  "home": "https://www.blender.org/",
+  "docs": "https://docs.blender.org/",
+  "tour": "https://www.blender.org/features/",
+  "note": "The Debian package can lag the upstream release. The background flag is -b. Leave the window for when you are sitting at the machine.",
+  "fedora": "sudo dnf install blender"
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch09-graphics-apps}{Check a Graphviz file for the edge from the shell to the process.}
+
+The complete Graphviz file has an edge from \texttt{shell} to
+\texttt{fork}. The started file has the two names and no arrow.
+Add the edge. \texttt{has\_edge} should print True for the finished
+file.
+
+<<project:labs/ch09-graphics-apps/README.md>>=
+# Lab: one edge
+
+    python3 labs/ch09-graphics-apps/projects/complete/check_dot.py
+
+Finish projects/started/proc.dot so the check prints True.
+dot -Tpng -o proc.png proc.dot draws it, after you install graphviz.
+
+Notebook: `notebooks/ch09-graphics-apps.ipynb`.
+@
+
+<<project:labs/ch09-graphics-apps/projects/complete/proc.dot>>=
+<<text:proc-dot>>
+@
+
+<<project:labs/ch09-graphics-apps/projects/complete/check_dot.py>>=
+<<py:has-edge>>
+from pathlib import Path
+text = (Path(__file__).resolve().parent / "proc.dot").read_text()
+print(has_edge(text))
+@
+
+<<project:labs/ch09-graphics-apps/projects/started/proc.dot>>=
+digraph g {
+  shell;
+  fork;
+}
+@
+
+<<project:labs/ch09-graphics-apps/projects/started/check_dot.py>>=
+<<py:has-edge>>
+from pathlib import Path
+text = (Path(__file__).resolve().parent / "proc.dot").read_text()
+print(has_edge(text))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch30-file>>=
+{
+  "question": "Gnuplot and Graphviz differ from GIMP in what way that matters for a lab?",
+  "choices": [
+    "They cannot write PNG files",
+    "They read a text description and can run without a person at the window",
+    "They edit SVG only",
+    "They are the programs GTK was extracted from"
+  ],
+  "answer": 1,
+  "hint": "A plot script and a dot file are inputs. A window waits.",
+  "context": "GIMP, Krita, Inkscape, and Blender are the programs you open. Gnuplot and Graphviz are the programs a script can run. Blender can do both, and the background flag is how a script uses it."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The gallery on the Graphviz site is the fastest way to see what a
+one-line change of layout does. The GIMP tutorials are the raster
+side. Inkscape's own learn pages are the vector side.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://graphviz.org/}
+\item \url{https://gnuplot.sourceforge.net/}
+\item \url{https://www.gimp.org/}
+\item \url{https://krita.org/}
+\item \url{https://inkscape.org/}
+\item \url{https://www.blender.org/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Background mode.} Blender started with -b, so a script runs and the window does not.
+\paragraph{Raster.} A picture stored as pixels. GIMP and Krita edit this kind of file.
+\paragraph{SVG.} A picture stored as shapes in a text file. Inkscape edits it. Scaling it does not throw away pixels, because the pixels are made later.
+\paragraph{dot.} The Graphviz language, and the program that lays out a graph described in that language.
+
+<<beamer:ch09>>=
+\title{Graphics applications}
+\subtitle{Pictures from programs that already exist}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Text in, picture out}
+  \begin{itemize}
+    \item Gnuplot plots columns. Graphviz lays out edges.
+    \item Both can write a PNG and exit.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The window is the work}
+  \begin{itemize}
+    \item GIMP and Krita edit pixels. Inkscape edits SVG.
+    \item Blender is the large 3D program. \texttt{-b} runs a script without the window.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

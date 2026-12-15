@@ -1,0 +1,872 @@
+@ \section{Boolean logic and integer arithmetic}
+\label{ch:logic}
+
+\presentationlink{42b}
+
+% ===================================================================
+\subsection{Two questions a program keeps asking}
+% ===================================================================
+
+A program spends its life on two questions. Is this true? And what
+is this number?
+
+The first question is boolean logic. A hit counts when the shot has
+arrived and the shield is down: both facts have to hold, which is
+AND. The game pauses when the player hits the pause key or when the
+window loses focus: either fact is enough, which is OR. The shield
+is up, so the hit does not land: that is NOT.
+
+The second question is integer arithmetic. A score, a count of
+lives, a coordinate stored as a whole number of tenths of a pixel.
+The machine adds those with a circuit built from the same AND, OR,
+and NOT. This section builds that circuit, from one gate up through
+a multiplier, and stops where a binary point can be nailed in place.
+That nailed-down point is fixed-point arithmetic. Section~\ref{ch:float}
+lets the point move. A floating-point number is this section's
+adder and this section's multiplier, plus one more integer that
+says where the point sits.
+
+% ===================================================================
+\subsection{AND, OR, NOT, NAND, and the rest}
+% ===================================================================
+
+A boolean value here is a bit. 0 is false. 1 is true. The operations
+are small enough to write out every case.
+
+NOT flips its bit. NOT 0 is 1. NOT 1 is 0.
+
+AND is 1 only when both inputs are 1. OR is 1 when at least one
+input is 1. XOR, exclusive or, is 1 when the inputs differ. NAND is
+NOT AND. NOR is NOT OR. The table is the whole definition. Two
+inputs give four rows, and every row is a case you can check with a
+finger.
+
+\begin{center}
+\scriptsize\setlength{\tabcolsep}{0.45em}
+\begin{tabular}{ccccccc}
+A & B & AND & OR & XOR & NAND & NOR \\
+0 & 0 & 0 & 0 & 0 & 1 & 1 \\
+0 & 1 & 0 & 1 & 1 & 1 & 0 \\
+1 & 0 & 0 & 1 & 1 & 1 & 0 \\
+1 & 1 & 1 & 1 & 0 & 0 & 0 \\
+\end{tabular}
+\end{center}
+
+George Boole wrote the algebra of this table down in the middle of
+the nineteenth century. His 1854 book is \emph{An Investigation of
+the Laws of Thought}. Claude Shannon's 1937 master's thesis, printed
+the next year, showed that the same algebra describes relays and
+switches. A closed switch is 1, an open switch is 0, two switches
+in series are AND, and two switches in parallel are OR. The adder
+later in this section is that idea, drawn as gates instead of as
+coils.
+
+NAND is enough to build the others. A gate that can do that is
+called universal. NOR is universal too. The NAND constructions are
+short:
+
+NOT A is A NAND A, because the table says 0 NAND 0 is 1 and 1 NAND
+1 is 0.
+
+A AND B is the NAND of that result with itself. NAND flips, and
+flipping twice returns the AND.
+
+A OR B is (NOT A) NAND (NOT B). Check it on the bottom row: A and B
+are both 1, the NOTs are both 0, and 0 NAND 0 is 1, which is what
+OR should say.
+
+<<py:nand>>=
+def nand(a, b):
+    return 1 - (a & b)
+
+def not_from_nand(a):
+    return nand(a, a)
+
+def and_from_nand(a, b):
+    n = nand(a, b)
+    return nand(n, n)
+
+def or_from_nand(a, b):
+    return nand(not_from_nand(a), not_from_nand(b))
+
+ok = True
+for a in (0, 1):
+    for b in (0, 1):
+        if and_from_nand(a, b) != (a & b):
+            ok = False
+        if or_from_nand(a, b) != (a | b):
+            ok = False
+        if not_from_nand(a) != (1 - a):
+            ok = False
+print("NAND builds NOT, AND, and OR:", ok)
+@
+
+% ===================================================================
+\subsection{De Morgan's theorem}
+% ===================================================================
+
+Augustus De Morgan wrote the two laws in \emph{Formal Logic} in
+1847. They are the reason a long boolean expression can be pushed
+through a NOT and come out the other side in a shape the hardware,
+or a programmer, likes better.
+
+NOT (A AND B) is (NOT A) OR (NOT B).
+
+NOT (A OR B) is (NOT A) AND (NOT B).
+
+The first law says: the AND fails exactly when at least one input
+fails. That is an OR of the failures. The second law says: the OR
+fails exactly when every input fails. That is an AND of the
+failures. The table checks the first law on every row. The two
+result columns match.
+
+\begin{center}
+\scriptsize\setlength{\tabcolsep}{0.55em}
+\begin{tabular}{ccccc}
+A & B & A AND B & NOT of that & (NOT A) OR (NOT B) \\
+0 & 0 & 0 & 1 & 1 \\
+0 & 1 & 0 & 1 & 1 \\
+1 & 0 & 0 & 1 & 1 \\
+1 & 1 & 1 & 0 & 0 \\
+\end{tabular}
+\end{center}
+
+The second law is the same kind of check. Run this cell after the
+NAND cell. It builds both sides out of NAND and compares them.
+
+<<py:demorgan>>=
+def demorgan_holds():
+    for a in (0, 1):
+        for b in (0, 1):
+            na = not_from_nand(a)
+            nb = not_from_nand(b)
+            left = not_from_nand(and_from_nand(a, b))
+            right = or_from_nand(na, nb)
+            if left != right:
+                return False
+            left = not_from_nand(or_from_nand(a, b))
+            right = and_from_nand(na, nb)
+            if left != right:
+                return False
+    return True
+
+print("De Morgan holds:", demorgan_holds())
+@
+
+A practical form, once the table is familiar: push a NOT inward,
+and swap AND with OR. Push it inward again, and swap them back.
+The bit in front of the parentheses changes the operation inside.
+
+% ===================================================================
+\subsection{Unsigned integers}
+% ===================================================================
+
+A row of bits is an integer when each place is worth twice the
+place to its right. Four bits, written with the highest place on
+the left:
+
+\[
+b_3 \times 8 + b_2 \times 4 + b_1 \times 2 + b_0 \times 1.
+\]
+
+The bit string 1101 is \(8 + 4 + 1 = 13\). The bit string 0000 is
+zero. The bit string 1111 is 15. With \(n\) bits an unsigned integer
+runs from 0 to \(2^n - 1\). Nothing in the word is spared for a sign.
+Every bit, including the top one, is magnitude.
+
+\definecolor{bitsign}{RGB}{176,48,48}
+\definecolor{bitmag}{RGB}{28,78,158}
+\definecolor{bitfrac}{RGB}{24,122,72}
+\newcommand{\bsgn}[1]{\textcolor{bitsign}{\texttt{#1}}}
+\newcommand{\bmag}[1]{\textcolor{bitmag}{\texttt{#1}}}
+\newcommand{\bfrc}[1]{\textcolor{bitfrac}{\texttt{#1}}}
+
+In the pictures in this section, a \bsgn{sign} bit is red, a
+\bmag{magnitude} bit is blue, and a \bfrc{fraction} bit, once a
+binary point shows up, is green. An unsigned word has no sign and
+no point, so 13 is four blue bits: \bmag{1101}.
+
+Addition is the school method, in base 2. Each column sums two bits
+and a carry from the column to the right. The sum bit stays. The
+carry, 0 or 1, moves one column left. 0101 is 5 and 0011 is 3:
+
+\begin{center}
+\ttfamily
+\begin{tabular}{r@{\,}r@{\,}r@{\,}r@{\,}r}
+ & 0 & 1 & 0 & 1 \\
++ & 0 & 0 & 1 & 1 \\
+\hline
+ & 1 & 0 & 0 & 0 \\
+\end{tabular}
+\end{center}
+
+The ones place is \(1+1\), which is 0 with a carry of 1. The twos
+place is \(0+1\) plus that carry, which is 0 with a carry of 1. The
+fours place is \(1+0\) plus that carry, which is 0 with a carry of
+1. The eights place is \(0+0\) plus that carry, which is 1. The
+result is \bmag{1000}, which is 8.
+
+The carry off the left of the top bit is unsigned overflow. Four
+bits cannot hold 16. 1111 plus 0001 is 0000, and the discarded
+carry is the fact that the true sum did not fit. The bits that
+remain are the sum modulo \(2^n\).
+
+% ===================================================================
+\subsection{One's complement}
+% ===================================================================
+
+A signed integer needs a way to write a negative. One's complement
+flips every bit. The top bit is then the sign: 0 for positive, 1
+for negative. Positive 5 in four bits is 0101. Its one's complement
+negation is \bsgn{1}\bmag{010}.
+
+Flip those bits back and you get 0101 again, so the pattern means
+\(-5\). Zero flips to 1111, and 1111 flips back to zero, so this
+encoding has two zeros: \bmag{0000} and \bsgn{1}\bmag{111}. They
+are both zero, and a comparison has to treat them as the same
+value. Machines that used one's complement, including the CDC 6000
+series, lived with that pair.
+
+Addition needs one extra step, called an end-around carry. Add the
+bits as unsigned. If a carry falls off the top, add that 1 back
+into the low bit. Positive 5 plus negative 4 is the example.
+Negative 4 is the flip of 0100, which is \bsgn{1}\bmag{011}.
+
+\begin{center}
+\ttfamily
+\begin{tabular}{r@{\,}r@{\,}r@{\,}r@{\,}r}
+ & 0 & 1 & 0 & 1 \\
++ & 1 & 0 & 1 & 1 \\
+\hline
+1 & 0 & 0 & 0 & 0 \\
++ &   &   &   & 1 \\
+\hline
+ & 0 & 0 & 0 & 1 \\
+\end{tabular}
+\end{center}
+
+The raw sum is 10000. The 1 that fell off is added back, and the
+result is 0001, which is \(5 + (-4)\). The end-around carry is the
+price of the two zeros. The next encoding removes both.
+
+% ===================================================================
+\subsection{Two's complement}
+% ===================================================================
+
+\marginphoto{pdp11.jpg}{A PDP-11/40. This family, and nearly every processor since, stores a signed integer in two's complement.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Two's complement is one's complement plus one. Flip the bits, then
+add 1, and keep the width you started with. Positive 5 is 0101.
+Flipped it is 1010. Plus one it is \bsgn{1}\bmag{011}. That pattern
+is \(-5\).
+
+The top bit is still the sign. Its weight, when you want the value
+without flipping, is \(-(2^{n-1})\), and the other bits keep their
+ordinary weights. In four bits the top bit is worth \(-8\). So
+\bsgn{1}\bmag{011} is \(-8 + 2 + 1 = -5\). The pattern
+\bsgn{1}\bmag{000} is \(-8\), and there is no \(+8\) in four bits.
+The positive range stops at 7, which is \bsgn{0}\bmag{111}. With
+\(n\) bits the two's complement range is \(-2^{n-1}\) through
+\(2^{n-1} - 1\).
+
+There is one zero. Flipping 0000 and adding 1 gives 0000 again,
+after the carry runs off the top. Negative one is every bit set:
+in four bits, \bsgn{1}\bmag{111}, because \(-8 + 4 + 2 + 1 = -1\).
+In eight bits, \(-1\) is \bsgn{1}\bmag{1111111}.
+
+The same patterns, read three ways:
+
+\begin{center}
+\scriptsize\setlength{\tabcolsep}{0.6em}
+\begin{tabular}{cccc}
+bits & unsigned & one's complement & two's complement \\
+\bsgn{0}\bmag{000} & 0 & 0 & 0 \\
+\bsgn{0}\bmag{101} & 5 & 5 & 5 \\
+\bsgn{1}\bmag{010} & 10 & \(-5\) & \(-6\) \\
+\bsgn{1}\bmag{011} & 11 & \(-4\) & \(-5\) \\
+\bsgn{1}\bmag{000} & 8 & \(-7\) & \(-8\) \\
+\bsgn{1}\bmag{111} & 15 & \(-0\) & \(-1\) \\
+\end{tabular}
+\end{center}
+
+Read \bsgn{1}\bmag{010} as unsigned and the top bit is worth \(+8\),
+so the value is 10. Read it as one's complement and it is the flip
+of 5. Read it as two's complement and it is \(-8 + 2 = -6\). The
+bits did not move. The convention did.
+
+Addition does not grow a new circuit for the negative numbers. Add
+the bits exactly as in the unsigned section, and throw away the
+carry off the top. Positive 5 plus negative 5 is 0101 plus 1011.
+
+\begin{center}
+\ttfamily
+\begin{tabular}{r@{\,}r@{\,}r@{\,}r@{\,}r}
+ & 0 & 1 & 0 & 1 \\
++ & 1 & 0 & 1 & 1 \\
+\hline
+1 & 0 & 0 & 0 & 0 \\
+\end{tabular}
+\end{center}
+
+The low four bits are zero. The 1 on the left of the sum is the
+carry off the top, and two's complement does not add it back. That discarded
+carry is also the unsigned overflow signal. Signed overflow is a
+different test: the true result is outside \(-2^{n-1}\) through
+\(2^{n-1}-1\). In four bits, 0111 plus 0001 is 1000. As unsigned
+numbers that is \(7+1=8\), and 8 fits. As two's complement it is
+\(7+1\), which does not fit, and 1000 is read as \(-8\). Same
+adder, same bits.
+
+<<py:encodings>>=
+def ones_neg(n, width):
+    return (~n) & ((1 << width) - 1)
+
+def twos_neg(n, width):
+    flipped = ones_neg(n, width)
+    return (flipped + 1) & ((1 << width) - 1)
+
+def ones_add(a, b, width):
+    mask = (1 << width) - 1
+    total = (a & mask) + (b & mask)
+    wrapped = total & mask
+    return (wrapped + (total >> width)) & mask
+
+print("ones -5:", format(ones_neg(5, 4), "04b"))
+print("twos -5:", format(twos_neg(5, 4), "04b"))
+added = ones_add(5, ones_neg(4, 4), 4)
+print("ones 5 + -4:", format(added, "04b"))
+@
+
+<<cookbook:twos-negate>>=
+{
+  "title": "Negate an eight-bit value",
+  "steps": [
+    "python3 -c 'print(format((~13) & 255, \"08b\"))'",
+    "python3 -c 'print(format((~13 + 1) & 255, \"08b\"))'"
+  ],
+  "note": "The first line flips 00001101 and is one's complement, 11110010. The second adds one and is two's complement, 11110011, which is -13 in eight bits."
+}
+@
+
+% ===================================================================
+\subsection{The half adder and the full adder}
+% ===================================================================
+
+A half adder adds two bits. It has no carry coming in. Its sum bit
+is the XOR of the inputs, and its carry bit is the AND. The table
+is the four rows of those two columns from the start of this section.
+0 plus 0 is sum 0, carry 0. 1 plus 1 is sum 0, carry 1. 1 plus 0 is
+sum 1, carry 0.
+
+A full adder adds three bits: the two in this column, and the carry
+from the column to the right. The sum bit is 1 when an odd number
+of those three bits are 1. The carry out is 1 when at least two of
+them are 1. One way to build it is two half adders and an OR. The
+first half adder adds A and B. The second adds that sum to the
+carry in. The two carry bits are ORed into the carry out. A carry
+happened in the first half adder, or in the second, or in both, and
+both is still a single carry of 1.
+
+\begin{center}
+\scriptsize\setlength{\tabcolsep}{0.55em}
+\begin{tabular}{ccccc}
+A & B & carry in & sum & carry out \\
+0 & 0 & 0 & 0 & 0 \\
+0 & 0 & 1 & 1 & 0 \\
+0 & 1 & 0 & 1 & 0 \\
+0 & 1 & 1 & 0 & 1 \\
+1 & 0 & 0 & 1 & 0 \\
+1 & 0 & 1 & 0 & 1 \\
+1 & 1 & 0 & 0 & 1 \\
+1 & 1 & 1 & 1 & 1 \\
+\end{tabular}
+\end{center}
+
+A ripple-carry adder is \(n\) full adders in a row. The carry out of
+one bit is the carry in of the next bit up. The lowest bit's carry
+in is 0. The highest bit's carry out is the overflow carry from the
+unsigned section. The four-bit sum \(5+3\) from earlier is this
+chain: each column was a full adder, and the carry walked from the
+ones place up to the eights place.
+
+The walk is slow in a wide word, because bit 63 cannot finish until
+the carry has rippled up from bit 0. Real processors shorten that
+path. The circuit they are shortening is still this one. The next
+section uses the full adder in a different schedule, so that many
+columns work at once.
+
+Run this cell on its own. The Wallace cell later in this section
+calls \texttt{full\_adder}, so run this one first if you run the
+notebook out of order.
+
+<<py:half-full>>=
+def half_adder(a, b):
+    return a ^ b, a & b
+
+def full_adder(a, b, cin):
+    first, c1 = half_adder(a, b)
+    second, c2 = half_adder(first, cin)
+    return second, c1 | c2
+
+bit, carry = full_adder(1, 1, 1)
+print("1 + 1 + 1:", bit, "carry", carry)
+@
+
+<<py:ripple>>=
+def ripple_add(a, b, width):
+    total = 0
+    cin = 0
+    for i in range(width):
+        abit = (a >> i) & 1
+        bbit = (b >> i) & 1
+        bit, cin = full_adder(abit, bbit, cin)
+        total |= bit << i
+    return total, cin
+
+def show_add(a, b, width):
+    total, cout = ripple_add(a, b, width)
+    bits = format(total, "b").zfill(width)
+    print(bits, "carry", cout)
+
+show_add(5, 3, 4)
+neg5 = twos_neg(5, 4)
+show_add(5, neg5, 4)
+@
+
+The ripple cell prints \texttt{1000 carry 0} for \(5+3\), and
+\texttt{0000 carry 1} for \(5+(-5)\). It uses
+\texttt{twos\_neg} from the encodings cell.
+
+% ===================================================================
+\subsection{A Wallace tree}
+% ===================================================================
+
+Multiplication is still the school method. One bit of the multiplier
+decides whether the multiplicand is added in, shifted left by that
+bit's place. Seven times seven, in three bits, is 111 times 111.
+Each row below is 111, shifted. A dot is a place with no bit.
+
+\begin{center}
+\ttfamily\scriptsize
+\begin{tabular}{lcccccc}
+weight & 5 & 4 & 3 & 2 & 1 & 0 \\
+ & . & . & . & 1 & 1 & 1 \\
+ & . & . & 1 & 1 & 1 & . \\
+ & . & 1 & 1 & 1 & . & . \\
+\end{tabular}
+\end{center}
+
+Adding those rows one at a time, waiting for each carry to ripple
+across a row before starting the next row, works. It also waits a
+lot. A full adder already turns three bits of one column into two
+bits: a sum bit of the same weight, and a carry bit of the next
+weight. Doing that in every column at once is a carry-save step.
+The carry is saved for the next step instead of rippling across the
+row now.
+
+Column 0 has a single 1. It passes through: sum bit 1, no carry.
+Column 1 has two 1s. A half adder makes sum 0 and a carry 1 into
+column 2. Column 2 has three 1s. A full adder makes sum 1 and a
+carry 1 into column 3, because \(1+1+1 = 3\), and 3 is written 11
+in binary. Column 3 has two 1s: sum 0, carry 1 into column 4.
+Column 4 has a single 1: sum 1, no carry.
+
+The step leaves two rows. The sum bits, and the carries sitting one
+column to the left of where they were born:
+
+\begin{center}
+\ttfamily\scriptsize
+\begin{tabular}{lcccccc}
+weight & 5 & 4 & 3 & 2 & 1 & 0 \\
+sums & . & 1 & 0 & 1 & 0 & 1 \\
+carries & . & 1 & 1 & 1 & . & . \\
+\end{tabular}
+\end{center}
+
+Those two rows are an ordinary addition, the ripple-carry adder
+from the previous section.
+
+\begin{center}
+\ttfamily
+\begin{tabular}{r@{\,}r@{\,}r@{\,}r@{\,}r@{\,}r@{\,}r}
+ & . & 1 & 0 & 1 & 0 & 1 \\
++ & . & 1 & 1 & 1 & . & . \\
+\hline
+ & 1 & 1 & 0 & 0 & 0 & 1 \\
+\end{tabular}
+\end{center}
+
+The ones place is 1. The twos place is 0. The fours place is
+\(1+1\), so that bit is 0 and a carry goes left. The carry leaves a
+0 in the eights place, a 1 in the sixteens place, and a new bit in
+the thirty-twos place. The result is 110001, which is
+\(32 + 16 + 1 = 49\). And \(7 \times 7 = 49\).
+
+A Wallace tree is this idea carried as far as it will go. While any
+column still holds three or more bits, reduce every such column at
+once with full adders, and reduce a leftover pair with a half
+adder. The stages run in parallel across the columns, so the number
+of stages grows like the logarithm of the number of partial-product
+bits, and one ripple-carry addition finishes the two rows that
+remain. The small multiply above needed only one reduction stage
+before that final addition. A wider multiply needs more stages. The
+final addition is still the adder you already have.
+
+C. S. Wallace described the tree in 1964. The function below is
+that reducer. A 0 bit of the multiplier contributes an all-zero
+row, and a zero does not change a column, so the function stores
+only the 1s. It keeps reducing until each column holds a single
+bit. The last passes, the ones that only meet pairs, are the
+ripple-carry addition of the two rows the tree left behind.
+Stopping earlier and calling \texttt{ripple\_add} on those two
+rows is the same circuit, split into the two steps the hand walk
+showed. Run the adder cell before this one.
+
+<<py:wallace>>=
+def wallace(a, b, width):
+    cols = [[] for _ in range(2 * width)]
+    for i in range(width):
+        if ((b >> i) & 1) == 0:
+            continue
+        for j in range(width):
+            if (a >> j) & 1:
+                cols[i + j].append(1)
+    while any(len(col) > 1 for col in cols):
+        nxt = [[] for _ in range(len(cols) + 1)]
+        carry = [[] for _ in range(len(cols) + 1)]
+        for w, bits in enumerate(cols):
+            rest = list(bits)
+            while len(rest) >= 3:
+                x = rest.pop()
+                y = rest.pop()
+                z = rest.pop()
+                s, c = full_adder(x, y, z)
+                nxt[w].append(s)
+                carry[w + 1].append(c)
+            if len(rest) == 2:
+                s, c = half_adder(rest[0], rest[1])
+                nxt[w].append(s)
+                carry[w + 1].append(c)
+            elif len(rest) == 1:
+                nxt[w].append(rest[0])
+        cols = [[] for _ in range(len(nxt))]
+        for w in range(len(nxt)):
+            cols[w] = nxt[w] + carry[w]
+        while cols and not cols[-1]:
+            cols.pop()
+    value = 0
+    for w, bits in enumerate(cols):
+        if bits:
+            value += bits[0] << w
+    return value
+
+print("7 * 7 =", wallace(7, 7, 3))
+print("13 * 11 =", wallace(13, 11, 4))
+@
+
+Thirteen times eleven is the same reducer on four-bit inputs. The
+product is 143. The hand walk above is the three-bit case, where
+every column is small enough to check.
+
+% ===================================================================
+\subsection{Fixed-point numbers}
+% ===================================================================
+
+A fixed-point number is an integer that remembers where the binary
+point is, and then refuses to move it. Eight bits, four of them
+after the point, unsigned: the blue bits are the whole-number part,
+and the green bits are quarters, eighths, sixteenths, and
+thirty-seconds. Engineers name a layout like this with a Q and the
+two widths. Call this one Q4.4: four bits before the point, four
+after.
+
+The value 3.5 is \(3 + 1/2\). Three is \bmag{0011}. A half is the
+first fraction bit, \bfrc{1000}.
+
+\begin{center}
+\ttfamily
+\bmag{0011}.\bfrc{1000}
+\end{center}
+
+The value 0.5 is \bmag{0000}.\bfrc{1000}. Forget the point and the
+same bits are the integers 56 and 8, because a half in the first
+fraction place is worth \(2^{3} = 8\) once you count fraction bits
+as ordinary low bits. Adding the fixed-point values is adding those
+integers. The point is in the same place in both words, so it stays
+put in the sum.
+
+\[
+\bmag{0011}.\bfrc{1000} + \bmag{0000}.\bfrc{1000}
+  = \bmag{0100}.\bfrc{0000}
+\]
+
+That sum is 4.0. The ripple adder did the work. Nothing in the
+circuit knows about the point. The programmer, or the instruction
+that chose this format, knows.
+
+Multiplication moves the point in the product, and the format wants
+it back. Each factor has four fraction bits, so the integer product
+has eight. 56 times 8 is 448, which is 1.1100 0000 if the point
+sits eight places from the right: \(1 + 1/2 + 1/4 = 1.75\). And
+\(3.5 \times 0.5 = 1.75\). Shift right by four bits and the point
+is back to Q4.4: \bmag{0001}.\bfrc{1100}. The shift throws away the
+four low bits. In this product they were zeros. In a product that
+needs them, the format has rounded by truncation, which is the
+fixed-point form of the fact that a finite word cannot hold every
+real.
+
+The integer multiply inside that step is the Wallace tree, or any
+other multiplier with the same answer. The function below calls the
+tree and then shifts.
+
+<<py:qpoint>>=
+def to_q(x, frac):
+    return int(round(x * (1 << frac)))
+
+def from_q(n, frac):
+    return n / (1 << frac)
+@
+
+<<py:fixed>>=
+def q_mul(a, b, frac):
+    width = max(a.bit_length(), b.bit_length(), 1)
+    return wallace(a, b, width) >> frac
+
+product = q_mul(to_q(3.5, 4), to_q(0.5, 4), 4)
+print("3.5 * 0.5 =", from_q(product, 4))
+@
+
+Run the Wallace cell and the \texttt{to\_q} cell before this one.
+The line prints 1.75.
+
+A signed fixed-point word is the same idea with two's complement
+on the whole word. Negating is still flip and add one. The point
+does not get its own sign. The lab stays with the unsigned Q4.4
+case, where the tree from the previous section applies directly.
+
+Money is the same idea in base 10. Store a price as an integer
+number of cents. The point sits two decimal places from the right
+by agreement, and it is not stored in the bits. Adding two prices
+is integer addition. Multiplying a price by a count of items is
+integer multiplication. The float in the next section will not keep
+tenths of a dollar honest, which is why cents stay in this section.
+
+The point, in every example here, was a decision made outside the
+bits. Section~\ref{ch:float} writes that decision into the word, as
+an exponent, and the adder and the multiplier stay the ones this
+section built.
+
+% ===================================================================
+\subsection{Lab}
+% ===================================================================
+
+\notebooklink{ch42b-logic}{Finish ripple add so five plus three, in four bits, is eight with no carry.}
+
+The complete program prints the checks from this section. The
+started program has the gates, the encodings, the half and full
+adders, and the Wallace reducer. Finish \texttt{ripple\_add} so
+that \texttt{ripple\_add(5, 3, 4)} returns 8 and a carry of 0.
+Finish \texttt{q\_mul} so that the Q4.4 product of 3.5 and 0.5 is
+the encoding of 1.75. The multiply is the Wallace function already
+in the file, followed by a shift of \texttt{frac} bits.
+
+<<project:labs/ch42b-logic/README.md>>=
+# Lab: an adder and a fixed-point product
+
+    python3 labs/ch42b-logic/projects/complete/arithmetic.py
+
+Finish `ripple_add` and `q_mul` in `projects/started/arithmetic.py`.
+`ripple_add(5, 3, 4)` returns `(8, 0)`.
+`q_mul(to_q(3.5, 4), to_q(0.5, 4), 4)` returns `to_q(1.75, 4)`.
+
+Notebook: `notebooks/ch42b-logic.ipynb`.
+@
+
+<<project:labs/ch42b-logic/projects/complete/arithmetic.py>>=
+<<py:nand>>
+<<py:demorgan>>
+<<py:encodings>>
+<<py:half-full>>
+<<py:ripple>>
+<<py:wallace>>
+<<py:qpoint>>
+<<py:fixed>>
+@
+
+<<project:labs/ch42b-logic/projects/started/arithmetic.py>>=
+<<py:nand>>
+<<py:demorgan>>
+<<py:encodings>>
+<<py:half-full>>
+<<py:wallace>>
+<<py:qpoint>>
+
+def ripple_add(a, b, width):
+    # TODO: chain full_adder from bit 0 up through width-1.
+    # Return (sum, carry_out). 5 + 3 in 4 bits is (8, 0).
+    return 0, 0
+
+def q_mul(a, b, frac):
+    # TODO: wallace(a, b, width), then shift right by frac.
+    return 0
+
+print("TODO 5 + 3:", ripple_add(5, 3, 4))
+print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
+@
+
+% ===================================================================
+\subsection{Questions}
+% ===================================================================
+
+<<quiz:ch23-demorgan>>=
+{
+  "question": "NOT (A AND B) matches which expression?",
+  "choices": [
+    "A AND B",
+    "(NOT A) OR (NOT B)",
+    "(NOT A) AND (NOT B)",
+    "A OR B"
+  ],
+  "answer": 1,
+  "hint": "The AND fails when at least one input fails. That is an OR of the two failures.",
+  "context": "De Morgan's other law swaps the other way: NOT (A OR B) is (NOT A) AND (NOT B). Pushing a NOT inward swaps AND with OR."
+}
+@
+
+<<quiz:ch23-twos>>=
+{
+  "question": "Which 4-bit pattern is -5 in two's complement?",
+  "choices": [
+    "0101",
+    "1010",
+    "1011",
+    "1111"
+  ],
+  "answer": 2,
+  "hint": "Flip 0101 to get 1010, then add one.",
+  "context": "1010 is the one's complement of 5, and it is -6 in two's complement because the top bit is worth -8. 1111 is -1 in two's complement. 0101 is positive 5."
+}
+@
+
+<<quiz:ch23-adder>>=
+{
+  "question": "What does a full adder take that a half adder does not?",
+  "choices": [
+    "A second sum bit",
+    "A carry in from the next smaller bit",
+    "A clock signal",
+    "A fraction bit"
+  ],
+  "answer": 1,
+  "hint": "The half adder is XOR for the sum and AND for the carry, and it has only two inputs.",
+  "context": "A ripple-carry adder is a row of full adders. The carry out of one bit is the carry in of the next. The lowest carry in is 0."
+}
+@
+
+<<quiz:ch23-wallace>>=
+{
+  "question": "How does a Wallace tree combine the partial products?",
+  "choices": [
+    "It adds one row at a time and waits for that row's carry to finish before the next row",
+    "It reduces every column at once with full adders until two rows remain, then one ordinary addition finishes the product",
+    "It looks the product up in a table of every pair",
+    "It shifts the binary point and does not add"
+  ],
+  "answer": 1,
+  "hint": "A full adder turns three bits in one column into a sum bit and a carry bit. The tree does that in every column together.",
+  "context": "The final two rows are added by the ripple-carry adder. In the 7 times 7 walk, one reduction stage left the rows 010101 and 011100, and their sum was 110001, which is 49."
+}
+@
+
+<<quiz:ch23-fixed>>=
+{
+  "question": "Two unsigned Q4.4 numbers are multiplied, four bits after the binary point. What happens to the integer product?",
+  "choices": [
+    "Nothing. It is already a Q4.4 word",
+    "It is shifted right by four bits, back to four fraction bits",
+    "It is shifted left by four bits",
+    "The top bit is cleared to force a positive result"
+  ],
+  "answer": 1,
+  "hint": "Each factor contributed four fraction bits, so the product has eight. The format wants four.",
+  "context": "56 times 8 is 448. With the point eight places from the right that word is 1.75, and a shift of four bits lands on the Q4.4 encoding 0001.1100. The low bits that the shift drops are a truncation."
+}
+@
+
+% ===================================================================
+\subsection{For more information}
+% ===================================================================
+
+Boole's book is the algebra, Shannon's paper is the moment that
+algebra became relays, and Wallace's paper is the multiplier. A
+computer-organization textbook, Hennessy and Patterson's
+\emph{Computer Organization and Design} among them, draws the same
+adder and the same tree at the scale of a whole processor. The
+floating-point section is the next thing this book does with the
+circuits.
+
+\subsubsection{References}
+
+\begin{itemize}
+\item George Boole, \emph{An Investigation of the Laws of Thought}, 1854.
+\item Augustus De Morgan, \emph{Formal Logic}, 1847.
+\item Claude E. Shannon, ``A Symbolic Analysis of Relay and Switching Circuits,'' \emph{Transactions of the AIEE}, vol. 57, 1938. The work is his 1937 master's thesis.
+\item C. S. Wallace, ``A Suggestion for a Fast Multiplier,'' \emph{IEEE Transactions on Electronic Computers}, vol. EC-13, 1964.
+\end{itemize}
+
+\subsubsection{Glossary}
+
+\paragraph{AND.} A boolean operation that is 1 only when both inputs are 1.
+\paragraph{Carry.} The bit a column of an addition passes to the next column on the left.
+\paragraph{De Morgan's theorem.} NOT (A AND B) equals (NOT A) OR (NOT B), and NOT (A OR B) equals (NOT A) AND (NOT B).
+\paragraph{Fixed-point number.} An integer together with an agreed place for the binary point. The point does not move. A sum is an integer sum. A product is an integer product followed by a shift that puts the point back.
+\paragraph{Full adder.} A circuit that adds three bits, two of them the column and one a carry in, and returns a sum bit and a carry out.
+\paragraph{Half adder.} A circuit that adds two bits and returns a sum bit and a carry bit. It has no carry in. The sum is XOR. The carry is AND.
+\paragraph{NAND.} NOT AND. It is 0 only when both inputs are 1. NAND alone can build NOT, AND, and OR.
+\paragraph{NOR.} NOT OR. It is 1 only when both inputs are 0. NOR alone can build the other operations too.
+\paragraph{NOT.} A boolean operation that flips 0 and 1.
+\paragraph{One's complement.} A signed encoding that forms a negative by flipping every bit. It has two zeros, and addition feeds a carry off the top back into the low bit.
+\paragraph{OR.} A boolean operation that is 1 when at least one input is 1.
+\paragraph{Two's complement.} A signed encoding that forms a negative by flipping every bit and adding one. It has one zero. Addition is the unsigned addition, and the carry off the top is discarded. The top bit has weight \(-(2^{n-1})\).
+\paragraph{Unsigned integer.} A row of bits whose places are worth \(1, 2, 4, 8\), and so on, with no sign. \(n\) bits hold 0 through \(2^n - 1\).
+\paragraph{Wallace tree.} A multiplier that reduces partial-product columns with full adders, every column at once, until two rows remain, then adds those rows with an ordinary adder.
+\paragraph{XOR.} Exclusive or. It is 1 when its inputs differ. It is the sum bit of a half adder.
+
+<<beamer:ch42b>>=
+\title{Chapter 42}
+\subtitle{Boolean logic and integer arithmetic}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Gates}
+  \begin{itemize}
+    \item AND, OR, NOT, XOR, NAND, NOR. The table is the definition.
+    \item NAND alone builds NOT, AND, and OR.
+    \item De Morgan: push NOT inward, and swap AND with OR.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Signed bits}
+  \begin{itemize}
+    \item Unsigned: every bit is magnitude, from 0 to \(2^n-1\).
+    \item One's complement flips the bits, and has two zeros.
+    \item Two's complement flips the bits and adds one. The adder does not change.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Add, then multiply}
+  \begin{itemize}
+    \item A half adder is XOR and AND. A full adder takes a carry in.
+    \item A ripple-carry adder is a row of full adders.
+    \item A Wallace tree reduces every column at once, then one addition finishes.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The point stays put}
+  \begin{itemize}
+    \item Fixed point is an integer plus an agreed binary point.
+    \item A product shifts back by the number of fraction bits.
+    \item The next section stores the point's position in an exponent.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

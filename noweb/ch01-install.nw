@@ -1,0 +1,1745 @@
+@ \chapter{Installing Linux and getting started}
+\label{ch:install}
+
+\presentationlink{1}
+
+% ===================================================================
+\section{Before you click anything}
+% ===================================================================
+
+Your task in this chapter is to end up at a Linux prompt without
+losing anything you already have. That is the whole goal. A fast
+install that erases a year of homework is a failure. A slow install
+in a window on the computer you already use is a success.
+
+Some words first, because the rest of the chapter depends on them.
+
+An \emph{operating system} is the program that runs the computer:
+Windows, macOS, or Linux. A \emph{distribution} is one team's
+packaging of Linux, with its own installer and its own way of adding
+programs. This chapter covers the two families the rest of the book
+uses: Debian and Ubuntu, and Fedora and Red Hat. To \emph{install} a
+distribution is to copy it onto a disk so the computer can start it
+without help. A \emph{disk} is the drive that keeps your files when
+the power is off. Installing writes to a disk. Writing to the wrong
+disk, or the wrong part of the right disk, is how people lose their
+files.
+
+Here is what success looks like at the end of the chapter:
+
+\begin{itemize}
+\item You can open a terminal on a Linux system and type
+      \texttt{sudo apt update} or \texttt{sudo dnf upgrade}, and it
+      works.
+\item Everything that was on your computer before is still there,
+      and you have a copy of it somewhere else.
+\item You have installed a few small tools that make mistakes
+      recoverable, and you have run a script that checks them.
+\end{itemize}
+
+You will read a lot of warnings in this chapter. That is not because
+installing Linux is dangerous in itself. It is because the dangerous
+steps look exactly like the safe ones: a button labeled
+``Continue.'' Experienced people back up first, read every screen,
+and pick the slow, safe option when the machine matters to someone.
+Being careful here is not being a beginner. It is what the people
+who do this for a living do.
+
+\textbf{If this is the family computer, a school computer, or your only computer, use a virtual machine or a separate disk, and ask whoever owns the computer before you start.} The next section
+explains both. Nothing in this book needs more than that.
+
+% ===================================================================
+\section{Where Linux will live}
+% ===================================================================
+
+There are six places Linux can live. They differ in one thing that
+matters more than all the others: whether a mistake can damage the
+system you already have.
+
+Two more words. The computer you are sitting at, with the system it
+already runs, is the \emph{host}. A system running inside a program
+on the host is a \emph{guest}. A \emph{partition} is a section of a
+disk that the computer treats as a separate drive. Windows usually
+lives on one large partition. Putting Linux beside it means making
+that partition smaller and adding a new one.
+
+\begin{kaobox}[title={Where Linux can live, safest first}]
+\footnotesize\raggedright
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.14\linewidth}>{\raggedright\arraybackslash}p{0.12\linewidth}>{\raggedright\arraybackslash}p{0.26\linewidth}@{}}
+\toprule
+\textbf{Option} & \textbf{Risk to your existing system} & \textbf{Difficulty} & \textbf{Speed} & \textbf{What can go wrong} \\
+\midrule
+1. Virtual machine & None. It cannot see your real disk. & Easy & Good; graphics slower & Not enough memory; the guest feels sluggish. \\
+\addlinespace
+2. Emulation & None. & Easy & Slow & Everything is slow, because the processor is imitated. \\
+\addlinespace
+3. Live USB & None, unless you click Install. & Easy & Slow; nothing is saved & You click Install by accident. Settings vanish at shutdown. \\
+\addlinespace
+4. Separate physical disk & None, if you pick the right disk. & Medium & Full speed & You choose the wrong disk in the installer and erase it. \\
+\addlinespace
+5. Second partition (dual boot) & High. One wrong click erases your system. & Hard & Full speed & Shrinking fails; BitLocker locks you out; an update breaks the boot menu. \\
+\addlinespace
+6. Replace your system & Total. The old system is erased on purpose. & Easy & Full speed & You did this to a computer someone needed. \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+The ranking, safest first, with the reason for each:
+
+\begin{enumerate}
+\item \textbf{A virtual machine.} Safe. The guest sees a pretend disk,
+      which is a file on the host. Start here.
+\item \textbf{Emulation.} Just as safe, much slower. Use it only when
+      you must run a system built for a different kind of processor.
+\item \textbf{A live USB.} Safe for trying, as long as you do not
+      click Install. Nothing you do is kept.
+\item \textbf{A separate physical disk.} Full speed. Your existing
+      system is untouched if, and only if, you choose the right disk.
+\item \textbf{A separate partition on the same disk (dual boot).}
+      Full speed, and the riskiest option that keeps your old system.
+      Only with a backup you have tested.
+\item \textbf{Replacing the existing system.} Only on a spare
+      computer that you own and that nobody else needs.
+\end{enumerate}
+
+The more an option touches your real disk, the faster it is and the
+more it can break. That trade is the whole table. Read on for what
+each one involves.
+
+\subsection{A virtual machine}
+
+A \emph{virtual machine}, or VM, is a program that pretends to be a
+whole computer. You install Linux into it the way you would install
+it on a real computer, but its disk is a large file on your host.
+The program that runs virtual machines is called a
+\emph{hypervisor}. It lets the guest use your real processor
+directly, which is why a VM is nearly as fast as the real thing for
+most work. It does not let the guest see your real disk. If you
+erase the guest's disk, you have erased a file. Delete the VM and
+your computer is exactly as it was.
+
+Which hypervisor depends on the host:
+
+\begin{itemize}
+\item \textbf{Linux host:} GNOME Boxes is the simplest.
+      virt-manager, which drives the kernel's own hypervisor, KVM,
+      has more knobs. VirtualBox also works.
+\item \textbf{Windows host:} VirtualBox is free. Hyper-V is built
+      into the Pro, Enterprise, and Education editions of Windows.
+\item \textbf{Mac host:} UTM is free. Parallels Desktop is a paid
+      product. VMware Fusion is free for personal use. On a Mac with
+      an Apple processor (M1 or later), download the ARM version of
+      the distribution, often labeled \texttt{aarch64} or
+      \texttt{arm64}. It runs at nearly full speed.
+\end{itemize}
+
+There is a halfway house on Windows. WSL2, the Windows Subsystem for
+Linux, runs a real Linux kernel in a small, hidden virtual machine
+and gives you a Linux terminal inside Windows. It is good enough for
+the shell, Git, Python, and C chapters of this book. It is not a
+full Linux desktop, and the chapters that build desktop programs
+will be awkward in it. Microsoft documents it at
+\url{https://learn.microsoft.com/windows/wsl/install}.
+
+A VM has costs. It borrows memory: give the guest at least 4~GB,
+which means the host wants 8~GB or more. It borrows disk: 25 to
+40~GB is comfortable. Graphics are slower, so the space-shooter and
+modeler chapters may stutter. And the processor must have its
+virtualization feature turned on in the firmware settings. Most
+computers ship with it on. If the hypervisor says it is off, that is
+the setting to look for, and the only firmware setting this option
+needs.
+
+<<package:gnome-boxes>>=
+{
+  "name": "GNOME Boxes",
+  "install": "sudo apt install gnome-boxes",
+  "fedora": "sudo dnf install gnome-boxes",
+  "home": "https://apps.gnome.org/Boxes/",
+  "docs": "https://help.gnome.org/users/gnome-boxes/stable/",
+  "tour": "https://help.gnome.org/users/gnome-boxes/stable/create.html.en",
+  "note": "For when you already have Linux and want a second one to break. Boxes can download several distributions for you. Each guest's disk is a file in your home directory."
+}
+@
+
+<<package:virt-manager>>=
+{
+  "name": "virt-manager",
+  "install": "sudo apt install virt-manager",
+  "fedora": "sudo dnf install virt-manager",
+  "home": "https://virt-manager.org/",
+  "docs": "https://virt-manager.org/",
+  "tour": "https://docs.fedoraproject.org/en-US/quick-docs/virtualization-getting-started/",
+  "note": "A window onto KVM, the hypervisor built into the Linux kernel. More settings than Boxes. Your user may need to be in the libvirt group; the tour explains."
+}
+@
+
+\subsection{Emulation}
+
+\emph{Emulation} is a program imitating a different kind of
+processor, one instruction at a time. Virtualization runs the guest
+on your real processor; emulation translates every instruction for a
+processor you do not have, which is why it is many times slower.
+QEMU is the usual emulator. You meet it when you want, say, an
+ordinary PC (x86) image on an Apple Silicon Mac: UTM will run it,
+using QEMU, but slowly. Emulation is as safe as a VM, because the
+guest still cannot see your disk. It is the slowest option on the
+list. Prefer the ARM image of the distribution whenever there is
+one.
+
+<<quiz:emulation>>=
+{
+  "question": "On an Apple Silicon Mac, an x86 Ubuntu image runs in UTM, but very slowly. The ARM image runs quickly. Why?",
+  "choices": [
+    "The x86 image is larger",
+    "The x86 guest is emulated, so each of its instructions is translated; the ARM guest runs directly on the real processor",
+    "UTM limits x86 guests to one core as a license condition",
+    "The ARM image skips the graphical desktop"
+  ],
+  "answer": 1,
+  "hint": "Ask which processor the guest's programs were built for.",
+  "context": "Virtualization and emulation both protect the host disk. Only virtualization lets the guest use the processor as it is."
+}
+@
+
+\subsection{A live USB}
+
+A \emph{live USB} is a USB stick with a whole Linux system on it.
+Most installer images are live systems: you start the computer from
+the stick, and Linux runs from the stick and from memory. Your
+internal disk is not changed. You can try the desktop, see whether
+Wi-Fi and sound work, and shut down. Nothing changes unless you
+double-click the icon that says Install.
+
+It is slow, because a USB stick is slow. And nothing is kept by
+default: files you save and settings you change vanish when you shut
+down. A live USB is the right way to answer ``does Linux work on this
+laptop?'' before you choose one of the next three options. You make
+one in the next section.
+
+<<quiz:live-usb>>=
+{
+  "question": "You start a laptop from a live USB, browse the web, and save a file to the desktop. Then you shut down. What has changed on the laptop's internal disk?",
+  "choices": [
+    "Nothing, unless you started the installer",
+    "Linux has been installed beside Windows",
+    "The file you saved is now on the Windows desktop",
+    "The boot loader has been replaced"
+  ],
+  "answer": 0,
+  "hint": "Where did the live system keep that file?",
+  "context": "A live system runs from the stick and from memory. The desktop you saved to was in memory, so the file is gone too."
+}
+@
+
+\subsection{A separate physical disk}
+
+You can install Linux on a disk that is not the one your current
+system lives on: an external USB SSD (not a thumb drive, which is too
+slow and wears out), or a second drive inside a desktop computer.
+Linux then runs at full speed, and your existing system is untouched,
+\emph{if you choose the right disk in the installer.} That is the
+whole danger. The installer will list every disk it can see, and it
+will erase whichever one you pick.
+
+Three habits make this safe:
+
+\begin{itemize}
+\item \textbf{Unplug every disk you do not want touched,} if you
+      can. A disk that is not connected cannot be erased. On a
+      desktop that means opening the case, so ask the owner first.
+      On a laptop you cannot unplug the internal disk, so use the
+      next two habits.
+\item \textbf{Know the target by size and name.} Write down the size
+      and model of the new disk before you start. In the installer,
+      pick the disk that matches. If two disks are the same size,
+      stop and work out which is which.
+\item \textbf{Start Linux from the firmware boot menu.} The firmware
+      is the small program that runs before any operating system.
+      Its boot menu, reached with a key such as F12, F11, F10, F9,
+      F8, or Esc right after power-on (your computer's manual says
+      which), lets you choose a disk for this one start. Leave the
+      computer's default alone, and pick the Linux disk when you want
+      it.
+\end{itemize}
+
+One trap: some installers put the Linux boot loader on the
+\emph{internal} disk's EFI system partition (described below) even
+when Linux goes on the external one. Unplugging the internal disk is
+the sure way to prevent it. Otherwise, the manual partitioning
+screen lets you give the new disk its own EFI system partition.
+
+\subsection{A separate partition on the same disk: dual boot}
+
+\emph{Dual boot} means two operating systems on one computer, and a
+menu at startup to choose between them. When both live on the same
+disk, the installer must shrink the existing system's partition to
+make room. This is the most common way people install Linux, it runs
+at full speed, and it is the riskiest option that keeps your old
+system. Here is what can go wrong:
+
+\begin{itemize}
+\item \textbf{One wrong click erases everything.} The option labeled
+      ``Erase disk'' sits right next to ``Install alongside.''
+\item \textbf{Shrinking can fail.} Resizing a partition moves data.
+      A power cut, or a disk that is nearly full, can damage it.
+\item \textbf{BitLocker.} Many Windows computers encrypt the disk
+      with BitLocker (Windows calls it ``device encryption'' on Home
+      editions). Changing partitions or firmware settings can make
+      Windows ask for a 48-digit recovery key at the next start.
+      Without the key, your files are gone. The Linux installer may
+      also refuse to install alongside a BitLocker disk until you
+      turn BitLocker off in Windows.
+\item \textbf{Windows Fast Startup.} With Fast Startup on, ``Shut
+      down'' in Windows is really a kind of hibernation, and the
+      Windows partition is left half-open. Linux tools that touch it
+      can damage it. Turn Fast Startup off (Control Panel, Power
+      Options, ``Choose what the power buttons do'').
+\item \textbf{Firmware and Secure Boot.} Secure Boot is a firmware
+      feature that only starts signed boot loaders. Debian, Ubuntu,
+      and Fedora all start with Secure Boot on, so leave it on.
+      Changing firmware settings is also one of the things that
+      triggers a BitLocker recovery prompt.
+\item \textbf{Windows updates touch the boot loader.} A Windows
+      update can put Windows back at the top of the boot order, or,
+      as one did in August 2024, refuse to start an older Linux boot
+      loader until Linux is updated. Usually fixable; always
+      alarming.
+\end{itemize}
+
+\textbf{Do not dual boot without a backup you have tested by restoring a file from it}, and without the BitLocker recovery key
+written on paper. The next section shows both.
+
+\subsection{Replacing the existing system}
+
+The installer can erase the whole disk and put Linux on it. This is
+the easiest install of all, because there are no choices to get
+wrong, and it destroys the old system completely. Do it only on a
+spare computer that you own and that nobody else needs. An old
+laptop from a closet is a fine Linux machine. It is somebody's
+laptop until they say it is yours.
+
+\begin{marginfigure}
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily]
+  \draw (0,0) rectangle (0.8,0.9) node[midway, align=center] {EFI};
+  \draw (0.8,0) rectangle (2.6,0.9) node[midway, align=center] {Windows\\C:};
+  \draw (2.6,0) rectangle (4.2,0.9) node[midway, align=center] {Linux\\/};
+  \node[anchor=north] at (2.1,-0.1) {one disk, three partitions};
+\end{tikzpicture}
+\caption{A dual-boot disk. The EFI system partition holds both boot loaders. Shrinking Windows made room for the Linux root partition.}
+\end{marginfigure}
+
+\subsection{Which one should you choose?}
+
+If the computer is shared, belongs to your school, or is the only one
+you have: a virtual machine, or a separate external disk. Ask
+whoever owns it first, and show them this section. If you want to
+know whether Linux works on the hardware: a live USB. If you have a
+spare computer that is yours: replace its system, and enjoy the
+speed. Dual boot is for later, after you have installed Linux at
+least once and you have a tested backup.
+
+% ===================================================================
+\section{Before you begin}
+% ===================================================================
+
+Four jobs come before any installer. Do them even for a virtual
+machine; they cost an hour, and they are the habits this book is
+trying to build.
+
+\subsection{Back up, and test one restore}
+
+A \emph{backup} is a copy of your files on a different device. On
+Windows, File History or a plain copy of your Documents folder to an
+external drive is enough. On a Mac, use Time Machine with an external
+drive. Then \emph{test} it: pick one file, restore it from the
+backup to a different folder, and open it. A backup you have never
+restored from is a hope, not a backup. The backups appendix at the
+end of the book covers this properly.
+
+\subsection{Write down the recovery key}
+
+If Windows uses BitLocker or device encryption, find the recovery key
+before you change anything. If you signed in to Windows with a
+Microsoft account, it is listed at
+\url{https://account.microsoft.com/devices/recoverykey}. On a Mac
+with FileVault turned on, you saw a recovery key when FileVault was
+enabled, or you chose to let your Apple account unlock it. Write the
+key on paper, and keep the paper somewhere other than inside the
+computer.
+
+\subsection{Download from the official site, and check it}
+
+An installer \emph{image} is one file, usually ending in
+\texttt{.iso}, that holds the whole installer. Download it from the
+distribution's own website, never from a link in a video or a
+forum:
+
+\begin{itemize}
+\item Ubuntu: \url{https://ubuntu.com/download/desktop}
+\item Debian: \url{https://www.debian.org/download}
+\item Fedora: \url{https://fedoraproject.org/workstation/download}
+\end{itemize}
+
+Then check that the file you have is the file they published. A
+\emph{checksum} is a long number computed from every byte of a file.
+Change one byte and the number changes completely. The distribution
+publishes the checksum of each image in a small file, usually called
+\texttt{SHA256SUMS}, next to the image. Download that file into the
+same folder as the image and run \texttt{sha256sum} in check mode:
+
+<<bashfrag:verify-image>>=
+cd ~/Downloads
+sha256sum -c --ignore-missing SHA256SUMS
+@
+
+The ignore-missing option tells it to check only the images you
+actually downloaded, not every image listed in the file. Success
+looks like this:
+
+<<text:verify-ok>>=
+ubuntu-26.04.1-desktop-amd64.iso: OK
+@
+
+Anything other than \texttt{OK}, such as \texttt{FAILED}, means do
+not use the image. Download it again. If you are still on Windows or
+macOS, the same check is \texttt{Get-FileHash} in PowerShell or
+\texttt{shasum -a 256} in the Mac Terminal. Each prints the number,
+and you compare it by eye with the matching line in
+\texttt{SHA256SUMS}.
+
+A matching checksum proves the file is the one listed in
+\texttt{SHA256SUMS}. It does not prove that \texttt{SHA256SUMS}
+itself came from the distribution. The stronger check is the
+signature: the distribution signs the checksum file with its key,
+and \texttt{gpg} verifies that signature. Ubuntu publishes
+\texttt{SHA256SUMS.gpg}, Debian publishes \texttt{SHA256SUMS.sign},
+and Fedora signs its \texttt{CHECKSUM} file. Each site's
+verification page says which key to fetch. The Ubuntu form is:
+
+<<bashfrag:verify-signature>>=
+gpg --keyid-format long \
+    --verify SHA256SUMS.gpg SHA256SUMS
+@
+
+Look for ``Good signature'' and a key that the verification page
+names. Fedora Media Writer, below, downloads and checks Fedora's
+image for you.
+
+\subsection{Write the USB stick}
+
+To try a live system or install on real hardware, you write the
+image to a USB stick of 8~GB or more. \textbf{Writing erases everything on the stick.} Use an empty one.
+
+The easy ways:
+
+\begin{itemize}
+\item \textbf{Fedora Media Writer} runs on Windows, macOS, and Linux.
+      It can download Fedora for you, or write any other image you
+      select. It lists only removable drives, which makes it hard to
+      erase the wrong disk.
+\item \textbf{GNOME Disks}, on a Linux system you already have:
+      select the USB stick on the left, open the menu, and choose
+      Restore Disk Image.
+\end{itemize}
+
+<<package:mediawriter>>=
+{
+  "name": "Fedora Media Writer",
+  "install": "sudo apt install mediawriter",
+  "fedora": "sudo dnf install mediawriter",
+  "home": "https://github.com/FedoraQt/MediaWriter",
+  "docs": "https://docs.fedoraproject.org/en-US/fedora/latest/preparing-boot-media/",
+  "tour": "https://fedoraproject.org/workstation/download",
+  "note": "Downloads for Windows and macOS are on the Fedora download page. Despite the name, it writes Ubuntu and Debian images too: choose Select image file."
+}
+@
+
+The hard way is \texttt{dd}, a command that copies raw bytes from
+one place to another with no questions asked. Its \texttt{of=} part
+names the output, and \texttt{dd} will overwrite whatever you name,
+including the disk your system is on. First find the stick with
+\texttt{lsblk}, which lists block devices (disks) with their sizes:
+
+<<text:lsblk-example>>=
+NAME          SIZE MODEL            TRAN
+nvme0n1     476.9G SAMSUNG MZVL2512 nvme
+|-nvme0n1p1   260M
+|-nvme0n1p2   200G
+`-nvme0n1p3   276G
+sda          28.7G USB DISK 3.0     usb
+`-sda1       28.7G
+@
+
+The internal disk is \texttt{nvme0n1}, 476.9~GB. The 28.7~GB device
+on the \texttt{usb} transport is the stick, \texttt{sda}. Run
+\texttt{lsblk} before and after you plug the stick in. The name that
+appears is the stick.
+
+<<cookbook:write-usb-with-dd>>=
+{
+  "title": "Write a USB stick with dd (read the note first)",
+  "steps": [
+    "lsblk -o NAME,SIZE,MODEL,TRAN",
+    "sudo umount /dev/sdX1",
+    "sudo dd if=ubuntu.iso of=/dev/sdX bs=4M status=progress conv=fsync",
+    "sync"
+  ],
+  "note": "WARNING: of= is the disk that gets erased. dd does not ask. If you type your internal disk there, your system and files are gone in seconds. Replace sdX with the stick's name from lsblk, checked twice, and use the whole device (sdb), not a partition (sdb1). If you are not sure, use Fedora Media Writer instead."
+}
+@
+
+<<quiz:wrong-disk>>=
+{
+  "question": "lsblk lists nvme0n1 (476.9G, nvme) and sdb (28.7G, usb, with a partition sdb1). Which output do you give dd to write an installer stick?",
+  "choices": [
+    "of=/dev/nvme0n1",
+    "of=/dev/sdb1",
+    "of=/dev/sdb",
+    "of=sdb"
+  ],
+  "answer": 2,
+  "hint": "The image contains its own partition table, so it goes on the whole device.",
+  "context": "nvme0n1 is the internal disk, and writing there destroys the running system. sdb1 is one partition on the stick, which produces a stick that will not start. A bare name with no /dev/ makes a file called sdb in the current directory."
+}
+@
+
+% ===================================================================
+\section{Starting the installer}
+% ===================================================================
+
+For a virtual machine, you give the hypervisor the \texttt{.iso} file
+as the guest's CD drive and start the guest. Skip to the
+distribution's section below.
+
+For real hardware, plug in the stick, power on, and press the boot
+menu key: often F12, F11, F10, F9, F8, or Esc, pressed repeatedly
+right after power-on. On an Intel Mac, hold Option. Choose the USB
+entry, which often appears twice; choose the one marked UEFI. If
+Windows starts instead, Windows may not have really shut down: use
+Restart, not Shut down, and press the key during the restart, or turn
+off Fast Startup.
+
+The stick starts a menu. Pick the entry that tries or starts the
+live system. You can look around before you decide anything.
+
+\subsection{The partitioning screen}
+
+Every installer reaches a screen that asks where to put Linux. This
+is the screen that matters. The names differ between installers, but
+there are always three kinds of answer:
+
+\begin{itemize}
+\item \textbf{Install alongside.} The installer shrinks an existing
+      partition, usually Windows, and puts Linux in the space it
+      freed. Ubuntu calls it ``Install Ubuntu alongside existing
+      systems.'' Fedora's installer offers ``Use free space,'' which
+      installs into unused space and leaves every partition alone. A
+      safer way to dual boot is to shrink Windows yourself first,
+      from Windows (Disk Management, then Shrink Volume), and then
+      choose the free-space option.
+\item \textbf{Erase disk.} Deletes everything on the selected disk and
+      creates a new layout. Ubuntu: ``Erase disk and install
+      Ubuntu.'' Debian: ``Guided - use entire disk.'' Fedora: ``Use
+      entire disk.'' The right choice for a virtual machine's disk, an
+      empty external disk, or a spare computer. The wrong choice for
+      any disk that holds something you want.
+\item \textbf{Manual.} You choose every partition yourself. Ubuntu calls it
+      ``Manual installation'' (older versions said ``Something
+      else''). Debian says ``Manual.'' Fedora calls it ``Mount point
+      assignment.'' Leave it for later, unless you need it to put an
+      EFI system partition on an external disk.
+\end{itemize}
+
+Before you click Next on this screen, read the name and size of the
+disk it will change, out loud if that helps. If it is not the disk
+you meant, go back.
+
+You will see these partitions:
+
+\begin{itemize}
+\item The \textbf{EFI system partition}: small (a few hundred
+      megabytes up to about 1~GB), formatted FAT32. The firmware
+      reads boot loaders from it, and every operating system on the
+      disk shares it. On a dual-boot disk, never format it, or
+      Windows will no longer start.
+\item \textbf{Root}, written \texttt{/}: the Linux system itself.
+      Give it 25~GB at the very least; 50~GB or more is comfortable.
+\item Sometimes \texttt{/boot}: Fedora keeps the kernels on
+      a separate small partition.
+\item Maybe \textbf{swap}: disk space used as overflow memory.
+      Ubuntu uses a swap \emph{file} and Fedora compresses memory
+      instead, so you may not see a swap partition.
+\item Maybe \texttt{/home}: your personal files, on their
+      own partition. Fedora puts home on the same partition as root,
+      in its own btrfs subvolume.
+\end{itemize}
+
+Windows has its own small partitions too, labeled Microsoft reserved
+and Recovery. Leave them alone.
+
+After the install, the computer starts a \emph{boot loader}, the
+small program that starts an operating system. On Linux it is
+usually GRUB. On a dual-boot computer it shows a menu with Linux and
+Windows Boot Manager. The appendix on boot managers explains it.
+
+<<quiz:erase-alongside>>=
+{
+  "question": "On a Windows laptop you want to keep, the installer offers 'Install alongside existing systems' and 'Erase disk and install'. Which statement is true?",
+  "choices": [
+    "Both keep Windows; Erase only removes temporary files",
+    "Erase disk deletes Windows and your files on that disk; alongside shrinks Windows to make room",
+    "Alongside is risk-free, so a backup is unnecessary",
+    "Erase disk only affects the USB stick"
+  ],
+  "answer": 1,
+  "hint": "Read the button literally.",
+  "context": "Even the alongside option moves data when it shrinks a partition, which is why the chapter asks for a tested backup and the BitLocker recovery key first."
+}
+@
+
+% ===================================================================
+\section{Debian and Ubuntu}
+% ===================================================================
+
+Ubuntu is built from Debian by a company, Canonical. Debian is
+built by volunteers. They share the package format and the
+\texttt{apt} command, so everything later in this book that says
+``Debian'' works on Ubuntu too.
+
+\subsection{Ubuntu Desktop}
+
+Ubuntu releases every six months, in April and October. The April
+release of every even year is an \emph{LTS}, Long Term Support,
+release, with five years of security updates. The others get nine
+months. Choose the current LTS. When this chapter was written it was
+26.04 LTS.
+
+\begin{enumerate}
+\item Start from the stick (or the VM) and choose Try or Install
+      Ubuntu from the first menu.
+\item Choose your language and accessibility options, the keyboard
+      layout, and a network. Then choose Install Ubuntu. (Try Ubuntu
+      gives you the live desktop; the installer icon is on it.)
+\item Choose Interactive installation and the default selection of
+      apps.
+\item Tick the option to install third-party software for graphics
+      and Wi-Fi hardware if your computer has an NVIDIA graphics card
+      or Wi-Fi that did not work in the live session.
+\item The disk screen: Install alongside, Erase disk, or Manual
+      installation, as described above. If the installer says you
+      must turn off BitLocker first, stop: go back to Windows, follow
+      Microsoft's instructions, and start again.
+\item Create your account. The password you choose here is the one
+      \texttt{sudo} will ask for.
+\item Choose your time zone, review the summary, and install. When
+      it says so, restart and remove the stick.
+\end{enumerate}
+
+Ubuntu's own tutorial, with pictures of the current installer, is at
+\url{https://documentation.ubuntu.com/desktop/en/latest/tutorial/install-ubuntu-desktop/}.
+
+\subsection{Debian}
+
+Debian releases a new stable version about every two years, and
+supports each for about five. Stable is what you want. When this
+chapter was written it was Debian~13, ``trixie.'' The download page
+offers a small network install image (``netinst'') that fetches the
+rest during the install, and live images that let you try a desktop
+first. Since Debian~12 the official images include the non-free
+firmware that most Wi-Fi cards need.
+
+The netinst image uses the Debian installer:
+
+\begin{enumerate}
+\item Choose Graphical install from the first menu.
+\item Choose language, location, and keyboard. Give the computer a
+      short hostname, such as \texttt{laptop}. Leave the domain name
+      blank.
+\item \textbf{Root password: leave it blank.} The installer then
+      turns off the separate administrator (root) account and lets
+      your own account use \texttt{sudo}. If you set a root password,
+      your account is \emph{not} allowed to use \texttt{sudo} until
+      you add it to the \texttt{sudo} group yourself.
+\item Create your user and password.
+\item Partitioning: ``Guided - use entire disk'' erases the disk.
+      ``Guided - use the largest continuous free space'' appears
+      when there is free space, and is the dual-boot answer if you
+      shrank Windows first. Read the summary screen, which lists
+      every partition that will be formatted, before you answer Yes
+      to writing the changes.
+\item Software selection: keep Debian desktop environment and GNOME
+      (or another desktop you prefer), and standard system utilities.
+\item When asked, install the GRUB boot loader. Then restart and
+      remove the stick.
+\end{enumerate}
+
+The live images use a different installer, Calamares, whose disk
+screen has the same three choices with the same meanings. The
+Debian installation guide is at
+\url{https://www.debian.org/releases/stable/installmanual}, and it is
+the document to follow, rather than a blog post with screenshots
+from a different year.
+
+% ===================================================================
+\section{Fedora and the Red Hat family}
+% ===================================================================
+
+Fedora is a community distribution sponsored by Red Hat. It is
+newer and changes faster than Debian: a new release about every six
+months, each supported for about thirteen, so you upgrade about once
+a year (the Software app offers it). Fedora Workstation, the GNOME
+desktop edition, is the one to choose. When this chapter was written
+the current release was Fedora~45.
+
+\begin{enumerate}
+\item Write the stick with Fedora Media Writer, which downloads and
+      checks the image for you, or download the image yourself and
+      verify it.
+\item Start from the stick. The live desktop appears with a window
+      offering to install Fedora or try it first.
+\item Choose your language. On the installation method screen, pick
+      the disk, then the method: ``Use entire disk'' (erases it),
+      ``Use free space'' (dual boot into space you already freed), or
+      ``Mount point assignment'' (manual).
+\item Decide on encryption. Encrypting the disk protects your files
+      if the laptop is stolen. It also means a passphrase you must
+      not forget. Write it down with your other recovery keys.
+\item Review the summary and install. Restart and remove the stick.
+      On first start, Fedora asks you to create your user. That user
+      is an administrator, which on Fedora means a member of the
+      \texttt{wheel} group.
+\end{enumerate}
+
+Fedora uses btrfs, a filesystem that can take \emph{snapshots}, by
+default. You will use that later in this chapter. Fedora's
+installation guide is at
+\url{https://docs.fedoraproject.org/en-US/fedora/latest/getting-started/}.
+
+\subsection{Red Hat Enterprise Linux, AlmaLinux, and Rocky Linux}
+
+Red Hat Enterprise Linux, RHEL, is the version of this family that
+companies pay for. A release is supported for about ten years, so
+its programs are older and steadier than Fedora's. Red Hat offers a
+no-cost Developer Subscription for Individuals: join the Red Hat
+Developer program at \url{https://developers.redhat.com/}, download
+the RHEL image there, and register the installed system with your
+account when the installer asks. Read the account terms first; ask a
+parent if they say you need one.
+
+AlmaLinux and Rocky Linux are free community rebuilds of RHEL, built
+from the same source and meant to behave the same, with no account
+needed. Any of the three is a good way to learn what you will meet
+on servers at work. For a desktop you use every day, Fedora is the
+better choice, and it is the one this book tests on.
+
+% ===================================================================
+\section{Apple Silicon Macs: Asahi Linux}
+% ===================================================================
+
+Macs with Apple's own processors (M1 and later) cannot start from a
+USB stick at all, and they do not use the firmware menus above.
+Linux runs on them natively through the Asahi Linux project. There
+are two distributions to choose from: Fedora Asahi Remix, the
+project's flagship, and Ubuntu Asahi, a community-made Ubuntu
+(not made by Canonical).
+
+\textbf{An Asahi install is the partition option: number five in the table.} The installer runs from macOS, shrinks the macOS
+container (Apple's APFS partition), and installs Linux alongside.
+macOS stays, and it must stay: Asahi needs the internal macOS to
+install and to update the Mac's startup firmware. That makes it
+safer than a typical Windows dual boot, because the installer does
+the shrinking with Apple's own tools and does not offer to erase
+macOS. It is still a change to your only internal disk. Back up with
+Time Machine first, and test one restore.
+
+Which Macs, as of December 2026:
+
+\begin{itemize}
+\item \textbf{M1 and M2} (all models: MacBook Air, MacBook Pro, Mac
+      mini, iMac, Mac Studio, Mac Pro): supported.
+\item \textbf{M3, M3 Pro, and M3 Max}: supported since September
+      2026, with limits. Sleep does not work, the HDMI port on
+      MacBooks is disabled, and 3D graphics are slow. The M3 Ultra
+      Mac Studio is not yet supported.
+\item \textbf{M4 and later}: not supported by the installer.
+\end{itemize}
+
+This list changes; check
+\url{https://asahilinux.org/docs/platform/feature-support/overview/}
+before you start. On an unsupported Mac, use a virtual machine.
+
+Before you start, have a recent macOS, plug in the power, and check
+free space: the installer leaves 38~GB free for macOS updates and
+needs room for Linux on top of that, so 80~GB free or more is
+realistic. Then open Terminal in macOS and run Fedora's installer:
+
+<<bashfrag:asahi-fedora>>=
+curl https://fedora-asahi-remix.org/install | sh
+@
+
+The Asahi project's own short address, \texttt{https://alx.sh},
+starts the same installer. Ubuntu Asahi's installer is:
+
+<<bashfrag:asahi-ubuntu>>=
+curl -sL https://ubuntuasahi.org/install | sh
+@
+
+Ubuntu Asahi supports the M1 and M2 families; check its site for
+newer chips.
+
+A command of the form \texttt{curl https://example.org/x | sh} downloads a script
+and runs it at once, without showing it to you. The next section
+warns you never to do that with a script from a random web page. This
+is the exception, because it is the official install method,
+published on the distribution's own site. If you want to read it
+first, which is a good habit, download it to a file, read it with
+\texttt{less}, and then run the file with \texttt{sh}.
+
+The installer asks for your macOS password and then a series of
+questions:
+
+\begin{enumerate}
+\item Resize an existing partition to make space for a new OS. Choose
+      how much space macOS keeps. The rest goes to Linux.
+\item Which OS to install. Fedora Asahi Remix offers KDE Plasma and
+      GNOME desktops, and a minimal system without one.
+\item A name for the new OS, which appears in the startup menu.
+\end{enumerate}
+
+When it finishes, it tells you to shut down and then press and hold
+the power button until the startup options appear. Choose the new
+Linux volume, and follow the prompts. They set a reduced security
+mode for Linux only; macOS keeps its full security. The Mac then
+starts Linux and finishes the setup: user, password, time zone.
+
+To choose a system at each start, hold the power button until the
+startup options appear and pick one. To change which one starts by
+default, use System Settings, General, Startup Disk in macOS, or hold
+Option while you choose in the startup options.
+
+\textbf{Never delete the macOS partition, and do not remove the Linux partitions with Disk Utility on a whim.} The Asahi documentation
+has a partitioning cheat sheet for removing Linux safely, and there
+is no automatic uninstaller.
+
+% ===================================================================
+\section{The first hour after install}
+% ===================================================================
+
+You have a Linux desktop. Here is what to do before anything else.
+
+\subsection{Open a terminal}
+
+Press the Super key (the one with the Windows logo, or Command on a
+Mac), type \texttt{terminal}, and press Enter. A \emph{terminal} is a
+window where you type commands. The program reading them is the
+\emph{shell}. Chapter~\ref{ch:files} is about both. For now, you need
+one more word: \texttt{sudo} runs one command as the administrator,
+called \emph{root}. It asks for your own password. Nothing appears
+as you type the password; that is normal.
+
+\subsection{Update everything}
+
+Updating is the most important habit in this book. Almost every
+break-in uses a hole that already had a fix; the computers that were
+broken into had not installed it. Update now, and then at least once
+a week.
+
+On Debian and Ubuntu:
+
+<<bashfrag:update-debian>>=
+sudo apt update && sudo apt full-upgrade
+@
+
+\texttt{apt update} downloads the latest list of packages. It
+changes nothing on its own. \texttt{apt full-upgrade} installs the
+newer versions. On Fedora and the Red Hat family:
+
+<<bashfrag:update-fedora>>=
+sudo dnf upgrade --refresh
+@
+
+The refresh option makes \texttt{dnf} download the newest list
+first. Both commands show what they will change and ask
+\texttt{[Y/n]}. Read the list, then type \texttt{y}. If the update
+included a new kernel, restart. The graphical Software app does the
+same job and will remind you.
+
+Computers also have firmware updates: the firmware itself, and the
+programs inside disks, docks, and keyboards. Linux installs them
+with \texttt{fwupdmgr}, part of the \texttt{fwupd} package. Plug a
+laptop into power first, and do not turn it off during a firmware
+update. In a virtual machine there is nothing to update.
+
+<<cookbook:firmware>>=
+{
+  "title": "Update the firmware",
+  "steps": [
+    "fwupdmgr refresh",
+    "fwupdmgr get-updates",
+    "fwupdmgr update"
+  ],
+  "note": "refresh downloads the list of firmware. get-updates says whether any device has a newer version. update installs it, and may ask to restart. Some manufacturers do not publish through this service; then there is simply nothing listed."
+}
+@
+
+<<package:fwupd>>=
+{
+  "name": "fwupd",
+  "install": "sudo apt install fwupd",
+  "fedora": "sudo dnf install fwupd",
+  "home": "https://fwupd.org/",
+  "docs": "https://fwupd.github.io/libfwupdplugin/",
+  "tour": "https://fwupd.org/lvfs/docs/users",
+  "note": "Usually installed already. The Software app shows firmware updates too. Keep a laptop on power while one installs."
+}
+@
+
+\subsection{Check that you are an administrator}
+
+Only accounts in the administrators' group may use \texttt{sudo}. On
+Debian and Ubuntu the group is called \texttt{sudo}. On Fedora and
+RHEL it is called \texttt{wheel}. The \texttt{groups} command lists
+yours:
+
+<<text:groups>>=
+$ groups
+you adm cdrom sudo dip plugdev users
+@
+
+If the group is missing (on Debian, because you set a root
+password), someone who already has administrator rights, or root,
+adds you, and you log out and back in:
+
+<<bashfrag:add-to-sudo>>=
+sudo usermod -aG sudo you      # Debian and Ubuntu
+sudo usermod -aG wheel you     # Fedora and RHEL
+@
+
+Replace \texttt{you} with your user name. The \texttt{a} in
+\texttt{-aG} means \emph{append}. Without it, \texttt{usermod}
+replaces all your groups with the one you named, which is a classic
+way to lock yourself out. The accounts appendix explains users and
+groups in full.
+
+<<quiz:usermod>>=
+{
+  "question": "You type sudo usermod -G sudo you, leaving out the a. What happens?",
+  "choices": [
+    "The same as -aG; the a is optional",
+    "Your account's supplementary groups are replaced by sudo alone",
+    "Nothing; usermod needs -a to run at all",
+    "The sudo group is deleted"
+  ],
+  "answer": 1,
+  "hint": "a stands for append. What is the opposite of appending?",
+  "context": "Losing groups such as adm or plugdev is recoverable from another administrator account. Losing sudo with no other administrator means a recovery boot. Type the a."
+}
+@
+
+\subsection{Where to find software}
+
+Get programs from your distribution first. It has thousands, built
+and checked by its own people, and they update when you update.
+
+\begin{itemize}
+\item The \textbf{software center}: GNOME Software (``Software'') on
+      Debian and Fedora, App Center on Ubuntu. Search, click
+      Install.
+\item The command line: \texttt{sudo apt install name} or
+      \texttt{sudo dnf install name}. The package management appendix
+      explains both.
+\item \textbf{Flatpak}, from \textbf{Flathub}, for desktop
+      applications the distribution does not package. A Flatpak app
+      runs in a sandbox, with limited access to the rest of the
+      system. Fedora's Software app can turn Flathub on for you; on
+      Debian and Ubuntu, Flathub's setup page explains the two
+      commands. Ubuntu's App Center also offers Snap packages, which
+      play the same role.
+\end{itemize}
+
+What not to do: \textbf{do not paste commands from random web pages that pipe a download into a shell,} such as
+\texttt{curl https://example.org/x | sh} or \texttt{wget -O- https://example.org/x | sudo bash},
+and do not add random PPAs (extra Ubuntu package sources run by
+individuals) or COPRs (the same thing for Fedora). Each one gives a
+stranger the right to change your system on every future update. The
+Asahi installer above is the exception because it is the official
+install method from the distribution itself. If a tool is only
+available that way, ask someone experienced first.
+
+\subsection{The packages this book uses}
+
+You do not need all of these today. Install them now if you like, or
+when a later chapter names one.
+
+<<cookbook:packages-for-the-book>>=
+{
+  "title": "Packages this book uses",
+  "steps": [
+    "sudo apt install build-essential gdb git python3 python3-venv sqlite3 libsdl2-dev noweb texlive-latex-recommended texlive-latex-extra texlive-fonts-extra",
+    "sudo dnf group install \"Development Tools\"",
+    "sudo dnf install gdb git python3 python3-pip sqlite SDL2-devel texlive-latex texlive-collection-latexextra texlive-collection-fontsextra"
+  ],
+  "note": "The apt line is Debian and Ubuntu. The two dnf lines are Fedora and RHEL: the Development Tools group brings the compiler and make, then the second line names the rest. (Older guides say dnf groupinstall; current dnf spells it dnf group install.) Fedora does not package noweb; the literate programming chapter shows how to build it. Install what a later chapter names when a command is missing."
+}
+@
+
+The script below reports which of the book's commands are on your
+\texttt{PATH}, the list of directories the shell searches for
+commands. It does not install anything.
+
+<<bash:check-tools>>=
+#!/bin/sh
+missing=0
+for cmd in gcc g++ make git python3 sqlite3 gdb; do
+  if command -v "$cmd" >/dev/null 2>&1; then
+    echo "ok   $cmd"
+  else
+    echo "MISS $cmd"
+    missing=1
+  fi
+done
+if command -v sdl2-config >/dev/null 2>&1; then
+  echo "ok   sdl2"
+else
+  echo "MISS sdl2 (needed for the graphics chapters)"
+fi
+exit "$missing"
+@
+
+% ===================================================================
+\section{Packages that prevent catastrophes}
+% ===================================================================
+
+Most disasters on a Linux machine are small: a file deleted by
+mistake, a setting changed and forgotten, an update that went
+wrong, a disk that filled up. Each package below turns one of those
+into an inconvenience. Install them in your first week. Each has one
+command worth knowing now.
+
+A \emph{snapshot} is a saved picture of a filesystem at one moment,
+which you can return to. A snapshot usually lives on the same disk,
+so it protects you from a bad update but not from a dead disk. A
+backup lives on a different device. You want both.
+
+\subsection{A trash can for the command line}
+
+\texttt{rm} deletes a file. There is no trash can and no undo.
+\texttt{trash-put} moves the file to the same trash can the desktop
+uses, where \texttt{trash-list} shows it and \texttt{trash-restore}
+brings it back.
+
+<<package:trash-cli>>=
+{
+  "name": "trash-cli",
+  "install": "sudo apt install trash-cli",
+  "fedora": "sudo dnf install trash-cli",
+  "home": "https://github.com/andreafrancia/trash-cli",
+  "docs": "https://github.com/andreafrancia/trash-cli#usage",
+  "tour": "https://manpages.debian.org/trash-put",
+  "note": "trash-put moves files to the trash. trash-list lists them with the date. trash-restore asks which one to put back. trash-empty empties the trash, for real."
+}
+@
+
+<<bashfrag:trash>>=
+trash-put old-essay.txt
+trash-list
+trash-restore
+@
+
+You will see advice to make \texttt{rm} an alias for
+\texttt{trash-put}, so that typing \texttt{rm} secretly trashes
+instead. Do not. One day you will type \texttt{rm} on a computer
+without that alias, a server or a friend's laptop or a fresh
+install, expecting a safety net that is not there. Teach your
+fingers to type \texttt{trash-put} on purpose when you might want
+the file back, and \texttt{rm} when you are sure.
+
+\subsection{System snapshots: Timeshift and Snapper}
+
+Timeshift takes snapshots of the system files, not your personal
+files, so you can undo an update or an experiment that broke
+something. On Debian and Ubuntu, which use the ext4 filesystem by
+default, it works in rsync mode: it copies the system files, ideally
+to a second disk. On btrfs it uses the filesystem's own snapshots,
+but only on the Ubuntu-style btrfs layout. Its first-run window walks
+you through the choice.
+
+Snapper is the snapshot tool that fits Fedora's btrfs layout. It is
+not set up by default; you create a configuration for the root
+filesystem once. Btrfs Assistant is a graphical window onto Snapper
+and btrfs, packaged in both families.
+
+<<package:timeshift>>=
+{
+  "name": "Timeshift",
+  "install": "sudo apt install timeshift",
+  "fedora": "sudo dnf install timeshift",
+  "home": "https://github.com/linuxmint/timeshift",
+  "docs": "https://github.com/linuxmint/timeshift#readme",
+  "tour": "https://github.com/linuxmint/timeshift#user-interface",
+  "note": "Best on Debian and Ubuntu. It leaves your home folder out by default: it is for the system, not your files. On Fedora's btrfs layout, use Snapper instead, or Timeshift in rsync mode."
+}
+@
+
+<<package:snapper>>=
+{
+  "name": "Snapper",
+  "install": "sudo apt install snapper",
+  "fedora": "sudo dnf install snapper",
+  "home": "http://snapper.io/",
+  "docs": "http://snapper.io/documentation.html",
+  "tour": "http://snapper.io/tutorial.html",
+  "note": "Needs a btrfs filesystem, which Fedora Workstation uses by default. Create the root configuration once with create-config. Fedora keeps kernels on a separate /boot partition, so a root snapshot does not include them; ask before rolling back after a kernel update."
+}
+@
+
+<<package:btrfs-assistant>>=
+{
+  "name": "Btrfs Assistant",
+  "install": "sudo apt install btrfs-assistant",
+  "fedora": "sudo dnf install btrfs-assistant",
+  "home": "https://gitlab.com/btrfs-assistant/btrfs-assistant",
+  "docs": "https://gitlab.com/btrfs-assistant/btrfs-assistant#btrfs-assistant",
+  "tour": "https://gitlab.com/btrfs-assistant/btrfs-assistant#snapper",
+  "note": "A window for listing, creating, and browsing Snapper snapshots, and for seeing how much space they use. Only useful on btrfs."
+}
+@
+
+<<cookbook:snapshot-before-experiment>>=
+{
+  "title": "Take a snapshot before you experiment",
+  "steps": [
+    "sudo timeshift --create --comments \"before experiment\"",
+    "sudo timeshift --list",
+    "sudo snapper -c root create-config /",
+    "sudo snapper -c root create --description \"before experiment\"",
+    "sudo snapper -c root list"
+  ],
+  "note": "The first two lines are Timeshift, on Debian and Ubuntu. The last three are Snapper, on Fedora; create-config is needed only once. Taking a snapshot is safe. Restoring one replaces system files, so ask someone experienced the first time."
+}
+@
+
+\subsection{Backups of your files: Déjà Dup}
+
+Déjà Dup, called Backups in the menu, copies your home folder to an
+external disk, a network folder, or a cloud account, on a schedule,
+and restores files from it. It is the tool for your own files, the
+part that Timeshift leaves out. Run \texttt{deja-dup} or open
+Backups, choose a destination on a different device, and turn on
+automatic backups. Then restore one file to prove it works. The
+backups appendix explains \texttt{rsync}, the tool underneath many
+backup programs.
+
+<<package:deja-dup>>=
+{
+  "name": "Déjà Dup (Backups)",
+  "install": "sudo apt install deja-dup",
+  "fedora": "sudo dnf install deja-dup",
+  "home": "https://apps.gnome.org/DejaDup/",
+  "docs": "https://help.gnome.org/users/deja-dup/stable/",
+  "tour": "https://help.gnome.org/users/deja-dup/stable/",
+  "note": "May already be installed. Back up to a different device from the one you are backing up. Restore one file to test it."
+}
+@
+
+\subsection{Configuration history: etckeeper}
+
+\texttt{/etc} is the directory that holds the system's settings.
+etckeeper keeps it in a Git repository and records a commit every
+time the package manager runs, so you can see what changed and when.
+Git is the subject of Chapter~\ref{ch:git}. On Debian and Ubuntu,
+installing etckeeper sets it up. On Fedora, install the plugin too,
+and start the repository once with \texttt{sudo etckeeper init} and
+\texttt{sudo etckeeper commit "first"}. After that, this shows the
+history:
+
+<<bashfrag:etckeeper-log>>=
+sudo git -C /etc log --oneline | head
+@
+
+<<package:etckeeper>>=
+{
+  "name": "etckeeper",
+  "install": "sudo apt install etckeeper",
+  "fedora": "sudo dnf install etckeeper etckeeper-dnf5",
+  "home": "https://etckeeper.branchable.com/",
+  "docs": "https://etckeeper.branchable.com/README/",
+  "tour": "https://manpages.debian.org/etckeeper",
+  "note": "The etckeeper-dnf5 plugin makes Fedora commit /etc whenever dnf changes packages, the way apt does on Debian."
+}
+@
+
+\subsection{Updates that install themselves}
+
+The best update habit is one you cannot forget. On Debian, the
+\texttt{unattended-upgrades} package installs security updates
+automatically; Ubuntu installs and enables it for you. After
+installing it on Debian, run
+\texttt{sudo dpkg-reconfigure -plow unattended-upgrades} and answer
+Yes. On Fedora Workstation, the Software app already downloads
+updates and installs them when you restart. \texttt{dnf-automatic}
+is the equivalent for a Fedora machine without the Software app. Its
+default is to download updates but not install them; its manual
+page explains the setting.
+
+<<package:unattended-upgrades>>=
+{
+  "name": "unattended-upgrades",
+  "install": "sudo apt install unattended-upgrades",
+  "home": "https://wiki.debian.org/UnattendedUpgrades",
+  "docs": "https://wiki.debian.org/UnattendedUpgrades",
+  "tour": "https://documentation.ubuntu.com/server/how-to/software/automatic-updates/",
+  "note": "Debian and Ubuntu only. Fedora's equivalent is dnf-automatic. By default it installs security updates only, which is the safe choice."
+}
+@
+
+<<package:dnf-automatic>>=
+{
+  "name": "dnf-automatic",
+  "fedora": "sudo dnf install dnf-automatic && sudo systemctl enable --now dnf-automatic.timer",
+  "home": "https://dnf5.readthedocs.io/en/latest/dnf5_plugins/automatic.8.html",
+  "docs": "https://dnf5.readthedocs.io/en/latest/dnf5_plugins/automatic.8.html",
+  "tour": "https://docs.fedoraproject.org/en-US/quick-docs/autoupdates/",
+  "note": "Fedora and RHEL only. On Fedora the package is now called dnf5-plugin-automatic, and the old name still installs it. Not needed on Fedora Workstation, where the Software app handles updates."
+}
+@
+
+\subsection{Disk health: smartmontools}
+
+Disks wear out, and most of them keep a record of their own health,
+called SMART. \texttt{smartctl} reads it. Find the disk's name with
+\texttt{lsblk}, then ask for the overall verdict:
+
+<<bashfrag:smartctl>>=
+sudo smartctl -H /dev/nvme0n1
+@
+
+``PASSED'' is what you want. Anything else means copy your files off
+today. A virtual machine's pretend disk has no SMART record, so run
+this on real hardware.
+
+<<package:smartmontools>>=
+{
+  "name": "smartmontools",
+  "install": "sudo apt install smartmontools",
+  "fedora": "sudo dnf install smartmontools",
+  "home": "https://www.smartmontools.org/",
+  "docs": "https://www.smartmontools.org/wiki/TocDoc",
+  "tour": "https://manpages.debian.org/smartctl",
+  "note": "smartctl -H gives the verdict; smartctl -a prints everything. The smartd daemon in the same package can warn you when a disk starts failing."
+}
+@
+
+\subsection{What is filling the disk: ncdu}
+
+A full disk stops updates and can stop the desktop from starting.
+This shows the folders in your home directory, largest first:
+
+<<bashfrag:ncdu>>=
+ncdu ~
+@
+
+Arrow keys move, Enter opens a folder, \texttt{q} quits. It
+can also delete, with \texttt{d}; use it to look, and delete with
+care.
+
+<<package:ncdu>>=
+{
+  "name": "ncdu",
+  "install": "sudo apt install ncdu",
+  "fedora": "sudo dnf install ncdu",
+  "home": "https://dev.yorhel.nl/ncdu",
+  "docs": "https://dev.yorhel.nl/ncdu/man",
+  "tour": "https://dev.yorhel.nl/ncdu",
+  "note": "ncdu ~ for your own files. sudo ncdu -x / for the whole system disk; -x stays on one filesystem."
+}
+@
+
+\subsection{A pause before shutdown: molly-guard}
+
+When you log in to another computer over the network (with SSH,
+later in the book), it is easy to type \texttt{reboot} in the wrong
+window and restart someone else's machine. molly-guard asks you to
+type the computer's hostname first, but only in a network session.
+It does nothing on your own desktop.
+
+<<package:molly-guard>>=
+{
+  "name": "molly-guard",
+  "install": "sudo apt install molly-guard",
+  "home": "https://salsa.debian.org/debian/molly-guard",
+  "docs": "https://manpages.debian.org/molly-guard",
+  "tour": "https://manpages.debian.org/molly-guard",
+  "note": "Debian and Ubuntu only; Fedora does not package it. Worth installing on any machine you will reach over SSH."
+}
+@
+
+<<quiz:snapshot-backup>>=
+{
+  "question": "Your laptop's only disk dies. Which of these still has your files?",
+  "choices": [
+    "A Snapper snapshot taken this morning",
+    "The trash, via trash-restore",
+    "A Déjà Dup backup on an external drive",
+    "The etckeeper repository in /etc"
+  ],
+  "answer": 2,
+  "hint": "Which of these lives on a different device?",
+  "context": "Snapshots, the trash, and /etc all live on the disk that died. A snapshot undoes a bad update. A backup survives a dead disk. You want both."
+}
+@
+
+% ===================================================================
+\section{Worked example: a safety check}
+% ===================================================================
+
+The packages above help only if they are installed and you are
+using them. The script below checks. It reads; it never changes
+anything. It reports five things: which distribution this is,
+whether \texttt{trash-put} is installed, whether a snapshot tool is
+installed, how much space is free, and how long since packages were
+last installed or upgraded.
+
+<<bash:safety-check>>=
+#!/bin/sh
+# safety-check.sh: is this Linux machine safe?
+# It reads; it never changes anything.
+
+have() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+# 1. Which distribution is this?
+if [ -r /etc/os-release ]; then
+  name=$(. /etc/os-release && echo "$PRETTY_NAME")
+  echo "info $name"
+else
+  echo "info unknown: no /etc/os-release"
+fi
+
+# 2. Is there a trash can for the command line?
+if have trash-put; then
+  echo "ok   trash-cli installed"
+else
+  echo "MISS trash-cli: rm cannot be undone"
+fi
+
+# 3. Is there a snapshot tool?
+if have snapper || have timeshift; then
+  have snapper && echo "ok   snapper installed"
+  have timeshift && echo "ok   timeshift installed"
+else
+  echo "MISS no snapshot tool (snapper, timeshift)"
+fi
+
+# 4. Free space on / and on /home.
+for dir in / /home; do
+  [ -d "$dir" ] || continue
+  df -Pk "$dir" | awk -v d="$dir" 'NR == 2 {
+    gb = $4 / 1048576
+    used = $5; sub(/%/, "", used)
+    flag = (used + 0 >= 90) ? "LOW " : "ok  "
+    printf "%s %-5s %.1f GB free, %s%% used\n",
+      flag, d, gb, used
+  }'
+done
+
+# 5. When did the package database last change?
+# dpkg (Debian) and rpm (Fedora) rewrite it
+# whenever a package is installed or upgraded.
+db=
+for f in /var/lib/dpkg/status \
+    /usr/lib/sysimage/rpm/rpmdb.sqlite \
+    /var/lib/rpm/rpmdb.sqlite; do
+  if [ -f "$f" ]; then db=$f; break; fi
+done
+if [ -z "$db" ]; then
+  echo "??   no dpkg or rpm database found"
+  exit 0
+fi
+age=
+for days in 2 8 31; do
+  recent=$(find -H "$db" -mtime -"$days" -print)
+  if [ -n "$recent" ]; then age=$days; break; fi
+done
+case $age in
+  2) echo "ok   packages changed in last 2 days" ;;
+  8) echo "ok   packages changed within a week" ;;
+  31) echo "OLD  no package change for a week" ;;
+  *) echo "OLD  no package change for a month" ;;
+esac
+@
+
+Read it in order.
+
+\texttt{have} is a small function. \texttt{command -v} prints where a
+command lives, or fails if there is none; the function throws the
+text away and keeps only the answer, yes or no. Every check after it
+reads like a sentence: \texttt{if have trash-put}.
+
+\texttt{/etc/os-release} is a short file every current distribution
+provides, made of lines like \texttt{NAME="Fedora Linux"}. Those
+lines are also valid shell, so the script reads the file with
+\texttt{.} (``source this file'') inside \texttt{\$( )}, which runs
+in a separate copy of the shell. The variables the file sets
+disappear with that copy, and only the name comes back.
+
+\texttt{df -Pk} prints free space in a fixed format, in kilobytes.
+\texttt{awk} picks the second line, converts the free column to
+gigabytes, and marks the disk \texttt{LOW} when it is 90 percent
+full or more.
+
+The last check is approximate on purpose. Debian's package database
+is \texttt{/var/lib/dpkg/status}; Fedora's is \texttt{rpmdb.sqlite}.
+Both are rewritten every time a package is installed, removed, or
+upgraded. \texttt{find} with \texttt{-mtime -8} prints the file only
+if it changed less than eight days ago, which is a way to ask ``how
+old is this file?'' that works on any POSIX system. Installing one
+new program also changes the database, so ``changed recently'' does
+not prove you upgraded. ``Unchanged for a month'' does prove you did
+not.
+
+Run it on a fresh Debian install with nothing extra yet:
+
+<<text:safety-check-output>>=
+info Debian GNU/Linux 13 (trixie)
+MISS trash-cli: rm cannot be undone
+MISS no snapshot tool (snapper, timeshift)
+ok   /     41.3 GB free, 22% used
+ok   /home 41.3 GB free, 22% used
+ok   packages changed in last 2 days
+@
+
+Two lines say \texttt{MISS}. Install the two packages, run it again,
+and watch them turn to \texttt{ok}. That is the whole lesson of the
+chapter in six lines: check, fix, and check again.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch01-install}{Check which of the book's tools are installed, and finish a safety check of your new system.}
+
+The lab has two scripts. \texttt{check-tools.sh} is the tool check
+from the first-hour section. \texttt{safety-check.sh} is the worked
+example. In each started copy, one part is left for you.
+
+<<project:labs/ch01-install/README.md>>=
+# Lab: what is installed, and is it safe
+
+From the repository root, run `make labs`, then:
+
+    sh labs/ch01-install/projects/complete/check-tools.sh
+    sh labs/ch01-install/projects/complete/safety-check.sh
+
+Neither script changes anything. They only read and report.
+
+1. `projects/started/check-tools.sh` checks only gcc. Extend it to
+   the list in the complete script: g++, make, git, python3, sqlite3,
+   gdb, and sdl2-config.
+
+2. `projects/started/safety-check.sh` is missing check 3, the
+   snapshot tool. Make it print an `ok` line for snapper or timeshift
+   if either is installed, and a `MISS` line if neither is. Use the
+   `have` function, the same way check 2 does.
+
+Then install trash-cli and a snapshot tool (Timeshift on Debian and
+Ubuntu, Snapper on Fedora) and run your safety check again. Every
+`MISS` line you fixed should now say `ok`.
+
+Do not call the complete scripts from the started ones.
+
+Notebook: `notebooks/ch01-install.ipynb`.
+@
+
+<<project:labs/ch01-install/projects/complete/check-tools.sh>>=
+<<bash:check-tools>>
+@
+
+<<project:labs/ch01-install/projects/started/check-tools.sh>>=
+#!/bin/sh
+# TODO: also report g++, make, git, python3, sqlite3, gdb, and
+# sdl2-config, as the complete script does.
+if command -v gcc >/dev/null 2>&1; then
+  echo "ok   gcc"
+else
+  echo "MISS gcc"
+fi
+@
+
+<<project:labs/ch01-install/projects/complete/safety-check.sh>>=
+<<bash:safety-check>>
+@
+
+<<project:labs/ch01-install/projects/started/safety-check.sh>>=
+#!/bin/sh
+# safety-check.sh: is this Linux machine safe?
+# It reads; it never changes anything.
+
+have() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+# 1. Which distribution is this?
+if [ -r /etc/os-release ]; then
+  name=$(. /etc/os-release && echo "$PRETTY_NAME")
+  echo "info $name"
+else
+  echo "info unknown: no /etc/os-release"
+fi
+
+# 2. Is there a trash can for the command line?
+if have trash-put; then
+  echo "ok   trash-cli installed"
+else
+  echo "MISS trash-cli: rm cannot be undone"
+fi
+
+# 3. Is there a snapshot tool?
+# TODO: for snapper and for timeshift, print
+# "ok   snapper installed" (or timeshift) if it is
+# present. If neither is, print
+# "MISS no snapshot tool (snapper, timeshift)".
+# Use the have function, as check 2 does.
+echo "TODO: check for snapper and timeshift"
+
+# 4. Free space on / and on /home.
+for dir in / /home; do
+  [ -d "$dir" ] || continue
+  df -Pk "$dir" | awk -v d="$dir" 'NR == 2 {
+    gb = $4 / 1048576
+    used = $5; sub(/%/, "", used)
+    flag = (used + 0 >= 90) ? "LOW " : "ok  "
+    printf "%s %-5s %.1f GB free, %s%% used\n",
+      flag, d, gb, used
+  }'
+done
+
+# 5. When did the package database last change?
+# dpkg (Debian) and rpm (Fedora) rewrite it
+# whenever a package is installed or upgraded.
+db=
+for f in /var/lib/dpkg/status \
+    /usr/lib/sysimage/rpm/rpmdb.sqlite \
+    /var/lib/rpm/rpmdb.sqlite; do
+  if [ -f "$f" ]; then db=$f; break; fi
+done
+if [ -z "$db" ]; then
+  echo "??   no dpkg or rpm database found"
+  exit 0
+fi
+age=
+for days in 2 8 31; do
+  recent=$(find -H "$db" -mtime -"$days" -print)
+  if [ -n "$recent" ]; then age=$days; break; fi
+done
+case $age in
+  2) echo "ok   packages changed in last 2 days" ;;
+  8) echo "ok   packages changed within a week" ;;
+  31) echo "OLD  no package change for a week" ;;
+  *) echo "OLD  no package change for a month" ;;
+esac
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch01-cannot-erase>>=
+{
+  "question": "You click the wrong button inside the Linux installer. In which setup can that mistake NOT erase your Windows partition?",
+  "choices": [
+    "Dual boot, using Install alongside",
+    "A live USB, after you start the installer from its desktop",
+    "A separate internal disk, with the Windows disk still connected",
+    "A virtual machine in VirtualBox"
+  ],
+  "answer": 3,
+  "hint": "In which one can the installer not even see the Windows disk?",
+  "context": "A VM's installer sees only a pretend disk, which is a file on the host. Every other option runs the installer on real hardware, where the Windows disk is in the list of disks it can erase. Unplugging the Windows disk is what makes the separate-disk option equally safe."
+}
+@
+
+<<quiz:image>>=
+{
+  "question": "Before you write an installer image to a USB stick, what do you check?",
+  "choices": [
+    "Nothing. Images are interchangeable.",
+    "The checksum the distribution published, against the file you downloaded",
+    "Whether the image is stored in /tmp",
+    "The color of the desktop"
+  ],
+  "answer": 1,
+  "hint": "A checksum does not prove the vendor is honest. It proves the file you have is the file they published.",
+  "context": "The distribution's signature on the checksum file, checked with gpg, is the stronger check. The habit is the same one the shell-scripting chapter teaches: do not run a blob you cannot account for."
+}
+@
+
+<<quiz:ch01-asahi>>=
+{
+  "question": "What does the Asahi installer do to the disk of an M2 MacBook Air?",
+  "choices": [
+    "Installs Linux on a USB stick, because the internal disk is locked",
+    "Erases macOS and replaces it with Linux",
+    "Shrinks the macOS container and installs Linux alongside it, leaving macOS in place",
+    "Creates a virtual machine inside macOS"
+  ],
+  "answer": 2,
+  "hint": "Asahi needs macOS to stay. Apple Silicon cannot start from USB.",
+  "context": "That makes Asahi the partition option from the table, so the same rule applies: a tested Time Machine backup first, and never delete the macOS partition."
+}
+@
+
+<<quiz:ch01-trash>>=
+{
+  "question": "Why does this chapter say not to make rm an alias for trash-put?",
+  "choices": [
+    "Because trash-put is slower than rm",
+    "Because the alias breaks the shell",
+    "Because on a machine without the alias, rm really deletes, and your habit will expect a trash can that is not there",
+    "Because trash-put cannot restore files"
+  ],
+  "answer": 2,
+  "hint": "Think about the next computer you type rm on.",
+  "context": "A safety net you invoke on purpose goes with you. A safety net hidden in one machine's configuration stays behind."
+}
+@
+
+<<quiz:ch01-update>>=
+{
+  "question": "Why does the chapter call updating the most important habit?",
+  "choices": [
+    "Updates make the desktop look newer",
+    "Most break-ins use holes that already have a published fix",
+    "The package manager stops working if you skip an update",
+    "Updates free disk space"
+  ],
+  "answer": 1,
+  "hint": "Who is attacked: computers with unknown holes, or computers with known ones?",
+  "context": "sudo apt update && sudo apt full-upgrade on Debian and Ubuntu, sudo dnf upgrade --refresh on Fedora. Firmware updates come from fwupdmgr."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Follow your distribution's own installation guide, rather than a
+video or a blog post with screenshots from a different year.
+Installers change between releases, and the official guide is the
+one that matches yours. The appendices on boot managers, accounts,
+packages, and backups go further into the pieces this chapter
+introduced.
+
+\subsection{References}
+
+\begin{itemize}
+\item Ubuntu Desktop installation tutorial. \url{https://documentation.ubuntu.com/desktop/en/latest/tutorial/install-ubuntu-desktop/}
+\item Ubuntu, BitLocker during Ubuntu installation. \url{https://documentation.ubuntu.com/desktop/en/latest/reference/bitlocker-during-ubuntu-installation/}
+\item Ubuntu release cycle. \url{https://ubuntu.com/about/release-cycle}
+\item Debian installation guide. \url{https://www.debian.org/releases/stable/installmanual}
+\item Debian, verifying authenticity of Debian images. \url{https://www.debian.org/CD/verify}
+\item Fedora Workstation download, with Fedora Media Writer. \url{https://fedoraproject.org/workstation/download}
+\item Fedora documentation, getting started. \url{https://docs.fedoraproject.org/en-US/fedora/latest/getting-started/}
+\item Anaconda installer, installation steps and storage options. \url{https://anaconda-installer.readthedocs.io/en/latest/anaconda-webui/docs/installation-steps.html}
+\item DNF5, changes from DNF4 (\texttt{groupinstall} becomes \texttt{group install}). \url{https://dnf5.readthedocs.io/en/latest/changes_from_dnf4.7.html}
+\item Red Hat Developer, no-cost RHEL subscription FAQ. \url{https://developers.redhat.com/articles/faqs-no-cost-red-hat-enterprise-linux}
+\item AlmaLinux. \url{https://almalinux.org/}. Rocky Linux. \url{https://rockylinux.org/}
+\item Fedora Asahi Remix. \url{https://fedora-asahi-remix.org/}
+\item Asahi Linux, Fedora Asahi Remix and supported devices. \url{https://asahilinux.org/fedora/}
+\item Asahi Linux, feature support by chip. \url{https://asahilinux.org/docs/platform/feature-support/overview/}
+\item Asahi Linux FAQ (startup options, keeping macOS, no USB boot). \url{https://asahilinux.org/docs/project/faq/}
+\item Asahi Linux, ``M2: Episode 1 (or, Asahi Linux on M3),'' September 2026. \url{https://asahilinux.org/2026/09/m2-episode-1/}
+\item Ubuntu Asahi. \url{https://ubuntuasahi.org/} and \url{https://github.com/UbuntuAsahi/ubuntu-asahi}
+\item Microsoft, How to install Linux on Windows with WSL. \url{https://learn.microsoft.com/windows/wsl/install}
+\item Microsoft, BitLocker recovery key. \url{https://account.microsoft.com/devices/recoverykey}
+\item Flathub setup. \url{https://flathub.org/setup}
+\item fwupd and the Linux Vendor Firmware Service. \url{https://fwupd.org/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Backup.} A copy of your files on a different device, which you have tested by restoring from it.
+\paragraph{BitLocker.} Windows disk encryption. Changing partitions or firmware settings can make Windows ask for its recovery key.
+\paragraph{Boot loader.} The small program that starts an operating system. On most Linux systems it is GRUB.
+\paragraph{Checksum.} A fingerprint of a file. If the image you downloaded does not match the published checksum, do not install it.
+\paragraph{Distribution.} One team's packaging of Linux with its own installer and package manager, such as Debian, Ubuntu, or Fedora.
+\paragraph{Dual boot.} Two operating systems on one computer, with a menu at startup to choose between them.
+\paragraph{EFI system partition.} A small FAT32 partition that holds the boot loaders for every operating system on a disk. The firmware reads it at startup.
+\paragraph{Emulation.} Imitating a different kind of processor in software, one instruction at a time. Safe, and much slower than virtualization.
+\paragraph{Firmware.} The program built into the computer that runs before any operating system and chooses what to start.
+\paragraph{Guest.} A system running inside a virtual machine.
+\paragraph{Host.} The computer, and the operating system on it, that runs a virtual machine.
+\paragraph{Hypervisor.} The program that runs virtual machines, letting a guest use the real processor while keeping it away from the real disk.
+\paragraph{Image.} The file you write to a USB stick or hand to a virtual machine, containing the installer.
+\paragraph{Live USB.} A USB stick holding a complete Linux system that runs without installing anything. Nothing is kept unless you install.
+\paragraph{LTS.} Long Term Support: a release that gets security updates for years, not months.
+\paragraph{Partition.} A section of a disk that the computer treats as a separate drive.
+\paragraph{Secure Boot.} A firmware feature that starts only signed boot loaders. Debian, Ubuntu, and Fedora work with it on.
+\paragraph{Snapshot.} A saved picture of a filesystem at one moment, which you can return to. It usually lives on the same disk, so it is not a backup.
+\paragraph{sudo.} The command that runs one command as the administrator, root, after asking for your own password.
+\paragraph{Trash.} A folder where deleted files wait until you empty it. \texttt{rm} skips it; \texttt{trash-put} uses it.
+\paragraph{Virtual machine.} A program that pretends to be a computer, so you can install Linux without changing the disk of the machine you are using.
+
+<<beamer:ch01>>=
+\title{Chapter 1}
+\subtitle{Installing Linux and getting started}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{The goal}
+  \begin{itemize}
+    \item A Linux prompt, and nothing you had before is lost.
+    \item Shared, school, or only computer: a VM or a separate disk.
+    \item Ask whoever owns the computer.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Where Linux can live, safest first}
+  \begin{enumerate}
+    \item Virtual machine: cannot touch your disk.
+    \item Emulation: just as safe, much slower.
+    \item Live USB: safe unless you click Install.
+    \item Separate disk: safe if you pick the right disk.
+    \item Dual boot: fast, and one click can erase Windows.
+    \item Replace: spare computers only.
+  \end{enumerate}
+\end{frame}
+\begin{frame}{Before you begin}
+  \begin{itemize}
+    \item Back up, and restore one file to prove it.
+    \item Write down the BitLocker or FileVault recovery key.
+    \item Download from the official site.
+    \item \texttt{sha256sum -c} against \texttt{SHA256SUMS}; \texttt{gpg} for the signature.
+    \item \texttt{dd}: \texttt{of=} is the disk that gets erased.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The partitioning screen}
+  \begin{itemize}
+    \item Alongside: shrinks a partition. Erase: deletes the disk. Manual: you choose.
+    \item EFI system partition, root \texttt{/}, maybe \texttt{/boot}, swap, \texttt{/home}.
+    \item Read the disk's name and size before you click Next.
+    \item Apple Silicon: Asahi installs alongside macOS. Keep macOS.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The first hour}
+  \begin{itemize}
+    \item \texttt{sudo apt update \&\& sudo apt full-upgrade}
+    \item \texttt{sudo dnf upgrade -{}-refresh}
+    \item \texttt{fwupdmgr get-updates}; \texttt{groups} shows \texttt{sudo} or \texttt{wheel}.
+    \item Software from the distribution and Flathub, not random scripts.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Packages that prevent catastrophes}
+  \begin{itemize}
+    \item trash-cli, Timeshift or Snapper, D\'ej\`a Dup, etckeeper.
+    \item unattended-upgrades or dnf-automatic, smartmontools, ncdu.
+    \item A snapshot undoes an update. A backup survives a dead disk.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

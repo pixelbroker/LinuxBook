@@ -1,0 +1,614 @@
+@ \chapter{Graphics (and games) with SDL and OpenGL}
+\label{ch:graphics}
+
+\presentationlink{35}
+
+% ===================================================================
+\section{A window, then a moving rectangle}
+% ===================================================================
+
+A graphics program is a loop. Poll events, update a little state,
+draw, wait until the next frame. SDL is a library that gives you the
+window, the events, and a rectangle renderer without asking you to
+talk to the window system yourself. SDL2 is the version most existing
+games speak. SDL3 is the rewrite: the same ideas, a callback-shaped
+main, and floating-point rectangles in the renderer. This chapter's
+code is SDL2, and the differences are named so you can read SDL3 when
+you meet it.
+
+The first program draws one rectangle and bounces it off the edges.
+There is no game yet. There is a frame.
+
+<<cfrag:bounce>>=
+#include <SDL.h>
+#include <stdbool.h>
+
+int main(void) {
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        SDL_Log("SDL_Init: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_Window *window = SDL_CreateWindow(
+        "bounce",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        640, 480, 0);
+    if (window == NULL) {
+        SDL_Log("window: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_Renderer *renderer = SDL_CreateRenderer(
+        window, -1, SDL_RENDERER_ACCELERATED);
+    if (renderer == NULL) {
+        SDL_Log("renderer: %s", SDL_GetError());
+        return 1;
+    }
+
+    SDL_Rect box = {40, 40, 24, 24};
+    int vx = 4;
+    int vy = 3;
+    bool run = true;
+    while (run) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                run = false;
+            }
+            if (event.type == SDL_KEYDOWN &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                run = false;
+            }
+        }
+        box.x += vx;
+        box.y += vy;
+        if (box.x < 0 || box.x + box.w > 640) {
+            vx = -vx;
+        }
+        if (box.y < 0 || box.y + box.h > 480) {
+            vy = -vy;
+        }
+        SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
+        SDL_RenderClear(renderer);
+        SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+        SDL_RenderFillRect(renderer, &box);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(16);
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+@
+
+\marginphoto{sgi.jpg}{A Silicon Graphics Spaceball. The machines OpenGL grew up on were driven by tools like this, not by a mouse alone.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Install the development package before you compile. On Debian and
+Ubuntu the package is \texttt{libsdl2-dev}. On Fedora it is
+\texttt{SDL2-devel}. The Makefile asks \texttt{sdl2-config} for the
+flags, so you do not copy them by hand.
+
+<<cookbook:sdl-build>>=
+{
+  "title": "Build the bounce program",
+  "steps": [
+    "sudo apt install libsdl2-dev",
+    "sudo dnf install SDL2-devel",
+    "make -C labs/ch35-graphics/projects/complete",
+    "./labs/ch35-graphics/projects/complete/bounce"
+  ],
+  "note": "Use the apt line on Debian or Ubuntu, or the dnf line on Fedora or RHEL. Escape quits. If sdl2-config is missing, the Makefile stops before it invents a compiler line."
+}
+@
+
+% ===================================================================
+\section{SDL2 and SDL3}
+% ===================================================================
+
+SDL2 programs poll. Your \texttt{while} loop calls
+\texttt{SDL\_PollEvent} until the queue is empty, then draws. SDL3
+prefers callbacks: you define \texttt{SDL\_AppInit},
+\texttt{SDL\_AppEvent}, \texttt{SDL\_AppIterate}, and
+\texttt{SDL\_AppQuit}, and the library owns the loop. The iterate
+callback is your frame. Events arrive one at a time in the event
+callback. You can still poll in SDL3, and a great deal of SDL2 code
+has a mechanical translation, but the types moved. A rectangle passed
+to the SDL3 renderer is an \texttt{SDL\_FRect}, with floating-point
+coordinates. Several functions gained an extra parameter or a clearer
+name. When you port, change one call, compile, and read the error.
+Do not port from memory.
+
+The event model is the part worth understanding in either version.
+The window system posts events. Your program drains them. If you
+stop draining, the window manager decides the application is stuck.
+Input, a request to close, and a resize are all events. The rectangle
+moving is not an event. It is your state, advanced once per frame.
+
+% ===================================================================
+\section{Classic OpenGL and modern OpenGL}
+% ===================================================================
+
+OpenGL is an API for drawing, originally from Silicon Graphics, later
+a multi-vendor standard. It is not a window. SDL (or GLFW, or the
+platform itself) creates a window and an OpenGL context, and then
+you issue GL calls.
+
+Classic OpenGL, the kind taught for a decade with \texttt{glBegin},
+is an immediate-mode API. You announce a primitive, you list
+vertices, you stop. The library remembers a matrix stack and a fixed
+set of lights. It is easy to read and it is not how a modern driver
+wants to be used. The profile that still accepts \texttt{glBegin} is
+the compatibility profile, and on some platforms it is simply gone.
+
+<<cfrag:gl-classic>>=
+glBegin(GL_TRIANGLES);
+glColor3f(1.f, 0.8f, 0.2f);
+glVertex2f(-0.4f, -0.4f);
+glVertex2f( 0.4f, -0.4f);
+glVertex2f( 0.0f,  0.4f);
+glEnd();
+@
+
+Modern OpenGL, from about version 3.3 in the core profile, does not
+have that path. You put vertices in a buffer object, you describe
+their layout with a vertex array object, and you write two programs
+that run on the GPU: a vertex shader, which transforms each vertex,
+and a fragment shader, which chooses the color of each pixel the
+triangle covers. The CPU's job is to load those programs and to
+update the uniforms (the small values, such as a transformation
+matrix) once per frame.
+
+<<cfrag:gl-modern>>=
+/* A vertex shader transforms one vertex.
+   in_pos arrives from a buffer. u_mvp arrives from the CPU. */
+const char *vertex_shader =
+    "#version 330 core\n"
+    "layout (location = 0) in vec2 in_pos;\n"
+    "uniform mat4 u_mvp;\n"
+    "void main() {\n"
+    "  gl_Position = u_mvp * vec4(in_pos, 0.0, 1.0);\n"
+    "}\n";
+@
+
+You will not memorize the boilerplate that compiles a shader. You
+will memorize the division of labor. The buffer is geometry. The
+vertex shader is the transform. The fragment shader is the color.
+
+% ===================================================================
+\section{The stages, in order}
+% ===================================================================
+
+A triangle does not jump from your program onto the screen. It walks
+a pipeline. The names below are the ones you will meet again in the
+modeler and in any modern tutorial. This is not the OpenGL
+specification. It is the map you want before you read one.
+
+\begin{enumerate}
+\item \textbf{Vertex specification.} You hand over points. With
+      \texttt{glBegin} you hand them over one call at a time. In the
+      modern path you upload them to a buffer once and reuse them.
+\item \textbf{Vertex shader.} Each point is transformed, usually by
+      a matrix, into clip space. A camera orbit is this stage.
+\item \textbf{Tessellation and geometry shaders.} Optional stages
+      that can manufacture new vertices. Ignore them until you need
+      them. Most programs never write one.
+\item \textbf{Primitive assembly.} Three vertices become a triangle.
+      The pipeline, not your loop, does this.
+\item \textbf{Clipping and the perspective divide.} Anything outside
+      the view is cut. What remains is divided by depth, which is
+      why a near corner looks bigger.
+\item \textbf{Rasterization.} The triangle becomes fragments, one
+      per pixel it covers.
+\item \textbf{Fragment shader.} Each fragment gets a color. Lighting,
+      textures, and the flat colors in the modeler are this stage.
+\item \textbf{Tests and blending.} The depth test keeps the closer
+      fragment. Blending mixes a transparent fragment with the pixel
+      already there.
+\item \textbf{Framebuffer.} The surviving pixels sit in memory. SDL
+      swapping buffers is what puts that memory on the display.
+\end{enumerate}
+
+The bounce program earlier in this chapter never enters this
+pipeline. SDL's rectangle renderer is a different, simpler path, and
+that is why the game loop is easy to see. Chapter~\ref{ch:modeler}
+sends triangles through the stages above. Chapter~\ref{ch:trace}
+does the same job in ordinary C++: one ray per pixel is a fragment
+shader you can read, running on the CPU because the point of that
+chapter is to see the arithmetic. A compute shader is how OpenGL
+runs that kind of loop on the GPU without first turning it into a
+triangle.
+
+<<quiz:frame>>=
+{
+  "question": "In the bounce program, what advances the rectangle?",
+  "choices": [
+    "An SDL event posted by the window system each frame",
+    "The program itself, once per trip around the loop, after it has drained events",
+    "OpenGL, because SDL always uses it",
+    "SDL_Delay, which moves every rectangle"
+  ],
+  "answer": 1,
+  "hint": "Events are input and window requests. Motion is state you update.",
+  "context": "A frame loop that does input, update, and draw, in that order, is the structure of the shooter in the next chapter and of most games written since the arcade. The delay is a crude way to avoid drawing a thousand frames a second. A real game measures the elapsed time and steps the simulation by that amount."
+}
+@
+
+% ===================================================================
+\section{Compute shaders}
+% ===================================================================
+
+A compute shader is a program on the GPU that is not a stage of the
+pipeline above. Nothing is a vertex, nothing is rasterized, and
+nothing is a fragment. You hand the GPU a grid of invocations, and
+each invocation is one lane of the machine in
+Section~\ref{ch:gpuarch}. OpenGL has had this since version 4.3,
+in 2012. The 3.3 core profile that draws the triangles in this
+book does not include it. Debian's Mesa does. The OpenGL Apple
+ships stops at 4.1, so a Mac will not run this shader. Metal, in
+the last section, is how that machine does the same job.
+
+The shader names the shape of one work group. Sixty-four
+invocations side by side is a common choice, one thread per lane
+of a small group. \texttt{gl\_GlobalInvocationID} is that
+invocation's index across the whole dispatch.
+\texttt{gl\_LocalInvocationID} is its index inside the group.
+Neighbors in a group can share a small array, the scratchpad the
+GPU chapter calls shared memory, and a barrier inside the shader
+waits until every neighbor has written its slot.
+
+<<text:compute-glsl>>=
+#version 430 core
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 0) buffer Values {
+    float values[];
+};
+
+uniform uint count;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= count) {
+        return;
+    }
+    values[i] = values[i] * values[i];
+}
+@
+
+The buffer in that shader is a shader storage buffer. A uniform is
+a handful of numbers the CPU sets. A storage buffer can be large,
+and the shader may write it. The \texttt{if} is the whole safety
+story. A dispatch covers whole groups. A thousand floats need
+sixteen groups of sixty-four, which is 1024 invocations. The last
+twenty-four have an index past the buffer, and they return before
+they write.
+
+<<py:work-groups>>=
+def work_groups(count, local_size):
+    return (count + local_size - 1) // local_size
+
+count = 1000
+local_size = 64
+groups = work_groups(count, local_size)
+print(groups)
+print(groups * local_size)
+@
+
+The dispatch is one call. The barrier after it is the other. The
+GPU does not promise to run group 0 before group 15, and it does
+not promise that a write is visible to the CPU the moment
+\texttt{main} returns. \texttt{glMemoryBarrier} is the wait. Read
+the buffer after that call, and the squares are there. Read it
+before, and you are racing the GPU.
+
+<<cfrag:compute-dispatch>>=
+glUseProgram(program);
+glDispatchCompute((count + 63) / 64, 1, 1);
+glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+@
+
+This cell does not open a window, and it does not compile the
+shader. A context and a 4.3 driver are a program you run at the
+machine, the way the bounce lab is. The arithmetic above is the
+part that is easy to get wrong on paper: the group count rounds
+up, and the shader refuses the extra lanes.
+
+% ===================================================================
+\section{Vulkan, Direct3D, QRhi, and Metal}
+% ===================================================================
+
+OpenGL is a finished language. People call it a dead one, and the
+release history is why. Version 4.6, in 2017, is the last major
+revision, and Khronos puts new graphics work into Vulkan. This
+book still teaches OpenGL because it is the one you can learn.
+Mesa runs it on Linux. Vendor drivers still ship it on Windows.
+A Mac still runs the OpenGL 4.1 Apple froze in 2018. A triangle
+in those three places is the same short program. Vulkan,
+Direct3D 12, and Metal are the APIs a new engine is written in.
+They hand the program the memory, the queues, and the
+synchronization that an OpenGL driver used to keep. That control
+is what those engines want. A first triangle in them is a much
+longer read than the shaders in this chapter.
+
+Vulkan is Khronos's explicit API, published in 2016. The
+application allocates device memory, records a command buffer, and
+says when one write must be visible to the next read. Shaders are
+compiled to SPIR-V. Linux, Windows, and Android speak Vulkan
+directly. On a Mac, MoltenVK implements it by translating the
+calls into Metal. The pipeline stages earlier in this chapter are
+still the stages. The driver no longer inserts the waits between
+them.
+
+Direct3D is Microsoft's graphics API, on Windows and on Xbox.
+Direct3D 11 is the generation that resembles modern OpenGL:
+shaders, buffers, and a runtime that still helps. Direct3D 12 is
+the explicit generation, a peer of Vulkan, and the shading
+language is HLSL. A Debian machine does not have either one. You
+meet Direct3D when a tutorial, a game, or a job is about Windows.
+
+Metal is Apple's API, from 2014, for Mac, iPhone, and iPad. Its
+shading language is Metal Shading Language. Apple deprecated
+OpenGL and left the copy on the machine at version 4.1, which is
+why the compute shader above, an OpenGL 4.3 feature, does not run
+in that copy. Metal is the compute path on that hardware, and the
+graphics path. The tools Apple ships assume it.
+
+QRhi is the Qt Rendering Hardware Interface. A Qt 6 scene describes
+buffers and pipelines in Qt's types, and a backend records them as
+Vulkan, Metal, Direct3D 11, Direct3D 12, or OpenGL. Qt Quick draws
+through it, so a Qt application from Chapter~\ref{ch:qt} can open
+on more than one of these APIs without a second copy of the
+drawing code. QRhi is the layer you pick when the application is
+already Qt. The command buffer itself is easier to see in one real
+API, after the shaders in this chapter are familiar.
+
+<<quiz:ch12-compute>>=
+{
+  "question": "A compute dispatch covers 1024 invocations, and the buffer holds 1000 floats. What should the extra invocations do?",
+  "choices": [
+    "Write past the end of the buffer. The driver clips the store.",
+    "Return without writing, because their index is past the buffer",
+    "Switch the program over to a fragment shader",
+    "Wait for glBegin"
+  ],
+  "answer": 1,
+  "hint": "Groups are a fixed size. The buffer is whatever length you had. The shader compares the index with that length.",
+  "context": "Sixteen groups of 64 cover 1024 lanes. A thousand elements leave 24 lanes with nothing to do. glMemoryBarrier is the later wait, so the CPU reads the buffer after the writes have landed. OpenGL compute shaders arrived in version 4.3. The Mac's OpenGL stops at 4.1."
+}
+@
+
+<<quiz:ch12-apis>>=
+{
+  "question": "Why does this book teach OpenGL when Vulkan, Direct3D 12, and Metal are what new engines use?",
+  "choices": [
+    "Those three APIs cannot draw a triangle",
+    "OpenGL still runs on Linux, Windows, and a Mac, and a triangle in it is short enough to read",
+    "QRhi only has an OpenGL backend",
+    "Khronos withdrew Vulkan"
+  ],
+  "answer": 1,
+  "hint": "The language is finished. The program is the one you can learn, on the machines this book actually runs on.",
+  "context": "Vulkan, Direct3D 12, and Metal expose memory, queues, and synchronization that an OpenGL driver used to hide. QRhi is Qt's layer over all of them, including OpenGL. Metal is how a Mac runs a compute shader, because the OpenGL on that machine stops at version 4.1."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch35-graphics}{Put the edge tests back so the rectangle reverses when it hits the window.}
+
+Build the complete program and watch the rectangle. The started
+program draws the rectangle and never reverses the velocity. Put the
+edge tests back.
+
+<<project:labs/ch35-graphics/README.md>>=
+# Lab: bounce
+
+Install the SDL2 development headers, then:
+
+    make -C labs/ch35-graphics/projects/complete
+    labs/ch35-graphics/projects/complete/bounce
+
+Escape quits. Finish `projects/started/bounce.c` so the rectangle
+stays inside the window. The Makefile is the same in both directories.
+
+Notebook: `notebooks/ch35-graphics.ipynb`.
+@
+
+<<project:labs/ch35-graphics/projects/complete/bounce.c>>=
+<<cfrag:bounce>>
+@
+
+<<project:labs/ch35-graphics/projects/complete/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+
+.PHONY: bounce
+bounce: bounce.c
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
+@
+
+<<project:labs/ch35-graphics/projects/started/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+
+.PHONY: bounce
+bounce: bounce.c
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
+@
+
+<<project:labs/ch35-graphics/projects/started/bounce.c>>=
+#include <SDL.h>
+#include <stdbool.h>
+
+int main(void) {
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        return 1;
+    }
+    SDL_Window *window = SDL_CreateWindow(
+        "bounce", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        640, 480, 0);
+    SDL_Renderer *renderer = SDL_CreateRenderer(
+        window, -1, SDL_RENDERER_ACCELERATED);
+    SDL_Rect box = {40, 40, 24, 24};
+    int vx = 4;
+    int vy = 3;
+    bool run = true;
+    while (run) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                run = false;
+            }
+            if (event.type == SDL_KEYDOWN &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                run = false;
+            }
+        }
+        box.x += vx;
+        box.y += vy;
+        /* TODO: if the rectangle crosses an edge, reverse vx or vy
+           so it stays inside the 640 by 480 window. */
+        SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
+        SDL_RenderClear(renderer);
+        SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+        SDL_RenderFillRect(renderer, &box);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(16);
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch12-sdl3>>=
+{
+  "question": "What is the main structural difference between an SDL2 game loop and the SDL3 callback style?",
+  "choices": [
+    "SDL3 removes events",
+    "SDL2 polls inside your loop. SDL3 prefers to call your init, event, iterate, and quit functions.",
+    "SDL3 cannot draw rectangles",
+    "SDL2 requires OpenGL and SDL3 forbids it"
+  ],
+  "answer": 1,
+  "hint": "Who owns the loop?",
+  "context": "SDL3 also moved the renderer toward floating-point rectangles. The port is mostly mechanical, and it is still a port. Compile after each renamed call."
+}
+@
+
+<<quiz:ch12-gl>>=
+{
+  "question": "In modern core-profile OpenGL, where does a triangle's color get decided?",
+  "choices": [
+    "In glBegin, before the vertices",
+    "In a fragment shader, for each pixel the triangle covers, after a vertex shader has transformed the vertices",
+    "In the Makefile",
+    "SDL_RenderFillRect, which is an OpenGL call"
+  ],
+  "answer": 1,
+  "hint": "The fixed-function path, including glBegin, is what the core profile removed.",
+  "context": "The programmable pipeline is more code for a single triangle and far less code for a scene in which every object shares a shader. The projects in the next chapters stay on the CPU so the algorithm is visible. The GPU version is this division of labor applied to the same math."
+}
+@
+
+<<quiz:ch12-delay>>=
+{
+  "question": "SDL_Delay(16) at the bottom of the loop is there to:",
+  "choices": [
+    "Wait for the next input event",
+    "Keep the loop from spinning as fast as the CPU allows, roughly sixty times a second",
+    "Swap the OpenGL buffers",
+    "Reverse the rectangle's velocity"
+  ],
+  "answer": 1,
+  "hint": "Sixteen milliseconds is about one frame at 60 Hz, and it is a nap, not a clock.",
+  "context": "A delay is the wrong clock if the update sometimes takes longer than the delay. Measuring elapsed time with SDL_GetTicks and advancing the simulation by that amount is the repair, and it is the repair the shooter should grow once the rectangle is no longer the whole game."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Lazy Foo's SDL2 tutorials are the slow, picture-heavy continuation
+of the bounce program:
+\url{https://lazyfoo.net/tutorials/SDL2/}.
+\emph{Learn OpenGL} is the continuation of the pipeline section:
+\url{https://learnopengl.com/Getting-started/OpenGL}.
+Read the pipeline list in this chapter once more before you start
+that book, so the boilerplate has somewhere to land. The compute
+article on the same site continues the dispatch above:
+\url{https://learnopengl.com/Guest-Articles/2022/Compute-Shaders}.
+The Vulkan tutorial is where the explicit API starts, once a
+shader is no longer the hard part:
+\url{https://vulkan-tutorial.com/}.
+
+\subsection{References}
+
+\begin{itemize}
+\item SDL2 wiki. \url{https://wiki.libsdl.org/SDL2/FrontPage}
+\item Joey de Vries, \emph{Learn OpenGL}. \url{https://learnopengl.com/}
+\item The OpenGL specification, when a word in a tutorial is doing too much work. \url{https://registry.khronos.org/OpenGL/specs/gl/}
+\item \url{https://www.vulkan.org/}
+\item \url{https://developer.apple.com/metal/}
+\item \url{https://doc.qt.io/qt-6/qrhi.html}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Compute shader.} A GPU program dispatched as a grid of invocations. It has no vertices and no fragments. OpenGL has had them since version 4.3.
+\paragraph{Direct3D.} Microsoft's graphics API for Windows and Xbox. Direct3D 11 resembles modern OpenGL. Direct3D 12 is the explicit generation, a peer of Vulkan. The shading language is HLSL.
+\paragraph{Fragment.} A candidate pixel, produced by rasterizing a triangle, not yet written to the framebuffer.
+\paragraph{Framebuffer.} The memory the finished pixels live in.
+\paragraph{Metal.} Apple's graphics and compute API for Mac, iPhone, and iPad. The shading language is Metal Shading Language. It is the path that replaced OpenGL on those machines.
+\paragraph{OpenGL.} The graphics API this chapter draws with. Version 4.6, from 2017, is the last major one. Mesa runs it on Linux, Windows drivers still ship it, and a Mac still runs the 4.1 Apple froze in 2018.
+\paragraph{Pipeline.} The ordered stages from vertices to pixels: vertex shader, assembly, clipping, rasterization, fragment shader, tests, framebuffer. A compute shader stands beside this list.
+\paragraph{QRhi.} Qt Rendering Hardware Interface. A Qt program describes the drawing once, and a backend records it as Vulkan, Metal, Direct3D, or OpenGL.
+\paragraph{Rasterization.} Turning a triangle into the fragments it covers.
+\paragraph{SDL.} Simple DirectMedia Layer. It opens the window and reports events. SDL2 polls. SDL3 prefers callbacks.
+\paragraph{Shader.} A program that runs on the GPU. A vertex shader transforms points. A fragment shader colors fragments. A compute shader is a grid of invocations with no triangle attached.
+\paragraph{Vertex.} A point handed to the pipeline, with a position and often a color or a normal.
+\paragraph{Vulkan.} Khronos's explicit graphics and compute API. The application manages memory, command buffers, and synchronization. On a Mac, MoltenVK translates it to Metal.
+\paragraph{Work group.} The block of compute-shader invocations that can share a small memory and a barrier. The shader sets the group's size. \texttt{glDispatchCompute} says how many groups to run.
+
+<<beamer:ch35>>=
+\title{Chapter 35}
+\subtitle{SDL and OpenGL}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{A frame}
+  \begin{itemize}
+    \item Drain events. Update your state. Draw. Wait.
+    \item Motion is not an event. A close request is.
+    \item SDL2 polls. SDL3 prefers callbacks, and floating-point rectangles.
+  \end{itemize}
+\end{frame}
+\begin{frame}{OpenGL}
+  \begin{itemize}
+    \item Classic immediate mode listed vertices between \texttt{glBegin} and \texttt{glEnd}.
+    \item The core profile wants buffers and two shaders: vertex, then fragment.
+    \item SDL can draw rectangles without GL. Use that until the loop is boring.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Compute, then the other APIs}
+  \begin{itemize}
+    \item A compute shader is a grid of invocations. No triangle.
+    \item Round the dispatch up to a whole work group, and skip the extra lanes.
+    \item OpenGL is finished, and it still runs everywhere this book does. Vulkan, Direct3D 12, and Metal are the explicit ones. QRhi is Qt's layer over them.
+  \end{itemize}
+\end{frame}
+\end{document}
+@
