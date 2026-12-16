@@ -140,7 +140,8 @@ trash, and says so in a workbench box; the book also warns that on any
 machine without the alias, `rm` really deletes, so "rm is safe" is a
 habit that only holds at home. `blam` is the deliberate delete. In the
 book it is a function rather than an alias, so it can refuse an empty
-argument list, `/`, and the home directory before it calls `/bin/rm`.
+argument list before it calls `/bin/rm`. That is its only guard; GNU
+`rm` already refuses `/` by default (`--preserve-root`).
 
 ## A story for the book
 
