@@ -153,6 +153,35 @@
   #1%
 }
 
+% A maxim: a short line worth remembering, set apart from the prose.
+% It follows the explanation it sums up, and never replaces it. Keep
+% \maxim{...} on one line of the source; the notebook converter reads
+% it a line at a time.
+\newcommand{\maxim}[1]{%
+  \begin{center}\itshape #1\end{center}%
+}
+
+% From the workbench: the author, in the first person. The main text
+% speaks to the reader; these boxes are the author's own tools, habits,
+% and stories.
+\newcommand{\workbenchsignature}{WPN}
+\newtcolorbox{workbenchbox}[1][]{%
+  breakable,
+  before skip=1.0\topskip,
+  after skip=1.0\topskip,
+  sharp corners,
+  boxrule=0pt,
+  leftrule=3pt,
+  colback=violet!5,
+  colframe=violet!55!black,
+  colbacktitle=violet!12,
+  coltitle=violet!55!black,
+  fonttitle=\bfseries\sffamily\small,
+  left=6pt, right=8pt, top=4pt, bottom=4pt,
+  fontupper=\small\itshape,
+  #1%
+}
+
 \newcommand{\marginphoto}[3]{%
   \IfFileExists{images/photos/#1}{%
     \begin{marginfigure}%

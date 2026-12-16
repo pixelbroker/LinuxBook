@@ -15,7 +15,7 @@ import sys
 CHUNK_START = re.compile(r"^<<(.+?)>>=\s*$")
 CHUNK_END = re.compile(r"^@\s*$")
 SKIP_PREFIXES = ("beamer:", "project:")
-SIDEBAR_PREFIXES = ("quiz:", "cookbook:", "package:", "shell:")
+SIDEBAR_PREFIXES = ("quiz:", "cookbook:", "package:", "shell:", "workbench:")
 
 
 def extract_json_chunks(nw_path: str, prefix: str) -> dict[str, dict]:
@@ -231,6 +231,25 @@ def shell_to_latex(item: dict) -> str:
     )
 
 
+def workbench_to_latex(item: dict) -> str:
+    """The author's first-person note. Blank lines in body start new
+    paragraphs. main.tex sets the signature, the author's initials."""
+    title = "From the workbench"
+    if item.get("title"):
+        title += ": " + _tex_escape(item["title"])
+    paragraphs = [
+        _with_code(par.strip())
+        for par in str(item.get("body", "")).split("\n\n")
+        if par.strip()
+    ]
+    return (
+        "\\begin{workbenchbox}[title={" + title + "}]\n"
+        + "\\par\\smallskip\n".join(paragraphs)
+        + "\\par\\hfill\\textup{--- \\workbenchsignature}"
+        + "\n\\end{workbenchbox}\n"
+    )
+
+
 _REGION = re.compile(
     r"\\(chapter|section|subsection)\*?\{([^{}]*)\}"
 )
@@ -285,8 +304,10 @@ def process(
     cookbooks: dict[str, dict],
     packages: dict[str, dict],
     shells: dict[str, dict] | None = None,
+    workbenches: dict[str, dict] | None = None,
 ) -> str:
     shells = shells or {}
+    workbenches = workbenches or {}
     lines = tex.split("\n")
     out: list[str] = []
     i = 0
@@ -332,6 +353,8 @@ def process(
                     out.append(package_to_latex(packages[name]))
                 elif name.startswith("shell:") and name in shells:
                     out.append(shell_to_latex(shells[name]))
+                elif name.startswith("workbench:") and name in workbenches:
+                    out.append(workbench_to_latex(workbenches[name]))
                 continue
         if in_code and "\\nw" not in line and "\\LA{}" not in line:
             out.extend(wrap_code_line(line))
@@ -437,8 +460,9 @@ def main() -> None:
     cookbooks = extract_json_chunks(nw, "cookbook:")
     packages = extract_json_chunks(nw, "package:")
     shells = extract_json_chunks(nw, "shell:")
+    workbenches = extract_json_chunks(nw, "workbench:")
     text = open(src_tex).read()
-    text = process(text, quizzes, cookbooks, packages, shells)
+    text = process(text, quizzes, cookbooks, packages, shells, workbenches=workbenches)
     open(dst_tex, "w").write(add_index_marks(text))
 
 

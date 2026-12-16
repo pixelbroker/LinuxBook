@@ -11,8 +11,8 @@ good practice; making it effortless is worthwhile.
 
 This is a reconstruction. The author used the originals for years and
 had to leave them behind with a previous employer, so the book
-rewrites them from scratch. Items marked **(open)** are still to be
-decided; see `doc/questionnaire.md`.
+rewrites them from scratch, from the decisions recorded here and in
+`doc/questionnaire.md`.
 
 ## Where you are
 
@@ -34,8 +34,8 @@ Setting a level also updates the terminal's title bar to
 `$PROJECT $CONTEXT $PURPOSE $TASK` (an xterm escape sequence), so every
 window says what it is for.
 
-Setting a level clears the levels below it **(open: confirm)**, so
-notes about one bug's `repro` never land under another.
+Setting a level clears the levels below it, as the original aliases
+did, so notes about one bug's `repro` never land under another.
 
 These must change the current shell's variables, so in bash and zsh
 they are shell functions and in tcsh they are aliases. A script cannot
@@ -79,9 +79,12 @@ experiment, result, conclusion.
 | `scribeonf NAME` | `<level>/${LOGPREFIX}<date>_<time>_<NAME>.log` |
 | `scribeoff` | stops recording |
 
-`<level>` is the deepest level set, as above. `$LOGPREFIX` is optional;
-when it is unset the scribe's file is `<date>.log`, the same file the
-comments go to **(open: whether one file holding both is intended)**.
+`<level>` is the deepest level set, as above. `$LOGPREFIX` is optional.
+When it is unset, the scribe writes into `<date>.log`, the same file
+the comments go to, on purpose: the day's log reads as one narrative,
+each command followed by its output, with the comments between. That
+is better than a file per `ls` or `cd`. `scribeonf` is for the session
+worth its own file.
 
 ## A new terminal
 

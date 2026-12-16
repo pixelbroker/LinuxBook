@@ -134,6 +134,9 @@ def latex_to_markdown(text: str) -> str:
             line,
         )
         line = re.sub(r"\\label\{[^}]+\}", "", line)
+        line = re.sub(
+            r"\\maxim\{(.+)\}", r'<p align="center"><em>\1</em></p>', line
+        )
         line = re.sub(r"\\\[", "$$", line)
         line = re.sub(r"\\\]", "$$", line)
         line = re.sub(r"\\emph\{(.+?)\}", r"*\1*", line)
@@ -267,6 +270,8 @@ def parse_nw(path: str) -> list[dict]:
                 kind = "package"
             elif name.startswith("shell:"):
                 kind = "shell"
+            elif name.startswith("workbench:"):
+                kind = "workbench"
             else:
                 kind = "code"
             body = body.replace("@<<", "<<")
@@ -452,6 +457,20 @@ def chapter_titles() -> dict[str, str]:
     return _CHAPTER_TITLES
 
 
+def workbench_markdown(body: str) -> str:
+    """The author's first-person note, as a quote signed with initials."""
+    item = json.loads(body)
+    title = "From the workbench"
+    if item.get("title"):
+        title += ": " + item["title"]
+    lines = [f"> **{title}**", ">"]
+    for par in str(item.get("body", "")).split("\n\n"):
+        if par.strip():
+            lines += [f"> *{par.strip()}*", ">"]
+    lines.append("> — WPN")
+    return "\n".join(lines)
+
+
 def shell_markdown(body: str) -> str:
     item = json.loads(body)
     title = item.get("title", "Shell")
@@ -536,6 +555,8 @@ def convert(input_path: str, output_path: str) -> None:
             cells.append(md_cell(package_markdown(seg["body"])))
         elif seg["kind"] == "shell":
             cells.append(md_cell(shell_markdown(seg["body"])))
+        elif seg["kind"] == "workbench":
+            cells.append(md_cell(workbench_markdown(seg["body"])))
         elif seg["kind"] in {"code", "ref"}:
             if seg["name"] in seen:
                 continue
