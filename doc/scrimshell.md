@@ -5,6 +5,10 @@ from vanishing. You say what you are working on, the commands stamp
 what you think and do into dated logs, and scripts roll those logs up
 afterwards: where the time went, and what led to what.
 
+The motive, in the author's words: decades of time spent composing
+and communicating status. Keeping track of what happened when is just
+good practice; making it effortless is worthwhile.
+
 This is a reconstruction. The author used the originals for years and
 had to leave them behind with a previous employer, so the book
 rewrites them from scratch. Items marked **(open)** are still to be
@@ -12,60 +16,123 @@ decided; see `doc/questionnaire.md`.
 
 ## Where you are
 
-Three levels, each a directory, made if it is not there.
+Four levels, each a directory under `~/Status`, made if it is not
+there.
 
-| Command | Sets | Makes | Meaning |
+| Command | Sets | Directory | Meaning |
 |---|---|---|---|
-| `project NAME` | `$PROJECT` | `$ROOT/$PROJECT` | The project. |
-| `context NAME` | `$CONTEXT` | `$ROOT/$PROJECT/$CONTEXT` | A feature, a bug, or a specific task. |
-| `purpose WORD` | `$PURPOSE` | `$ROOT/$PROJECT/$CONTEXT/$PURPOSE` | A one-word subcontext: `repro` (reproduce a bug), `fastfail` (narrow the scope until the bug appears quickly), and so on. |
+| `project NAME` | `$PROJECT` | `~/Status/$PROJECT` | The project. |
+| `context NAME` | `$CONTEXT` | `.../$PROJECT/$CONTEXT` | A feature, a bug, or a specific task. |
+| `purpose WORD` | `$PURPOSE` | `.../$CONTEXT/$PURPOSE` | A one-word subcontext. |
+| `task NAME` | `$TASK` | `.../$PURPOSE/$TASK` | One piece of work inside the purpose. |
 
-`$ROOT` is `~/Status` **(open)**.
+Purpose words the author used: `repro` (reproduce a bug), `fastfail`
+(narrow the scope until the bug appears quickly), `schedule`, `spec`,
+`testplan`, `verif`, `code`, `debug`, `regression`.
+
+Setting a level also updates the terminal's title bar to
+`$PROJECT $CONTEXT $PURPOSE $TASK` (an xterm escape sequence), so every
+window says what it is for.
+
+Setting a level clears the levels below it **(open: confirm)**, so
+notes about one bug's `repro` never land under another.
 
 These must change the current shell's variables, so in bash and zsh
 they are shell functions and in tcsh they are aliases. A script cannot
 do it: it runs in a child process.
 
+`whereami` prints the four levels.
+
 ## Saying what happened
 
-Each command appends one line to the day's log in the current
-directory level, `$ROOT/$PROJECT/$CONTEXT/$PURPOSE/<date>.log`. A new
-file is started by the first event of each day.
+Each command appends one line to the day's log at the deepest level
+that is set: `.../$TASK/<date>.log` if `$TASK` is set, otherwise
+`.../$PURPOSE/<date>.log`, otherwise `.../$CONTEXT/<date>.log`,
+otherwise `.../$PROJECT/<date>.log`. With no project set, the command
+prints an error and writes nothing. A new file is started by the first
+event of each day.
 
-A line is the date and time, the user name, the tag, and the comment:
+A line is the local date and time with its UTC offset, the user name,
+the tag, and the comment:
 
-    2026-12-15 14:03:22 wnewhall MUTTER: "rebuilt the PDF, 541 pages"
+    2026-12-15 14:03:22 -0800 wnewhall MUTTER: "rebuilt the PDF, 541 pages"
 
 | Command | Tag |
 |---|---|
 | `begintask COMMENT` | `BEGINTASK` |
 | `endtask COMMENT` | `ENDTASK` |
 | `mutter COMMENT` | `MUTTER` |
-| `theory COMMENT` | `THEORY` |
 | `observation COMMENT` | `OBSERVATION` |
+| `theory COMMENT` | `THEORY` |
+| `experiment COMMENT` | `EXPERIMENT` |
+| `result COMMENT` | `RESULT` |
 | `conclusion COMMENT` | `CONCLUSION` |
+
+The last five follow the scientific method: observation, theory,
+experiment, result, conclusion.
 
 ## Recording a session
 
 | Command | Writes to |
 |---|---|
-| `scribeon` | `$ROOT/$PROJECT/$CONTEXT/<date>.log` |
-| `scribeonf NAME` | `$ROOT/$PROJECT/$CONTEXT/<date>_<time>_<NAME>.log` |
+| `scribeon` | `<level>/${LOGPREFIX}<date>.log` |
+| `scribeonf NAME` | `<level>/${LOGPREFIX}<date>_<time>_<NAME>.log` |
 | `scribeoff` | stops recording |
 
-The scribe records each shell command and its output. Note that the
-scribe's files sit at the `$CONTEXT` level while the comment logs sit
-at the `$PURPOSE` level **(open: confirm)**.
+`<level>` is the deepest level set, as above. `$LOGPREFIX` is optional;
+when it is unset the scribe's file is `<date>.log`, the same file the
+comments go to **(open: whether one file holding both is intended)**.
+
+## A new terminal
+
+Environment variables pass from a shell to the programs it starts,
+but a new terminal window is not started by your shell: it starts a
+fresh one. So the setters also write the current levels to a state
+file, and the shell's startup file (`.bashrc`, `.zshrc`, `.cshrc`)
+reads it and checks the day's log.
+
+## Working in a context
+
+- `snapshot`: save a copy of a directory tree, or, in a Git
+  repository, its diff and untracked files, into the current level.
+- Scripts that pull, build, or run regressions on a source tree for a
+  stated reason, and leave symbolic links to the tree and its results
+  in the current level.
+- `newscript NAME`: create a script at the scope that makes sense, for
+  example `~/Status/$PROJECT/scripts/NAME.sh`, making the `scripts`
+  directory if needed.
 
 ## Rolling up
 
-Scripts that read the logs and answer: how much time went to each
-project, context, and purpose, over a day or a week; and a merged
-timeline, so a `THEORY` can be followed to its `OBSERVATION` and
-`CONCLUSION`. **(open: which questions the reports must answer)**
+- Where the time went: by project, context, purpose, and task, over a
+  day or a week.
+- What led to what: observation, theory, experiment, result,
+  conclusion, with the time between steps.
+- `plan N`: write a summary of the last N days or weeks to `~/.plan`,
+  the file `finger` shows to other users.
 
 ## Shells
 
 bash, zsh, and tcsh. The logging itself is one shared script; each
 shell gets a thin layer for what a script cannot do: setting the
-current shell's variables, and any hook that runs before each command.
+current shell's variables, the title bar, and reading the state file
+at startup.
+
+## The related aliases
+
+| Alias | Does |
+|---|---|
+| `ftog PATTERN` | Find files under `.` and print every matching line, ignoring case: `find . -type f -exec grep -sHni -- PATTERN {} +` |
+| `ffwg PATTERN` | Find files with a match; print only their names, ignoring case: `find . -type f -exec grep -sli -- PATTERN {} +` |
+| `shazam A B` | Filter: replace every match of the regular expression A with B (`sed "s|A|B|g"`). |
+| `shazamf A B FILE` | The same, edited in place. |
+
+In practice A was plain text nine times in ten, which a regular
+expression also is, as long as it holds no special characters.
+
+## A story for the book
+
+The logs once made clear which data had been corrupted by an
+incorrect assumption or configuration. Not a happy story, but the
+point: the record showed exactly when the wrong setting went in, and
+so which results to throw away.
