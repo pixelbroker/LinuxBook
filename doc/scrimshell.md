@@ -129,9 +129,18 @@ at startup.
 | `ffwg PATTERN` | Find files with a match; print only their names, ignoring case: `find . -type f -exec grep -sli -- PATTERN {} +` |
 | `shazam A B` | Filter: replace every match of the regular expression A with B (`sed "s|A|B|g"`). |
 | `shazamf A B FILE` | The same, edited in place. |
+| `rm` | Aliased to a trash command, so a deleted file can be restored. |
+| `blam PATH...` | Really delete: `/bin/rm -r PATH...`. The full path skips the `rm` alias. |
 
 In practice A was plain text nine times in ten, which a regular
 expression also is, as long as it holds no special characters.
+
+The book takes the middle path on `rm`. The author aliases it to the
+trash, and says so in a workbench box; the book also warns that on any
+machine without the alias, `rm` really deletes, so "rm is safe" is a
+habit that only holds at home. `blam` is the deliberate delete. In the
+book it is a function rather than an alias, so it can refuse an empty
+argument list, `/`, and the home directory before it calls `/bin/rm`.
 
 ## A story for the book
 
