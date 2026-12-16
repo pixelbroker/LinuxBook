@@ -377,20 +377,26 @@ def display_markdown(name: str, body: str) -> str:
     return f"```{lang}\n{body}\n```"
 
 
+# Dedent before the quiz goes in: its JSON starts at column 0, so a
+# dedent afterwards finds no common indent and leaves every line
+# indented.
+_QUIZ_CELL = textwrap.dedent(
+    """\
+    import sys, os
+    for _d in [os.path.join(os.getcwd(), "tools"),
+               os.path.join(os.path.dirname(os.getcwd()), "tools"),
+               os.path.join(os.path.dirname(os.getcwd()), "..", "tools")]:
+        if os.path.isdir(_d) and _d not in sys.path:
+            sys.path.insert(0, _d)
+            break
+    from quiz_widget import render_quiz
+    render_quiz(QUIZ)
+    """
+)
+
+
 def quiz_source(body: str) -> str:
-    return textwrap.dedent(
-        f"""\
-        import sys, os
-        for _d in [os.path.join(os.getcwd(), "tools"),
-                   os.path.join(os.path.dirname(os.getcwd()), "tools"),
-                   os.path.join(os.path.dirname(os.getcwd()), "..", "tools")]:
-            if os.path.isdir(_d) and _d not in sys.path:
-                sys.path.insert(0, _d)
-                break
-        from quiz_widget import render_quiz
-        render_quiz({body})
-        """
-    )
+    return _QUIZ_CELL.replace("QUIZ", body)
 
 
 def package_markdown(body: str) -> str:
