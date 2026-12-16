@@ -114,6 +114,83 @@ reads it and checks the day's log.
 - `plan N`: write a summary of the last N days or weeks to `~/.plan`,
   the file `finger` shows to other users.
 
+## Working with agents
+
+AI agents read and write the same record, and their entries are
+always marked as theirs.
+
+### Who wrote a line
+
+Every line already names its author. `$SCRIM_AUTHOR` sets the author
+field and defaults to `$USER`. An agent's commands run with
+`SCRIM_AUTHOR=agent:NAME`, so a human line and an agent line can
+never be confused:
+
+    2026-12-16 10:11:40 -0800 wnewhall THEORY: "-O2 reorders the stores"
+    2026-12-16 10:12:03 -0800 agent:claude OBSERVATION: "fails only with -O2"
+    2026-12-16 10:12:30 -0800 agent:qwen RESULT: "volatile on flag fixes it"
+
+Agents append and never edit past lines. Reports can show human lines,
+agent lines, or both (`report --human`, `report --agent`).
+
+### Saving and restoring an agent's context
+
+Context is saved at the current scope, in an `agent/` folder at the
+deepest level that is set, in whatever form the agent allows:
+
+    .../$PURPOSE/$TASK/agent/
+        NAME.transcript.md    the conversation as text, for any agent
+        NAME.meta.json        which agent, which model, when, and sizes
+        NAME.session          hosted agents: tool and session ID
+        NAME.kv               llama.cpp: the saved KV cache
+
+| Command | Does |
+|---|---|
+| `agentsave NAME` | Save the current agent's context here. **(open: name)** |
+| `agentload NAME` | Restore it. |
+| `agentlist` | List saved contexts at this scope and above. |
+| `agentshare NAME` | Bundle one for someone else, after redaction. |
+
+`$SCRIM_AGENT` says which agent you are working with, and the commands
+dispatch on it:
+
+- **A hosted agent, such as Claude Code.** The model's state lives on
+  the provider's servers and cannot be exported, so the saved context
+  is the conversation: the session ID (reopened with `claude --resume
+  ID`) and a copy of the transcript.
+- **A local model on llama.cpp, such as Qwen.** The real KV cache,
+  through `llama-server`'s slot save and restore: `kvsave NAME`,
+  `kvload NAME`, `kvlist`, and `kvshare NAME`. A saved cache works
+  only with the same model file, quantization, and llama.cpp version,
+  so `NAME.meta.json` records them, `kvload` refuses a mismatch, and
+  the transcript is always saved too, so the context can be rebuilt
+  from text. Caches are large (hundreds of megabytes and up) and hold
+  everything the model read; `kvshare` leaves the cache out unless
+  asked.
+
+Saves and loads are logged (`AGENTSAVE`, `AGENTLOAD`, `KVSAVE`,
+`KVLOAD`), so the record shows when an agent's context was frozen and
+thawed.
+
+## What may be logged
+
+What goes into a log is controlled by settings, not by trusting
+whoever is typing, human or agent.
+
+- `~/Status/.redact`: regular expressions for secrets. A match is
+  replaced with `[REDACTED]` in every line written, so the record
+  shows that something was removed. The book ships defaults for
+  passwords on a command line, bearer tokens, API keys, GitHub and
+  cloud-provider token shapes, and private-key blocks.
+- `~/Status/.nolog`: commands whose sessions are not recorded at all,
+  such as `ssh`, `sudo`, `passwd`, and `gpg`. The scribe pauses for
+  them.
+- A project, context, purpose, or task folder can hold its own
+  `.redact` and `.nolog`, which add to the ones above it.
+- The scribe captures raw terminal output, which cannot be filtered
+  as it is written, so `scribeoff` runs the redaction over the
+  session's file before it is closed.
+
 ## Shells
 
 bash, zsh, and tcsh. The logging itself is one shared script; each
