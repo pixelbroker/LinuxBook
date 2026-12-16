@@ -4,157 +4,2241 @@
 \presentationlink{11}
 
 % ===================================================================
-\section{The backup that failed quietly}
+\section{Where did the afternoon go?}
 % ===================================================================
 
-If you are going to do it more than twice, you probably want a
-script for it. Renaming one photo by hand is fine. Renaming three
-is a warning. Renaming the thirty photos from a field trip, with a
-date in front of each name, is a script, and you should write the
-script the second time you notice yourself doing it. The script is
-not a clever trick. It is a way to make the third time boring.
+You spend an afternoon on a bug. A program prints the wrong total,
+and you try five things before the total comes out right. The next
+morning a friend asks what the problem was and what you tried, and
+you find that you remember the last thing you tried and not much
+else. Your shell keeps a history of the commands you typed, but not
+why you typed them, not what you saw, and not which of the five
+ideas you abandoned.
 
-A script is a file of commands the shell would have accepted at the
-prompt, plus the decisions you do not want to make at midnight.
-The failure mode that matters is the quiet one: a backup that exits
-0, writes nothing, and leaves you believing you have a copy.
+This chapter builds a small set of commands, called
+\emph{scrimshell}, that keeps that record for you while you work.
+You say what you are working on. Short commands stamp what you
+think and what you do into a dated log. Later, a script rolls the
+logs up: where the time went, and what led to what. By the end of
+the chapter, a session at your prompt will look like this:
 
-Run this once, on purpose, somewhere harmless. It copies a sample
-directory into \texttt{/tmp} and refuses to continue if \texttt{tar}
-fails.
+<<text:preview>>=
+$ project linuxbook
+$ context ch11
+$ purpose code
+$ mutter "rebuilt the PDF, 541 pages"
+$ whereami
+project  linuxbook
+context  ch11
+purpose  code
+task
+$ cat ~/Status/linuxbook/ch11/code/2026-12-15.log
+2026-12-15 14:03:22 -0800 ada MUTTER: "rebuilt the PDF, 541 pages"
+@
 
-<<bash:backup-preview>>=
+The \texttt{\$} at the start of a line is the prompt, as in
+Chapter~\ref{ch:install}: you type what follows it, and the lines
+without a \texttt{\$} are what the computer printed. Here the user's
+name is \texttt{ada}. The four commands at the top printed nothing.
+That is normal for a command that worked, and you will see the same
+silence from most of the commands in this chapter.
+
+scrimshell is also the vehicle for this chapter's real subject,
+which is writing shell scripts. A \emph{script} is a file of
+commands that the shell would have accepted at the prompt, saved so
+that you can run them again. You met one in
+Chapter~\ref{ch:install}. Every idea in this chapter turns up in
+scrimshell for a reason: variables, because the commands must
+remember where you are; processes, because some of the commands
+cannot be scripts at all, and you will see why; quoting, because a
+comment you type may contain a space or a question mark; dates,
+because a log is only as good as its times; and a little
+\texttt{awk}, because the roll-up has to add those times up.
+
+<<workbench:why-log>>=
+{
+  "title": "why I keep a log",
+  "body": "I spent decades of my working life composing and communicating status. Keeping track of what happened when is just good practice, and making it effortless is worthwhile. That is what these commands are for.\n\nThe versions in this chapter are reconstructions. I used the originals for years and had to leave them behind with a previous employer, so I rewrote them from scratch for this book."
+}
+@
+
+A second, smaller reason to write scripts runs through the chapter
+too. If you are going to do something more than twice, you probably
+want a script for it. Renaming one photo by hand is fine. Renaming
+the thirty photos from a field trip, with the date in front of each
+name, is a script, and you will write that one in
+Section~\ref{sec:shell-loops}.
+
+% ===================================================================
+\section{A script that fails loudly}
+\label{sec:shell-fail}
+% ===================================================================
+
+A script that fails is not the dangerous kind. The dangerous kind
+fails quietly: a backup that finishes, reports nothing, writes
+nothing, and leaves you believing that you have a copy. The first
+habit of script writing is to make failure loud.
+
+Here is a backup script. It takes a directory and the name of an
+archive file to create, and it uses \texttt{tar} to do the copying.
+\texttt{tar -czf} creates (\texttt{c}) a compressed (\texttt{z})
+archive in the file (\texttt{f}) named next. The script's own job is
+the policy: what to refuse, and what to say.
+
+<<bash:backup>>=
 #!/bin/sh
+# backup.sh: copy a directory into a .tgz archive.
+# Usage: backup.sh [--force] DIRECTORY ARCHIVE.tgz
 set -eu
-src=${1:-labs/ch11-shell-scripting/projects/complete/sample}
-dest=${2:-/tmp/linuxbook-backup.tgz}
+force=0
+if [ "${1:-}" = "--force" ]; then
+  force=1
+  shift
+fi
+src=${1:?usage: backup.sh [--force] DIR ARCHIVE.tgz}
+dest=${2:?usage: backup.sh [--force] DIR ARCHIVE.tgz}
+if [ ! -d "$src" ]; then
+  echo "not a directory: $src" >&2
+  exit 1
+fi
+if [ -e "$dest" ] && [ "$force" -ne 1 ]; then
+  echo "refusing to overwrite $dest (use --force)" >&2
+  exit 1
+fi
 tar -czf "$dest" -C "$(dirname "$src")" "$(basename "$src")"
 echo "wrote $dest ($(wc -c < "$dest") bytes)"
 @
 
-\marginphoto{bell-labs.jpg}{Bell Labs at Holmdel. The Bourne shell, C, and the early text tools were written in this laboratory's world.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+Read it from the top. The first line, \texttt{\#!/bin/sh}, is the
+\emph{shebang}: it names the program that should read the rest of
+the file, here \texttt{sh}, the standard shell. \texttt{set -eu}
+makes the shell strict, as in Chapter~\ref{ch:git}: \texttt{-e}
+stops the script at the first command that fails, and \texttt{-u}
+stops it when you use a variable that was never set, so a misspelled
+name cannot quietly become an empty string. An empty string inside
+an \texttt{rm} or a \texttt{tar} is how a quiet failure becomes a
+loud one later.
 
-\texttt{set -eu} is the first line of discipline. \texttt{-e} stops
-the script when a command fails. \texttt{-u} stops it when you expand
-a variable you never set. Without those two flags a typo becomes an
-empty string, and an empty string in a \texttt{rm} or a \texttt{tar}
-is how quiet failures get loud later.
+\texttt{\$1} and \texttt{\$2} are the script's first two arguments,
+the words you typed after its name. \texttt{\$\{1:?message\}} means
+``the first argument, and if there is none, stop and print this
+message'', which is how the script refuses to guess. \texttt{shift}
+throws away the first argument and moves the rest down one place.
+The script uses it to peel \texttt{--force} off the front, so the
+directory is \texttt{\$1} whether or not you gave the flag.
+
+Each test is a way the script is allowed to stop. Each one prints a
+message and then runs \texttt{exit 1}, which ends the script with
+an \emph{exit status} of 1. Every command finishes with an exit
+status, a number that says whether it worked: 0 means success, and
+anything else means failure. You met exit statuses in
+Chapter~\ref{ch:install}, where \texttt{\&\&} and \texttt{||} used
+them to decide whether to run the next command. The shell keeps the
+status of the last command in a variable called \texttt{\$?}, and you
+can print it:
+
+<<bash:exit-status>>=
+#!/bin/sh
+ls /no/such/place
+echo "ls finished with exit status $?"
+ls / > /dev/null
+echo "ls finished with exit status $?"
+grep -q root /etc/passwd && echo "grep found root"
+grep -q nobody-here /etc/passwd || echo "grep found nothing"
+@
+
+It prints:
+
+<<text:exit-status-output>>=
+ls: cannot access '/no/such/place': No such file or directory
+ls finished with exit status 2
+ls finished with exit status 0
+grep found root
+grep found nothing
+@
+
+<<shell:stderr>>=
+{
+  "title": "Messages to standard error: >&2",
+  "body": "A program has two output streams: standard output, number 1, for its results, and standard error, number 2, for messages about what went wrong. Both appear on your terminal, but `>` redirects only the first. `echo \"not a directory\" >&2` sends the message to stream 2, so if someone runs `backup.sh notes out.tgz > result.txt`, the result goes to the file and the reason for a failure still reaches the screen.",
+  "example": "ls /no/such/place > out.txt",
+  "see": [
+    "ch:files"
+  ]
+}
+@
+
+To try the backup script, make the chapter's lab files with
+\texttt{make labs} from the top of the book's repository, as in
+earlier chapters, and run it twice:
+
+<<text:backup-run>>=
+$ sh labs/ch11-shell-scripting/projects/complete/backup.sh \
+    labs/ch11-shell-scripting/projects/complete/sample \
+    /tmp/sample.tgz
+wrote /tmp/sample.tgz (324 bytes)
+$ sh labs/ch11-shell-scripting/projects/complete/backup.sh \
+    labs/ch11-shell-scripting/projects/complete/sample \
+    /tmp/sample.tgz
+refusing to overwrite /tmp/sample.tgz (use --force)
+$ echo $?
+1
+@
+
+The byte count on your machine may differ a little. Success is the
+\texttt{wrote} line the first time and the refusal the second time,
+with an exit status of 1.
+
+\maxim{A script that fails should stop, and say why, where you will see it.}
 
 <<cookbook:script-header>>=
 {
   "title": "The top of a bash script",
   "steps": [
-    "#!/bin/sh",
-    "set -eu",
-    "dest=${1:?usage: script dest}"
+    "#!/bin/bash",
+    "set -euo pipefail",
+    "dest=${1:?usage: myscript.sh DEST}"
   ],
-  "note": "The shebang selects the interpreter. set -e stops on failure. set -u rejects unset variables. ${1:?message} exits with that message if the argument is missing. Add set -o pipefail in bash so a failing command in the middle of a pipeline is not hidden by the last command."
+  "note": "The shebang names bash, because pipefail is a bash feature. set -e stops at the first failed command, set -u at the first unset variable, and set -o pipefail makes a pipeline fail if any command in it fails, not only the last. ${1:?message} stops with that message when the argument is missing. A script that must run under a plain sh, as scrim.sh in this chapter does, starts with #!/bin/sh and set -eu instead."
 }
 @
 
 % ===================================================================
-\section{Environment variables}
+\section{Variables, the environment, and processes}
 % ===================================================================
 
-The shell keeps a list of names and values called the environment.
-A program you start inherits a copy. That is how a program learns
-your home directory without you passing it as an argument every
-time. \texttt{HOME} is your home. \texttt{USER} is your user name.
-\texttt{PATH} is a colon-separated list of directories the shell
-searches when you type a command name. \texttt{PWD} is the current
-directory. \texttt{PAGER} is the program \texttt{man} will use,
-which is why the manual pages in Chapter~\ref{ch:files} opened in
-\texttt{less}.
+\subsection{The environment}
 
-You set a variable for the current shell with \texttt{NAME=value}.
-Nothing else can see it until you \texttt{export} it. Exporting
-puts it in the environment that child processes inherit. A script
-can read the variable as \texttt{\$HOME}. It should not depend on
-a variable you forgot to export and then fail in a confusing way.
-\texttt{set -u}, from the backup script above, turns that confusion
-into an immediate error, which is what you want.
-
-\texttt{env} prints the list. \texttt{env NAME=value command} runs
-one command with an extra variable and does not change your shell.
-That is the right way to try something. Editing a startup file to
-test one command is how a temporary experiment becomes a permanent
-mystery.
+The shell keeps a list of names and values called the
+\emph{environment}. Each program you start gets a copy of it. That
+is how a program learns your home directory without being told
+every time. \texttt{HOME} is your home directory. \texttt{USER} is
+your user name. \texttt{PATH} is the list of directories, separated
+by colons, that the shell searches when you type a command's name.
+\texttt{PWD} is the current directory. \texttt{PAGER} names the
+program \texttt{man} uses to show a page, which is why the manual
+pages in Chapter~\ref{ch:files} opened in \texttt{less}.
 
 <<bash:env-look>>=
 #!/bin/sh
 echo "user $USER"
 echo "home $HOME"
 echo "pager ${PAGER:-less}"
-echo "PATH has $(printf '%s\n' "$PATH" | awk -F: 'END { print NF }') directories"
-echo "first directory on PATH: $(printf '%s\n' "$PATH" | awk -F: 'NR==1 { print $1 }')"
+echo "PATH has $(echo "$PATH" | tr : '\n' | wc -l) directories"
 @
 
-% ===================================================================
-\section{Quoting, tests, and loops}
-% ===================================================================
+On a fresh Debian system it prints something like this:
 
-The shell splits words and expands globs before it runs anything.
-Quotes are how you say that a value is one word. Double quotes allow
-parameter expansion. Single quotes do not. Command substitution,
-\texttt{\$(...)}, runs a command and inserts its output, and you
-almost always want it inside double quotes.
-
-A test is a command. \texttt{[ -f "\$path" ]} is the traditional
-form: a program named \texttt{[} that expects a closing \texttt{]}.
-Bash and zsh also offer \texttt{[[ -f \$path ]]}, which is syntax,
-not a program, and which does not word-split its contents. Prefer
-\texttt{[[ ]]} in bash scripts and \texttt{[ ]} in scripts that must
-run under a strict \texttt{/bin/sh}.
-
-<<bash:quote-and-test>>=
-#!/bin/sh
-set -eu
-name="two words"
-printf '%s\n' "$name"
-if [ -n "$name" ]; then
-  echo "name is set"
-fi
-for part in alpha beta; do
-  echo "part=$part"
-done
+<<text:env-look-output>>=
+user ada
+home /home/ada
+pager less
+PATH has 6 directories
 @
 
-A \texttt{for} loop over an unquoted glob is how a script accidentally
-operates on the wrong files. If you need every file in a directory,
-including names with spaces, do not use \texttt{for f in *}. Use
-\texttt{find} with \texttt{-print0}, or a bash loop that disables
-globbing and reads lines. The complete backup script below stays
-inside one directory you named, which is the safer shape.
+You set a variable in the current shell with \texttt{NAME=value},
+with no spaces around the \texttt{=}. At that point it is a
+\emph{shell variable}: only this shell can see it. \texttt{export
+NAME} puts it into the environment, so the programs this shell
+starts get a copy. You can do both at once, \texttt{export
+NAME=value}. \texttt{env} prints the environment.
+\texttt{env NAME=value command}, or just
+\texttt{NAME=value command}, runs one command with one extra
+variable and leaves your shell as it was. That is the right way to
+try something. Editing a startup file to test one command is how a
+temporary experiment becomes a permanent mystery.
 
-<<quiz:set-e>>=
+\subsection{An experiment that fails}
+
+scrimshell needs a command \texttt{project NAME} that sets a
+variable \texttt{PROJECT}, so that every later command knows which
+project you are in. The obvious way to make a new command is a
+script, so try that. The experiment below writes a three-line
+script called \texttt{project.sh} into a new, empty directory, runs
+it, and then asks the shell what \texttt{PROJECT} is.
+
+<<bash:child-cannot>>=
+#!/bin/bash
+cd "$(mktemp -d)"
+cat > project.sh @<<'END'
+PROJECT=$1
+export PROJECT
+echo "project.sh, process $$: PROJECT=$PROJECT"
+END
+echo "the shell, process $$"
+sh project.sh linuxbook
+echo "the shell again: PROJECT=${PROJECT:-(not set)}"
+@
+
+<<shell:here-document>>=
 {
-  "question": "A script without set -e runs rm -rf \"$dest\" and dest was never set. What is the likely expansion?",
+  "title": "A here-document: cat > file <<'END'",
+  "body": "`<<END` feeds the lines that follow, up to a line that is exactly `END`, to the command as its standard input. With `cat > project.sh` in front, those lines become the file `project.sh`. The word `END` is your choice; `EOF`, for end of file, is the usual one. The quotes around `'END'` tell the shell to copy the lines exactly, `$1` and all. Without the quotes, the shell would replace each `$` word with its value first. The newscript command, later in this chapter, uses both kinds on purpose.",
+  "example": "cat <<'EOF'\nthe $HOME stays as typed\nEOF"
+}
+@
+
+It prints:
+
+<<text:child-cannot-output>>=
+the shell, process 4182
+project.sh, process 4190: PROJECT=linuxbook
+the shell again: PROJECT=(not set)
+@
+
+The script set \texttt{PROJECT} and exported it, and then the
+variable was gone. The numbers explain why. \texttt{\$\$} is the
+\emph{process number} of the shell that expands it; your numbers
+will differ, but they will differ from each other. A \emph{process}
+is one running program, with its own memory, and the kernel gives
+each one a number. When you ran \texttt{sh project.sh}, your shell
+started a second process, a \emph{child}, to run the script. The
+child got a copy of the environment. It changed its copy, printed
+it, and exited, and the copy went with it. Nothing in Linux lets a
+child process reach back and change its parent's variables.
+
+The \texttt{\$\{PROJECT:-(not set)\}} in the last line means ``the
+value of \texttt{PROJECT}, or the text \texttt{(not set)} if it is
+empty or unset''. You met \texttt{:-} in Chapter~\ref{ch:files}.
+
+\subsection{The fix: a function}
+
+A shell \emph{function} is a command made of other commands, which
+runs inside the shell that defines it rather than in a child. You
+define one with a name, a pair of parentheses, and the commands in
+braces, as in Chapter~\ref{ch:install}:
+
+<<bash:function-can>>=
+#!/bin/bash
+project() {
+  PROJECT=$1
+  export PROJECT
+  echo "project, process $$: PROJECT=$PROJECT"
+}
+echo "the shell, process $$"
+project linuxbook
+echo "the shell again: PROJECT=${PROJECT:-(not set)}"
+@
+
+<<text:function-can-output>>=
+the shell, process 4182
+project, process 4182: PROJECT=linuxbook
+the shell again: PROJECT=linuxbook
+@
+
+One process number this time, and the variable survives. That is
+why, in scrimshell, \texttt{project}, \texttt{context},
+\texttt{purpose}, and \texttt{task} are functions in bash and zsh.
+tcsh has no functions; it has \emph{aliases}, which are short names
+the shell replaces with longer text before running the line, and
+they also run inside the shell, so in tcsh the four are aliases.
+
+There is one more way into the current shell. \texttt{. file}, a
+dot and a space and a file name, reads the file into the current
+shell as if you had typed it, with no child process. Running a file
+that way is called \emph{sourcing} it, and tcsh spells it
+\texttt{source file}. Your shell's startup file, \texttt{.bashrc}
+for bash, is sourced every time a terminal opens, and that is where
+you will put scrimshell's functions.
+
+\maxim{A program you start gets a copy of your environment; it cannot change the original.}
+
+<<quiz:child-process>>=
+{
+  "question": "You run sh setproj.sh demo, and setproj.sh contains export PROJECT=$1. What does echo $PROJECT print in your shell afterwards?",
   "choices": [
-    "The shell refuses to run rm",
-    "dest expands to the empty string, and the command becomes rm -rf with an empty argument",
-    "dest expands to the name of the script",
-    "The kernel rejects the empty variable"
+    "demo, because export makes the variable visible everywhere",
+    "Whatever PROJECT was before, because the script changed only its own copy",
+    "An error, because a script may not use export",
+    "demo, but only in terminals you open after this one"
   ],
   "answer": 1,
-  "hint": "Unset variables expand to nothing unless you asked the shell to treat that as an error.",
-  "context": "set -u exists because this class of bug is old and expensive. The related flag, set -o pipefail, exists because the exit status of a pipeline is otherwise the status of the last command only."
+  "hint": "export passes a variable down, to the programs a process starts. Does anything go back up?",
+  "context": "export copies a variable into the environment of a process's children. The script was the child. When it exited, its environment went with it."
 }
 @
 
 % ===================================================================
-\section{bash, tcsh, and zsh as scripting languages}
+\section{Quoting, globs, and loops}
+\label{sec:shell-loops}
 % ===================================================================
 
-Bash is the scripting language of this chapter. It is installed almost
-everywhere Linux is installed, and its extra features over POSIX
-\texttt{sh} (arrays, \texttt{[[ ]]}, \texttt{pipefail}) are worth
-using when the shebang says \texttt{\#!/bin/bash}.
+Before it runs a line, the shell rewrites it. It replaces
+\texttt{\$NAME} with the variable's value and \texttt{\$(command)}
+with what the command printed. Then it splits the result into words
+at spaces, and then it expands \emph{globs}: words containing
+\texttt{*}, \texttt{?}, or \texttt{[...]} become the list of file
+names they match. Only then does the command see its arguments.
 
-tcsh is a poor scripting language and a comfortable interactive
-shell for people who grew up in it. It has \texttt{if (expr) then}
-/ \texttt{endif}, \texttt{foreach}, and no POSIX functions. Do not
-write a new project in it. Do know how to read one, because you will
-inherit \texttt{.cshrc} files.
+Quotes are how you say that something is one word. Inside double
+quotes, the shell still replaces \texttt{\$NAME} and
+\texttt{\$(...)}, but it does not split the result and does not
+expand globs. Inside single quotes it changes nothing at all. A
+backslash protects the one character after it.
+
+A loop shows the difference best. \texttt{for f in LIST; do ...;
+done} runs the commands between \texttt{do} and \texttt{done} once
+for each word in the list, with \texttt{f} set to that word. The
+experiment below makes two empty files in a fresh directory, one of
+them with a space in its name, and loops over them three ways.
+
+<<bash:loops>>=
+#!/bin/sh
+cd "$(mktemp -d)"
+touch 'beach day.jpg' cat.jpg
+echo 'for f in *.jpg'
+for f in *.jpg; do echo "  [$f]"; done
+echo 'for f in $(ls)'
+for f in $(ls); do echo "  [$f]"; done
+echo 'for f in *.jpg, with $f unquoted'
+for f in *.jpg; do ls -l $f | cut -c1-10; done
+@
+
+<<text:loops-output>>=
+for f in *.jpg
+  [beach day.jpg]
+  [cat.jpg]
+for f in $(ls)
+  [beach]
+  [day.jpg]
+  [cat.jpg]
+for f in *.jpg, with $f unquoted
+ls: cannot access 'beach': No such file or directory
+ls: cannot access 'day.jpg': No such file or directory
+-rw-r--r--
+@
+
+The first loop is right. A glob produces whole file names, one word
+each, spaces and all, so \texttt{for f in *} is the correct way to
+visit every file in a directory. The second loop is wrong: the
+output of \texttt{ls} is text, and the shell split that text at the
+space. The third loop got the names right and then threw that away,
+because \texttt{\$f} without quotes is split again when it is used.
+So the rule is not ``avoid \texttt{for f in *}''. The rule is: loop
+over a glob, never over the output of \texttt{ls}, and write
+\texttt{"\$f"} in double quotes every time you use it.
+
+\maxim{Quote every expansion, unless you want it split into words.}
+
+\subsection{The photo renamer}
+
+Now the thirty photos. The script below puts each \texttt{.jpg}
+file's date in front of its name, so that the names sort in the
+order the files were made. \texttt{date -r FILE} prints the time
+the file was last modified, and \texttt{+\%Y-\%m-\%d} asks for it
+as year, month, and day.
+
+<<shfrag:datename.sh>>=
+#!/bin/sh
+# datename.sh: put the date in front of each photo's
+# name, so the names sort in the order the files
+# were made. Usage: datename.sh [DIRECTORY]
+set -eu
+cd "${1:-.}"
+for f in *.jpg *.JPG; do
+  [ -e "$f" ] || continue   # matched nothing
+  case $f in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*)
+      continue ;;             # already has a date
+  esac
+  new=$(date -r "$f" +%Y-%m-%d)_$f
+  if [ -e "$new" ]; then
+    echo "skipping $f: $new is there" >&2
+    continue
+  fi
+  mv -- "$f" "$new"
+  echo "$f -> $new"
+done
+@
+
+Three details are worth reading slowly. When a glob matches no
+file, the shell leaves it as it is, so in a folder with no
+\texttt{.JPG} files, \texttt{f} is the literal text \texttt{*.JPG}
+once; \texttt{[ -e "\$f" ] || continue} skips it, since no file has
+that name. \texttt{continue} jumps to the next turn of the loop.
+The \texttt{case} statement compares one value with a list of
+patterns, the same kind of pattern as a glob, and runs the commands
+after the first one that matches; each choice ends with
+\texttt{;;}, and \texttt{esac} is \texttt{case} spelled backwards.
+Here it skips a name that already starts with a date, so running
+the script twice is harmless. And \texttt{mv --} tells \texttt{mv}
+that what follows are names, even if one of them starts with a
+dash.
+
+This experiment makes three empty ``photos'' in a throwaway
+directory, with \texttt{touch -d} to set their dates, and runs the
+script on them twice:
+
+<<bash:datename-try>>=
+#!/bin/sh
+dir=$(mktemp -d)
+touch -d 2026-10-03 "$dir/IMG_0001.jpg" "$dir/beach day.jpg"
+touch -d 2026-10-04 "$dir/IMG_0002.JPG"
+sh labs/ch11-shell-scripting/projects/complete/datename.sh "$dir"
+echo "a second run:"
+sh labs/ch11-shell-scripting/projects/complete/datename.sh "$dir"
+ls "$dir"
+@
+
+<<text:datename-output>>=
+IMG_0001.jpg -> 2026-10-03_IMG_0001.jpg
+beach day.jpg -> 2026-10-03_beach day.jpg
+IMG_0002.JPG -> 2026-10-04_IMG_0002.JPG
+a second run:
+2026-10-03_IMG_0001.jpg
+2026-10-03_beach day.jpg
+2026-10-04_IMG_0002.JPG
+@
+
+The second run renamed nothing, because every name already had its
+date, and \texttt{ls} shows the result. One caution: the
+modification time is when the file was last written, and copying a
+photo can reset it to the moment of the copy. A camera also writes
+the moment it took the picture inside the file itself, and the
+program \texttt{exiftool} can read it; that would be the next
+improvement.
+
+\texttt{[ ... ]} is a command named \texttt{[} that tests one thing
+and succeeds or fails: \texttt{-e} for ``exists'', \texttt{-d} for
+``is a directory'', \texttt{-n} for ``is not empty'', \texttt{-z}
+for ``is empty'', \texttt{=} for equal text, \texttt{-eq} and
+\texttt{-gt} for numbers. bash and zsh also have a
+double-bracket form, which is part of the shell's own syntax and
+does not split words inside it. It is convenient, but a script that
+starts with \texttt{\#!/bin/sh} must use the single bracket, because
+on Debian \texttt{/bin/sh} is \texttt{dash}, a small, fast shell
+with only the standard features.
+
+<<quiz:ls-loop>>=
+{
+  "question": "A folder holds 'beach day.jpg' and cat.jpg. How many times does the body of for f in $(ls); do ... done run?",
+  "choices": [
+    "Two, once per file",
+    "Three, because the output of ls is split at the space",
+    "One, because $(ls) is a single word",
+    "None, because ls cannot be used in a loop"
+  ],
+  "answer": 1,
+  "hint": "$(ls) is replaced by text, and unquoted text is split into words.",
+  "context": "for f in *.jpg would run twice, with the right names. A glob gives whole file names; the output of a command is only text."
+}
+@
+
+% ===================================================================
+\section{The shared script}
+% ===================================================================
+
+\subsection{Where you are}
+
+scrimshell keeps its logs in a tree of directories under
+\texttt{\textasciitilde/Status}, the folder \texttt{Status} in your
+home directory. There are four levels, each one a directory inside
+the one above, made the first time you use it:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+Command & Variable & Meaning\\\hline
+\texttt{project NAME} & \texttt{PROJECT} & The project.\\
+\texttt{context NAME} & \texttt{CONTEXT} & A feature, a bug, or a task.\\
+\texttt{purpose WORD} & \texttt{PURPOSE} & What you are doing to it.\\
+\texttt{task NAME} & \texttt{TASK} & One piece of work in the purpose.\\
+\end{tabular}
+\end{center}
+
+So after \texttt{project linuxbook}, \texttt{context ch11}, and
+\texttt{purpose code}, you are in
+\texttt{\textasciitilde/Status/linuxbook/ch11/code}. A purpose is one
+word. The words this book's author used include \texttt{repro}
+(make the bug happen again), \texttt{fastfail} (narrow things down
+until the bug appears quickly), \texttt{schedule}, \texttt{spec},
+\texttt{testplan}, \texttt{verif} (verification), \texttt{code},
+\texttt{debug}, and \texttt{regression} (rerun the old tests).
+
+Setting a level clears the levels below it. After \texttt{context
+bug-17}, the old purpose and task are gone, so notes about one bug
+never land under another.
+
+\subsection{Saying what happened}
+
+Eight commands write to the log. Each appends one line to the day's
+log file at the deepest level that is set:
+\texttt{.../\$TASK/<date>.log} if there is a task, otherwise the
+purpose's directory, otherwise the context's, otherwise the
+project's. If no project is set, the command prints an error and
+writes nothing. The first line of each day starts a new file, named
+for the day. A line holds the local date and time, the offset of
+your clock from UTC (the world's reference time), your user name,
+a tag, and your comment:
+
+<<text:log-line>>=
+2026-12-15 14:03:22 -0800 ada MUTTER: "rebuilt the PDF, 541 pages"
+@
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+Command & Use it for\\\hline
+\texttt{begintask}, \texttt{endtask} & The start and end of a piece of work.\\
+\texttt{mutter} & Anything worth remembering.\\
+\texttt{observation} & Something you saw.\\
+\texttt{theory} & A guess at why.\\
+\texttt{experiment} & What you will try, to test the guess.\\
+\texttt{result} & What happened.\\
+\texttt{conclusion} & What you now believe.\\
+\end{tabular}
+\end{center}
+
+Each command's tag is its name in capitals. The last five are the
+steps of the scientific method, which is also the method of
+debugging in Chapter~\ref{ch:debug}.
+
+None of these eight commands changes a variable. They read
+\texttt{PROJECT} and the others, which are exported, and append a
+line to a file. A script can do that, so they live in one shared
+script, \texttt{scrim.sh}, written for plain \texttt{sh} so that
+bash, zsh, and tcsh users can all run the same file. Here is its
+outline. Each line in angle brackets is a piece defined below.
+
+<<shfrag:scrim.sh>>=
+<<shfrag:scrim.sh: settings>>
+<<shfrag:scrim.sh: die, now, and name checks>>
+<<shfrag:scrim.sh: the deepest level>>
+<<shfrag:scrim.sh: log>>
+<<shfrag:scrim.sh: check and save>>
+<<shfrag:scrim.sh: load>>
+<<shfrag:scrim.sh: set, for tcsh>>
+<<shfrag:scrim.sh: where, title, and today>>
+<<shfrag:scrim.sh: scribe>>
+<<shfrag:scrim.sh: snapshot>>
+<<shfrag:scrim.sh: newscript>>
+<<shfrag:scrim.sh: report>>
+<<shfrag:scrim.sh: plan>>
+<<shfrag:scrim.sh: commands>>
+@
+
+That is literate programming, the subject of
+Chapter~\ref{ch:noweb}: the book is the source, and \texttt{make
+labs} assembles the pieces into the file. The settings come first.
+\texttt{root} is the top of the tree, \texttt{state} is a file you
+will meet in Section~\ref{sec:shell-layers}, and \texttt{here} is
+the directory the script itself is in, found from \texttt{\$0}, the
+name the script was run by.
+
+<<shfrag:scrim.sh: settings>>=
+#!/bin/sh
+# scrim.sh: the shared half of scrimshell.
+# Usage: scrim.sh COMMAND [ARGUMENTS]; scrim.sh help
+# The layers for bash, zsh, and tcsh call it. It
+# only reads PROJECT, CONTEXT, PURPOSE, and TASK;
+# it cannot change them in the shell that ran it.
+set -eu
+
+root=$HOME/Status
+state=$root/.state
+here=$(dirname "$0")
+
+@
+
+\subsection{Three small helpers}
+
+\texttt{die} prints a message on standard error and stops the script
+with status 1. \texttt{\$*} is all the arguments joined into one
+string.
+
+\texttt{now} asks \texttt{date} for the time once and keeps three
+forms of it. \texttt{date} takes a format after a \texttt{+}:
+\texttt{\%Y-\%m-\%d} is the date, \texttt{\%H:\%M:\%S} the time on a
+24-hour clock, and \texttt{\%z} the offset from UTC, such as
+\texttt{-0800} for eight hours behind. Asking once matters: if you
+asked for the day and then the time, a command run a moment before
+midnight could get one day's date and the next day's time.
+
+\texttt{ok\_name} decides whether a name is safe to become a
+directory and a word in the title bar. It uses \texttt{case} with
+three patterns: empty, starting with a dot, or containing any
+character that is not a letter, digit, dot, dash, or underscore.
+\texttt{[!...]} in a pattern means ``any one character not in this
+list''. A function's exit status is that of its last command, so
+\texttt{ok\_name} succeeds unless one of those patterns matched and
+it ran \texttt{return 1}.
+
+<<shfrag:scrim.sh: die, now, and name checks>>=
+die() {
+  echo "scrim: $*" >&2
+  exit 1
+}
+
+# One call to date, so the day and the time agree
+# even a moment before midnight.
+now() {
+  stamp=$(date '+%Y-%m-%d %H:%M:%S %z')
+  day=${stamp%% *}
+  hms=$(echo "$stamp" | cut -c12-19 | tr -d :)
+}
+
+# A name becomes a directory and a word in the
+# title bar: letters, digits, dot, dash, underscore,
+# and no dot at the start.
+ok_name() {
+  case $1 in
+    ''|.*|*[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+}
+
+@
+
+<<shell:trim>>=
+{
+  "title": "${stamp%% *} and ${f#*/}: trimming a value",
+  "body": "These forms give a variable's value with a piece cut off, without starting another program. `${stamp%% *}` removes the longest piece at the end that matches the pattern ` *`, a space and anything after it, which leaves the date. One `%` removes the shortest such piece instead. `#` and `##` do the same at the start: `${stamp#* }` removes everything up to the first space, which leaves the time and the offset. scrim.sh uses `${dir#\"$root\"/}` to turn a full path into one relative to ~/Status, and `${level%/*}` to drop a file name from a path.",
+  "example": "f=/home/ada/notes.txt; echo \"${f##*/} ${f%/*}\""
+}
+@
+
+Here is what those forms print, with the clock on the west coast of
+the United States in December, and the same moment in UTC:
+
+<<bash:stamp>>=
+#!/bin/sh
+stamp=$(date '+%Y-%m-%d %H:%M:%S %z')
+echo "stamp: $stamp"
+echo "day:   ${stamp%% *}"
+echo "rest:  ${stamp#* }"
+TZ=UTC date '+in UTC: %Y-%m-%d %H:%M:%S %z'
+@
+
+<<text:stamp-output>>=
+stamp: 2026-12-15 23:21:45 -0800
+day:   2026-12-15
+rest:  23:21:45 -0800
+in UTC: 2026-12-16 07:21:45 +0000
+@
+
+The last line set the variable \texttt{TZ}, the time zone, for one
+command. Eight hours later in UTC, it is already the next day. That
+is why each line in the log carries its offset: with it, a program
+can turn any line back into one universal moment and subtract two
+moments correctly, even across a change between summer and winter
+time.
+
+\subsection{The deepest level}
+
+\texttt{level\_dir} is the rule from the start of this section, in
+code. It sets the variable \texttt{dir}. \texttt{\$\{PROJECT:-\}}
+is the value of \texttt{PROJECT}, or nothing if it is unset; without
+the \texttt{:-}, \texttt{set -u} would stop the script at the first
+unset level, which is exactly the case this function must handle.
+\texttt{[ -n ... ] || return 0} reads as ``this level is set, or
+else stop here, successfully''.
+
+<<shfrag:scrim.sh: the deepest level>>=
+# Set dir to the deepest level that is set. A level
+# counts only when every level above it is set.
+level_dir() {
+  [ -n "${PROJECT:-}" ] ||
+    die "no project set; type: project NAME"
+  dir=$root/$PROJECT
+  [ -n "${CONTEXT:-}" ] || return 0
+  dir=$dir/$CONTEXT
+  [ -n "${PURPOSE:-}" ] || return 0
+  dir=$dir/$PURPOSE
+  [ -n "${TASK:-}" ] || return 0
+  dir=$dir/$TASK
+}
+
+@
+
+The function stops at the first level that is not set, even if a
+level below it is. The setters never leave a gap like that, but a
+variable can always be set by hand, and stopping keeps the log out
+of a directory path with a hole in it.
+
+\subsection{Appending a line}
+
+\texttt{log} takes a tag and a comment. \texttt{shift} drops the
+tag, so \texttt{\$*} is the comment. \texttt{mkdir -p} makes the
+directory and any missing directories above it, and does nothing if
+they are already there, so the first note in a new context needs no
+setup. \texttt{>>} opens the file for appending: it adds the line at
+the end, and creates the file if it is not there, which is how the
+first event of a day starts that day's file. A single \texttt{>}
+would empty the file first.
+
+<<shfrag:scrim.sh: log>>=
+# Append one line to the day's log at the deepest
+# level. The first line of a day starts the file.
+log() {
+  tag=$1
+  shift
+  level_dir
+  now
+  mkdir -p "$dir"
+  user=${USER:-$(id -un)}
+  echo "$stamp $user $tag: \"$*\"" >> "$dir/$day.log"
+}
+
+@
+
+\texttt{\$\{USER:-\$(id -un)\}} uses \texttt{USER} if it is set and
+otherwise asks \texttt{id} for the user name, which covers the rare
+program that starts the script without a \texttt{USER} in its
+environment. The \texttt{\textbackslash"} inside the double quotes
+is a literal double-quote character, so the comment appears in
+quotes in the log.
+
+\subsection{The commands}
+
+The end of the script reads the first argument, the command, and
+uses \texttt{case} to choose what to do with the rest. \texttt{tr
+a-z A-Z} turns lower-case letters into capitals, which makes the
+tag from the command's name. In a pattern such as
+\texttt{experiment|result|conclusion}, the \texttt{|} means ``or'',
+not a pipe. Anything the script does not know gets the usage
+message on standard error and exit status 2, the usual status for
+``you used this wrong''.
+
+<<shfrag:scrim.sh: commands>>=
+usage() {
+  cat @<<'EOF'
+usage: scrim.sh COMMAND [ARGUMENTS]
+  begintask endtask mutter            COMMENT...
+  observation theory experiment       COMMENT...
+  result conclusion                   COMMENT...
+  check LEVEL NAME     set LEVEL NAME (for tcsh)
+  save   load sh|csh   where   title   today
+  scribe  scribef NAME
+  snapshot [DIR]   newscript NAME [here]
+  report [DAYS]    plan DAYS | plan WEEKSw
+EOF
+}
+
+cmd=${1:-help}
+[ $# -eq 0 ] || shift
+case $cmd in
+  begintask|endtask|mutter|observation|theory)
+    log "$(echo "$cmd" | tr a-z A-Z)" "$@" ;;
+  experiment|result|conclusion)
+    log "$(echo "$cmd" | tr a-z A-Z)" "$@" ;;
+  check)     check "$@" ;;
+  set)       setlevel "$@" ;;
+  save)      save ;;
+  load)      load "${1:-sh}" ;;
+  where)     where ;;
+  title)     title ;;
+  today)     today ;;
+  scribe)    scribe ;;
+  scribef)   scribe "${1:-}" ;;
+  snapshot)  snapshot "$@" ;;
+  newscript) newscript "$@" ;;
+  report)    report "$@" ;;
+  plan)      plan "$@" ;;
+  help)      usage ;;
+  *)         usage >&2; exit 2 ;;
+esac
+@
+
+\texttt{\$\#} is the number of arguments, so \texttt{[ \$\# -eq 0 ]
+|| shift} drops the command name only if there was one.
+
+\subsection{Try it in a throwaway home}
+
+You can run the shared script before any of the per-shell work
+exists, by setting the variables yourself for one command. To keep
+the experiment out of your real \texttt{\textasciitilde/Status}, it
+points \texttt{HOME} at a new empty directory first. From the top of
+the book's repository, after \texttt{make labs}:
+
+<<bash:scrim-try>>=
+#!/bin/sh
+scrim=$PWD/labs/ch11-shell-scripting/projects/complete/scrim.sh
+HOME=$(mktemp -d)
+export HOME
+sh "$scrim" mutter "no project yet" || echo "status $?"
+export PROJECT=linuxbook CONTEXT=ch11
+sh "$scrim" mutter "first line of the day"
+sh "$scrim" theory "a second line is appended"
+cd "$HOME" && find Status -type f
+cat Status/linuxbook/ch11/*.log
+@
+
+<<text:scrim-try-output>>=
+scrim: no project set; type: project NAME
+status 1
+Status/linuxbook/ch11/2026-12-15.log
+2026-12-15 14:03:22 -0800 ada MUTTER: "first line of the day"
+2026-12-15 14:03:22 -0800 ada THEORY: "a second line is appended"
+@
+
+Success looks like that: one refusal with status 1, then one file,
+named for the day, in the context's directory, with two lines in it.
+Your date, time, offset, and name will be your own.
+
+<<quiz:deepest-level>>=
+{
+  "question": "PROJECT=p and PURPOSE=u are set, but CONTEXT is not. Where does mutter write?",
+  "choices": [
+    "~/Status/p/u/<date>.log",
+    "~/Status/p/<date>.log",
+    "Nowhere; it prints an error",
+    "~/Status/u/<date>.log"
+  ],
+  "answer": 1,
+  "hint": "level_dir walks down from the project and stops at the first level that is not set.",
+  "context": "The setters never leave a gap, because setting a level clears the ones below it. The rule only matters when someone sets a variable by hand, and then the line goes to the last level before the gap."
+}
+@
+
+% ===================================================================
+\section{One layer per shell}
+\label{sec:shell-layers}
+% ===================================================================
+
+The shared script cannot set \texttt{PROJECT} in your shell, for the
+reason you saw in the experiment. So each shell gets a thin
+\emph{layer}, a file it sources at startup, for the things that must
+happen inside the shell itself: setting and clearing the four
+variables, and reading the saved levels when a new terminal opens.
+Everything else in the layer is a short name for a command in
+\texttt{scrim.sh}.
+
+\subsection{The setters in bash}
+
+Each setter does four things. It asks \texttt{scrim.sh check}
+whether the name is usable and whether the level above is set. It
+sets its own variable. It clears the levels below with
+\texttt{unset}, which removes a variable completely. And it calls
+\texttt{\_scrim\_moved}, below, to save the change.
+
+<<bashfrag:scrim.bash: setters>>=
+# The four setters. Each checks its argument, sets
+# its own level, and clears the levels below it.
+project() {
+  "$SCRIM" check project "${1:-}" || return
+  export PROJECT=$1
+  unset CONTEXT PURPOSE TASK
+  _scrim_moved
+}
+
+context() {
+  "$SCRIM" check context "${1:-}" || return
+  export CONTEXT=$1
+  unset PURPOSE TASK
+  _scrim_moved
+}
+
+purpose() {
+  "$SCRIM" check purpose "${1:-}" || return
+  export PURPOSE=$1
+  unset TASK
+  _scrim_moved
+}
+
+task() {
+  "$SCRIM" check task "${1:-}" || return
+  export TASK=$1
+  _scrim_moved
+}
+
+@
+
+\texttt{SCRIM} holds the path of \texttt{scrim.sh}. The line
+\texttt{"\$SCRIM" check ... || return} is where exit status earns
+its keep. \texttt{check} answers only with its exit status, and
+with a message when the answer is no. If the status is not 0,
+\texttt{||} runs \texttt{return}, which leaves the function at once.
+A bare \texttt{return} passes on the status of the last command, so
+the function fails the way \texttt{check} did, and you can see it in
+\texttt{\$?}. Here is \texttt{check}, with \texttt{save}, which
+\texttt{\_scrim\_moved} calls:
+
+<<shfrag:scrim.sh: check and save>>=
+# Is NAME usable at LEVEL, and is the level above
+# it set? The exit status is the answer.
+check() {
+  level=$1
+  name=${2:-}
+  [ -n "$name" ] || die "usage: $level NAME"
+  ok_name "$name" ||
+    die "not a usable name: '$name'"
+  case $level in
+    project) ;;
+    context) [ -n "${PROJECT:-}" ] ||
+               die "set a project first" ;;
+    purpose) [ -n "${CONTEXT:-}" ] ||
+               die "set a context first" ;;
+    task)    [ -n "${PURPOSE:-}" ] ||
+               die "set a purpose first" ;;
+    *)       die "no such level: $level" ;;
+  esac
+}
+
+# Make the level's directory, and write the levels
+# to the state file for the next terminal.
+save() {
+  level_dir
+  mkdir -p "$dir"
+  {
+    echo "PROJECT=${PROJECT:-}"
+    echo "CONTEXT=${CONTEXT:-}"
+    echo "PURPOSE=${PURPOSE:-}"
+    echo "TASK=${TASK:-}"
+  } > "$state"
+}
+
+@
+
+The braces in \texttt{save} group four \texttt{echo} commands so
+that one \texttt{>} sends all their output to the state file. The
+result is a small text file, \texttt{\textasciitilde/Status/.state}:
+
+<<text:state-file>>=
+PROJECT=linuxbook
+CONTEXT=ch11
+PURPOSE=code
+TASK=
+@
+
+The leading dot in \texttt{.state} makes it a hidden file, so
+\texttt{ls} leaves it out of the list of levels unless you ask with
+\texttt{ls -a}.
+
+\subsection{The title bar}
+
+A terminal window has a title bar, and an \emph{escape sequence},
+a few special characters printed to the terminal, can change it.
+For xterm and the terminals that copy it, which is nearly all of
+them on Linux, the sequence is the Escape character, \texttt{]0;},
+the title text, and the Bell character. In \texttt{printf}, those
+two characters are written \texttt{\textbackslash 033} and
+\texttt{\textbackslash 007}, their numbers in octal. Setting the
+title to the four levels means every window says what it is for.
+
+<<shfrag:scrim.sh: where, title, and today>>=
+where() {
+  echo "project  ${PROJECT:-}"
+  echo "context  ${CONTEXT:-}"
+  echo "purpose  ${PURPOSE:-}"
+  echo "task     ${TASK:-}"
+}
+
+# Set the window's title bar to the four levels,
+# with the xterm escape: ESC ] 0 ; text BEL. A child
+# process can do this: it shares your terminal.
+title() {
+  [ -n "${PROJECT:-}" ] || return 0
+  case ${TERM:-} in
+    xterm*|rxvt*|screen*|tmux*) ;;
+    *) return 0 ;;
+  esac
+  printf '\033]0;%s\007' \
+    "${PROJECT:-} ${CONTEXT:-} ${PURPOSE:-} ${TASK:-}"
+}
+
+# What a new terminal prints: where you are, and
+# the last thing logged there today.
+today() {
+  if [ -z "${PROJECT:-}" ]; then
+    echo "scrim: no project set"
+    return 0
+  fi
+  level_dir
+  now
+  echo "scrim: ${dir#"$root"/}"
+  pat="^$day [0-9:]* [-+][0-9]* [^ ]* [A-Z]*: "
+  last=$(grep "$pat" "$dir/$day.log" 2>/dev/null |
+         tail -n 1)
+  if [ -n "$last" ]; then
+    echo "scrim: last today: ${last#* }"
+  else
+    echo "scrim: nothing logged here yet today"
+  fi
+}
+
+@
+
+The title is printed by the shared script, which is a child
+process, and that works. A child cannot change its parent's
+variables, but the terminal is not part of the shell. It is a
+device that the shell and every program it starts write to, so
+anything a child prints arrives in the same window. \texttt{TERM}
+names the kind of terminal, and \texttt{title} prints the escape
+only for kinds that understand it; elsewhere the characters could
+appear as garbage. \texttt{where} prints the four levels, and
+\texttt{today}, which a new terminal runs, says where you are and
+the last line logged there today. Its \texttt{grep} pattern picks
+out log lines and skips anything else in the file, which matters
+once the scribe in Section~\ref{sec:shell-scribe} starts writing
+there too.
+
+\texttt{\_scrim\_moved} saves and retitles after any level changes.
+The underscore at the start of its name is a convention for ``a
+helper, not meant to be typed''. \texttt{whereami} is in the layer,
+not the script, so that it prints this shell's own variables even if
+one of them was never exported.
+
+<<bashfrag:scrim.bash: moved and whereami>>=
+# After a level changes: make its directory, save
+# the state file, and retitle the window.
+_scrim_moved() {
+  "$SCRIM" save && "$SCRIM" title
+}
+
+whereami() {
+  printf 'project  %s\n' "${PROJECT:-}"
+  printf 'context  %s\n' "${CONTEXT:-}"
+  printf 'purpose  %s\n' "${PURPOSE:-}"
+  printf 'task     %s\n' "${TASK:-}"
+}
+
+@
+
+\subsection{A new terminal}
+
+Environment variables pass from a shell to the programs it starts,
+but a new terminal window is not started by your shell. The
+terminal program starts a fresh shell, which knows nothing about the
+project you set in the other window. That is what the state file is
+for. When a shell starts, its layer reads the file and sets the four
+variables from it.
+
+Reading the file is a job for the shared script, but setting the
+variables is not, and the way around that is a classic trick. The
+script prints the commands that would set the variables, as text,
+and the shell runs that text with \texttt{eval}. \texttt{eval} takes
+its arguments as a line of shell and runs it in the current shell,
+so the variables land where they should. \texttt{load sh} prints
+commands for bash and zsh, and \texttt{load csh} prints them for
+tcsh:
+
+<<text:load-output>>=
+$ ~/.scrimshell/scrim.sh load sh
+export PROJECT=linuxbook;
+export CONTEXT=ch11;
+export PURPOSE=code;
+unset TASK;
+$ ~/.scrimshell/scrim.sh load csh
+setenv PROJECT 'linuxbook';
+setenv CONTEXT 'ch11';
+setenv PURPOSE 'code';
+setenv TASK '';
+@
+
+<<shfrag:scrim.sh: load>>=
+# Print one line that sets or clears a level, for
+# the shell that will run it: sh means bash or zsh,
+# csh means tcsh.
+emit() {
+  if [ "$3" = csh ]; then
+    echo "setenv $1 '$2';"
+  elif [ -n "$2" ]; then
+    echo "export $1=$2;"
+  else
+    echo "unset $1;"
+  fi
+}
+
+# Read the state file, and print the lines that set
+# all four levels. A missing file means no levels.
+load() {
+  PROJECT= CONTEXT= PURPOSE= TASK=
+  if [ -r "$state" ]; then
+    while IFS='=' read -r name value; do
+      if [ -n "$value" ] && ! ok_name "$value"; then
+        echo "scrim: skipping $name in $state" >&2
+        continue
+      fi
+      case $name in
+        PROJECT) PROJECT=$value ;;
+        CONTEXT) CONTEXT=$value ;;
+        PURPOSE) PURPOSE=$value ;;
+        TASK)    TASK=$value ;;
+      esac
+    done < "$state"
+  fi
+  emit PROJECT "$PROJECT" "$1"
+  emit CONTEXT "$CONTEXT" "$1"
+  emit PURPOSE "$PURPOSE" "$1"
+  emit TASK "$TASK" "$1"
+}
+
+@
+
+<<shell:while-read>>=
+{
+  "title": "while IFS='=' read -r name value",
+  "body": "`read` reads one line from standard input and splits it into the variables you name; the last variable gets the rest of the line. `IFS` is the list of characters it splits at, normally spaces and tabs; `IFS='='` in front of `read` sets it to `=` for that one command. `-r` keeps backslashes as they are. `while` runs the loop as long as its command succeeds, and `read` fails at the end of the file, so the loop runs once per line. `done < \"$state\"` feeds the whole file to the loop.",
+  "example": "echo 'PROJECT=linuxbook' | while IFS='=' read -r k v; do echo \"$k is $v\"; done"
+}
+@
+
+\texttt{eval} runs whatever text it is given, so \texttt{load} is
+careful about what it prints. Every value must pass
+\texttt{ok\_name}, which allows no spaces, quotes, semicolons, or
+dollar signs; a state file edited into something strange is skipped
+with a message, not run. The layer's own loader is two lines, and
+it is also what the layer runs when a terminal opens:
+
+<<bashfrag:scrim.bash: load>>=
+# Take up the levels in the state file.
+_scrim_load() {
+  eval "$("$SCRIM" load sh)"
+  "$SCRIM" title
+}
+
+@
+
+<<bashfrag:scrim.bash: startup>>=
+# A new terminal: take up the saved levels, and say
+# where you are.
+_scrim_load
+"$SCRIM" today
+@
+
+<<shell:eval>>=
+{
+  "title": "eval \"$(command)\"",
+  "body": "`$(command)` is replaced by what the command printed. `eval` then runs that text as shell commands in the current shell. Together they let a child process decide what your shell should do, without breaking the rule that a child cannot change its parent: the child only prints, and the parent chooses to run it. Programs such as `ssh-agent` and `dircolors` are used the same way. Only `eval` text from a program you trust, and check what it prints first.",
+  "example": "eval \"$(echo 'export DEMO=yes')\"; echo $DEMO"
+}
+@
+
+\subsection{Short names}
+
+The rest of the layer gives each shared command a short name. Each
+of these could have been an alias; a function of one line is the
+same length and has no surprises with quoting. \texttt{"\$@"} is all
+of the function's arguments, each kept as a separate word, so
+\texttt{mutter "two words" three} passes two arguments on, exactly
+as you typed them.
+
+<<bashfrag:scrim.bash: short names>>=
+# Commands that only read the levels: short names
+# for the shared script.
+begintask()   { "$SCRIM" begintask "$@"; }
+endtask()     { "$SCRIM" endtask "$@"; }
+mutter()      { "$SCRIM" mutter "$@"; }
+observation() { "$SCRIM" observation "$@"; }
+theory()      { "$SCRIM" theory "$@"; }
+experiment()  { "$SCRIM" experiment "$@"; }
+result()      { "$SCRIM" result "$@"; }
+conclusion()  { "$SCRIM" conclusion "$@"; }
+snapshot()    { "$SCRIM" snapshot "$@"; }
+newscript()   { "$SCRIM" newscript "$@"; }
+report()      { "$SCRIM" report "$@"; }
+plan()        { "$SCRIM" plan "$@"; }
+
+@
+
+The shell still rewrites your comment before \texttt{mutter} sees
+it. \texttt{mutter what changed?} looks harmless, but
+\texttt{changed?} is a glob, and if the current directory holds a
+file named \texttt{changed1} or \texttt{changeds}, that name is what
+gets logged. A \texttt{*} in a comment is worse: it becomes every
+file name in the directory. And an apostrophe, as in \texttt{it's},
+starts a quotation that never ends. Put a comment in quotes whenever
+it holds any of \texttt{? * ' " \$ \textbackslash} or
+\texttt{!}: double quotes for an apostrophe, single quotes for the
+rest.
+
+Here is the whole bash layer, assembled. \texttt{\$\{SCRIM:-...\}}
+lets you point \texttt{SCRIM} somewhere else before sourcing the
+file, and otherwise uses the place the install recipe below puts
+it.
+
+<<bashfrag:scrim.bash>>=
+# scrim.bash: scrimshell's layer for bash.
+# Source it from ~/.bashrc:  . ~/.scrimshell/scrim.bash
+SCRIM=${SCRIM:-$HOME/.scrimshell/scrim.sh}
+
+<<bashfrag:scrim.bash: setters>>
+<<bashfrag:scrim.bash: moved and whereami>>
+<<bashfrag:scrim.bash: load>>
+<<bashfrag:scrim.bash: scribe>>
+<<bashfrag:scrim.bash: short names>>
+<<bashfrag:scrim.bash: startup>>
+@
+
+\subsection{zsh}
+
+zsh runs every line of the bash layer unchanged, so its layer is
+made of the same pieces. That is one of the quiet advantages of
+writing a program as a book: the zsh file below includes the bash
+pieces by name, and a fix to a piece reaches both files.
+
+zsh adds one thing. When a word such as \texttt{changed?} matches no
+file, bash passes it on as typed, but zsh stops the whole command
+with \texttt{no matches found}. zsh's \texttt{noglob} in front of a
+command turns globbing off for that command, and an alias puts it
+in front of each logging command for you. Because a zsh alias is
+also applied when the shell reads \texttt{mutter() \{}, the file
+removes its aliases before it defines the functions, so you can
+source it a second time without an error.
+
+<<zshfrag:scrim.zsh>>=
+# scrim.zsh: scrimshell's layer for zsh.
+# Source it from ~/.zshrc:  . ~/.scrimshell/scrim.zsh
+SCRIM=${SCRIM:-$HOME/.scrimshell/scrim.sh}
+
+# Read a second time, this file would find its own
+# aliases (below) in place, and zsh would read
+# mutter() { as noglob mutter() {. Remove them first.
+unalias begintask endtask mutter observation \
+  theory experiment result conclusion 2>/dev/null
+
+<<bashfrag:scrim.bash: setters>>
+<<bashfrag:scrim.bash: moved and whereami>>
+<<bashfrag:scrim.bash: load>>
+<<bashfrag:scrim.bash: scribe>>
+<<bashfrag:scrim.bash: short names>>
+# zsh refuses a command when a ? or * in it matches
+# no file. noglob hands the comment over untouched.
+alias begintask='noglob begintask'
+alias endtask='noglob endtask'
+alias mutter='noglob mutter'
+alias observation='noglob observation'
+alias theory='noglob theory'
+alias experiment='noglob experiment'
+alias result='noglob result'
+alias conclusion='noglob conclusion'
+
+<<bashfrag:scrim.bash: startup>>
+@
+
+\subsection{tcsh}
+
+tcsh has no functions. Its aliases run in the current shell, but an
+alias is a single line, and tcsh cannot fit an \texttt{if} and its
+\texttt{endif} on one line. So the tcsh layer leans on the shared
+script for the decisions. \texttt{scrim.sh set LEVEL NAME} checks the
+name, sets that level and clears the ones below it in its own copy
+of the variables, saves the state file, and prints \texttt{setenv}
+lines, the same lines \texttt{load csh} prints. The alias runs them
+with \texttt{eval}.
+
+<<shfrag:scrim.sh: set, for tcsh>>=
+# For tcsh, whose aliases cannot hold an if: check,
+# set the level and clear the ones below it here,
+# save, and print setenv lines for tcsh to eval.
+setlevel() {
+  check "$@"
+  case $1 in
+    project) PROJECT=$2 CONTEXT= PURPOSE= TASK= ;;
+    context) CONTEXT=$2 PURPOSE= TASK= ;;
+    purpose) PURPOSE=$2 TASK= ;;
+    task)    TASK=$2 ;;
+  esac
+  save
+  load csh
+}
+
+@
+
+In tcsh, \texttt{setenv NAME value} both sets a variable and exports
+it. A cleared level is set to the empty string rather than removed,
+because tcsh stops with \texttt{Undefined variable} when a line uses
+a variable that does not exist. Inside an alias,
+\texttt{\textbackslash!*} stands for all the words you typed after
+the alias's name, and the backquotes \texttt{`...`} are tcsh's
+spelling of \texttt{\$(...)}. tcsh's \texttt{noglob} is a variable
+rather than a command, so the logging aliases turn it on, run the
+script, and turn it off.
+
+<<tcshfrag:scrim.tcsh>>=
+# scrim.tcsh: scrimshell's layer for tcsh. Source
+# it from ~/.cshrc, inside if ($?prompt).
+if (! $?SCRIM) setenv SCRIM ~/.scrimshell/scrim.sh
+
+# An alias is one line, with no room for an if. So
+# the script checks the name, sets the level, clears
+# the ones below, saves, and prints setenv lines,
+# and the alias runs them with eval.
+alias scrim_set 'eval `$SCRIM set \!*`; $SCRIM title'
+alias project   'scrim_set project \!*'
+alias context   'scrim_set context \!*'
+alias purpose   'scrim_set purpose \!*'
+alias task      'scrim_set task \!*'
+
+alias scrim_load 'eval `$SCRIM load csh`; $SCRIM title'
+alias whereami   '$SCRIM where'
+alias scribeon   '$SCRIM scribe; scrim_load'
+alias scribeonf  '$SCRIM scribef \!*; scrim_load'
+alias scrim_off  'if (! $?SCRIBE) echo no scribe'
+alias scribeoff  'scrim_off; if ($?SCRIBE) exit'
+
+# noglob, so a ? or * in a comment reaches the log.
+alias scrim_log 'set noglob; $SCRIM \!*; unset noglob'
+alias begintask   'scrim_log begintask \!*'
+alias endtask     'scrim_log endtask \!*'
+alias mutter      'scrim_log mutter \!*'
+alias observation 'scrim_log observation \!*'
+alias theory      'scrim_log theory \!*'
+alias experiment  'scrim_log experiment \!*'
+alias result      'scrim_log result \!*'
+alias conclusion  'scrim_log conclusion \!*'
+alias snapshot    '$SCRIM snapshot \!*'
+alias newscript   '$SCRIM newscript \!*'
+alias report      '$SCRIM report \!*'
+alias plan        '$SCRIM plan \!*'
+
+# A new terminal: take up the saved levels, and say
+# where you are.
+scrim_load
+$SCRIM today
+@
+
+tcsh reads \texttt{.cshrc} for every tcsh it starts, including
+those that only run a script, and those have no use for a title
+bar or a greeting. \texttt{\$?prompt} is 1 only in an interactive
+shell, one with a prompt, so the lines for \texttt{.cshrc} are:
+
+<<tcshfrag:cshrc>>=
+if ($?prompt) then
+  source ~/.scrimshell/scrim.tcsh
+endif
+@
+
+bash and zsh read \texttt{.bashrc} and \texttt{.zshrc} only when
+they are interactive, so their line needs no test.
+
+\subsection{Installing and trying it}
+
+<<cookbook:install-scrimshell>>=
+{
+  "title": "Install scrimshell",
+  "steps": [
+    "make labs",
+    "mkdir -p ~/.scrimshell",
+    "cp labs/ch11-shell-scripting/projects/complete/scrim.* ~/.scrimshell/",
+    "cp labs/ch11-shell-scripting/projects/complete/report.awk ~/.scrimshell/",
+    "chmod +x ~/.scrimshell/scrim.sh",
+    "echo '. ~/.scrimshell/scrim.bash' >> ~/.bashrc"
+  ],
+  "note": "Run these from the top of the book's repository. chmod +x marks scrim.sh as a program, so the layer can run it by its path. The last line appends one line to your .bashrc; use >>, not >, or you will replace the file. For zsh, append '. ~/.scrimshell/scrim.zsh' to ~/.zshrc instead. For tcsh, add the three lines above to ~/.cshrc. Open a new terminal to start using it."
+}
+@
+
+Open a new terminal. Its first line is \texttt{scrim: no project
+set}, which says the layer loaded. Then try the commands, including
+two mistakes:
+
+<<text:layer-session>>=
+scrim: no project set
+$ context ch11
+scrim: set a project first
+$ echo $?
+1
+$ project linuxbook
+$ context ch11
+$ purpose code
+$ project "big plans"
+scrim: not a usable name: 'big plans'
+$ mutter "it's the awk script's fault?"
+$ whereami
+project  linuxbook
+context  ch11
+purpose  code
+task
+@
+
+The title bar now reads \texttt{linuxbook ch11 code}. Open a second
+terminal, and it starts where the first one is:
+
+<<text:new-terminal>>=
+scrim: linuxbook/ch11/code
+scrim: last today: 14:07:40 -0800 ada MUTTER: "it's the awk script's fault?"
+$ whereami
+project  linuxbook
+context  ch11
+purpose  code
+task
+@
+
+The state file is shared, so the last setting in any window is what
+the next new window starts with. Windows that are already open keep
+their own levels until you change them.
+
+% ===================================================================
+\section{The scribe}
+\label{sec:shell-scribe}
+% ===================================================================
+
+Comments record what you thought. Sometimes you also want what you
+did and what the computer said back. \texttt{script} is a program
+that starts a new shell and copies everything that appears in the
+terminal, what you type and everything printed, into a file called
+a \emph{typescript}, until that shell exits. scrimshell calls it the
+scribe.
+
+<<shfrag:scrim.sh: scribe>>=
+# Record the terminal with util-linux script(1).
+# -a appends, so the transcript and the comments can
+# share a file; -f writes each line at once, so they
+# land in the order they happened.
+scribe() {
+  [ -z "${SCRIBE:-}" ] ||
+    die "the scribe is already on: $SCRIBE"
+  if [ $# -gt 0 ]; then
+    ok_name "$1" || die "usage: scribeonf NAME"
+  fi
+  level_dir
+  now
+  mkdir -p "$dir"
+  if [ $# -gt 0 ]; then
+    file=$dir/${LOGPREFIX:-}${day}_${hms}_$1.log
+  else
+    file=$dir/${LOGPREFIX:-}$day.log
+  fi
+  echo "scrim: recording to $file"
+  echo "scrim: type scribeoff to stop"
+  SCRIBE=$file script -a -f "$file"
+  echo "scrim: stopped recording to $file"
+}
+
+@
+
+\texttt{scribeon} records into the deepest level's
+\texttt{<date>.log}, which is the same file the comments go to. That
+is on purpose. With \texttt{-a}, \texttt{script} appends, as
+\texttt{>>} does, and with \texttt{-f} it writes each piece of output
+as soon as it appears. So when you type \texttt{mutter} while the
+scribe is on, the comment lands in the file right after the command
+that produced it, and the day's log reads as one story: each command
+and its output, with your comments between them. That is better
+than a separate file for every \texttt{ls} and \texttt{cd}. If you
+would rather keep the typescript apart, set \texttt{LOGPREFIX}, for
+example to \texttt{tty\_}, and the scribe writes
+\texttt{tty\_<date>.log} beside the comments instead.
+\texttt{scribeonf NAME} is for a session worth a file of its own:
+it writes \texttt{<date>\_<time>\_NAME.log}, with the time as hours,
+minutes, and seconds.
+
+\texttt{SCRIBE=\$file script ...} puts \texttt{SCRIBE} in the
+environment of \texttt{script}, and so of the shell it starts. That
+does two jobs. \texttt{scribe} refuses to start a second scribe
+inside the first, and \texttt{scribeoff} knows whether there is a
+scribe to stop.
+
+Stopping is the experiment from the start of the chapter in
+reverse. The scribe is a child shell, and to stop it, that shell
+must exit. A script that ran \texttt{exit} would only end itself, so
+\texttt{scribeoff} has to be a function (or, in tcsh, an alias):
+
+<<bashfrag:scrim.bash: scribe>>=
+# The scribe runs a new shell under script(1). When
+# it exits, any level you set inside it is in the
+# state file but not in this shell, so load again.
+scribeon()  { "$SCRIM" scribe; _scrim_load; }
+scribeonf() { "$SCRIM" scribef "$@"; _scrim_load; }
+scribeoff() {
+  if [ -n "${SCRIBE:-}" ]; then
+    exit
+  fi
+  echo "scrim: the scribe is not on" >&2
+  return 1
+}
+
+@
+
+When the scribe's shell exits, you are back in the shell you started
+from, which still holds the levels it had before. If you changed
+the purpose inside the scribe, that change is in the state file but
+not here. So \texttt{scribeon} reloads the state file after
+\texttt{script} returns. Here is a short session, and the day's log
+it left:
+
+<<text:scribe-session>>=
+$ mutter before the scribe
+$ scribeon
+scrim: recording to /home/ada/Status/linuxbook/ch11/2026-12-15.log
+scrim: type scribeoff to stop
+Script started, output log file is '/home/ada/Status/linuxbook/ch11/2026-12-15.log'.
+scrim: linuxbook/ch11
+scrim: last today: 14:10:05 -0800 ada MUTTER: "before the scribe"
+$ mutter inside the scribe
+$ echo hello from the scribe
+hello from the scribe
+$ mutter after the echo
+$ scribeoff
+exit
+Script done.
+scrim: stopped recording to /home/ada/Status/linuxbook/ch11/2026-12-15.log
+$ mutter after scribeoff
+@
+
+<<text:scribe-log>>=
+2026-12-15 14:10:05 -0800 ada MUTTER: "before the scribe"
+Script started on 2026-12-15 14:10:06-08:00 [TERM="xterm-256color" ...]
+scrim: linuxbook/ch11
+scrim: last today: 14:10:05 -0800 ada MUTTER: "before the scribe"
+$ mutter inside the scribe
+2026-12-15 14:10:07 -0800 ada MUTTER: "inside the scribe"
+$ echo hello from the scribe
+hello from the scribe
+$ mutter after the echo
+2026-12-15 14:10:09 -0800 ada MUTTER: "after the echo"
+$ scribeoff
+exit
+
+Script done on 2026-12-15 14:10:10-08:00 [COMMAND_EXIT_CODE="0"]
+2026-12-15 14:10:11 -0800 ada MUTTER: "after scribeoff"
+@
+
+The real file also holds the invisible characters your terminal
+uses to color the prompt and move the cursor, and each typed line
+ends with a carriage return. \texttt{less -R} shows the file with
+those characters doing their jobs, and \texttt{cat -v} shows them as
+visible codes. The \texttt{report} in Section~\ref{sec:shell-rollup}
+reads only lines in the log format and skips the rest. One thing to
+avoid: if you \texttt{cat} the day's log while the scribe is
+recording into it, its old lines are copied in again, and the
+report will count them twice.
+
+<<shell:script-macos>>=
+{
+  "title": "script on a Mac",
+  "body": "This chapter uses the `script` from util-linux, the one every Linux distribution has. macOS ships the BSD `script`, which takes different options: it has no `-f`, uses `-F` to write output at once, and takes a command to run after the file name rather than with `-c`. Its typescript has no `Script started` line. scrim.sh calls `script -a -f FILE`, so on a Mac the scribe would need its own line; the rest of scrimshell runs there unchanged.",
+  "example": "man script"
+}
+@
+
+<<package:script>>=
+{
+  "name": "script and finger",
+  "install": "sudo apt install bsdutils finger",
+  "home": "https://github.com/util-linux/util-linux",
+  "docs": "https://man7.org/linux/man-pages/man1/script.1.html",
+  "note": "On Debian and Ubuntu, script comes in the bsdutils package, which is part of util-linux and is always installed, so that half of the command only matters in a minimal container. finger, which shows another user's .plan file, is usually not installed; the second half adds it. The links are util-linux's source and the manual page for script."
+}
+@
+
+% ===================================================================
+\section{Working in a context}
+% ===================================================================
+
+\subsection{Snapshots}
+
+Before you try something risky, it helps to save what you have.
+\texttt{snapshot [DIRECTORY]} saves a copy of a directory, the
+current one if you name none, into a new folder at the current
+level, named with the date, the time, and the directory's name. It
+is the backup script from Section~\ref{sec:shell-fail}, pointed at
+your log.
+
+Inside a Git repository (Chapter~\ref{ch:git}) a full copy would be
+wasteful, since Git already holds the committed files. There it
+saves what Git cannot give back: which commit you were on, your
+uncommitted changes as a patch, and the files Git is not tracking.
+\texttt{git -C DIR} runs a Git command as if you were in
+\texttt{DIR}. \texttt{git rev-parse} with no arguments succeeds only
+inside a repository, which makes it a yes-or-no question for
+\texttt{if}, and \texttt{--show-toplevel} prints the repository's top
+directory. \texttt{git ls-files --others --exclude-standard} lists
+the untracked files that \texttt{.gitignore} does not exclude, one
+per line, and \texttt{tar -T -} reads the names of the files to
+archive from standard input, one per line.
+
+<<shfrag:scrim.sh: snapshot>>=
+# Save a directory tree into the current level. In a
+# Git repository, save the commit, the changes, and
+# the untracked files; anywhere else, the whole tree.
+snapshot() {
+  src=${1:-.}
+  [ -d "$src" ] || die "not a directory: $src"
+  src=$(cd "$src" && pwd)
+  if git -C "$src" rev-parse 2>/dev/null; then
+    src=$(git -C "$src" rev-parse --show-toplevel)
+  fi
+  level_dir
+  now
+  out=$dir/snapshot_${day}_${hms}_$(basename "$src")
+  mkdir -p "$out"
+  if [ -e "$src/.git" ]; then
+    git -C "$src" rev-parse HEAD > "$out/HEAD"
+    git -C "$src" status --short > "$out/status.txt"
+    git -C "$src" diff HEAD > "$out/diff.patch"
+    git -C "$src" ls-files --others \
+      --exclude-standard > "$out/untracked.txt"
+    if [ -s "$out/untracked.txt" ]; then
+      (cd "$src" &&
+        tar -czf "$out/untracked.tgz" -T -) \
+        < "$out/untracked.txt"
+    fi
+  else
+    tar -czf "$out/tree.tgz" \
+      -C "$(dirname "$src")" "$(basename "$src")"
+  fi
+  log MUTTER "snapshot of $src: ${out##*/}"
+  echo "scrim: saved $out"
+}
+
+@
+
+\texttt{src=\$(cd "\$src" \&\& pwd)} turns a name such as \texttt{.}
+into a full path: the \texttt{cd} happens in the child that
+\texttt{\$(...)} starts, so your own directory does not change.
+The parentheses around \texttt{cd} and \texttt{tar} do the same
+thing on purpose: they run those two commands in a child shell, so
+the \texttt{cd} affects only that child. \texttt{[ -s FILE ]} is
+true when the file exists and is not empty. The snapshot finishes
+by logging a \texttt{MUTTER} line, so the day's log says when it
+was taken. In a repository with one changed file and one new file:
+
+<<text:snapshot-session>>=
+$ cd ~/src/scoreboard
+$ snapshot
+scrim: saved /home/ada/Status/linuxbook/ch11/code/snapshot_2026-12-15_142233_scoreboard
+$ ls ~/Status/linuxbook/ch11/code/snapshot_2026-12-15_142233_scoreboard
+HEAD  diff.patch  status.txt  untracked.tgz  untracked.txt
+$ cat ~/Status/linuxbook/ch11/code/snapshot_*/status.txt
+ M score.c
+?? notes.txt
+@
+
+To put things back later, \texttt{git checkout} the commit in
+\texttt{HEAD}, \texttt{git apply diff.patch}, and unpack
+\texttt{untracked.tgz} with \texttt{tar -xzf}.
+
+\subsection{New scripts}
+
+As you work in a project you collect small scripts: one that
+fetches the data, one that runs the tests the slow way.
+\texttt{newscript NAME} starts one from a template in the project's
+\texttt{scripts} directory, \texttt{\textasciitilde/Status/\$PROJECT/scripts},
+making the directory if it is not there. \texttt{newscript NAME
+here} puts it in the deepest level's \texttt{scripts} directory
+instead, for a script that only makes sense in one context.
+
+<<shfrag:scrim.sh: newscript>>=
+# Start a script from a template, in the scripts
+# directory of the project, or of the deepest
+# level if you say "here".
+newscript() {
+  name=${1:-}
+  ok_name "$name" ||
+    die "usage: newscript NAME [here]"
+  level_dir
+  case ${2:-project} in
+    project) base=$root/$PROJECT ;;
+    here)    base=$dir ;;
+    *)       die "usage: newscript NAME [here]" ;;
+  esac
+  file=$base/scripts/$name.sh
+  [ ! -e "$file" ] || die "already there: $file"
+  mkdir -p "$base/scripts"
+  now
+  cat > "$file" @<<EOF
+#!/bin/sh
+# $name.sh: say here what it does, and why.
+# Made by newscript on $day in ${dir#"$root"/}.
+set -eu
+
+usage() {
+  echo "usage: $name.sh ARGUMENT..." >&2
+  exit 2
+}
+
+[ \$# -ge 1 ] || usage
+echo "$name.sh: given \$# arguments: \$*"
+EOF
+  chmod +x "$file"
+  echo "$file"
+}
+
+@
+
+The template is a here-document, like the one in the experiment,
+but this time the word after the two angle brackets has no quotes,
+and that is the point. Without quotes, the shell fills in variables
+as it copies the lines, so \texttt{\$name}, \texttt{\$day}, and the
+level are written into the new file as their values. The new
+script's own variables, \texttt{\$\#} and \texttt{\$*}, must reach
+the file as typed, so each of their dollar signs has a backslash in
+front. The usage message in \texttt{scrim.sh} itself uses a quoted
+\texttt{'EOF'}, because it has nothing to fill in. Before it writes,
+\texttt{[ ! -e "\$file" ] || die} refuses to write over a script you
+already have.
+
+<<text:newscript-session>>=
+$ newscript fetch-data
+/home/ada/Status/linuxbook/scripts/fetch-data.sh
+$ cat ~/Status/linuxbook/scripts/fetch-data.sh
+#!/bin/sh
+# fetch-data.sh: say here what it does, and why.
+# Made by newscript on 2026-12-15 in linuxbook/ch11/code.
+set -eu
+
+usage() {
+  echo "usage: fetch-data.sh ARGUMENT..." >&2
+  exit 2
+}
+
+[ $# -ge 1 ] || usage
+echo "fetch-data.sh: given $# arguments: $*"
+$ ~/Status/linuxbook/scripts/fetch-data.sh one "two three"
+fetch-data.sh: given 2 arguments: one two three
+@
+
+The author's originals also included scripts that pull, build, or
+run the regression tests on a source tree for a stated reason, and
+leave links to the tree and its results in the current level.
+\texttt{newscript} is where you would start writing your own.
+
+% ===================================================================
+\section{Rolling up}
+\label{sec:shell-rollup}
+% ===================================================================
+
+The logs are worth keeping because a program can read them.
+\texttt{report [DAYS]} reads every day's log from the last seven
+days, or the number you give, and answers two questions. Where did
+the time go? It adds up the time from each \texttt{BEGINTASK} to
+the next \texttt{ENDTASK} at the same level, and credits it to that
+level and to each level above it. And what led to what? It lists
+each chain that starts with an \texttt{OBSERVATION}, with the
+\texttt{THEORY}, \texttt{EXPERIMENT}, \texttt{RESULT}, and
+\texttt{CONCLUSION} lines after it and the time between steps.
+
+The shell part finds the files and labels each line with its level:
+
+<<shfrag:scrim.sh: report>>=
+# Roll up the day logs of the last N days.
+report() {
+  days=${1:-7}
+  case $days in
+    ''|*[!0-9]*) die "usage: report [DAYS]" ;;
+  esac
+  [ -d "$root" ] || die "nothing logged yet"
+  now
+  find "$root" -type f -name '????-??-??.log' |
+  sort |
+  while IFS= read -r f; do
+    level=${f#"$root"/}
+    level=${level%/*}
+    awk -v level="$level" \
+      '{ print level "|" $0 }' "$f"
+  done |
+  awk -v today="$day" -v days="$days" \
+    -f "$here/report.awk"
+}
+
+@
+
+\texttt{find} lists every file whose name is a date and
+\texttt{.log}, and only those; the pattern \texttt{????-??-??.log}
+is in quotes so that \texttt{find}, not the shell, matches it.
+Named typescripts from \texttt{scribeonf}, with their longer names,
+are left out. \texttt{sort} puts the list in order, so each level's
+days come oldest first. The \texttt{while read} loop takes one file
+name per line, which is the safe way to loop over \texttt{find}'s
+output: a name with a space in it stays whole. (A \texttt{for}
+loop over \texttt{\$(find ...)} would split it, as \texttt{\$(ls)}
+did.) For each file, it trims \texttt{\textasciitilde/Status/} from
+the front and the file name from the end to get the level, such as
+\texttt{linuxbook/ch11/code}, and a one-line \texttt{awk} program
+prints every line of the file with the level and a \texttt{|} in
+front. \texttt{awk -v name=value} sets an \texttt{awk} variable
+before the program starts. All of it flows into one more
+\texttt{awk}, which does the counting.
+
+\subsection{The report in awk}
+
+You met \texttt{awk} in Chapter~\ref{ch:files}, where it counted
+file suffixes: it runs a block of code for each input line that
+matches a pattern, a \texttt{BEGIN} block before the input, and an
+\texttt{END} block after it. Its arrays are indexed by text, which
+is exactly what a report keyed by level needs. This program is
+longer than any \texttt{awk} so far, so it lives in its own file,
+\texttt{report.awk}, which \texttt{awk -f} reads.
+
+<<awkfrag:report.awk>>=
+# report.awk: where the time went, and what led to
+# what. Each input line is LEVEL|LINE, where LINE
+# is a line of a day log. Give today (YYYY-MM-DD)
+# and days with -v.
+
+<<awkfrag:report.awk: dates and times>>
+<<awkfrag:report.awk: each line>>
+<<awkfrag:report.awk: time>>
+<<awkfrag:report.awk: chains>>
+<<awkfrag:report.awk: the end>>
+@
+
+To subtract two times, the program turns each line's date, time, and
+offset into a count of seconds since the start of 1970 in UTC, the
+usual zero point for clocks on Linux. \texttt{daynum} counts the
+days since then: 365 for each year, 366 for a leap year, and the
+days of each earlier month. \texttt{seconds} adds the time of day
+and then subtracts the offset. At \texttt{-0800}, the local clock is
+eight hours behind UTC, so the offset is $-8$ hours and subtracting
+it adds eight hours. That is why the log records the offset: a task
+that begins at 01:30 \texttt{-0700} and ends at 01:10
+\texttt{-0800}, on the night the clocks go back, took 40 minutes,
+not minus 20.
+
+<<awkfrag:report.awk: dates and times>>=
+function leap(y) {
+  return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+}
+
+# Days from 1970-01-01 to the date y-m-d.
+function daynum(y, m, d,    n, i) {
+  n = 0
+  for (i = 1970; i < y; i++)
+    n += leap(i) ? 366 : 365
+  for (i = 1; i < m; i++)
+    n += mdays[i] + (i == 2 && leap(y))
+  return n + d - 1
+}
+
+# The same, for a date written YYYY-MM-DD.
+function day(date,    a) {
+  split(date, a, "-")
+  return daynum(a[1] + 0, a[2] + 0, a[3] + 0)
+}
+
+# Seconds since 1970 began, in UTC: the local time
+# on the line, less its offset from UTC.
+function seconds(date, time, zone,    t, s, off) {
+  split(time, t, ":")
+  s = day(date) * 86400
+  s += t[1] * 3600 + t[2] * 60 + t[3]
+  off = substr(zone, 2, 2) * 3600
+  off += substr(zone, 4, 2) * 60
+  if (substr(zone, 1, 1) == "-")
+    off = -off
+  return s - off
+}
+
+# Hours and minutes: 5100 seconds is 1:25.
+function hm(s,    h) {
+  h = int(s / 3600)
+  return sprintf("%d:%02d", h, (s - h * 3600) / 60)
+}
+
+@
+
+In an \texttt{awk} function, the names after the extra spaces in
+the parameter list, such as \texttt{n} and \texttt{i} in
+\texttt{daynum}, are local variables: the caller never passes them,
+and they start empty each time. \texttt{split(s, a, sep)} cuts a
+string into the array \texttt{a}, and \texttt{substr(s, start, n)}
+takes \texttt{n} characters from position \texttt{start}.
+\texttt{a[1] + 0} makes sure the year is treated as a number.
+
+The \texttt{BEGIN} block fills in the lengths of the months, works
+out the day number of the first day the report covers, and builds a
+regular expression, \texttt{event}, that matches the start of a log
+line: a date, a time, an offset, a user name, and a tag in capitals
+followed by a colon. Each input line is then split at the
+\texttt{|}, and anything that is not a log line, such as a line of
+a typescript, is skipped with \texttt{next}, which moves on to the
+next input line.
+
+<<awkfrag:report.awk: each line>>=
+BEGIN {
+  split("31 28 31 30 31 30 31 31 30 31 30 31", mdays)
+  first = day(today) - days + 1
+  d = "[0-9]"
+  event = "^" d d d d "-" d d "-" d d " "
+  event = event d d ":" d d ":" d d " [-+]" d d d d
+  event = event " [^ ]+ [A-Z]+: "
+}
+
+{
+  bar = index($0, "|")
+  level = substr($0, 1, bar - 1)
+  line = substr($0, bar + 1)
+  if (line !~ event)
+    next                      # a transcript line
+  split(line, f, " ")
+  if (day(f[1]) < first)
+    next                      # too long ago
+  t = seconds(f[1], f[2], f[3])
+  tag = substr(f[5], 1, length(f[5]) - 1)
+  note = substr(line, index(line, ": ") + 2)
+}
+
+@
+
+The regular expression is built from \texttt{[0-9]}, written out
+once per digit, rather than with a count such as \texttt{\{4\}},
+because not every version of \texttt{awk} understands counts. After
+that block, \texttt{t} is the line's time in seconds, \texttt{tag}
+is the tag without its colon, and \texttt{note} is the comment.
+
+The time sum is two rules. A rule is a pattern followed by a block,
+and the block runs for each line that matches. A
+\texttt{BEGINTASK} remembers its time in \texttt{start}, an array
+indexed by level. An \texttt{ENDTASK} at a level with a start
+subtracts, forgets the start, and adds the difference to the level
+and to every level above it, by building the path one piece at a
+time.
+
+<<awkfrag:report.awk: time>>=
+# Time: from a BEGINTASK to the next ENDTASK at the
+# same level. Credit the level and each one above.
+tag == "BEGINTASK" {
+  start[level] = t
+}
+tag == "ENDTASK" && (level in start) {
+  spent = t - start[level]
+  delete start[level]
+  n = split(level, part, "/")
+  path = part[1]
+  total[path] += spent
+  for (i = 2; i <= n; i++) {
+    path = path "/" part[i]
+    total[path] += spent
+  }
+}
+
+@
+
+A chain starts with an \texttt{OBSERVATION} and collects the steps
+that follow it at the same level, each with the time since the step
+before, until a \texttt{CONCLUSION} closes it. Chains are numbered
+in the order they start; \texttt{chain[level]} is the number of the
+chain still open at that level, if there is one.
+
+<<awkfrag:report.awk: chains>>=
+# Chains: an OBSERVATION starts one at its level,
+# and the steps after it join it until a CONCLUSION.
+tag == "OBSERVATION" {
+  chain[level] = ++chains
+  head[chains] = level ", " f[1]
+  prev[chains] = t
+  steps[chains] = sprintf("  %s  %-12s %s\n",
+    substr(f[2], 1, 5), tag, note)
+  next
+}
+tag ~ /^(THEORY|EXPERIMENT|RESULT|CONCLUSION)$/ &&
+    (level in chain) {
+  c = chain[level]
+  steps[c] = steps[c] sprintf("  +%s  %-12s %s\n",
+    hm(t - prev[c]), tag, note)
+  prev[c] = t
+  if (tag == "CONCLUSION") {
+    done[c] = 1
+    delete chain[level]
+  }
+}
+
+@
+
+At the end, the program prints the totals as an indented tree, so it
+needs the levels in order with each one just before the levels
+inside it. Plain text order nearly does that, but not quite: a dash
+sorts before a slash, so \texttt{ch11-notes} would land between
+\texttt{ch11} and \texttt{ch11/code}. Comparing with each slash
+turned into a space fixes it, because a space sorts before every
+character a name may hold. Standard \texttt{awk} has no sort, so
+\texttt{sortlevels} does a small insertion sort: it takes each key
+in turn and moves it left past the keys bigger than it.
+
+<<awkfrag:report.awk: the end>>=
+# Put the levels in order, each just before the
+# levels inside it. Comparing with / turned into a
+# space does that, since a space sorts before any
+# character a name may hold.
+function sortlevels(    k, i, j, tmp) {
+  nk = 0
+  for (k in total) {
+    keys[++nk] = k
+    sk[k] = k
+    gsub("/", " ", sk[k])
+  }
+  for (i = 2; i <= nk; i++)
+    for (j = i; j > 1; j--) {
+      if (sk[keys[j-1]] <= sk[keys[j]])
+        break
+      tmp = keys[j]
+      keys[j] = keys[j-1]
+      keys[j-1] = tmp
+    }
+}
+
+END {
+  print "Where the time went, " days " days to " today
+  sortlevels()
+  if (nk == 0)
+    print "  (no BEGINTASK and ENDTASK pairs)"
+  for (i = 1; i <= nk; i++) {
+    depth = split(keys[i], part, "/") - 1
+    pad = substr("            ", 1, 2 * depth)
+    printf "%7s  %s%s\n", hm(total[keys[i]]), pad,
+      part[depth + 1]
+  }
+  print ""
+  print "What led to what"
+  if (chains == 0)
+    print "  (no observations)"
+  for (c = 1; c <= chains; c++) {
+    print head[c] (done[c] ? "" : ", open")
+    printf "%s", steps[c]
+  }
+}
+@
+
+Here is a report over two days of work on this chapter's own code,
+including a bug in an early version of the report itself:
+
+<<text:report-output>>=
+$ report
+Where the time went, 7 days to 2026-12-15
+   2:15  linuxbook
+   2:05    ch11
+   2:05      code
+   1:25        scrimshell
+   0:10    ch11-notes
+
+What led to what
+linuxbook/ch11/debug, 2026-12-14
+  23:50  OBSERVATION  "report shows 0:00 for every task"
+  +0:05  THEORY       "ENDTASK never matches BEGINTASK"
+  +0:10  EXPERIMENT   "print the level for each line"
+  +0:02  RESULT       "the level ends in a slash"
+  +0:13  CONCLUSION   "strip the slash; the sums are right"
+linuxbook/ch11/debug, 2026-12-15, open
+  01:00  OBSERVATION  "two windows, two different projects"
+@
+
+Check the arithmetic against the tree: \texttt{scrimshell}'s 1:25
+is part of \texttt{code}'s 2:05, which is all of \texttt{ch11}'s, and
+\texttt{linuxbook} adds \texttt{ch11-notes}' ten minutes. The first
+chain crossed midnight and still reads in order, because the report
+works in seconds, not in clock times. The second chain has no
+conclusion yet, and says so. A \texttt{BEGINTASK} with no
+\texttt{ENDTASK} yet is not counted; neither is an
+\texttt{ENDTASK} at a different level from its start.
+
+\maxim{A log that records when can answer questions you had not thought to ask.}
+
+<<workbench:corrupted-data>>=
+{
+  "title": "when the logs mattered",
+  "body": "The logs once made clear which data had been corrupted by an incorrect assumption or configuration. It is not a happy story, but it is the point: the record showed exactly when the wrong setting went in, and so which results to throw away."
+}
+@
+
+This report is deliberately small. Totals by week, charts, and
+questions such as ``what was I doing the hour before this bug was
+fixed'' are easier in Python, which Chapter~\ref{ch:data} uses for
+exactly this kind of roll-up.
+
+<<quiz:utc-offset>>=
+{
+  "question": "Why does each log line carry its offset from UTC, such as -0800?",
+  "choices": [
+    "So that the line sorts correctly in ls",
+    "So that a program can turn any line into one universal moment and subtract times correctly across a change of clocks",
+    "Because date cannot print a time without it",
+    "So that the user name can be found in a fixed column"
+  ],
+  "answer": 1,
+  "hint": "What happens to 01:30 minus 01:10 on the night the clocks go back?",
+  "context": "Without the offset, two local times an hour apart in real time can look identical, or 20 minutes apart can look negative. With it, the report converts both to UTC seconds before it subtracts."
+}
+@
+
+\subsection{The plan}
+
+On Unix systems, \texttt{finger NAME} shows some facts about a user
+and then the contents of that user's \texttt{\textasciitilde/.plan}
+file, which people have long used to say what they are working on.
+\texttt{plan N} writes a report of the last \texttt{N} days there,
+and \texttt{plan Nw} the last \texttt{N} weeks.
+
+<<shfrag:scrim.sh: plan>>=
+# Write the last N days, or N weeks (2w), to
+# ~/.plan, the file finger shows.
+plan() {
+  case ${1:-} in
+    [0-9]*w) days=$(( ${1%w} * 7 )) ;;
+    [0-9]*)  days=$1 ;;
+    *)       die "usage: plan DAYS, or plan WEEKSw" ;;
+  esac
+  now
+  tmp=$(mktemp "$HOME/.plan.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  {
+    echo "Plan, written $stamp"
+    echo "Now: ${PROJECT:-} ${CONTEXT:-}" \
+         "${PURPOSE:-} ${TASK:-}"
+    echo
+    report "$days"
+  } > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$HOME/.plan"
+  echo "scrim: wrote $HOME/.plan"
+}
+
+@
+
+The \texttt{case} reads \texttt{2w} as weeks: \texttt{\$\{1\%w\}}
+removes the \texttt{w}, and \texttt{\$((...))} does arithmetic. The
+rest is careful about failure. If the report fails halfway, you
+want the old plan, not half of a new one. So the script writes to a
+temporary file made by \texttt{mktemp}, which replaces the
+\texttt{XXXXXX} with random characters, and only when everything has
+worked does \texttt{mv} move it over \texttt{.plan} in one step.
+\texttt{mktemp} makes the file readable only by you, and
+\texttt{finger} runs as another user, so \texttt{chmod 644} makes it
+readable by everyone before it moves into place.
+
+<<shell:trap>>=
+{
+  "title": "trap 'command' EXIT",
+  "body": "`trap` tells the shell to run a command when something happens to the script. With `EXIT`, the command runs when the script ends, however it ends: at the last line, at an `exit`, or because `set -e` stopped it after a failure. Here it removes the temporary file. On success the file has already been moved to ~/.plan, so `rm -f`, which does not complain about a missing file, has nothing to do. Put the `trap` right after you make the thing it cleans up.",
+  "example": "sh -c 'trap \"echo cleaning up\" EXIT; false; echo never'"
+}
+@
+
+<<text:plan-session>>=
+$ plan 1w
+scrim: wrote /home/ada/.plan
+$ head -n 6 ~/.plan
+Plan, written 2026-12-15 17:30:02 -0800
+Now: linuxbook ch11 code
+
+Where the time went, 7 days to 2026-12-15
+   2:15  linuxbook
+   2:05    ch11
+@
+
+With \texttt{finger} installed (see the box in
+Section~\ref{sec:shell-scribe}), \texttt{finger ada} prints the
+same text under the heading \texttt{Plan:}.
+
+% ===================================================================
+\section{bash, zsh, and tcsh as scripting languages}
+% ===================================================================
+
+You have now written for all three shells, and the differences
+showed. bash is the scripting language most of the Linux world
+uses, and its extras over plain \texttt{sh}, such as arrays, the
+double-bracket test, and \texttt{pipefail}, are worth using when the
+shebang says \texttt{\#!/bin/bash}. When a script has to run under
+any shell that calls itself \texttt{sh}, as \texttt{scrim.sh} does,
+write it for \texttt{sh} and run it under \texttt{dash} to check.
+
+zsh runs most bash, and then differs in ways you have met: a glob
+that matches nothing is an error, and \texttt{noglob} exists to
+turn globbing off for one command. Arrays are numbered from 1, not
+0. A zsh script should start with \texttt{\#!/bin/zsh} and not
+pretend to be bash.
+
+<<zsh:zsh-array>>=
+colors=(red blue)
+print -l -- "${colors[@]}"
+print "the first color is $colors[1]"
+@
+
+tcsh is a comfortable interactive shell for people who learned on
+it, and a poor scripting language. You saw why: no functions, and
+an alias must fit on one line. Do not start a new script in it.
+Do know how to read one, because you will inherit \texttt{.cshrc}
+files.
 
 <<tcsh:tcsh-loop>>=
 foreach color (red blue)
@@ -162,160 +2246,302 @@ foreach color (red blue)
 end
 @
 
-zsh can run much of bash, and then it diverges: arrays are indexed
-from 1, globs that match nothing can be an error, and \texttt{setopt}
-changes the language. A zsh script should say \texttt{\#!/bin/zsh}
-and should not pretend to be bash. Interactive zsh, configured by
-somebody else's \texttt{.zshrc}, is a different question. When a
-recipe in this book fails on your prompt and works in \texttt{bash
-script.sh}, the startup file is the first place to look.
-
-<<zsh:zsh-array>>=
-colors=(red blue)
-print -l -- "${colors[@]}"
-@
-
 <<cookbook:debug-a-script>>=
 {
-  "title": "See what the shell is about to run",
+  "title": "See what a script is about to do",
   "steps": [
-    "sh -x script.sh",
-    "bash -n script.sh"
+    "sh -n scrim.sh",
+    "sh -x scrim.sh mutter testing",
+    "shellcheck scrim.sh"
   ],
-  "note": "sh -x traces each command after expansion. bash -n parses without running, which is the check to use before a script that deletes or copies anything."
+  "note": "sh -n reads the script and reports syntax errors without running anything. sh -x runs it and prints each command, after the shell has expanded it, with a + in front, which shows exactly what the quotes and variables became. shellcheck, from the Debian package of the same name, reads a script and names quoting mistakes and other common bugs."
 }
 @
 
-% ===================================================================
-\section{Worked example: a backup that says what it did}
-% ===================================================================
-
-The script takes a source directory and a destination file. It
-refuses to run if the source is missing, refuses to overwrite an
-existing archive unless you pass \texttt{--force}, and prints the
-byte count afterward. \texttt{tar} does the copying. The script's job
-is the policy.
-
-<<bash:backup>>=
-#!/bin/sh
-set -eu
-force=0
-if [ "${1:-}" = "--force" ]; then
-  force=1
-  shift
-fi
-src=${1:?usage: backup.sh [--force] source dest.tgz}
-dest=${2:?usage: backup.sh [--force] source dest.tgz}
-if [ ! -d "$src" ]; then
-  echo "not a directory: $src" >&2
-  exit 1
-fi
-if [ -e "$dest" ] && [ "$force" -ne 1 ]; then
-  echo "refusing to overwrite $dest (pass --force)" >&2
-  exit 1
-fi
-tar -czf "$dest" -C "$(dirname "$src")" "$(basename "$src")"
-echo "wrote $dest ($(wc -c < "$dest") bytes)"
+<<quiz:scribeoff>>=
+{
+  "question": "Why is scribeoff a function in bash rather than part of scrim.sh?",
+  "choices": [
+    "Functions run faster than scripts",
+    "It has to run exit in the scribe's own shell, and exit in a script would end only the script",
+    "scrim.sh cannot read the SCRIBE variable",
+    "script(1) refuses to stop when a script asks it to"
+  ],
+  "answer": 1,
+  "hint": "The scribe is a shell. Which process has to end?",
+  "context": "This is the experiment from the start of the chapter in reverse. A child process can neither set its parent's variables nor make its parent exit. A function runs in the shell itself, so its exit ends that shell, and script(1) then stops recording."
+}
 @
-
-Read the tests as a list of ways the script is allowed to stop.
-Each message goes to standard error, so a caller can capture the
-archive path from standard output without swallowing the reason for a
-failure. \texttt{shift} after \texttt{--force} is how a shell script
-peels a flag off the argument list. There is no second copy of the
-logic.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch11-shell-scripting}{Make the backup script refuse to overwrite an archive that is already there.}
+\notebooklink{ch11-shell-scripting}{Finish the deepest-level rule in scrim.sh, and prove it with the lab's test script.}
 
-The started script creates the archive and does not yet refuse to
-overwrite it. Add the missing test. Do not remove \texttt{set -eu}.
+The lab has two copies of scrimshell. \texttt{projects/complete} is
+the one in this chapter. \texttt{projects/started} is the same,
+except that \texttt{level\_dir} in \texttt{scrim.sh} stops at the
+project: every line lands in the project's directory, whatever
+context, purpose, and task are set. Your job is to finish it.
+
+\texttt{check.sh} tests the rule. It makes a throwaway home
+directory, runs \texttt{scrim.sh mutter} with different levels set,
+and checks where each line went. Its \texttt{trap} removes the
+throwaway home when it finishes, whether the tests pass or fail.
+
+<<shfrag:check.sh>>=
+#!/bin/sh
+# check.sh: test the deepest-level rule of scrim.sh
+# in a throwaway home directory.
+# Usage: sh check.sh [path/to/scrim.sh]
+set -eu
+scrim=${1:-$(dirname "$0")/scrim.sh}
+HOME=$(mktemp -d)
+export HOME
+trap 'rm -rf "$HOME"' EXIT
+unset PROJECT CONTEXT PURPOSE TASK
+day=$(date +%Y-%m-%d)
+failed=0
+
+# expect DIR NAME=VALUE...: log a line with those
+# variables set, and check that it landed in DIR.
+expect() {
+  want=$1
+  shift
+  env "$@" sh "$scrim" mutter "testing $want"
+  if [ -f "$HOME/Status/$want/$day.log" ]; then
+    echo "ok    $want"
+  else
+    echo "FAIL  $want"
+    failed=1
+  fi
+}
+
+expect p          PROJECT=p
+expect p/c        PROJECT=p CONTEXT=c
+expect p/c/u      PROJECT=p CONTEXT=c PURPOSE=u
+expect p/c/u/t    PROJECT=p CONTEXT=c PURPOSE=u TASK=t
+expect p/c        PROJECT=p CONTEXT=c TASK=t
+
+if sh "$scrim" mutter "no project" 2>/dev/null; then
+  echo "FAIL  no project: it wrote a line"
+  failed=1
+else
+  echo "ok    no project: refused"
+fi
+exit $failed
+@
+
+<<text:check-output>>=
+$ cd labs/ch11-shell-scripting/projects/started
+$ sh check.sh
+ok    p
+FAIL  p/c
+FAIL  p/c/u
+FAIL  p/c/u/t
+FAIL  p/c
+ok    no project: refused
+$ echo $?
+1
+@
+
+Success is six lines that start with \texttt{ok} and an exit status
+of 0. Then install your finished copy with the recipe in
+Section~\ref{sec:shell-layers}, work with it for a day, and run
+\texttt{report 1}.
 
 <<project:labs/ch11-shell-scripting/README.md>>=
-# Lab: a careful backup
+# Lab: scrimshell
 
-    sh labs/ch11-shell-scripting/projects/complete/backup.sh \
-        labs/ch11-shell-scripting/projects/complete/sample \
-        /tmp/linuxbook-backup.tgz
+From the top of the repository, after `make labs`:
 
-Run it a second time and confirm that it refuses.
-Finish `projects/started/backup.sh` so it does the same.
+    cd labs/ch11-shell-scripting/projects/complete
+    sh check.sh
+
+prints six lines that start with `ok`. In `projects/started`,
+`scrim.sh` stops at the project level. Finish `level_dir` there
+until `sh check.sh` passes in that directory too.
+
+Both copies also hold the chapter's other scripts: the layers
+`scrim.bash`, `scrim.zsh`, and `scrim.tcsh`, `report.awk`,
+`backup.sh`, and `datename.sh`. To install scrimshell, follow the
+"Install scrimshell" recipe in the chapter.
 
 Notebook: `notebooks/ch11-shell-scripting.ipynb`.
 @
 
-<<project:labs/ch11-shell-scripting/projects/complete/sample/note.txt>>=
-Please archive this file, and do not delete the original.
+<<project:labs/ch11-shell-scripting/projects/complete/scrim.sh>>=
+<<shfrag:scrim.sh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/complete/scrim.bash>>=
+<<bashfrag:scrim.bash>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/complete/scrim.zsh>>=
+<<zshfrag:scrim.zsh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/complete/scrim.tcsh>>=
+<<tcshfrag:scrim.tcsh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/complete/report.awk>>=
+<<awkfrag:report.awk>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/complete/check.sh>>=
+<<shfrag:check.sh>>
 @
 
 <<project:labs/ch11-shell-scripting/projects/complete/backup.sh>>=
 <<bash:backup>>
 @
 
+<<project:labs/ch11-shell-scripting/projects/complete/datename.sh>>=
+<<shfrag:datename.sh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/complete/sample/note.txt>>=
+Please archive this file, and do not delete the original.
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/scrim.sh>>=
+<<shfrag:scrim.sh: settings>>
+<<shfrag:scrim.sh: die, now, and name checks>>
+# Set dir to the deepest level that is set. A level
+# counts only when every level above it is set.
+level_dir() {
+  [ -n "${PROJECT:-}" ] ||
+    die "no project set; type: project NAME"
+  dir=$root/$PROJECT
+  # TODO: go down through CONTEXT, PURPOSE, and TASK
+  # in that order, adding each one to dir, and stop
+  # at the first one that is not set.
+}
+
+<<shfrag:scrim.sh: log>>
+<<shfrag:scrim.sh: check and save>>
+<<shfrag:scrim.sh: load>>
+<<shfrag:scrim.sh: set, for tcsh>>
+<<shfrag:scrim.sh: where, title, and today>>
+<<shfrag:scrim.sh: scribe>>
+<<shfrag:scrim.sh: snapshot>>
+<<shfrag:scrim.sh: newscript>>
+<<shfrag:scrim.sh: report>>
+<<shfrag:scrim.sh: plan>>
+<<shfrag:scrim.sh: commands>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/scrim.bash>>=
+<<bashfrag:scrim.bash>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/scrim.zsh>>=
+<<zshfrag:scrim.zsh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/scrim.tcsh>>=
+<<tcshfrag:scrim.tcsh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/report.awk>>=
+<<awkfrag:report.awk>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/check.sh>>=
+<<shfrag:check.sh>>
+@
+
 <<project:labs/ch11-shell-scripting/projects/started/backup.sh>>=
-#!/bin/sh
-set -eu
-src=${1:?usage: backup.sh source dest.tgz}
-dest=${2:?usage: backup.sh source dest.tgz}
-if [ ! -d "$src" ]; then
-  echo "not a directory: $src" >&2
-  exit 1
-fi
-# TODO: if dest already exists, refuse unless the caller opted in.
-# Match the complete script's --force flag and its message.
-tar -czf "$dest" -C "$(dirname "$src")" "$(basename "$src")"
-echo "wrote $dest ($(wc -c < "$dest") bytes)"
+<<bash:backup>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/datename.sh>>=
+<<shfrag:datename.sh>>
+@
+
+<<project:labs/ch11-shell-scripting/projects/started/sample/note.txt>>=
+Please archive this file, and do not delete the original.
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch03-quotes>>=
+<<quiz:ch11-heredoc>>=
 {
-  "question": "Which quoting lets the shell expand a variable and still keeps the result as one word?",
+  "question": "In newscript's template, why is it written \\$# rather than $#?",
   "choices": [
-    "Single quotes",
-    "Double quotes",
-    "No quotes",
-    "Backticks without quotes"
+    "Because $# is not allowed inside a here-document",
+    "So that the shell copies $# into the new script as typed, instead of filling in newscript's own argument count",
+    "Because the backslash makes the script run faster",
+    "So that tcsh can read the new script"
   ],
   "answer": 1,
-  "hint": "One kind of quote is literal. The other kind expands, then protects the expansion from splitting.",
-  "context": "Word splitting is the feature that makes for f in * work, and the bug that makes rm $files dangerous. Quoting is the way you turn the feature off for one value."
+  "hint": "The here-document's EOF has no quotes, so the shell fills in variables as it copies.",
+  "context": "With an unquoted delimiter, $name and $day become their values in the new file, which is what the template wants. $# must stay a variable in the new script, so its dollar sign is protected with a backslash. With a quoted 'EOF', nothing would be filled in at all."
 }
 @
 
-<<quiz:ch03-shebang>>=
+<<quiz:ch11-append>>=
 {
-  "question": "A new backup script should start with which line, in this book?",
+  "question": "log ends with >> \"$dir/$day.log\". What would change with a single > instead?",
   "choices": [
-    "#!/bin/tcsh, because tcsh has foreach",
-    "#!/bin/sh or #!/bin/bash, with set -eu near the top",
-    "No shebang, so the login shell decides",
-    "#!/bin/zsh, so arrays start at 1"
+    "Nothing; > and >> are the same for echo",
+    "Each comment would replace the file, so the day's log would only ever hold the last line",
+    "The file would be created in the current directory",
+    "The line would go to standard error"
   ],
   "answer": 1,
-  "hint": "Pick an interpreter whose syntax you meant, and turn on the flags that make typos fail.",
-  "context": "tcsh remains in the book because you will find it on machines administered a long time ago. zsh remains because you may prefer it interactively. Neither is the default language of a script another person has to run at midnight."
+  "hint": "One of them empties the file before writing.",
+  "context": ">> appends and creates the file if it is missing, which is how the first event of a day starts that day's file. > truncates the file first. save uses > on purpose, because the state file should hold only the current levels."
 }
 @
 
-<<quiz:ch03-pipefail>>=
+<<quiz:ch11-trap>>=
 {
-  "question": "Why is set -o pipefail worth turning on in bash?",
+  "question": "plan writes a temporary file and sets trap 'rm -f \"$tmp\"' EXIT. The report fails halfway. What is left in your home directory?",
   "choices": [
-    "It stops the shell from expanding globs",
-    "A pipeline then fails if any command in it fails, not only the last",
-    "It quotes every variable automatically",
-    "It disables pipes"
+    "Half a new .plan",
+    "The old .plan, unchanged, and no temporary file",
+    "The temporary file, with half a report in it",
+    "No .plan at all"
   ],
   "answer": 1,
-  "hint": "Without it, false | true is a successful pipeline.",
-  "context": "pipefail is a bash and zsh option, not a POSIX requirement. A script that depends on it should say so in the shebang, by naming bash rather than a shell that might be the Debian dash."
+  "hint": "set -e stops the script before the mv, and the trap runs on any exit.",
+  "context": "Writing to a temporary file and moving it into place in one step means readers see either the old file or the complete new one. The trap cleans up the temporary file on every way out of the script."
+}
+@
+
+<<quiz:ch11-eval>>=
+{
+  "question": "How does a new terminal get the levels from the state file into its shell?",
+  "choices": [
+    "scrim.sh load exports them, and the shell inherits them from its child",
+    "The layer runs eval on the commands that scrim.sh load prints",
+    "The terminal program reads .state and sets the variables",
+    "cron copies them into every shell once a minute"
+  ],
+  "answer": 1,
+  "hint": "A child cannot change its parent's variables, but it can print text.",
+  "context": "The script only prints lines such as export PROJECT=linuxbook. The shell itself runs them with eval. That is why load checks every value with ok_name first: eval runs whatever it is given."
+}
+@
+
+<<quiz:ch11-tcsh>>=
+{
+  "question": "Why does the tcsh layer call scrim.sh set project NAME and eval its output, while the bash layer sets PROJECT directly?",
+  "choices": [
+    "tcsh cannot export variables",
+    "tcsh has no functions, and an alias is one line with no room for if and endif",
+    "bash cannot run eval",
+    "scrim.sh can only print csh syntax"
+  ],
+  "answer": 1,
+  "hint": "Compare what a bash function can hold with what a tcsh alias can hold.",
+  "context": "The decisions, checking the name and clearing the lower levels, move into the shared script, which prints setenv lines. The alias stays one line: eval the script's output, then set the title."
 }
 @
 
@@ -323,28 +2549,47 @@ echo "wrote $dest ($(wc -c < "$dest") bytes)"
 \section{For more information}
 % ===================================================================
 
-The Bash manual is long and it is the reference:
-\url{https://www.gnu.org/software/bash/manual/}.
-The chapter you want next is ``Shell Parameter Expansion.''
+The Bash manual is long, and it is the reference:
+\url{https://www.gnu.org/software/bash/manual/}. Its section ``Shell
+Parameter Expansion'' explains \texttt{:-}, \texttt{:?}, \texttt{\%},
+and \texttt{\#} in full. The POSIX standard for the shell, which is
+what \texttt{\#!/bin/sh} promises, is at
+\url{https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html}.
 ShellCheck, at \url{https://www.shellcheck.net/}, reads a script and
-names the quoting mistakes this chapter warned you about. The Debian
-package is \texttt{shellcheck}.
+names the quoting mistakes this chapter warned you about. The
+\emph{GNU Awk User's Guide},
+\url{https://www.gnu.org/software/gawk/manual/}, is the best long
+introduction to \texttt{awk}.
 
 \subsection{References}
 
 \begin{itemize}
-\item \texttt{man bash}, and the section on the environment in \texttt{man environ}.
-\item Stephen Bourne, the Bourne shell, 1979. \texttt{sh} syntax is his.
+\item \texttt{man bash}, \texttt{man dash}, \texttt{man zsh}, and \texttt{man tcsh}.
+\item \texttt{man script}, \texttt{man date}, and \texttt{man environ}.
+\item Stephen Bourne, the Bourne shell, 1977. The syntax of \texttt{sh} is his.
+\item Alfred Aho, Brian Kernighan, and Peter Weinberger, \emph{The AWK Programming Language}, 1988; second edition 2023.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Alias.} A short name that the shell replaces with longer text before it runs the line. tcsh uses aliases where bash and zsh use functions.
+\paragraph{Child process.} A process started by another process, its parent. It gets a copy of the parent's environment and cannot change the original.
 \paragraph{Environment.} The list of names and values a process inherits from the process that started it.
+\paragraph{Escape sequence.} Special characters printed to a terminal that it obeys instead of showing, such as the sequence that sets the title bar.
+\paragraph{eval.} The shell command that runs its arguments as a line of shell, in the current shell.
+\paragraph{Exit status.} The number a command finishes with: 0 for success, anything else for failure. The shell keeps the last one in \texttt{\$?}.
 \paragraph{export.} The shell command that copies a variable into the environment of child processes.
-\paragraph{HOME.} The environment variable holding your home directory.
-\paragraph{PATH.} The colon-separated list of directories searched for commands.
-\paragraph{Script.} A file of commands. If you will do a task more than twice, write one.
+\paragraph{Function.} A named group of commands that runs inside the shell that defines it.
+\paragraph{Glob.} A word with \texttt{*}, \texttt{?}, or \texttt{[...]} in it, which the shell replaces with the file names it matches.
+\paragraph{Here-document.} Lines in a script fed to a command as its input, from two angle brackets and a word to a line holding only that word.
+\paragraph{Process.} One running program, with its own memory and a number from the kernel.
+\paragraph{Script.} A file of commands for a shell. If you will do a task more than twice, write one.
 \paragraph{Shebang.} The \texttt{\#!} line that names the program which should run a script.
+\paragraph{Sourcing.} Reading a file of commands into the current shell with \texttt{.} or \texttt{source}, with no child process.
+\paragraph{State file.} A file a program writes so that a later run can pick up where it left off; scrimshell's is \texttt{\textasciitilde/Status/.state}.
+\paragraph{trap.} The shell command that runs a command when the script exits or receives a signal.
+\paragraph{Typescript.} The file \texttt{script} writes: everything that appeared in the terminal while it ran.
+\paragraph{UTC.} Coordinated Universal Time, the reference time from which every time zone is an offset.
 
 <<beamer:ch11>>=
 \title{Chapter 11}
@@ -354,25 +2599,48 @@ package is \texttt{shellcheck}.
 \begin{frame}
   \titlepage
 \end{frame}
+\begin{frame}{Where did the afternoon go?}
+  \begin{itemize}
+    \item scrimshell: say where you are, and stamp what you think into dated logs.
+    \item \texttt{project}, \texttt{context}, \texttt{purpose}, \texttt{task}: directories under \texttt{\textasciitilde/Status}.
+    \item \texttt{mutter}, \texttt{observation}, \texttt{theory}, \texttt{experiment}, \texttt{result}, \texttt{conclusion}.
+    \item A report adds up the time and lists what led to what.
+  \end{itemize}
+\end{frame}
 \begin{frame}{Fail loudly}
   \begin{itemize}
-    \item \texttt{set -e} stops on a failed command.
-    \item \texttt{set -u} stops on an unset variable.
-    \item \texttt{set -o pipefail} stops when a pipeline failed in the middle.
+    \item \texttt{set -eu}: stop at a failed command or an unset variable.
+    \item \texttt{exit 1}, with the reason on standard error: \texttt{>\&2}.
+    \item \texttt{\$?} is the last exit status; \texttt{\&\&} and \texttt{||} test it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{A child cannot change its parent}
+  \begin{itemize}
+    \item A script runs in a child process, with a copy of the environment.
+    \item \texttt{sh project.sh linuxbook} sets \texttt{PROJECT}, and then it is gone.
+    \item A function runs in the shell itself, so its \texttt{export} stays.
+    \item tcsh has no functions: aliases that \texttt{eval} printed \texttt{setenv} lines.
   \end{itemize}
 \end{frame}
 \begin{frame}{Words}
   \begin{itemize}
     \item Double quotes expand and protect. Single quotes protect everything.
-    \item \texttt{[} is a command. \texttt{[[} is bash syntax.
-    \item Do not loop over unquoted globs when names may contain spaces.
+    \item \texttt{for f in *} is safe. \texttt{for f in \$(ls)} is not.
+    \item Write \texttt{"\$f"}, in quotes, every time.
   \end{itemize}
 \end{frame}
-\begin{frame}{Which shell}
+\begin{frame}{The pieces}
   \begin{itemize}
-    \item Write scripts in \texttt{sh} or \texttt{bash}.
-    \item Read tcsh if you inherit it. Do not start there.
-    \item A zsh script should say it is a zsh script.
+    \item One POSIX \texttt{sh} script: log lines, the deepest level, the scribe, snapshot, newscript, report, plan.
+    \item One thin layer per shell: the setters, the state file at startup, short names.
+    \item A line: date, time, UTC offset, user, tag, comment.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Tools this chapter used}
+  \begin{itemize}
+    \item \texttt{case}, \texttt{mkdir -p}, \texttt{>>}, \texttt{date +\%z}.
+    \item Here-documents, \texttt{while read}, \texttt{eval}, \texttt{trap ... EXIT}.
+    \item \texttt{script -a -f} for a typescript; \texttt{awk} for the report.
   \end{itemize}
 \end{frame}
 \end{document}

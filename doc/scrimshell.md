@@ -114,6 +114,37 @@ reads it and checks the day's log.
 - `plan N`: write a summary of the last N days or weeks to `~/.plan`,
   the file `finger` shows to other users.
 
+## Decisions made while building (Chapter 11)
+
+Where the spec was silent, the first implementation chose the
+following. Change any of them here first.
+
+- A level can only be set when the level above it is set
+  ("set a project first").
+- Names are letters, digits, `.`, `_`, and `-`, with no leading dot,
+  so they are safe as directory names and in the state file.
+- The state file is `~/Status/.state`, plain `NAME=value` lines; each
+  shell reads it with `eval "$(scrim.sh load sh)"` (or `csh`).
+- At startup each shell prints where you are and today's last log line.
+- The title bar is written by `scrim.sh title`, a child process: a
+  script can write to the terminal, even though it cannot change the
+  shell's variables.
+- `scribeonf NAME` writes `<date>_HHMMSS_<NAME>.log` (no colons).
+- `snapshot` saves to `<level>/snapshot_<date>_<time>_<dir>/`, the
+  whole repository when run inside one, and logs a `MUTTER` line.
+- `newscript NAME` puts the script at the project level, or at the
+  deepest level with `newscript NAME here`.
+- `plan N` is N days; `plan Nw` is N weeks.
+- The report pairs each `BEGINTASK` with the next `ENDTASK` at the
+  same level, across days; a chain runs from `OBSERVATION` to the next
+  `CONCLUSION`.
+- Not yet built: the pull/build/regression scripts, the agent
+  commands, `.redact`/`.nolog`, and the aliases (`ftog`, `ffwg`,
+  `shazam`, `shazamf`, `blam`), which belong in Chapters 2 and 4.
+- Known sharp edge: `cat`-ing the day's log while the scribe records
+  copies its lines into the log again. On a machine with TeX, the
+  `context` function hides ConTeXt's `context` command in that shell.
+
 ## Working with agents
 
 AI agents read and write the same record, and their entries are
