@@ -1,10 +1,8 @@
 # Chapter structure
 
 Noweb files in `noweb/` are the source. Each chapter is `chNN-slug.nw`
-or `appendix-slug.nw`. `NN` is the chapter's number in the book. A
-chapter kept in several files uses a letter per section file, as
-`ch42a-architecture.nw` through `ch42f-hardware.nw` do; only the first
-of those opens with `\chapter`.
+or `appendix-slug.nw`. `NN` is the chapter's number in the book. Each
+file opens with one `\chapter`, and a chapter is one file.
 
 A chapter opens with a task, then the mechanism, then a worked example.
 Cookbook recipes are JSON chunks named `cookbook:...`. Quizzes are JSON
@@ -16,6 +14,30 @@ callouts in the notebook. Margin photographs use
 ```
 
 The file lives in `images/photos/`. If it is missing, the PDF omits it.
+
+Shell sidebars are JSON chunks named `shell:...`. One explains a shell
+feature (`set -eu`, `$(...)`, `2>&1`, `sudo`, how to run a script)
+right after the first chunk the reader runs that uses it, before the
+chapter that teaches it properly. Explain each feature once; later
+chapters say "as in Chapter 1" instead of repeating the box.
+
+```
+<<shell:set-eu>>=
+{
+  "title": "set -eu",
+  "body": "Two to five plain sentences. Put `code` in backquotes.",
+  "example": "an optional one-line command to try",
+  "see": ["ch:shell"]
+}
+@
+```
+
+The PDF box is titled "Shell: <title>". Backquoted spans in `body` and
+the whole `example` are set in typewriter. `see` lists chapter labels;
+the PDF prints "More in Chapter~\ref{ch:shell}." and the notebook
+prints the chapter's title, so do not write `\ref` in the JSON. Use
+`ch:files` for pipes, redirection, globs, processes, and permissions,
+and `ch:shell` for scripting.
 
 Code chunks are named by what should happen to them:
 

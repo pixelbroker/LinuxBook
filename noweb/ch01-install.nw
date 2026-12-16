@@ -163,6 +163,14 @@ needs.
 }
 @
 
+<<shell:sudo>>=
+{
+  "title": "sudo, and the password it asks for",
+  "body": "Installing software changes files that belong to the whole system, so an ordinary account is not allowed to do it. Putting `sudo` in front of a command runs that one command as the administrator, who on Linux is called root. `sudo` asks for your own password, the one you log in with. Nothing appears while you type it, not even dots: type it anyway and press Enter. `sudo` then remembers you for a few minutes, so the next command may not ask again. Use it when this book or your distribution's documentation says to, and not out of habit, because a command run as root can change anything. The example prints `root`, the user `sudo` ran it as.",
+  "example": "sudo whoami"
+}
+@
+
 <<package:virt-manager>>=
 {
   "name": "virt-manager",
@@ -393,6 +401,17 @@ same folder as the image and run \texttt{sha256sum} in check mode:
 <<bashfrag:verify-image>>=
 cd ~/Downloads
 sha256sum -c --ignore-missing SHA256SUMS
+@
+
+<<shell:typing-commands>>=
+{
+  "title": "Typing a command from the book",
+  "body": "Click in the terminal window, type the line exactly as it is printed, and press Enter. Pasting is fine too; in most Linux terminals, paste is Ctrl-Shift-V. Where the book shows a `$` at the start of a line, that is the prompt the shell prints, so do not type it. A backslash `\\` at the very end of a line, as in the `gpg` command below, means the command carries on, so type both lines before you press Enter. Here, `cd` means change directory and `~` means your home folder, so `cd ~/Downloads` moves you into your Downloads folder.",
+  "example": "ls ~/Downloads",
+  "see": [
+    "ch:files"
+  ]
+}
 @
 
 The ignore-missing option tells it to check only the images you
@@ -780,6 +799,17 @@ realistic. Then open Terminal in macOS and run Fedora's installer:
 curl https://fedora-asahi-remix.org/install | sh
 @
 
+<<shell:pipe-to-sh>>=
+{
+  "title": "The pipe, and curl | sh",
+  "body": "The vertical bar `|` is a pipe: it sends what the command on its left prints into the command on its right. `curl` downloads a web address and prints what it got. `sh` is the shell, and when its input comes from a pipe, it runs each line it receives as a command. So `curl` followed by `| sh` runs a downloaded script without showing it to you first. It is normal, and fine, to run a command you do not fully understand yet when it comes from this book or from your distribution's official documentation; everyone starts that way. The same command from a random video, forum post, or chat message is different, because it can do anything your account can do.",
+  "example": "echo hello | tr a-z A-Z",
+  "see": [
+    "ch:files"
+  ]
+}
+@
+
 The Asahi project's own short address, \texttt{https://alx.sh},
 starts the same installer. Ubuntu Asahi's installer is:
 
@@ -851,6 +881,17 @@ On Debian and Ubuntu:
 
 <<bashfrag:update-debian>>=
 sudo apt update && sudo apt full-upgrade
+@
+
+<<shell:and-or>>=
+{
+  "title": "&& and ||, and exit status",
+  "body": "Every command finishes with an exit status, a number that says whether it worked: 0 means success, and anything else means something went wrong. `&&` between two commands means: run the second only if the first succeeded. Here, if `apt update` cannot reach the internet, `apt full-upgrade` does not start. `||` is the opposite: run the second command only if the first one failed. The example tries to list a folder that does not exist, so its second half runs.",
+  "example": "ls /nowhere || echo that failed",
+  "see": [
+    "ch:shell"
+  ]
+}
 @
 
 \texttt{apt update} downloads the latest list of packages. It
@@ -1007,6 +1048,41 @@ else
   echo "MISS sdl2 (needed for the graphics chapters)"
 fi
 exit "$missing"
+@
+
+<<shell:run-a-script>>=
+{
+  "title": "Running a script from the book",
+  "body": "A script is a file of commands. Copy the lines into a text editor, save them as `check-tools.sh`, and run the file with `sh check-tools.sh`. The first line, `#!/bin/sh`, is the shebang: it names the program that should read the rest of the file. It lets you mark the file as a program once, with `chmod +x check-tools.sh`, and then run it as `./check-tools.sh`. The `./` means this folder; the shell does not look in the current folder for commands unless you say so. Other lines that start with `#` are comments for people, and the shell skips them. In the lab, the scripts are already saved in files, so `sh` and the file's path is all you need.",
+  "example": "sh check-tools.sh",
+  "see": [
+    "ch:files",
+    "ch:shell"
+  ]
+}
+@
+
+<<shell:variables-for-if>>=
+{
+  "title": "Variables, for, and if",
+  "body": "`missing=0` makes a variable called `missing` and stores 0 in it; there must be no spaces around the `=`. Later, `$missing` or `\"$cmd\"` means the value stored in that variable. The `for` line runs the lines up to `done` once for each word in its list, with `cmd` set to `gcc` the first time, then `g++`, and so on. `if` runs a command; if that command succeeds, the lines after `then` run, and otherwise the lines after `else` run. `fi`, which is `if` spelled backwards, ends it. Double quotes around `\"$cmd\"` keep the value together as one word even if it contains a space, the same reason `\"Development Tools\"` is quoted in the cookbook above. On one line, as in the example, semicolons stand in for the line breaks.",
+  "example": "for n in 1 2 3; do echo \"number $n\"; done",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
+<<shell:command-v>>=
+{
+  "title": "command -v, >/dev/null 2>&1, and exit",
+  "body": "`command -v git` prints where the `git` program lives, and fails if there is none, which makes it a good yes-or-no question for `if`. The script wants only the yes or no, not the text. `>/dev/null` sends the command's normal output to `/dev/null`, a special file that throws away everything written to it. `2>&1` then sends error messages (output number 2) to the same place as normal output (number 1), so they vanish too. `exit \"$missing\"` ends the script with that exit status: 0 if every tool was found, 1 if something was missing.",
+  "example": "command -v git",
+  "see": [
+    "ch:files",
+    "ch:shell"
+  ]
+}
 @
 
 % ===================================================================
@@ -1371,6 +1447,27 @@ case $age in
   31) echo "OLD  no package change for a week" ;;
   *) echo "OLD  no package change for a month" ;;
 esac
+@
+
+<<shell:functions-tests>>=
+{
+  "title": "Functions, $1, and [ ]",
+  "body": "`have() { ... }` defines a function: a small command of your own, made from the lines between the braces. When the script runs `have trash-put`, `$1` inside the function stands for `trash-put`, its first argument, and the function succeeds or fails the way its last command did. The square bracket `[` is a command too: it tests one thing and succeeds or fails. `[ -r file ]` asks whether you can read the file, `-d` whether a directory exists, `-f` whether an ordinary file exists, `-z` whether a piece of text is empty, and `-n` whether it is not. Keep the spaces: `[ -d /home ]` works, and `[-d /home]` is an error.",
+  "example": "[ -d /home ] && echo yes",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
+<<shell:case-break>>=
+{
+  "title": "case, break, and continue",
+  "body": "`case $age in ... esac` compares one value with a list of patterns and runs the commands after the first pattern that matches. Each choice ends with `;;`, and the pattern `*` matches anything, so it catches every value the others missed. Inside a `for` loop, `continue` skips straight to the next item, and `break` leaves the loop early, which is how the script stops looking once it has found a package database. So `[ -d \"$dir\" ] || continue` reads: if this is not a directory, skip it.",
+  "see": [
+    "ch:shell"
+  ]
+}
 @
 
 Read it in order.

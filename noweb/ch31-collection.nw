@@ -1,7 +1,7 @@
 @ \chapter{Project: CD and book collection database}
 \label{ch:collection}
 
-\presentationlink{33}
+\presentationlink{31}
 
 % ===================================================================
 \section{One table, two kinds of thing}
@@ -12,17 +12,10 @@ programs. It needs a table with a kind, a title, and a year, and a
 query that can ask for one kind. Chapter~\ref{ch:db} is the
 language this table is written in. This chapter is the shelf.
 
-<<package:sqlite3>>=
-{
-  "name": "SQLite",
-  "install": "sudo apt install sqlite3",
-  "home": "https://www.sqlite.org/",
-  "docs": "https://www.sqlite.org/docs.html",
-  "tour": "https://www.sqlite.org/cli.html",
-  "note": "Python's sqlite3 module is in the standard library. The sqlite3 package is the command-line shell, useful when you want to look at the file outside the program. The lab uses :memory: so it does not leave a file behind.",
-  "fedora": "sudo dnf install sqlite"
-}
-@
+Python's \texttt{sqlite3} module is in the standard library. The
+\texttt{sqlite3} command, from Chapter~\ref{ch:db}, is the shell to
+use when you want to look at the file outside the program. The lab
+uses \texttt{:memory:}, so it does not leave a file behind.
 
 <<py:shelf>>=
 import sqlite3
@@ -67,28 +60,28 @@ sentence, so a title with a quote in it cannot change the query.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch33-collection}{Write the query that lists book titles and leaves the CD out.}
+\notebooklink{ch31-collection}{Write the query that lists book titles and leaves the CD out.}
 
 The complete program prints the two book titles in alphabetical
 order and leaves the CD out. The started \texttt{titles\_of}
 returns an empty list. Write the query.
 
-<<project:labs/ch33-collection/README.md>>=
+<<project:labs/ch31-collection/README.md>>=
 # Lab: the books on the shelf
 
-    python3 labs/ch33-collection/projects/complete/shelf.py
+    python3 labs/ch31-collection/projects/complete/shelf.py
 
 Finish titles_of in projects/started/shelf.py.
 The list should be the book titles, sorted, and should not include the CD.
 
-Notebook: `notebooks/ch33-collection.ipynb`.
+Notebook: `notebooks/ch31-collection.ipynb`.
 @
 
-<<project:labs/ch33-collection/projects/complete/shelf.py>>=
+<<project:labs/ch31-collection/projects/complete/shelf.py>>=
 <<py:shelf>>
 @
 
-<<project:labs/ch33-collection/projects/started/shelf.py>>=
+<<project:labs/ch31-collection/projects/started/shelf.py>>=
 import sqlite3
 
 def open_shelf():
@@ -157,7 +150,7 @@ is the longer treatment of the same language.
 \paragraph{Shelf.} The table in this chapter: one row is a book or a CD, with a title and a year.
 \paragraph{Kind.} The column that says whether the row is a book or a CD. The query filters on it.
 
-<<beamer:ch33>>=
+<<beamer:ch31>>=
 \title{Project: CD and book collection}
 \subtitle{One table, a kind, a query}
 \author{A Young Person's Guide To Development In Linux}

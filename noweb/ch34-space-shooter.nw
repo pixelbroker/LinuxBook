@@ -1,7 +1,7 @@
 @ \chapter{Project: a space shooter}
 \label{ch:shooter}
 
-\presentationlink{36}
+\presentationlink{34}
 
 % ===================================================================
 \section{Play it before you read it}
@@ -16,8 +16,8 @@ loop you can explain: input, motion, collision, draw.
 {
   "title": "Build and play",
   "steps": [
-    "make -C labs/ch36-space-shooter/projects/complete",
-    "labs/ch36-space-shooter/projects/complete/shooter"
+    "make -C labs/ch34-space-shooter/projects/complete",
+    "labs/ch34-space-shooter/projects/complete/shooter"
   ],
   "note": "The SDL2 development package from the previous chapter is required. If shots pass through the invaders, you are running the started program."
 }
@@ -266,27 +266,27 @@ the comment would lie the moment someone changed the number.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch36-space-shooter}{Replace the collision test that always misses, so a shot can hit an invader.}
+\notebooklink{ch34-space-shooter}{Replace the collision test that always misses, so a shot can hit an invader.}
 
 The started program is the same game with a collision test that
 always returns 0. Shots pass through invaders and the score stays 0.
 Replace the test. Do not change the spawn rate in order to hide a
 broken test.
 
-<<project:labs/ch36-space-shooter/README.md>>=
+<<project:labs/ch34-space-shooter/README.md>>=
 # Lab: space shooter
 
-    make -C labs/ch36-space-shooter/projects/complete
-    labs/ch36-space-shooter/projects/complete/shooter
+    make -C labs/ch34-space-shooter/projects/complete
+    labs/ch34-space-shooter/projects/complete/shooter
 
 In the started copy, shots do not hit. Fix `overlap` in
 `projects/started/shooter.c` so a bullet that meets an invader
 scores and respawns the invader.
 
-Notebook: `notebooks/ch36-space-shooter.ipynb`.
+Notebook: `notebooks/ch34-space-shooter.ipynb`.
 @
 
-<<project:labs/ch36-space-shooter/projects/complete/shooter.c>>=
+<<project:labs/ch34-space-shooter/projects/complete/shooter.c>>=
 #include <SDL.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -296,7 +296,7 @@ Notebook: `notebooks/ch36-space-shooter.ipynb`.
 <<cfrag:shooter-game>>
 @
 
-<<project:labs/ch36-space-shooter/projects/complete/Makefile>>=
+<<project:labs/ch34-space-shooter/projects/complete/Makefile>>=
 CFLAGS = -std=c11 -Wall -Wextra
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -306,7 +306,7 @@ shooter: shooter.c
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o shooter shooter.c $(SDL_LIBS)
 @
 
-<<project:labs/ch36-space-shooter/projects/started/shooter.c>>=
+<<project:labs/ch34-space-shooter/projects/started/shooter.c>>=
 #include <SDL.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -331,7 +331,7 @@ static SDL_Rect box_of(float x, float y, float w, float h) {
 <<cfrag:shooter-game>>
 @
 
-<<project:labs/ch36-space-shooter/projects/started/Makefile>>=
+<<project:labs/ch34-space-shooter/projects/started/Makefile>>=
 CFLAGS = -std=c11 -Wall -Wextra
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -412,8 +412,8 @@ you will know why, because you wrote the rectangle version.
 \paragraph{Frame.} One trip around the game loop: read input, move, draw.
 \paragraph{SDL2.} The version of SDL this game is written against.
 
-<<beamer:ch36>>=
-\title{Chapter 36}
+<<beamer:ch34>>=
+\title{Chapter 34}
 \subtitle{Space shooter}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

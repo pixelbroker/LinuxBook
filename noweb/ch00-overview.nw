@@ -198,9 +198,11 @@ notes, web applications, mathematics, and build tools follow,
 because real programs outgrow a single file. Then the habits that
 keep a project alive: editors, debugging, testing, and literate
 programming. Algorithms, desktop toolkits, and projects close the
-programming volume. The last volume is a little engineering
-judgment, a little architecture, and the choices around school and
-work.
+programming volume. The next volume goes inside the machine: what
+a C program assumes about the hardware, the gates and the integer
+arithmetic under it, floating point, and the same gates written in
+Verilog. The last volume is a little engineering judgment and the
+choices around school and work.
 
 Agentic tools, Cursor, Claude Code, OpenCode, and models you run on
 your own machine, come at the end of the programming volume on
@@ -276,7 +278,7 @@ on disk.
 \section{The map}
 % ===================================================================
 
-The printed book is four volumes of chapters and a fifth volume of appendices. Each file on disk carries its chapter's number, so Chapter~\ref{ch:cpp} is \texttt{noweb/ch12-c-cpp.nw} and its notebook is \texttt{notebooks/ch12-c-cpp.ipynb}. Chapter~\ref{ch:arch} is one chapter kept in six section files, \texttt{ch42a} through \texttt{ch42f}.
+The printed book is five volumes of chapters and a sixth volume of appendices. Each file on disk carries its chapter's number, so Chapter~\ref{ch:cpp} is \texttt{noweb/ch12-c-cpp.nw} and its notebook is \texttt{notebooks/ch12-c-cpp.ipynb}.
 
 \subsection{Volume I. Getting around and running things}
 
@@ -311,24 +313,32 @@ The printed book is four volumes of chapters and a fifth volume of appendices. E
 \item Build tools, then Emacs, vi, and VS Code or Cursor.
 \item Debugging and profiling, test-driven development, and literate programming with noweb.
 \item Data structures and algorithms.
-\item GTK and GNOME, then Qt and KDE.
+\item GUI toolkits, GTK and Qt side by side, then desktops, GNOME and KDE Plasma side by side.
 \item Three small projects: flashcards, a collection of books and CDs, and a search over PDFs you are allowed to keep.
 \item Graphics and games with SDL and OpenGL, then a shooter, a modeler, and a ray tracer.
 \item Agentic programming, and models that run locally, then a tutor that calls the flashcard and PDF-search programs as tools.
 \end{itemize}
 
-\subsection{Volume IV. Careers in computing}
+\subsection{Volume IV. Inside the machine}
+
+\begin{itemize}
+\item How the machine works: what a C program assumes, the memory hierarchy, a microprocessor's fetch loop, and a GPU's lanes.
+\item Boolean logic and integer arithmetic: gates, De Morgan, signed encodings, adders, a Wallace tree, and fixed point.
+\item Floating-point numbers: why 0.1 + 0.2 is not 0.3, and what to do about it.
+\item Hardware engineering in Verilog: the same adders and a multiplier, simulated with Icarus Verilog and synthesized with Yosys.
+\end{itemize}
+
+\subsection{Volume V. Careers in computing}
 
 \begin{itemize}
 \item Software engineering: design patterns, APIs, concurrency and state, verification and test plans, agile practice and extreme programming, reviews, technical debt, and the tools a team uses to collaborate.
-\item Computer architecture, as one chapter: the machine, then boolean logic and integer arithmetic, floating point, a microprocessor, a GPU, and hardware engineering in Verilog.
 \item Higher education: computer science, information systems, electrical engineering and computer science, and computer engineering.
 \item The jobs: individual contributor, lead, manager, and contractor.
 \item Companies, startups, venture capital, and equity.
 \item Choosing your own path: school, a major, how to spend an internship, a first job at a large company, and a startup only later.
 \end{itemize}
 
-\subsection{Volume V. Appendices}
+\subsection{Volume VI. Appendices}
 
 \begin{itemize}
 \item Boot managers, user accounts and groups, and package management.

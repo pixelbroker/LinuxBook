@@ -1,7 +1,7 @@
 @ \chapter{Established corporations, startups, venture capital, equity compensation}
 \label{ch:firms}
 
-\presentationlink{45}
+\presentationlink{46}
 
 % ===================================================================
 \section{Where the job sits}
@@ -23,18 +23,6 @@ shares.
 
 This chapter explains the words. It is not advice about taking a
 job, a grant, or an investment, and it is not tax advice.
-
-<<package:firms-python>>=
-{
-  "name": "Python",
-  "install": "sudo apt install python3",
-  "home": "https://www.python.org/",
-  "docs": "https://docs.python.org/3/",
-  "tour": "https://docs.python.org/3/tutorial/",
-  "note": "The cell does one division. It does not know what a company is worth, and it should not be used as if it did.",
-  "fedora": "sudo dnf install python3"
-}
-@
 
 % ===================================================================
 \section{A round, and what it does to a fraction}
@@ -73,29 +61,29 @@ question, and this book does not answer it.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch45-companies}{Account for the shares a funding round creates.}
+\notebooklink{ch46-companies}{Account for the shares a funding round creates.}
 
 The complete function prints 0.8 for the example above. The started
 function returns the fraction you held before the round, as a
 percent, and ignores the new shares. Make it account for the shares
 the round created.
 
-<<project:labs/ch45-companies/README.md>>=
+<<project:labs/ch46-companies/README.md>>=
 # Lab: the fraction after a round
 
-    python3 labs/ch45-companies/projects/complete/dilution.py
+    python3 labs/ch46-companies/projects/complete/dilution.py
 
 Finish after_round in projects/started/dilution.py.
 The example should print 0.8.
 
-Notebook: `notebooks/ch45-companies.ipynb`.
+Notebook: `notebooks/ch46-companies.ipynb`.
 @
 
-<<project:labs/ch45-companies/projects/complete/dilution.py>>=
+<<project:labs/ch46-companies/projects/complete/dilution.py>>=
 <<py:dilution>>
 @
 
-<<project:labs/ch45-companies/projects/started/dilution.py>>=
+<<project:labs/ch46-companies/projects/started/dilution.py>>=
 def after_round(owned, existing, sold_fraction):
     # TODO: account for the new shares the round creates.
     return owned / existing
@@ -147,7 +135,7 @@ once those words are familiar.
 \paragraph{Vesting.} The calendar that says when a grant becomes yours. Four years, monthly, after a one-year cliff, is a common shape.
 \paragraph{Venture capital.} Money that buys a fraction of a company, from a fund that hopes a later sale is worth more than that fraction cost.
 
-<<beamer:ch45>>=
+<<beamer:ch46>>=
 \title{Companies and equity}
 \subtitle{A fraction, and what a round does to it}
 \author{A Young Person's Guide To Development In Linux}

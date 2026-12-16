@@ -1,7 +1,7 @@
 @ \chapter{Project: flashcard application}
 \label{ch:cards}
 
-\presentationlink{32}
+\presentationlink{30}
 
 % ===================================================================
 \section{A question, then the answer}
@@ -12,18 +12,6 @@ program shows the question, reads a guess, and says whether the
 guess matched. There is no window. A window would be a GTK or Qt
 project, and those chapters already taught the toolkit. This one
 teaches the loop: show, read, check, remember the score.
-
-<<package:cards-python>>=
-{
-  "name": "Python",
-  "install": "sudo apt install python3",
-  "home": "https://www.python.org/",
-  "docs": "https://docs.python.org/3/",
-  "tour": "https://docs.python.org/3/tutorial/",
-  "note": "The lab is a terminal program. It does not import GTK or Qt, so a notebook cell can run the check without opening a window.",
-  "fedora": "sudo dnf install python3"
-}
-@
 
 <<py:cards>>=
 def parse_card(line):
@@ -73,7 +61,7 @@ def ask(line, reader, writer):
 {
   "title": "Run the deck in a terminal",
   "steps": [
-    "python3 labs/ch32-flashcards/projects/complete/cards.py"
+    "python3 labs/ch30-flashcards/projects/complete/cards.py"
   ],
   "note": "deck.txt is one card per line, question, a vertical bar, answer. The notebook cell scores a list instead, so it does not wait for you to type."
 }
@@ -83,34 +71,34 @@ def ask(line, reader, writer):
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch32-flashcards}{Score a guess against the answer on the card.}
+\notebooklink{ch30-flashcards}{Score a guess against the answer on the card.}
 
 The complete program scores two guesses and can also ask at the
 terminal when you pass it a deck file. The started
 \texttt{correct} always returns True. Make it compare the guess to
 the answer, ignoring capital letters and surrounding spaces.
 
-<<project:labs/ch32-flashcards/README.md>>=
+<<project:labs/ch30-flashcards/README.md>>=
 # Lab: check the guess
 
-    python3 labs/ch32-flashcards/projects/complete/cards.py
+    python3 labs/ch30-flashcards/projects/complete/cards.py
 
 The complete run prints 1. Finish correct in projects/started/cards.py so a wrong guess does not count.
 
-Notebook: `notebooks/ch32-flashcards.ipynb`.
+Notebook: `notebooks/ch30-flashcards.ipynb`.
 @
 
-<<project:labs/ch32-flashcards/projects/complete/deck.txt>>=
+<<project:labs/ch30-flashcards/projects/complete/deck.txt>>=
 What does :w do in vi?|write the file
 Which interface is local mail?|lo
 @
 
-<<project:labs/ch32-flashcards/projects/complete/cards.py>>=
+<<project:labs/ch30-flashcards/projects/complete/cards.py>>=
 <<py:cards>>
 <<py:cards-prompt>>
 @
 
-<<project:labs/ch32-flashcards/projects/started/cards.py>>=
+<<project:labs/ch30-flashcards/projects/started/cards.py>>=
 def parse_card(line):
     question, answer = line.split("|", 1)
     return question.strip(), answer.strip()
@@ -160,8 +148,8 @@ print(score(deck, guesses))
 
 The Python tutorial's chapter on reading files is the next piece if
 you want the deck to stay on disk. A windowed version of this
-program is a GTK or Qt exercise, and those chapters are the place
-for it. Chapter~\ref{ch:tutor} imports \texttt{parse\_card} and
+program is a GTK or Qt exercise, and Chapter~\ref{ch:toolkits} is
+the place for it. Chapter~\ref{ch:tutor} imports \texttt{parse\_card} and
 \texttt{correct} and calls them as tools, so a quiz can be scored
 without a second copy of this check.
 
@@ -176,7 +164,7 @@ without a second copy of this check.
 \paragraph{Deck.} The list of cards. One line is one card: a question, a vertical bar, and an answer.
 \paragraph{Guess.} What the person typed. The check strips spaces and ignores capitals before it compares.
 
-<<beamer:ch32>>=
+<<beamer:ch30>>=
 \title{Project: flashcard application}
 \subtitle{Show the question, check the guess}
 \author{A Young Person's Guide To Development In Linux}

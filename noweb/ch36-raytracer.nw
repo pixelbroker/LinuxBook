@@ -1,7 +1,7 @@
 @ \chapter{Project: a ray tracer}
 \label{ch:trace}
 
-\presentationlink{38}
+\presentationlink{36}
 
 % ===================================================================
 \section{Ask each pixel what it sees}
@@ -84,8 +84,8 @@ time.
 {
   "title": "Render the scene the modeler saved",
   "steps": [
-    "make -C labs/ch38-raytracer/projects/complete trace",
-    "labs/ch38-raytracer/projects/complete/trace labs/ch38-raytracer/projects/complete/room.scene /tmp/room.ppm"
+    "make -C labs/ch36-raytracer/projects/complete trace",
+    "labs/ch36-raytracer/projects/complete/trace labs/ch36-raytracer/projects/complete/room.scene /tmp/room.ppm"
   ],
   "note": "The picture is a PPM. Most image viewers open it. The scene is the same file the modeler writes. Render before you read the classes, so you know what the code is aiming at."
 }
@@ -93,18 +93,6 @@ time.
 
 The Debian packages are the ones from the modeler, plus a C++
 compiler if you do not already have one from Chapter~\ref{ch:cpp}.
-
-<<package:gpp>>=
-{
-  "name": "GCC, including g++",
-  "install": "sudo apt install build-essential",
-  "home": "https://gcc.gnu.org/",
-  "docs": "https://gcc.gnu.org/onlinedocs/gcc/",
-  "tour": "https://gcc.gnu.org/onlinedocs/gcc/Invoking-G_002b_002b.html",
-  "note": "build-essential is the Debian package that pulls in g++, make, and the C library headers. You already wanted it for the C and C++ chapter.",
-  "fedora": "sudo dnf group install 'Development Tools'"
-}
-@
 
 % ===================================================================
 \section{A shape is a class that can be hit}
@@ -628,7 +616,7 @@ convenience that calls the same loader the command-line program calls.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch38-raytracer}{Write the shadow ray, then make the R key show the picture the tracer wrote.}
+\notebooklink{ch36-raytracer}{Write the shadow ray, then make the R key show the picture the tracer wrote.}
 
 Two gaps, in order. The started tracer's \texttt{shadowed} returns
 false, so the command-line picture has no contact shadows. Write
@@ -637,31 +625,31 @@ the shadow ray and re-render. Then, in the started modeler, the
 the flag the loop already checks. The loop and \texttt{show\_traced}
 are already there. You are connecting them.
 
-<<project:labs/ch38-raytracer/README.md>>=
+<<project:labs/ch36-raytracer/README.md>>=
 # Ray tracer
 
 Render the modeler's scene, then watch the same render inside the modeler.
 
-    make -C labs/ch38-raytracer/projects/complete
-    labs/ch38-raytracer/projects/complete/trace \
-        labs/ch38-raytracer/projects/complete/room.scene /tmp/room.ppm
+    make -C labs/ch36-raytracer/projects/complete
+    labs/ch36-raytracer/projects/complete/trace \
+        labs/ch36-raytracer/projects/complete/room.scene /tmp/room.ppm
 
-The complete modeler is the Chapter 37 program plus the R key.
+The complete modeler is the Chapter 35 program plus the R key.
 R traces. M returns to the orbit view.
 
 The started `shadowed` function returns false. Make it cast a
 shadow ray. Then make the R key in `projects/started/model.cpp`
 start the trace. The drawing loop is already written.
 
-Notebook: `notebooks/ch38-raytracer.ipynb`.
+Notebook: `notebooks/ch36-raytracer.ipynb`.
 @
 
-<<project:labs/ch38-raytracer/projects/complete/room.scene>>=
+<<project:labs/ch36-raytracer/projects/complete/room.scene>>=
 <<text:room-scene>>
 
 @
 
-<<project:labs/ch38-raytracer/projects/complete/trace.hpp>>=
+<<project:labs/ch36-raytracer/projects/complete/trace.hpp>>=
 #pragma once
 // A small ray tracer. The modeler writes a scene file. This header
 // reads that file and shades it. The command-line program and the
@@ -770,11 +758,11 @@ class Renderer {
 
 @
 
-<<project:labs/ch38-raytracer/projects/complete/trace.cpp>>=
+<<project:labs/ch36-raytracer/projects/complete/trace.cpp>>=
 <<cppfrag:trace-main>>
 @
 
-<<project:labs/ch38-raytracer/projects/complete/model.cpp>>=
+<<project:labs/ch36-raytracer/projects/complete/model.cpp>>=
 // The modeler, plus the R key from the ray-tracer chapter.
 // R traces the saved scene and draws each finished row as it arrives.
 // M returns to the orbit view. The triangles on screen are only a
@@ -961,7 +949,7 @@ int main(int argc, char** argv) {
 
 @
 
-<<project:labs/ch38-raytracer/projects/complete/Makefile>>=
+<<project:labs/ch36-raytracer/projects/complete/Makefile>>=
 CXX := g++
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -987,12 +975,12 @@ clean:
 
 @
 
-<<project:labs/ch38-raytracer/projects/started/room.scene>>=
+<<project:labs/ch36-raytracer/projects/started/room.scene>>=
 <<text:room-scene>>
 
 @
 
-<<project:labs/ch38-raytracer/projects/started/trace.hpp>>=
+<<project:labs/ch36-raytracer/projects/started/trace.hpp>>=
 #pragma once
 // A small ray tracer. The modeler writes a scene file. This header
 // reads that file and shades it. The command-line program and the
@@ -1093,11 +1081,11 @@ class Renderer {
 
 @
 
-<<project:labs/ch38-raytracer/projects/started/trace.cpp>>=
+<<project:labs/ch36-raytracer/projects/started/trace.cpp>>=
 <<cppfrag:trace-main>>
 @
 
-<<project:labs/ch38-raytracer/projects/started/model.cpp>>=
+<<project:labs/ch36-raytracer/projects/started/model.cpp>>=
 // The modeler, plus the R key from the ray-tracer chapter.
 // R traces the saved scene and draws each finished row as it arrives.
 // M returns to the orbit view. The triangles on screen are only a
@@ -1281,7 +1269,7 @@ int main(int argc, char** argv) {
 
 @
 
-<<project:labs/ch38-raytracer/projects/started/Makefile>>=
+<<project:labs/ch36-raytracer/projects/started/Makefile>>=
 CXX := g++
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -1426,8 +1414,8 @@ The standard library pieces used here, \texttt{unique\_ptr} and
 \paragraph{Virtual function.} A function a subclass can replace. The call uses the real type of the object, not the type of the pointer.
 @
 
-<<beamer:ch38>>=
-\title{Chapter 38}
+<<beamer:ch36>>=
+\title{Chapter 36}
 \subtitle{A ray tracer}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

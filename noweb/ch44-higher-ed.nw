@@ -1,7 +1,7 @@
 @ \chapter{Higher education}
 \label{ch:degrees}
 
-\presentationlink{43}
+\presentationlink{44}
 
 % ===================================================================
 \section{Four names, and a file of courses}
@@ -41,7 +41,7 @@ import csv
 from collections import Counter
 from pathlib import Path
 
-path = Path("labs/ch43-higher-ed/projects/complete/curricula.csv")
+path = Path("labs/ch44-higher-ed/projects/complete/curricula.csv")
 if not path.exists():
     print("run make labs, and start from the repository root")
 else:
@@ -58,7 +58,7 @@ else:
 {
   "title": "Count the composite",
   "steps": [
-    "python3 labs/ch43-higher-ed/projects/complete/plan.py"
+    "python3 labs/ch44-higher-ed/projects/complete/plan.py"
   ],
   "note": "plan.py prints the same file grouped by degree, then by undergraduate and master's, then by required and elective. The numbers are a composite, not the checklist of one campus."
 }
@@ -102,8 +102,8 @@ The first two years are the language the rest of the degree speaks.
 \item An introduction to programming, and then data structures.
 \item Computer organization: the processor, the memory, and the
       encoding of instructions and numbers. That course is the
-      university version of Chapter~\ref{ch:arch}, including
-      Section~\ref{ch:logic} and Section~\ref{ch:float}, taught
+      university version of Chapter~\ref{ch:arch},
+      Chapter~\ref{ch:logic}, and Chapter~\ref{ch:float}, taught
       with more of the machine and more time.
 \end{itemize}
 
@@ -274,7 +274,8 @@ EECS rather than the computer science degree from the first section.
 \item Circuits.
 \item Signals and systems.
 \item Digital design: logic, state machines, and a hardware
-      description language used in a lab.
+      description language used in a lab. Chapter~\ref{ch:logic}
+      and Chapter~\ref{ch:hw} are the preview.
 \item Computer architecture, past the first organization course.
       Pipelines, caches, and the cost of a choice show up here.
       Chapter~\ref{ch:arch} is the briefing. This course is the
@@ -417,7 +418,7 @@ say no.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch43-higher-ed}{Group the courses by degree, undergraduate before master's, required before elective.}
+\notebooklink{ch44-higher-ed}{Group the courses by degree, undergraduate before master's, required before elective.}
 
 The complete program reads the composite and prints each degree,
 undergraduate before master's, required before elective. The started
@@ -430,10 +431,10 @@ take, and one part of this book that already overlaps it. The
 complete directory has Mia's version, as an example of the shape,
 not as the correct answer.
 
-<<project:labs/ch43-higher-ed/README.md>>=
+<<project:labs/ch44-higher-ed/README.md>>=
 # Lab: read a composite curriculum
 
-    python3 labs/ch43-higher-ed/projects/complete/plan.py
+    python3 labs/ch44-higher-ed/projects/complete/plan.py
 
 Finish `projects/started/plan.py` so it groups courses the way
 the complete script does: by degree, then undergraduate before
@@ -445,7 +446,7 @@ example, Mia's, not a required choice.
 The CSV is a composite of common courses. It is not the catalog
 of a particular university.
 
-Notebook: `notebooks/ch43-higher-ed.ipynb`.
+Notebook: `notebooks/ch44-higher-ed.ipynb`.
 @
 
 <<py:plan>>=
@@ -459,7 +460,7 @@ KINDS = ("required", "elective")
 def curricula_path():
     for path in (
         Path("curricula.csv"),
-        Path("labs/ch43-higher-ed/projects/complete/curricula.csv"),
+        Path("labs/ch44-higher-ed/projects/complete/curricula.csv"),
     ):
         if path.exists():
             return path
@@ -496,17 +497,17 @@ if __name__ == "__main__":
     main()
 @
 
-<<project:labs/ch43-higher-ed/projects/complete/plan.py>>=
+<<project:labs/ch44-higher-ed/projects/complete/plan.py>>=
 <<py:plan>>
 @
 
-<<project:labs/ch43-higher-ed/projects/complete/my-plan.txt>>=
+<<project:labs/ch44-higher-ed/projects/complete/my-plan.txt>>=
 degree: CS
 first course: Data structures
-already in this book: C and C++, the ray tracer, and the architecture chapter
+already in this book: C and C++, the ray tracer, and the architecture chapters
 @
 
-<<project:labs/ch43-higher-ed/projects/complete/curricula.csv>>=
+<<project:labs/ch44-higher-ed/projects/complete/curricula.csv>>=
 degree,level,kind,course
 CS,undergraduate,required,Calculus
 CS,undergraduate,required,Discrete mathematics
@@ -590,18 +591,18 @@ Architecture,masters,elective,Memory systems
 Architecture,masters,elective,Compilers
 @
 
-<<project:labs/ch43-higher-ed/projects/started/curricula.csv>>=
-<<project:labs/ch43-higher-ed/projects/complete/curricula.csv>>
+<<project:labs/ch44-higher-ed/projects/started/curricula.csv>>=
+<<project:labs/ch44-higher-ed/projects/complete/curricula.csv>>
 @
 
-<<project:labs/ch43-higher-ed/projects/started/plan.py>>=
+<<project:labs/ch44-higher-ed/projects/started/plan.py>>=
 import csv
 from pathlib import Path
 
 def curricula_path():
     for path in (
         Path("curricula.csv"),
-        Path("labs/ch43-higher-ed/projects/started/curricula.csv"),
+        Path("labs/ch44-higher-ed/projects/started/curricula.csv"),
     ):
         if path.exists():
             return path
@@ -620,7 +621,7 @@ if __name__ == "__main__":
     main()
 @
 
-<<project:labs/ch43-higher-ed/projects/started/my-plan.txt>>=
+<<project:labs/ch44-higher-ed/projects/started/my-plan.txt>>=
 degree: TODO
 first course: TODO
 already in this book: TODO
@@ -730,8 +731,8 @@ Harris and Harris.
 \paragraph{Master's degree.} A year or two of courses beyond the bachelor's, sometimes with a thesis or a practicum. About 30 semester credits is a common size in the United States.
 \paragraph{Prerequisite.} A course the catalog requires you to finish before you start another. The arrows are the real order of the degree.
 
-<<beamer:ch43>>=
-\title{Chapter 43}
+<<beamer:ch44>>=
+\title{Chapter 44}
 \subtitle{Higher education}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

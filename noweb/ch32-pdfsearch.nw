@@ -1,7 +1,7 @@
 @ \chapter{Project: PDF search engine}
 \label{ch:pdfs}
 
-\presentationlink{34}
+\presentationlink{32}
 
 % ===================================================================
 \section{Search the files you are allowed to keep}
@@ -114,28 +114,28 @@ file, using a tool you already have:
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch34-pdfsearch}{Allow Gutenberg and arXiv, refuse any other host, and find the line about a sphere.}
+\notebooklink{ch32-pdfsearch}{Allow Gutenberg and arXiv, refuse any other host, and find the line about a sphere.}
 
 The complete program allows Gutenberg and arXiv, refuses any other
 host, and finds the line that mentions a sphere. The started
 \texttt{allowed} returns True for every URL. Make it check the host.
 
-<<project:labs/ch34-pdfsearch/README.md>>=
+<<project:labs/ch32-pdfsearch/README.md>>=
 # Lab: an allowlist, then a search
 
-    python3 labs/ch34-pdfsearch/projects/complete/search.py
+    python3 labs/ch32-pdfsearch/projects/complete/search.py
 
 Finish allowed in projects/started/search.py.
 A magazine host should print False. A Gutenberg host should print True.
 
-Notebook: `notebooks/ch34-pdfsearch.ipynb`.
+Notebook: `notebooks/ch32-pdfsearch.ipynb`.
 @
 
-<<project:labs/ch34-pdfsearch/projects/complete/search.py>>=
+<<project:labs/ch32-pdfsearch/projects/complete/search.py>>=
 <<py:pdf-search>>
 @
 
-<<project:labs/ch34-pdfsearch/projects/started/search.py>>=
+<<project:labs/ch32-pdfsearch/projects/started/search.py>>=
 from urllib.parse import urlparse
 
 ALLOWED = {
@@ -203,7 +203,7 @@ textbook you already turned into text.
 \paragraph{Allowlist.} The set of hosts the fetch is willing to use. In this chapter that set is Gutenberg and arXiv.
 \paragraph{pdftotext.} The Poppler program that writes a text file from a PDF already on disk.
 
-<<beamer:ch34>>=
+<<beamer:ch32>>=
 \title{Project: PDF search engine}
 \subtitle{Search what you may keep}
 \author{A Young Person's Guide To Development In Linux}

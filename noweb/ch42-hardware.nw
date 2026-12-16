@@ -1,16 +1,25 @@
-@ \section{Hardware engineering}
+@ \chapter{Hardware engineering in Verilog}
 \label{ch:hw}
 
-\presentationlink{42f}
+\presentationlink{42}
 
-Section~\ref{ch:logic} built an adder out of gates and wrote it as
+Chapter~\ref{ch:logic} built an adder out of gates and wrote it as
 Python. The function ran when you called it, then it was gone.
-This section writes the same adder in Verilog. A module is not a
+This chapter writes the same adder in Verilog. A module is not a
 function you call. It is a circuit. The wires have values for as
 long as the inputs do, and a tool can turn the text into gates.
 
+Here is the task. By the end of the chapter, a four-bit multiplier
+written in Verilog takes all 256 pairs of four-bit numbers, one
+pair at a time, through a handshake, and a simulator on your own
+machine prints \texttt{ok} because every product matched. Nothing
+is soldered, and no board is bought. On the way, the half adder,
+the full adder, and the ALU from the machine of
+Chapter~\ref{ch:arch} become modules, and a clock gives them a
+memory.
+
 % ===================================================================
-\subsection{One description, two chips}
+\section{One description, two chips}
 % ===================================================================
 
 An FPGA is a chip that has already been manufactured. Inside it is
@@ -26,7 +35,7 @@ enough to say in one pass.
 
 \begin{enumerate}
 \item Write the circuit in a hardware description language. This
-      section uses Verilog.
+      chapter uses Verilog.
 \item Simulate it. Icarus Verilog compiles the text and
       \texttt{vvp} runs it. You find out whether the adder adds,
       on your own machine, with no chip involved.
@@ -42,7 +51,7 @@ enough to say in one pass.
       simulation. The description is the part both targets share.
 \end{enumerate}
 
-You do not need a board to do the work in this section. You need
+You do not need a board to do the work in this chapter. You need
 a simulator. GTKWave opens a waveform if you want to see the wires
 against the clock instead of reading a printout.
 
@@ -59,11 +68,11 @@ against the clock instead of reading a printout.
 @
 
 % ===================================================================
-\subsection{A half adder, with assign}
+\section{A half adder, with assign}
 % ===================================================================
 
 A half adder takes two bits and produces a sum and a carry. The
-sum is XOR. The carry is AND. Section~\ref{ch:logic} wrote that as
+sum is XOR. The carry is AND. Chapter~\ref{ch:logic} wrote that as
 a function. Here it is two continuous assignments. \texttt{assign}
 is not a line that runs and finishes. It is a wire tied to a
 function of other wires. Whenever \texttt{a} or \texttt{b}
@@ -123,7 +132,7 @@ endmodule
 {
   "title": "Simulate the lab design",
   "steps": [
-    "cd labs/ch42f-hardware/projects/complete",
+    "cd labs/ch42-hardware/projects/complete",
     "iverilog -g2012 -s tb -o /tmp/hw *.v",
     "vvp /tmp/hw"
   ],
@@ -142,16 +151,16 @@ endmodule
   ],
   "answer": 1,
   "hint": "Nothing in the half adder waits for an edge. The outputs follow the inputs.",
-  "context": "assign is combinational logic. The half adder's sum is XOR and its carry is AND, the same two gates as the Python in the integer section. A testbench is the program that drives the wires. The module is the circuit."
+  "context": "assign is combinational logic. The half adder's sum is XOR and its carry is AND, the same two gates as the Python in the integer chapter. A testbench is the program that drives the wires. The module is the circuit."
 }
 @
 
 % ===================================================================
-\subsection{A full adder, by wiring modules}
+\section{A full adder, by wiring modules}
 % ===================================================================
 
 A full adder takes two bits and a carry in. It is two half adders
-and an OR, which is the construction in Section~\ref{ch:logic}.
+and an OR, which is the construction in Chapter~\ref{ch:logic}.
 In Verilog you do not paste the gates a second time. You
 instantiate the module you already wrote, and you give each
 instance a name. The wires between them are the buses of this
@@ -200,7 +209,7 @@ leaves for the next column. That carry is why the next circuit
 exists.
 
 % ===================================================================
-\subsection{Four bits, and a small ALU}
+\section{Four bits, and a small ALU}
 % ===================================================================
 
 A ripple-carry adder is four full adders in a row. The carry out
@@ -236,7 +245,7 @@ module ripple4 (
 endmodule
 @
 
-Five plus three is the example from the integer section.
+Five plus three is the example from the integer chapter.
 \texttt{0101 + 0011} produces \texttt{1000}, which is 8, and the
 carry out of the top bit is 0. Fifteen plus one produces
 \texttt{0000} and a carry out of 1. The carry out is the fifth
@@ -308,7 +317,7 @@ enough that the unsigned subtraction did not wrap. AND prints
 prints \texttt{(0, 1)}.
 
 % ===================================================================
-\subsection{A flip-flop, a register, and a counter}
+\section{A flip-flop, a register, and a counter}
 % ===================================================================
 
 Everything above is combinational. The output is a function of the
@@ -461,7 +470,7 @@ second stage is the previous bit. The counter prints
 @
 
 % ===================================================================
-\subsection{A traffic light, and a UART transmitter}
+\section{A traffic light, and a UART transmitter}
 % ===================================================================
 
 A controller is a register that holds a state, and combinational
@@ -615,10 +624,10 @@ for \texttt{0xB1} prints
 data bits low-order first, and a stop bit.
 
 % ===================================================================
-\subsection{Shift, add, and a handshake}
+\section{Shift, add, and a handshake}
 % ===================================================================
 
-The multiplier in Section~\ref{ch:logic} was a Wallace tree. It
+The multiplier in Chapter~\ref{ch:logic} was a Wallace tree. It
 does every column at once, and it is the fast circuit. The
 multiplier here is the slow one, and it is the one you can watch.
 Multiply two 4-bit numbers by looking at the multiplier one bit at
@@ -753,15 +762,15 @@ count is 0, which is all 256 pairs.
   ],
   "answer": 1,
   "hint": "Each side has a wire. The transfer is the cycle where the two wires agree.",
-  "context": "The sender holds the data while valid is 1 and ready is 0. The multiplier's in_ready is high when it is idle and not still holding a product. out_valid goes high when the eight-bit product can be read. The Wallace tree in the integer section is the fast multiplier. This one is four clocks and a controller, so the handshake has something to wait for."
+  "context": "The sender holds the data while valid is 1 and ready is 0. The multiplier's in_ready is high when it is idle and not still holding a product. out_valid goes high when the eight-bit product can be read. The Wallace tree in the integer chapter is the fast multiplier. This one is four clocks and a controller, so the handshake has something to wait for."
 }
 @
 
 % ===================================================================
-\subsection{Lab}
+\section{Lab}
 % ===================================================================
 
-\notebooklink{ch42f-hardware}{Finish the four-bit shift-and-add so every product matches.}
+\notebooklink{ch42-hardware}{Finish the four-bit shift-and-add so every product matches.}
 
 The complete program prints 15, 225, and a mismatch count of 0.
 The started program shifts, and never adds, so the products are 0
@@ -770,11 +779,11 @@ in \texttt{projects/complete/} is the same multiply, and the
 testbench there runs it if \texttt{iverilog} is installed. The
 check you have to turn in is the Python.
 
-<<project:labs/ch42f-hardware/README.md>>=
+<<project:labs/ch42-hardware/README.md>>=
 # Lab: shift and add
 
-    python3 labs/ch42f-hardware/projects/complete/shift_add.py
-    python3 labs/ch42f-hardware/projects/started/shift_add.py
+    python3 labs/ch42-hardware/projects/complete/shift_add.py
+    python3 labs/ch42-hardware/projects/started/shift_add.py
 
 The complete run prints mismatches 0.
 Finish shift_add in projects/started/shift_add.py.
@@ -786,15 +795,15 @@ With Icarus Verilog installed, from projects/complete:
 
 That prints ok when the Verilog matches the same products.
 
-Notebook: `notebooks/ch42f-hardware.ipynb`.
+Notebook: `notebooks/ch42-hardware.ipynb`.
 @
 
-<<project:labs/ch42f-hardware/projects/complete/shift_add.py>>=
+<<project:labs/ch42-hardware/projects/complete/shift_add.py>>=
 <<py:hw-mul>>
 <<py:hw-mul-report>>
 @
 
-<<project:labs/ch42f-hardware/projects/started/shift_add.py>>=
+<<project:labs/ch42-hardware/projects/started/shift_add.py>>=
 def shift_add(a, b):
     acc = 0
     mcand = a & 15
@@ -809,55 +818,55 @@ def shift_add(a, b):
 <<py:hw-mul-report>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/half_adder.v>>=
+<<project:labs/ch42-hardware/projects/complete/half_adder.v>>=
 <<vfrag:hw-half>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/full_adder.v>>=
+<<project:labs/ch42-hardware/projects/complete/full_adder.v>>=
 <<vfrag:hw-full>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/ripple4.v>>=
+<<project:labs/ch42-hardware/projects/complete/ripple4.v>>=
 <<vfrag:hw-ripple>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/alu4.v>>=
+<<project:labs/ch42-hardware/projects/complete/alu4.v>>=
 <<vfrag:hw-alu>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/dff.v>>=
+<<project:labs/ch42-hardware/projects/complete/dff.v>>=
 <<vfrag:hw-dff>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/shift_bad.v>>=
+<<project:labs/ch42-hardware/projects/complete/shift_bad.v>>=
 <<vfrag:hw-shift-bad>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/shift_good.v>>=
+<<project:labs/ch42-hardware/projects/complete/shift_good.v>>=
 <<vfrag:hw-shift-good>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/reg4.v>>=
+<<project:labs/ch42-hardware/projects/complete/reg4.v>>=
 <<vfrag:hw-reg>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/counter4.v>>=
+<<project:labs/ch42-hardware/projects/complete/counter4.v>>=
 <<vfrag:hw-counter>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/traffic.v>>=
+<<project:labs/ch42-hardware/projects/complete/traffic.v>>=
 <<vfrag:hw-traffic>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/uart_tx.v>>=
+<<project:labs/ch42-hardware/projects/complete/uart_tx.v>>=
 <<vfrag:hw-uart>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/mul4.v>>=
+<<project:labs/ch42-hardware/projects/complete/mul4.v>>=
 <<vfrag:hw-mul>>
 @
 
-<<project:labs/ch42f-hardware/projects/complete/tb.v>>=
+<<project:labs/ch42-hardware/projects/complete/tb.v>>=
 module tb;
     integer errors;
     reg clk;
@@ -1084,82 +1093,8 @@ starts at a known clock. The product loop is all 256 pairs. A
 printed \texttt{ok} is the Verilog agreeing with multiplication.
 
 % ===================================================================
-\subsection{For more information}
-% ===================================================================
-
-Harris and Harris is the book that walks this path at the length of
-a course, from gates to a processor you can read. Icarus Verilog
-and Yosys are the tools this section actually runs. Project
-IceStorm is where the FPGA story goes if you have an iCE40 board.
-OpenROAD is where the ASIC story goes. The Wallace tree in
-Section~\ref{ch:logic} is the multiplier you build when four clocks
-is too many.
-
-\subsubsection{References}
-
-\begin{itemize}
-\item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}.
-\item Stephen Williams, Icarus Verilog, \url{https://steveicarus.github.io/iverilog/}.
-\item Claire Wolf, Yosys, \url{https://yosyshq.net/yosys/}.
-\item The OpenROAD Project, \url{https://theopenroadproject.org/}.
-\end{itemize}
-
-\subsubsection{Glossary}
-
-\paragraph{FPGA.} A chip manufactured as a grid of gates and a programmable way to connect them. Loading a bitstream chooses the connections.
-\paragraph{ASIC.} A chip whose gates are manufactured for one design. A foundry builds the transistors the description asked for.
-\paragraph{RTL.} Register-transfer language. Registers, and the logic between them, which is the Verilog in this section.
-\paragraph{Non-blocking assignment.} The \texttt{<=} update in a clocked block. Every right-hand side is read before any left-hand side changes, so a row of flip-flops shifts by one stage per clock.
-\paragraph{Ready/valid.} A handshake between two circuits. A transfer happens on a clock edge where the sender's valid and the receiver's ready are both 1.
-
-% ===================================================================
 \section{Chapter quiz}
 % ===================================================================
-
-<<quiz:ch22-stack>>=
-{
-  "question": "A local array in C lives where, and what is wrong with returning its address?",
-  "choices": [
-    "On the heap, and nothing is wrong",
-    "In the call's stack frame, which is reused after the function returns",
-    "In a register, which the caller can read forever",
-    "In the text segment, with the instructions"
-  ],
-  "answer": 1,
-  "hint": "The C and C++ chapter told you not to return pointers to local arrays. This is why.",
-  "context": "The stack is a moving region of the same flat address space. The address remains a number after the frame is gone. The number no longer refers to your array. That is a dangling pointer, and it is undefined behavior, which is the standard's way of saying the mapping has ended."
-}
-@
-
-<<quiz:ch22-cache>>=
-{
-  "question": "Why can a stride-16 loop be slower per addition than a stride-1 loop over the same array?",
-  "choices": [
-    "Addition is slower for larger indexes",
-    "The cache fetches a line of neighbors. The wide stride uses one int from the line and waits for another line.",
-    "calloc refuses large arrays",
-    "The compiler deletes stride-1 loops"
-  ],
-  "answer": 1,
-  "hint": "The address space is flat. The hardware that implements it is not.",
-  "context": "This is the practical content of the memory hierarchy for a programmer. Algorithms textbooks count operations. Machines also count cache misses. A program that is theoretically fine and practically slow is often walking memory in the wrong order."
-}
-@
-
-<<quiz:ch22-aslr>>=
-{
-  "question": "The address of a stack variable changes between runs. Why do modern kernels do that?",
-  "choices": [
-    "The stack is stored on disk",
-    "A predictable address makes some memory-corruption bugs easier to exploit, so the kernel randomizes layouts",
-    "printf requires it",
-    "C forbids a stable address"
-  ],
-  "answer": 1,
-  "hint": "The feature is a defense, not a bug in printf.",
-  "context": "Address space layout randomization is one of several defenses (along with non-executable stacks) that assume programmers will ship bugs. It does not make an overrun safe. It makes one class of overrun harder to aim. The repair is still the bounds check."
-}
-@
 
 <<quiz:ch50-chip>>=
 {
@@ -1172,7 +1107,7 @@ is too many.
   ],
   "answer": 1,
   "hint": "The chip left the factory as a grid. The bitstream chooses paths through that grid.",
-  "context": "An ASIC is the other target. Its gates are manufactured for the design, and OpenROAD is the free path toward a layout. Both targets can start from the Verilog in this section. Simulation with Icarus Verilog is the step this book actually runs."
+  "context": "An ASIC is the other target. Its gates are manufactured for the design, and OpenROAD is the free path toward a layout. Both targets can start from the Verilog in this chapter. Simulation with Icarus Verilog is the step this book actually runs."
 }
 @
 
@@ -1191,27 +1126,37 @@ is too many.
 }
 @
 
+
 % ===================================================================
 \section{For more information}
 % ===================================================================
 
-John von Neumann's 1945 draft is the short document behind the machine this chapter assumed: one memory, holding instructions and data, and a processor that walks it. The integer circuits are Section~\ref{ch:logic}. The floating-point format is Section~\ref{ch:float}. The fetch loop is Section~\ref{ch:cpu}. The many-lane machine is Section~\ref{ch:gpuarch}. Section~\ref{ch:hw} writes those circuits in Verilog and simulates them.
+Harris and Harris is the book that walks this path at the length of
+a course, from gates to a processor you can read. Icarus Verilog
+and Yosys are the tools this chapter actually runs. Project
+IceStorm is where the FPGA story goes if you have an iCE40 board.
+OpenROAD is where the ASIC story goes. The Wallace tree in
+Chapter~\ref{ch:logic} is the multiplier you build when four clocks
+is too many.
 
 \subsection{References}
 
 \begin{itemize}
-\item John von Neumann, ``First Draft of a Report on the EDVAC,'' 1945.
 \item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}.
+\item Stephen Williams, Icarus Verilog, \url{https://steveicarus.github.io/iverilog/}.
+\item Claire Wolf, Yosys, \url{https://yosyshq.net/yosys/}.
+\item The OpenROAD Project, \url{https://theopenroadproject.org/}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Cache.} A small fast memory that holds copies of recently used lines of the main memory.
-\paragraph{CPU.} The central processor. A few complicated cores, good at one stream of instructions that branches.
-\paragraph{GPU.} The graphics processor. Many simple arithmetic units, good at the same instruction on many pixels.
+\paragraph{FPGA.} A chip manufactured as a grid of gates and a programmable way to connect them. Loading a bitstream chooses the connections.
+\paragraph{ASIC.} A chip whose gates are manufactured for one design. A foundry builds the transistors the description asked for.
+\paragraph{RTL.} Register-transfer language. Registers, and the logic between them, which is the Verilog in this chapter.
+\paragraph{Non-blocking assignment.} The \texttt{<=} update in a clocked block. Every right-hand side is read before any left-hand side changes, so a row of flip-flops shifts by one stage per clock.
 
-<<beamer:ch42f>>=
-\title{Hardware engineering}
+<<beamer:ch42>>=
+\title{Hardware engineering in Verilog}
 \subtitle{The same description, two chips}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

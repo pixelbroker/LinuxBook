@@ -1,7 +1,7 @@
 @ \chapter{Project: a 3D modeler}
 \label{ch:modeler}
 
-\presentationlink{37}
+\presentationlink{35}
 
 % ===================================================================
 \section{Turn the shape around}
@@ -24,39 +24,16 @@ are building the smallest program in which a class, a file, and a
 graphics pipeline meet.
 
 Build the finished version and orbit the shape before you read the
-classes. You will need the Debian packages in the sidebars, and a
-machine with a display.
-
-<<package:sdl2>>=
-{
-  "name": "SDL2",
-  "install": "sudo apt install libsdl2-dev",
-  "home": "https://www.libsdl.org/",
-  "docs": "https://wiki.libsdl.org/SDL2/FrontPage",
-  "tour": "https://wiki.libsdl.org/SDL2/Tutorials",
-  "note": "SDL opens the window and reads the keyboard. The drawing itself is OpenGL. The development package is the one with the headers.",
-  "fedora": "sudo dnf install SDL2-devel"
-}
-@
-
-<<package:opengl>>=
-{
-  "name": "OpenGL (Mesa)",
-  "install": "sudo apt install libgl1-mesa-dev",
-  "home": "https://www.khronos.org/opengl/",
-  "docs": "https://registry.khronos.org/OpenGL/specs/gl/glspec46.core.pdf",
-  "tour": "https://learnopengl.com/Getting-started/OpenGL",
-  "note": "Mesa is the open-source OpenGL implementation on Linux. The header you include is GL/gl.h, pulled in by SDL_opengl.h.",
-  "fedora": "sudo dnf install mesa-libGL-devel"
-}
-@
+classes. You will need the SDL2 and OpenGL development packages
+from the sidebar in Chapter~\ref{ch:dsa}, and a machine with a
+display.
 
 <<cookbook:run-modeler>>=
 {
   "title": "Orbit the scene",
   "steps": [
-    "make -C labs/ch37-modeler/projects/complete",
-    "labs/ch37-modeler/projects/complete/model labs/ch37-modeler/projects/complete/room.scene"
+    "make -C labs/ch35-modeler/projects/complete",
+    "labs/ch35-modeler/projects/complete/model labs/ch35-modeler/projects/complete/room.scene"
   ],
   "note": "Left and right arrows rotate. S saves the scene. Escape quits. The program needs a display. If sdl2-config is missing, install the package above and try again."
 }
@@ -389,7 +366,7 @@ flags, so you do not copy either by hand.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch37-modeler}{Replace the orthographic projection so the table is drawn in perspective.}
+\notebooklink{ch35-modeler}{Replace the orthographic projection so the table is drawn in perspective.}
 
 The started program compiles and opens the window. Its projection
 is orthographic: \texttt{glOrtho} keeps parallel edges parallel, so
@@ -397,15 +374,15 @@ the table looks like a diagram. Replace that call with
 \texttt{perspective}, using the window's aspect ratio, and a
 corner near the camera should grow as you orbit.
 
-<<project:labs/ch37-modeler/README.md>>=
+<<project:labs/ch35-modeler/README.md>>=
 # Modeler
 
 Orbit a scene of quadrics, Platonic solids, and a mesh, and save
 the file the ray tracer can read.
 
-    make -C labs/ch37-modeler/projects/complete
-    labs/ch37-modeler/projects/complete/model \
-        labs/ch37-modeler/projects/complete/room.scene
+    make -C labs/ch35-modeler/projects/complete
+    labs/ch35-modeler/projects/complete/model \
+        labs/ch35-modeler/projects/complete/room.scene
 
 Arrow keys rotate. S saves. Escape quits.
 
@@ -413,15 +390,15 @@ The started program draws an orthographic view. Replace the
 `glOrtho` call in `projects/started/model.cpp` with the
 perspective projection from the chapter.
 
-Notebook: `notebooks/ch37-modeler.ipynb`.
+Notebook: `notebooks/ch35-modeler.ipynb`.
 @
 
-<<project:labs/ch37-modeler/projects/complete/room.scene>>=
+<<project:labs/ch35-modeler/projects/complete/room.scene>>=
 <<text:room-scene>>
 
 @
 
-<<project:labs/ch37-modeler/projects/complete/shapes.hpp>>=
+<<project:labs/ch35-modeler/projects/complete/shapes.hpp>>=
 #pragma once
 // Shapes shared by the modeler and the ray tracer.
 //
@@ -1678,19 +1655,19 @@ inline bool Scene::load_text(const std::string& text) {
 
 @
 
-<<project:labs/ch37-modeler/projects/started/shapes.hpp>>=
-<<project:labs/ch37-modeler/projects/complete/shapes.hpp>>
+<<project:labs/ch35-modeler/projects/started/shapes.hpp>>=
+<<project:labs/ch35-modeler/projects/complete/shapes.hpp>>
 @
 
-<<project:labs/ch38-raytracer/projects/complete/shapes.hpp>>=
-<<project:labs/ch37-modeler/projects/complete/shapes.hpp>>
+<<project:labs/ch36-raytracer/projects/complete/shapes.hpp>>=
+<<project:labs/ch35-modeler/projects/complete/shapes.hpp>>
 @
 
-<<project:labs/ch38-raytracer/projects/started/shapes.hpp>>=
-<<project:labs/ch37-modeler/projects/complete/shapes.hpp>>
+<<project:labs/ch36-raytracer/projects/started/shapes.hpp>>=
+<<project:labs/ch35-modeler/projects/complete/shapes.hpp>>
 @
 
-<<project:labs/ch37-modeler/projects/complete/model.cpp>>=
+<<project:labs/ch35-modeler/projects/complete/model.cpp>>=
 // A small modeler. Arrow keys orbit the scene. S writes the scene file
 // back out, still as spheres and quadrics and meshes, not as the
 // triangles used to draw them. The ray tracer reads that same file.
@@ -1827,7 +1804,7 @@ int main(int argc, char** argv) {
 
 @
 
-<<project:labs/ch37-modeler/projects/complete/Makefile>>=
+<<project:labs/ch35-modeler/projects/complete/Makefile>>=
 CXX := g++
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -1850,12 +1827,12 @@ clean:
 
 @
 
-<<project:labs/ch37-modeler/projects/started/room.scene>>=
+<<project:labs/ch35-modeler/projects/started/room.scene>>=
 <<text:room-scene>>
 
 @
 
-<<project:labs/ch37-modeler/projects/started/model.cpp>>=
+<<project:labs/ch35-modeler/projects/started/model.cpp>>=
 // A small modeler. Arrow keys orbit the scene. S writes the scene file
 // back out, still as spheres and quadrics and meshes, not as the
 // triangles used to draw them. The ray tracer reads that same file.
@@ -1995,7 +1972,7 @@ int main(int argc, char** argv) {
 
 @
 
-<<project:labs/ch37-modeler/projects/started/Makefile>>=
+<<project:labs/ch35-modeler/projects/started/Makefile>>=
 CXX := g++
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -2127,8 +2104,8 @@ not apply.
 \paragraph{Vertex.} A point with a position, and often other attributes. This modeler sends a position and a color.
 @
 
-<<beamer:ch37>>=
-\title{Chapter 37}
+<<beamer:ch35>>=
+\title{Chapter 35}
 \subtitle{A small modeler}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

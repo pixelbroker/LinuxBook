@@ -249,39 +249,15 @@ cat "$story"
 rm -rf "$dir"
 @
 
-<<package:grep>>=
+<<package:textutils>>=
 {
-  "name": "GNU grep",
-  "install": "sudo apt install grep",
-  "home": "https://www.gnu.org/software/grep/",
-  "docs": "https://www.gnu.org/software/grep/manual/",
-  "tour": "https://www.gnu.org/software/grep/manual/html_node/Introduction.html",
-  "note": "grep is Essential on Debian, so it is already there. The manual is worth reading once, especially the chapter on regular expressions.",
-  "fedora": "sudo dnf install grep"
-}
-@
-
-<<package:diffutils>>=
-{
-  "name": "GNU diffutils",
-  "install": "sudo apt install diffutils",
-  "home": "https://www.gnu.org/software/diffutils/",
+  "name": "grep, diff, and patch",
+  "install": "sudo apt install grep diffutils patch",
+  "fedora": "sudo dnf install grep diffutils patch",
+  "home": "https://www.gnu.org/software/grep/manual/",
   "docs": "https://www.gnu.org/software/diffutils/manual/",
-  "tour": "https://www.gnu.org/software/diffutils/manual/html_node/Overview.html",
-  "note": "This package is diff, cmp, and sdiff. patch is a separate package, next.",
-  "fedora": "sudo dnf install diffutils"
-}
-@
-
-<<package:patch>>=
-{
-  "name": "GNU patch",
-  "install": "sudo apt install patch",
-  "home": "https://savannah.gnu.org/projects/patch/",
-  "docs": "https://www.gnu.org/software/diffutils/manual/html_node/Merging-with-patch.html",
-  "tour": "https://www.gnu.org/software/diffutils/manual/html_node/Invoking-patch.html",
-  "note": "patch reads a unified diff and edits the file it names. Run it from the directory the diff expects, and read the diff before you apply it.",
-  "fedora": "sudo dnf install patch"
+  "tour": "https://www.gnu.org/software/diffutils/manual/html_node/Merging-with-patch.html",
+  "note": "grep and diffutils (diff, cmp, sdiff) come with every install; patch usually does too. The links are the grep manual, whose chapter on regular expressions is worth reading once, the diff manual, and its section on patch. Run patch from the directory the diff expects, and read the diff before you apply it."
 }
 @
 

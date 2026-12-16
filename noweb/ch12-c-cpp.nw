@@ -600,7 +600,7 @@ either switch.
 The same compiler is how a larger C++ program reaches a page. An
 SDL program from Chapter~\ref{ch:graphics} can be built with
 \texttt{-sUSE\_SDL=2}, and the window becomes a canvas. A Qt
-application from Chapter~\ref{ch:qt} can be built for the browser
+application from Chapter~\ref{ch:toolkits} can be built for the browser
 on this toolchain. The drawing code stays C++. The page around it
 is the HTML and JavaScript of Chapter~\ref{ch:html}.
 

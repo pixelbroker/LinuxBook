@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace woven quiz and cookbook chunks with sidebar boxes.
+"""Replace woven quiz, cookbook, package, and shell chunks with sidebar boxes.
 
 Strips beamer decks and tangled project files from the chapter TeX.
 Usage:
@@ -15,7 +15,7 @@ import sys
 CHUNK_START = re.compile(r"^<<(.+?)>>=\s*$")
 CHUNK_END = re.compile(r"^@\s*$")
 SKIP_PREFIXES = ("beamer:", "project:")
-SIDEBAR_PREFIXES = ("quiz:", "cookbook:", "package:")
+SIDEBAR_PREFIXES = ("quiz:", "cookbook:", "package:", "shell:")
 
 
 def extract_json_chunks(nw_path: str, prefix: str) -> dict[str, dict]:
@@ -182,6 +182,55 @@ def package_to_latex(pkg: dict) -> str:
     )
 
 
+def _see_also(labels: list[str]) -> str:
+    """'More in Chapter~\\ref{a}.' for the chapter labels a sidebar names."""
+    refs = [
+        "\\ref{" + re.sub(r"[^A-Za-z0-9:_-]", "", str(label)) + "}"
+        for label in labels
+        if str(label).strip()
+    ]
+    if not refs:
+        return ""
+    if len(refs) == 1:
+        return "More in Chapter~" + refs[0] + "."
+    if len(refs) == 2:
+        return "More in Chapters~" + refs[0] + " and~" + refs[1] + "."
+    return (
+        "More in Chapters~" + ", ".join(refs[:-1]) + ", and~" + refs[-1] + "."
+    )
+
+
+def _with_code(text: str) -> str:
+    """Escape prose, and set each `backquoted` span in typewriter."""
+    pieces = text.split("`")
+    if len(pieces) % 2 == 0:
+        return _tex_escape(text)
+    return "".join(
+        _breakable_tt(piece) if i % 2 else _tex_escape(piece)
+        for i, piece in enumerate(pieces)
+    )
+
+
+def shell_to_latex(item: dict) -> str:
+    title = _tex_escape(item.get("title", "Shell"))
+    body = _with_code(item.get("body", ""))
+    example = item.get("example", "")
+    see = item.get("see", [])
+    if isinstance(see, str):
+        see = [see]
+    parts = [body]
+    if example:
+        parts.append("\\smallskip\\par " + _breakable_tt(str(example)))
+    more = _see_also(see)
+    if more:
+        parts.append("\\smallskip\\par{\\footnotesize\\itshape " + more + "}")
+    return (
+        "\\begin{shellbox}[title={Shell: " + title + "}]\n"
+        + "\n".join(parts)
+        + "\n\\end{shellbox}\n"
+    )
+
+
 _REGION = re.compile(
     r"\\(chapter|section|subsection)\*?\{([^{}]*)\}"
 )
@@ -235,7 +284,9 @@ def process(
     quizzes: dict[str, dict],
     cookbooks: dict[str, dict],
     packages: dict[str, dict],
+    shells: dict[str, dict] | None = None,
 ) -> str:
+    shells = shells or {}
     lines = tex.split("\n")
     out: list[str] = []
     i = 0
@@ -279,6 +330,8 @@ def process(
                     out.append(cookbook_to_latex(cookbooks[name]))
                 elif name.startswith("package:") and name in packages:
                     out.append(package_to_latex(packages[name]))
+                elif name.startswith("shell:") and name in shells:
+                    out.append(shell_to_latex(shells[name]))
                 continue
         if in_code and "\\nw" not in line and "\\LA{}" not in line:
             out.extend(wrap_code_line(line))
@@ -383,8 +436,9 @@ def main() -> None:
     quizzes = extract_json_chunks(nw, "quiz:")
     cookbooks = extract_json_chunks(nw, "cookbook:")
     packages = extract_json_chunks(nw, "package:")
+    shells = extract_json_chunks(nw, "shell:")
     text = open(src_tex).read()
-    text = process(text, quizzes, cookbooks, packages)
+    text = process(text, quizzes, cookbooks, packages, shells)
     open(dst_tex, "w").write(add_index_marks(text))
 
 

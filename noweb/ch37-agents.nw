@@ -1,7 +1,7 @@
 @ \chapter{Agentic programming, and local models}
 \label{ch:agents}
 
-\presentationlink{39}
+\presentationlink{37}
 
 % ===================================================================
 \section{You are stuck, and a machine offers to type}
@@ -136,7 +136,7 @@ person, do not accept it from the loop.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch39-agents}{Fill in the task file: the bug, the files to read, and the check.}
+\notebooklink{ch37-agents}{Fill in the task file: the bug, the files to read, and the check.}
 
 Write a task file for the started Makefile in Chapter~\ref{ch:build}. The
 complete directory contains a task that names the bug, the files, and
@@ -145,7 +145,7 @@ Filling the form is the lab. Invoking an agent on it is optional, and
 only after the form is specific enough that you could do the edit
 yourself.
 
-<<project:labs/ch39-agents/README.md>>=
+<<project:labs/ch37-agents/README.md>>=
 # Lab: write the task before you invoke anything
 
 Read `projects/complete/TASK.md`. It describes the Chapter 22
@@ -158,10 +158,10 @@ file to an agent on a scratch branch. Review the diff with
 Do not give an agent your real credentials, and do not ask it to
 weaken a check.
 
-Notebook: `notebooks/ch39-agents.ipynb`.
+Notebook: `notebooks/ch37-agents.ipynb`.
 @
 
-<<project:labs/ch39-agents/projects/complete/TASK.md>>=
+<<project:labs/ch37-agents/projects/complete/TASK.md>>=
 # Task
 
 Fix the Makefile in `labs/ch22-build/projects/started` so that
@@ -188,7 +188,7 @@ The second `make` must recompile both objects and relink `hello`.
 - Disable warnings.
 @
 
-<<project:labs/ch39-agents/projects/started/TASK.md>>=
+<<project:labs/ch37-agents/projects/started/TASK.md>>=
 # Task
 
 TODO: one sentence naming the bug in the Chapter 22 started Makefile.
@@ -207,7 +207,7 @@ TODO: name two tempting shortcuts that are not allowed
 (for example, rewriting the program, or silencing the compiler).
 @
 
-<<project:labs/ch39-agents/projects/complete/REVIEW.md>>=
+<<project:labs/ch37-agents/projects/complete/REVIEW.md>>=
 # Review
 
 - [ ] The diff touches only the files named in the task.
@@ -292,8 +292,8 @@ and the PDF search.
 \paragraph{Ollama.} A program that downloads and runs models on your own machine.
 \paragraph{Prompt.} The text you hand the model. It is not a configuration file and it is not a test.
 
-<<beamer:ch39>>=
-\title{Chapter 39}
+<<beamer:ch37>>=
+\title{Chapter 37}
 \subtitle{Agents and local models}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

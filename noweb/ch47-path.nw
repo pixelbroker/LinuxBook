@@ -1,7 +1,7 @@
 @ \chapter{Choosing your own path}
 \label{ch:path}
 
-\presentationlink{46}
+\presentationlink{47}
 
 What is written here is the author's opinion about what someone
 who has made it this far in a book like this might want out of
@@ -234,8 +234,9 @@ courses a program expects.
 
 Take a PhD if you want to do research, or if you want to work in
 computer architecture. A doctorate is research, exams, and a
-dissertation. Chapter~\ref{ch:arch} is the field the architecture
-doctorate is about, down at the level of the machine. The
+dissertation. Chapter~\ref{ch:arch} and the three chapters after it
+are the field the architecture doctorate is about, down at the
+level of the machine. The
 higher-education chapter already said a PhD is not a requirement
 for being hired to write software. This chapter agrees, and names
 the two reasons to do it anyway.
@@ -422,31 +423,31 @@ heading and no other.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch46-path}{Replace each TODO with a sentence of your own until the checker prints an empty list.}
+\notebooklink{ch47-path}{Replace each TODO with a sentence of your own until the checker prints an empty list.}
 
 The complete note is one path, filled in. The started note has a
 TODO under every heading. Replace each TODO with a sentence of your
 own. The checker prints the headings that still say TODO. Finish
 when it prints an empty list.
 
-<<project:labs/ch46-path/README.md>>=
+<<project:labs/ch47-path/README.md>>=
 # Lab: write the path
 
-    python3 labs/ch46-path/projects/complete/check_path.py
-    python3 labs/ch46-path/projects/started/check_path.py
+    python3 labs/ch47-path/projects/complete/check_path.py
+    python3 labs/ch47-path/projects/started/check_path.py
 
 The complete note prints an empty list.
 The started note prints every heading.
 Fill projects/started/path.md until it prints an empty list.
 
-Notebook: `notebooks/ch46-path.ipynb`.
+Notebook: `notebooks/ch47-path.ipynb`.
 @
 
-<<project:labs/ch46-path/projects/complete/path.md>>=
+<<project:labs/ch47-path/projects/complete/path.md>>=
 <<text:mia-path>>
 @
 
-<<project:labs/ch46-path/projects/started/path.md>>=
+<<project:labs/ch47-path/projects/started/path.md>>=
 # A path
 
 ## School
@@ -502,15 +503,15 @@ def unfinished(text):
     return pending
 @
 
-<<project:labs/ch46-path/projects/complete/check_path.py>>=
+<<project:labs/ch47-path/projects/complete/check_path.py>>=
 from pathlib import Path
 <<py:path-unfinished>>
 text = Path(__file__).with_name("path.md").read_text()
 print(unfinished(text))
 @
 
-<<project:labs/ch46-path/projects/started/check_path.py>>=
-<<project:labs/ch46-path/projects/complete/check_path.py>>
+<<project:labs/ch47-path/projects/started/check_path.py>>=
+<<project:labs/ch47-path/projects/complete/check_path.py>>
 @
 
 
@@ -559,7 +560,7 @@ print(unfinished(text))
   ],
   "answer": 1,
   "hint": "The master's is the default graduate degree. The PhD has two reasons.",
-  "context": "A master's comes straight after the bachelor's or alongside the first job. A PhD is research, exams, and a dissertation. The architecture chapter is the machine the architecture doctorate is about."
+  "context": "A master's comes straight after the bachelor's or alongside the first job. A PhD is research, exams, and a dissertation. The architecture chapters are the machine the architecture doctorate is about."
 }
 @
 
@@ -621,7 +622,7 @@ engineering chapter.
 \paragraph{Mentor.} The person at an internship who is your guide and your point of contact.
 \paragraph{Intellectual honesty.} Saying what is done, how long it took, and how long the next piece will take, and letting the error in an earlier estimate change the next one.
 
-<<beamer:ch46>>=
+<<beamer:ch47>>=
 \title{Choosing your own path}
 \subtitle{One order for the choices}
 \author{A Young Person's Guide To Development In Linux}

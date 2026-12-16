@@ -1,14 +1,29 @@
-@ \section{Boolean logic and integer arithmetic}
+@ \chapter{Boolean logic and integer arithmetic}
 \label{ch:logic}
 
-\presentationlink{42b}
+\presentationlink{40}
 
 % ===================================================================
-\subsection{Two questions a program keeps asking}
+\section{Two questions a program keeps asking}
 % ===================================================================
 
 A program spends its life on two questions. Is this true? And what
 is this number?
+
+Start with something to run. Python will show you the bits of a
+small number, the bits of a negative one, and three gates.
+
+<<py:logic-first>>=
+print(format(13, "04b"))            # 1101
+print(format(-5 & 0b1111, "04b"))   # 1011
+print(1 & 0, 1 | 0, 1 ^ 1)          # 0 1 0
+@
+
+The first line is thirteen in four bits. The second is \(-5\)
+squeezed into four bits. It is not 0101 with a minus sign in
+front, and by the end of this chapter you will know why it is
+1011. The last line is AND, OR, and XOR on single bits, the gates
+the adder in this chapter is made of.
 
 The first question is boolean logic. A hit counts when the shot has
 arrived and the shield is down: both facts have to hold, which is
@@ -19,15 +34,15 @@ is up, so the hit does not land: that is NOT.
 The second question is integer arithmetic. A score, a count of
 lives, a coordinate stored as a whole number of tenths of a pixel.
 The machine adds those with a circuit built from the same AND, OR,
-and NOT. This section builds that circuit, from one gate up through
+and NOT. This chapter builds that circuit, from one gate up through
 a multiplier, and stops where a binary point can be nailed in place.
-That nailed-down point is fixed-point arithmetic. Section~\ref{ch:float}
-lets the point move. A floating-point number is this section's
-adder and this section's multiplier, plus one more integer that
+That nailed-down point is fixed-point arithmetic. Chapter~\ref{ch:float}
+lets the point move. A floating-point number is this chapter's
+adder and this chapter's multiplier, plus one more integer that
 says where the point sits.
 
 % ===================================================================
-\subsection{AND, OR, NOT, NAND, and the rest}
+\section{AND, OR, NOT, NAND, and the rest}
 % ===================================================================
 
 A boolean value here is a bit. 0 is false. 1 is true. The operations
@@ -58,7 +73,7 @@ the Laws of Thought}. Claude Shannon's 1937 master's thesis, printed
 the next year, showed that the same algebra describes relays and
 switches. A closed switch is 1, an open switch is 0, two switches
 in series are AND, and two switches in parallel are OR. The adder
-later in this section is that idea, drawn as gates instead of as
+later in this chapter is that idea, drawn as gates instead of as
 coils.
 
 NAND is enough to build the others. A gate that can do that is
@@ -102,7 +117,7 @@ print("NAND builds NOT, AND, and OR:", ok)
 @
 
 % ===================================================================
-\subsection{De Morgan's theorem}
+\section{De Morgan's theorem}
 % ===================================================================
 
 Augustus De Morgan wrote the two laws in \emph{Formal Logic} in
@@ -158,7 +173,7 @@ and swap AND with OR. Push it inward again, and swap them back.
 The bit in front of the parentheses changes the operation inside.
 
 % ===================================================================
-\subsection{Unsigned integers}
+\section{Unsigned integers}
 % ===================================================================
 
 A row of bits is an integer when each place is worth twice the
@@ -181,7 +196,7 @@ Every bit, including the top one, is magnitude.
 \newcommand{\bmag}[1]{\textcolor{bitmag}{\texttt{#1}}}
 \newcommand{\bfrc}[1]{\textcolor{bitfrac}{\texttt{#1}}}
 
-In the pictures in this section, a \bsgn{sign} bit is red, a
+In the pictures in this chapter, a \bsgn{sign} bit is red, a
 \bmag{magnitude} bit is blue, and a \bfrc{fraction} bit, once a
 binary point shows up, is green. An unsigned word has no sign and
 no point, so 13 is four blue bits: \bmag{1101}.
@@ -212,7 +227,7 @@ carry is the fact that the true sum did not fit. The bits that
 remain are the sum modulo \(2^n\).
 
 % ===================================================================
-\subsection{One's complement}
+\section{One's complement}
 % ===================================================================
 
 A signed integer needs a way to write a negative. One's complement
@@ -250,7 +265,7 @@ result is 0001, which is \(5 + (-4)\). The end-around carry is the
 price of the two zeros. The next encoding removes both.
 
 % ===================================================================
-\subsection{Two's complement}
+\section{Two's complement}
 % ===================================================================
 
 \marginphoto{pdp11.jpg}{A PDP-11/40. This family, and nearly every processor since, stores a signed integer in two's complement.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
@@ -349,12 +364,12 @@ print("ones 5 + -4:", format(added, "04b"))
 @
 
 % ===================================================================
-\subsection{The half adder and the full adder}
+\section{The half adder and the full adder}
 % ===================================================================
 
 A half adder adds two bits. It has no carry coming in. Its sum bit
 is the XOR of the inputs, and its carry bit is the AND. The table
-is the four rows of those two columns from the start of this section.
+is the four rows of those two columns from the start of this chapter.
 0 plus 0 is sum 0, carry 0. 1 plus 1 is sum 0, carry 1. 1 plus 0 is
 sum 1, carry 0.
 
@@ -395,7 +410,7 @@ path. The circuit they are shortening is still this one. The next
 section uses the full adder in a different schedule, so that many
 columns work at once.
 
-Run this cell on its own. The Wallace cell later in this section
+Run this cell on its own. The Wallace cell later in this chapter
 calls \texttt{full\_adder}, so run this one first if you run the
 notebook out of order.
 
@@ -438,7 +453,7 @@ The ripple cell prints \texttt{1000 carry 0} for \(5+3\), and
 \texttt{twos\_neg} from the encodings cell.
 
 % ===================================================================
-\subsection{A Wallace tree}
+\section{A Wallace tree}
 % ===================================================================
 
 Multiplication is still the school method. One bit of the multiplier
@@ -569,14 +584,14 @@ product is 143. The hand walk above is the three-bit case, where
 every column is small enough to check.
 
 % ===================================================================
-\subsection{Fixed-point numbers}
+\section{Fixed-point numbers}
 % ===================================================================
 
 A fixed-point number is an integer that remembers where the binary
 point is, and then refuses to move it. Eight bits, four of them
 after the point, unsigned: the blue bits are the whole-number part,
-and the green bits are quarters, eighths, sixteenths, and
-thirty-seconds. Engineers name a layout like this with a Q and the
+and the green bits are halves, quarters, eighths, and
+sixteenths. Engineers name a layout like this with a Q and the
 two widths. Call this one Q4.4: four bits before the point, four
 after.
 
@@ -648,21 +663,21 @@ Money is the same idea in base 10. Store a price as an integer
 number of cents. The point sits two decimal places from the right
 by agreement, and it is not stored in the bits. Adding two prices
 is integer addition. Multiplying a price by a count of items is
-integer multiplication. The float in the next section will not keep
-tenths of a dollar honest, which is why cents stay in this section.
+integer multiplication. The float in Chapter~\ref{ch:float} will not keep
+tenths of a dollar honest, which is why cents stay in this chapter.
 
 The point, in every example here, was a decision made outside the
-bits. Section~\ref{ch:float} writes that decision into the word, as
+bits. Chapter~\ref{ch:float} writes that decision into the word, as
 an exponent, and the adder and the multiplier stay the ones this
-section built.
+chapter built.
 
 % ===================================================================
-\subsection{Lab}
+\section{Lab}
 % ===================================================================
 
-\notebooklink{ch42b-logic}{Finish ripple add so five plus three, in four bits, is eight with no carry.}
+\notebooklink{ch40-logic}{Finish ripple add so five plus three, in four bits, is eight with no carry.}
 
-The complete program prints the checks from this section. The
+The complete program prints the checks from this chapter. The
 started program has the gates, the encodings, the half and full
 adders, and the Wallace reducer. Finish \texttt{ripple\_add} so
 that \texttt{ripple\_add(5, 3, 4)} returns 8 and a carry of 0.
@@ -670,19 +685,19 @@ Finish \texttt{q\_mul} so that the Q4.4 product of 3.5 and 0.5 is
 the encoding of 1.75. The multiply is the Wallace function already
 in the file, followed by a shift of \texttt{frac} bits.
 
-<<project:labs/ch42b-logic/README.md>>=
+<<project:labs/ch40-logic/README.md>>=
 # Lab: an adder and a fixed-point product
 
-    python3 labs/ch42b-logic/projects/complete/arithmetic.py
+    python3 labs/ch40-logic/projects/complete/arithmetic.py
 
 Finish `ripple_add` and `q_mul` in `projects/started/arithmetic.py`.
 `ripple_add(5, 3, 4)` returns `(8, 0)`.
 `q_mul(to_q(3.5, 4), to_q(0.5, 4), 4)` returns `to_q(1.75, 4)`.
 
-Notebook: `notebooks/ch42b-logic.ipynb`.
+Notebook: `notebooks/ch40-logic.ipynb`.
 @
 
-<<project:labs/ch42b-logic/projects/complete/arithmetic.py>>=
+<<project:labs/ch40-logic/projects/complete/arithmetic.py>>=
 <<py:nand>>
 <<py:demorgan>>
 <<py:encodings>>
@@ -693,7 +708,7 @@ Notebook: `notebooks/ch42b-logic.ipynb`.
 <<py:fixed>>
 @
 
-<<project:labs/ch42b-logic/projects/started/arithmetic.py>>=
+<<project:labs/ch40-logic/projects/started/arithmetic.py>>=
 <<py:nand>>
 <<py:demorgan>>
 <<py:encodings>>
@@ -715,7 +730,7 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 @
 
 % ===================================================================
-\subsection{Questions}
+\section{Chapter quiz}
 % ===================================================================
 
 <<quiz:ch23-demorgan>>=
@@ -794,18 +809,18 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 @
 
 % ===================================================================
-\subsection{For more information}
+\section{For more information}
 % ===================================================================
 
 Boole's book is the algebra, Shannon's paper is the moment that
 algebra became relays, and Wallace's paper is the multiplier. A
 computer-organization textbook, Hennessy and Patterson's
 \emph{Computer Organization and Design} among them, draws the same
-adder and the same tree at the scale of a whole processor. The
-floating-point section is the next thing this book does with the
-circuits.
+adder and the same tree at the scale of a whole processor.
+Chapter~\ref{ch:float} is the next thing this book does with the
+circuits, and Chapter~\ref{ch:hw} writes them in Verilog.
 
-\subsubsection{References}
+\subsection{References}
 
 \begin{itemize}
 \item George Boole, \emph{An Investigation of the Laws of Thought}, 1854.
@@ -814,7 +829,7 @@ circuits.
 \item C. S. Wallace, ``A Suggestion for a Fast Multiplier,'' \emph{IEEE Transactions on Electronic Computers}, vol. EC-13, 1964.
 \end{itemize}
 
-\subsubsection{Glossary}
+\subsection{Glossary}
 
 \paragraph{AND.} A boolean operation that is 1 only when both inputs are 1.
 \paragraph{Carry.} The bit a column of an addition passes to the next column on the left.
@@ -832,9 +847,9 @@ circuits.
 \paragraph{Wallace tree.} A multiplier that reduces partial-product columns with full adders, every column at once, until two rows remain, then adds those rows with an ordinary adder.
 \paragraph{XOR.} Exclusive or. It is 1 when its inputs differ. It is the sum bit of a half adder.
 
-<<beamer:ch42b>>=
-\title{Chapter 42}
-\subtitle{Boolean logic and integer arithmetic}
+<<beamer:ch40>>=
+\title{Boolean logic and integer arithmetic}
+\subtitle{From one gate to a multiplier}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
@@ -865,7 +880,7 @@ circuits.
   \begin{itemize}
     \item Fixed point is an integer plus an agreed binary point.
     \item A product shifts back by the number of fraction bits.
-    \item The next section stores the point's position in an exponent.
+    \item The next chapter stores the point's position in an exponent.
   \end{itemize}
 \end{frame}
 \end{document}

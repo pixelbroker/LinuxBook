@@ -15,18 +15,6 @@ newer window. This book is being written in Cursor. The files are
 still the files from the shell chapter. The editor does not replace
 them.
 
-<<package:editors>>=
-{
-  "name": "Vim",
-  "install": "sudo apt install vim emacs-nox",
-  "home": "https://www.vim.org/",
-  "docs": "https://www.vim.org/docs.php",
-  "tour": "https://www.vim.org/",
-  "note": "vim and emacs-nox are the editors Debian will install from apt. Visual Studio Code and Cursor are downloads from their own sites. This chapter does not invent an apt package for them.",
-  "fedora": "sudo dnf install vim-enhanced emacs-nox"
-}
-@
-
 % ===================================================================
 \section{Emacs and vi}
 % ===================================================================

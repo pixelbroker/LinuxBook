@@ -1,7 +1,7 @@
 @ \chapter{On the job: individual contributors, leads, managers, and contractors}
 \label{ch:roles}
 
-\presentationlink{44}
+\presentationlink{45}
 
 % ===================================================================
 \section{Four ways to be responsible for the same program}
@@ -27,18 +27,6 @@ None of these is a promotion of the previous one. A lead who stops
 writing code has changed jobs. A manager who still owns the
 collision check is doing two jobs, and one of them will be late.
 
-<<package:roles-python>>=
-{
-  "name": "Python",
-  "install": "sudo apt install python3",
-  "home": "https://www.python.org/",
-  "docs": "https://docs.python.org/3/",
-  "tour": "https://docs.python.org/3/tutorial/",
-  "note": "The lab prints a sentence for a role. It is not an org chart, and it is not advice about which job to take.",
-  "fedora": "sudo dnf install python3"
-}
-@
-
 <<py:roles>>=
 CARDS = {
     "ic": "Owns the collision code.",
@@ -63,26 +51,26 @@ practice.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch44-roles}{Add the sentence for the contractor.}
+\notebooklink{ch45-roles}{Add the sentence for the contractor.}
 
 The complete cards name all four roles. The started cards omit the
 contractor and return TODO for that name. Add the sentence.
 
-<<project:labs/ch44-roles/README.md>>=
+<<project:labs/ch45-roles/README.md>>=
 # Lab: a role card
 
-    python3 labs/ch44-roles/projects/complete/cards.py
+    python3 labs/ch45-roles/projects/complete/cards.py
 
 Finish the contractor entry in projects/started/cards.py.
 
-Notebook: `notebooks/ch44-roles.ipynb`.
+Notebook: `notebooks/ch45-roles.ipynb`.
 @
 
-<<project:labs/ch44-roles/projects/complete/cards.py>>=
+<<project:labs/ch45-roles/projects/complete/cards.py>>=
 <<py:roles>>
 @
 
-<<project:labs/ch44-roles/projects/started/cards.py>>=
+<<project:labs/ch45-roles/projects/started/cards.py>>=
 CARDS = {
     "ic": "Owns the collision code.",
     "lead": "Decides the loop stays single-threaded.",
@@ -137,7 +125,7 @@ because companies reuse the words.
 \paragraph{Lead.} A person who owns a technical decision that other contributors then follow.
 \paragraph{Manager.} A person who owns the schedule and the question of who is blocked. The collision code is not automatically theirs.
 
-<<beamer:ch44>>=
+<<beamer:ch45>>=
 \title{On the job}
 \subtitle{Four kinds of responsibility}
 \author{A Young Person's Guide To Development In Linux}

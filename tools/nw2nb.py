@@ -265,6 +265,8 @@ def parse_nw(path: str) -> list[dict]:
                 kind = "cookbook"
             elif name.startswith("package:"):
                 kind = "package"
+            elif name.startswith("shell:"):
+                kind = "shell"
             else:
                 kind = "code"
             body = body.replace("@<<", "<<")
@@ -422,6 +424,58 @@ def cookbook_markdown(body: str) -> str:
     return f"> **Cookbook — {title}**\n>\n{steps}\n>\n> {note}"
 
 
+_CHAPTER_TITLES: dict[str, str] | None = None
+
+
+def chapter_titles() -> dict[str, str]:
+    """Map each chapter's \\label to the title on its \\chapter line."""
+    global _CHAPTER_TITLES
+    if _CHAPTER_TITLES is None:
+        _CHAPTER_TITLES = {}
+        noweb = Path(__file__).resolve().parents[1] / "noweb"
+        for nw in sorted(noweb.glob("*.nw")):
+            title = None
+            for line in nw.read_text().splitlines():
+                m = re.search(r"\\chapter\*?\{(.+)\}", line)
+                if m:
+                    title = m.group(1)
+                m = re.search(r"\\label\{(ch:[^}]+)\}", line)
+                if m and title is not None:
+                    _CHAPTER_TITLES.setdefault(m.group(1), title)
+                    title = None
+    return _CHAPTER_TITLES
+
+
+def shell_markdown(body: str) -> str:
+    item = json.loads(body)
+    title = item.get("title", "Shell")
+    text = item.get("body", "")
+    example = item.get("example", "")
+    see = item.get("see", [])
+    if isinstance(see, str):
+        see = [see]
+    titles = chapter_titles()
+    names = [f"*{titles.get(label, label)}*" for label in see]
+    lines = [f"> **Shell — {title}**", ">", f"> {text}"]
+    if example:
+        tick = "``" if "`" in example else "`"
+        pad = " " if tick == "``" else ""
+        lines += [">", f"> {tick}{pad}{example}{pad}{tick}"]
+    if names:
+        if len(names) == 1:
+            more = f"More in the chapter {names[0]}."
+        else:
+            more = (
+                "More in the chapters "
+                + ", ".join(names[:-1])
+                + " and "
+                + names[-1]
+                + "."
+            )
+        lines += [">", f"> {more}"]
+    return "\n".join(lines)
+
+
 def glossary_cells(markdown: str) -> list[dict]:
     patterns = get_all_match_patterns()
     low = markdown.lower()
@@ -474,6 +528,8 @@ def convert(input_path: str, output_path: str) -> None:
             cells.append(md_cell(cookbook_markdown(seg["body"])))
         elif seg["kind"] == "package":
             cells.append(md_cell(package_markdown(seg["body"])))
+        elif seg["kind"] == "shell":
+            cells.append(md_cell(shell_markdown(seg["body"])))
         elif seg["kind"] in {"code", "ref"}:
             if seg["name"] in seen:
                 continue

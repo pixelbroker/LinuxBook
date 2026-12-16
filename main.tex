@@ -135,6 +135,24 @@
   #1%
 }
 
+% Shell sidebars explain a shell feature where a script first uses it.
+\newtcolorbox{shellbox}[1][]{%
+  breakable,
+  before skip=1.0\topskip,
+  after skip=1.0\topskip,
+  sharp corners,
+  boxrule=0pt,
+  leftrule=3pt,
+  colback=green!50!gray!8,
+  colframe=green!40!gray!60!black,
+  colbacktitle=green!50!gray!18,
+  coltitle=green!40!gray!60!black,
+  fonttitle=\bfseries\sffamily\small,
+  left=6pt, right=8pt, top=4pt, bottom=4pt,
+  fontupper=\small\raggedright,
+  #1%
+}
+
 \newcommand{\marginphoto}[3]{%
   \IfFileExists{images/photos/#1}{%
     \begin{marginfigure}%
@@ -269,32 +287,30 @@
 \input{chapters/ch25-tdd.tex}
 \input{chapters/ch26-noweb.tex}
 \input{chapters/ch27-algorithms.tex}
-\input{chapters/ch28-gtk.tex}
-\input{chapters/ch29-gnome.tex}
-\input{chapters/ch30-qt.tex}
-\input{chapters/ch31-kde.tex}
-\input{chapters/ch32-flashcards.tex}
-\input{chapters/ch33-collection.tex}
-\input{chapters/ch34-pdfsearch.tex}
-\input{chapters/ch35-graphics.tex}
-\input{chapters/ch36-space-shooter.tex}
-\input{chapters/ch37-modeler.tex}
-\input{chapters/ch38-raytracer.tex}
-\input{chapters/ch39-agents.tex}
-\input{chapters/ch40-tutor.tex}
+\input{chapters/ch28-toolkits.tex}
+\input{chapters/ch29-desktops.tex}
+\input{chapters/ch30-flashcards.tex}
+\input{chapters/ch31-collection.tex}
+\input{chapters/ch32-pdfsearch.tex}
+\input{chapters/ch33-graphics.tex}
+\input{chapters/ch34-space-shooter.tex}
+\input{chapters/ch35-modeler.tex}
+\input{chapters/ch36-raytracer.tex}
+\input{chapters/ch37-agents.tex}
+\input{chapters/ch38-tutor.tex}
+
+\part{Inside the machine}
+\input{chapters/ch39-machine.tex}
+\input{chapters/ch40-logic.tex}
+\input{chapters/ch41-float.tex}
+\input{chapters/ch42-hardware.tex}
 
 \part{Careers in computing}
-\input{chapters/ch41-engineering.tex}
-\input{chapters/ch42a-architecture.tex}
-\input{chapters/ch42b-logic.tex}
-\input{chapters/ch42c-float.tex}
-\input{chapters/ch42d-cpu.tex}
-\input{chapters/ch42e-gpu.tex}
-\input{chapters/ch42f-hardware.tex}
-\input{chapters/ch43-higher-ed.tex}
-\input{chapters/ch44-roles.tex}
-\input{chapters/ch45-companies.tex}
-\input{chapters/ch46-path.tex}
+\input{chapters/ch43-engineering.tex}
+\input{chapters/ch44-higher-ed.tex}
+\input{chapters/ch45-roles.tex}
+\input{chapters/ch46-companies.tex}
+\input{chapters/ch47-path.tex}
 
 \part{Appendices}
 \appendix

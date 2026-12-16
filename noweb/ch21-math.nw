@@ -192,7 +192,7 @@ The next section runs the same walk in Maxima, which is this
 arithmetic with a calculus vocabulary, and in C++ with
 \texttt{double}. The rational programs finish on \((1, 0)\). The
 \texttt{double} program finishes nearby, because a double stores a
-nearby value of \(3/5\). Section~\ref{ch:float} is that format.
+nearby value of \(3/5\). Chapter~\ref{ch:float} is that format.
 
 % ===================================================================
 \section{Maxima}
@@ -531,17 +531,10 @@ setting \texttt{window[0] = 7} would also set \texttt{y[0]}, and
 the height at time 0 would quietly become 7. That bug survives code
 review because the assignment looks local.
 
-<<package:numpy-math>>=
-{
-  "name": "NumPy",
-  "install": "sudo apt install python3-numpy",
-  "home": "https://numpy.org/",
-  "docs": "https://numpy.org/doc/stable/",
-  "tour": "https://numpy.org/doc/stable/user/absolute_beginners.html",
-  "note": "The page on broadcasting is the one to read after the tour: https://numpy.org/doc/stable/user/basics.broadcasting.html . The Python chapter used NumPy for a mean. This chapter uses shape, dtype, views, and a grid.",
-  "fedora": "sudo dnf install python3-numpy"
-}
-@
+The Python chapter used NumPy for a mean. This chapter uses shape,
+dtype, views, and a grid. After NumPy's tour, the page on
+broadcasting is the one to read:
+\url{https://numpy.org/doc/stable/user/basics.broadcasting.html}.
 
 % ===================================================================
 \section{Manim and ManimGL}

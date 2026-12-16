@@ -1,10 +1,10 @@
-@ \section{Floating-point numbers}
+@ \chapter{Floating-point numbers}
 \label{ch:float}
 
-\presentationlink{42c}
+\presentationlink{41}
 
 % ===================================================================
-\subsection{Add a dime and two dimes}
+\section{Add a dime and two dimes}
 % ===================================================================
 
 Ask Python for \(0.1 + 0.2\), and whether that is \(0.3\). Each
@@ -30,7 +30,7 @@ exactly: \(0.1000000000000000055511\ldots\), 55 digits long. The
 different stored number than \texttt{0.3} does.
 
 That is the whole subject. Most numbers you type cannot be stored,
-so the machine picks a neighbor. The rest of this section is what
+so the machine picks a neighbor. The rest of this chapter is what
 the neighbors look like, how far apart they are, and what to do
 about it.
 
@@ -50,7 +50,7 @@ about it.
 @
 
 % ===================================================================
-\subsection{Scientific notation in base 2}
+\section{Scientific notation in base 2}
 % ===================================================================
 
 Scientific notation writes the mass of an electron as
@@ -105,13 +105,13 @@ after 52 bits, with the last group rounded up from \texttt{1001} to
 \texttt{1010}.
 
 The hardware that adds two floats is the integer adder of
-Section~\ref{ch:logic}. It shifts the smaller mantissa right until
+Chapter~\ref{ch:logic}. It shifts the smaller mantissa right until
 the exponents match, adds the mantissas as integers, and rounds the
 sum back into 52 fraction bits. Everything surprising below happens
 in that rounding.
 
 % ===================================================================
-\subsection{The gaps between floats}
+\section{The gaps between floats}
 % ===================================================================
 
 Between 1 and 2 the power stays at 0, so the \(2^{52}\) possible
@@ -139,7 +139,7 @@ float is precise to about 16 leading digits, not to a fixed number
 of places after the point.
 
 % ===================================================================
-\subsection{Rounding}
+\section{Rounding}
 % ===================================================================
 
 An exact answer between two floats is stored as the closer one. An
@@ -163,7 +163,7 @@ down. Again, the decimal you type is usually not the number the
 machine holds.
 
 % ===================================================================
-\subsection{Order and cancellation}
+\section{Order and cancellation}
 % ===================================================================
 
 On paper, \((a + b) + c = a + (b + c)\). With floats, every \(+\)
@@ -211,7 +211,7 @@ and the old rounding error becomes most of the answer. When a
 formula does that, look for algebra that avoids the subtraction.
 
 % ===================================================================
-\subsection{Infinity and NaN}
+\section{Infinity and NaN}
 % ===================================================================
 
 An exponent of all ones marks a special value. With a zero fraction
@@ -260,7 +260,7 @@ numbers, values below about \(2.2 \times 10^{-308}\) whose hidden 1
 becomes a 0. The smallest is \texttt{5e-324}.
 
 % ===================================================================
-\subsection{Single and double precision}
+\section{Single and double precision}
 % ===================================================================
 
 The 64-bit float is \emph{double precision}. C's 32-bit
@@ -288,7 +288,7 @@ graphics cards, Section~\ref{ch:gpuarch}, do most of their work in
 single precision.
 
 % ===================================================================
-\subsection{Rules you can use}
+\section{Rules you can use}
 % ===================================================================
 
 <<py:float-rules>>=
@@ -332,10 +332,10 @@ surface, because the hit point it computed is a float near the
 surface, not on it.
 
 % ===================================================================
-\subsection{Lab}
+\section{Lab}
 % ===================================================================
 
-\notebooklink{ch42c-float}{Finish the classifier so the program names zero, subnormal, normal, infinity, and NaN.}
+\notebooklink{ch41-float}{Finish the classifier so the program names zero, subnormal, normal, infinity, and NaN.}
 
 Finish \texttt{kind} so that it reads the fields and returns
 \texttt{zero}, \texttt{subnormal}, \texttt{normal},
@@ -343,10 +343,10 @@ Finish \texttt{kind} so that it reads the fields and returns
 normal, subnormal, zero, infinity, nan, zero. The last is
 \texttt{-0.0}: sign bit 1, every other bit 0, and still zero.
 
-<<project:labs/ch42c-float/README.md>>=
+<<project:labs/ch41-float/README.md>>=
 # Lab: name a float from its fields
 
-    python3 labs/ch42c-float/projects/complete/classify.py
+    python3 labs/ch41-float/projects/complete/classify.py
 
 Finish `kind` in `projects/started/classify.py`.
 An all-zero exponent and a zero fraction is zero.
@@ -355,10 +355,10 @@ An all-ones exponent (2047) and a zero fraction is infinity.
 An all-ones exponent and any other fraction is nan.
 Anything else is normal.
 
-Notebook: `notebooks/ch42c-float.ipynb`.
+Notebook: `notebooks/ch41-float.ipynb`.
 @
 
-<<project:labs/ch42c-float/projects/complete/classify.py>>=
+<<project:labs/ch41-float/projects/complete/classify.py>>=
 <<py:float-fields>>
 <<py:float-kind>>
 @
@@ -380,7 +380,7 @@ for value in samples:
     print(value, kind(value))
 @
 
-<<project:labs/ch42c-float/projects/started/classify.py>>=
+<<project:labs/ch41-float/projects/started/classify.py>>=
 <<py:float-fields>>
 
 import math
@@ -398,7 +398,7 @@ for value in samples:
 @
 
 % ===================================================================
-\subsection{Questions}
+\section{Chapter quiz}
 % ===================================================================
 
 <<quiz:ch24-fields>>=
@@ -447,21 +447,24 @@ for value in samples:
 @
 
 % ===================================================================
-\subsection{For more information}
+\section{For more information}
 % ===================================================================
 
 Start with the floating-point guide, then the Python tutorial.
+Chapter~\ref{ch:logic} is the integer adder and multiplier a float
+is built on, and Chapter~\ref{ch:hw} writes those circuits in a
+language a tool can turn into gates.
 
-\subsubsection{References}
+\subsection{References}
 
 \begin{itemize}
-\item \url{https://floating-point-gui.de/}, the friendly longer version of this section.
+\item \url{https://floating-point-gui.de/}, the friendly longer version of this chapter.
 \item \url{https://docs.python.org/3/tutorial/floatingpoint.html}, the same examples in the Python tutorial.
 \item David Goldberg, ``What Every Computer Scientist Should Know About Floating-Point Arithmetic,'' \emph{ACM Computing Surveys}, 1991. The reference when those are not enough.
 \item IEEE 754, the standard that fixes the fields, the special values, and round half to even.
 \end{itemize}
 
-\subsubsection{Glossary}
+\subsection{Glossary}
 
 \paragraph{Bias.} The constant added to a floating-point exponent so it can be stored unsigned: 1023 for a double, 127 for a single.
 \paragraph{Cancellation.} The loss of correct digits when two nearly equal floating-point numbers are subtracted. The old rounding error becomes most of the answer.
@@ -476,7 +479,7 @@ Start with the floating-point guide, then the Python tutorial.
 \paragraph{Subnormal number.} A nonzero float with an all-zero exponent field and no hidden leading 1, smaller than any ordinary float. Also called denormalized.
 \paragraph{ulp.} A unit in the last place: the gap between a float and the next larger one. It doubles each time the exponent goes up by one.
 
-<<beamer:ch42c>>=
+<<beamer:ch41>>=
 \title{Floating-point numbers}
 \subtitle{Scientific notation in base 2}
 \author{A Young Person's Guide To Development In Linux}

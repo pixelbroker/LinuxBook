@@ -1,7 +1,7 @@
 @ \chapter{Graphics (and games) with SDL and OpenGL}
 \label{ch:graphics}
 
-\presentationlink{35}
+\presentationlink{33}
 
 % ===================================================================
 \section{A window, then a moving rectangle}
@@ -93,8 +93,8 @@ flags, so you do not copy them by hand.
   "steps": [
     "sudo apt install libsdl2-dev",
     "sudo dnf install SDL2-devel",
-    "make -C labs/ch35-graphics/projects/complete",
-    "./labs/ch35-graphics/projects/complete/bounce"
+    "make -C labs/ch33-graphics/projects/complete",
+    "./labs/ch33-graphics/projects/complete/bounce"
   ],
   "note": "Use the apt line on Debian or Ubuntu, or the dnf line on Fedora or RHEL. Escape quits. If sdl2-config is missing, the Makefile stops before it invents a compiler line."
 }
@@ -355,7 +355,7 @@ graphics path. The tools Apple ships assume it.
 QRhi is the Qt Rendering Hardware Interface. A Qt 6 scene describes
 buffers and pipelines in Qt's types, and a backend records them as
 Vulkan, Metal, Direct3D 11, Direct3D 12, or OpenGL. Qt Quick draws
-through it, so a Qt application from Chapter~\ref{ch:qt} can open
+through it, so a Qt application from Chapter~\ref{ch:toolkits} can open
 on more than one of these APIs without a second copy of the
 drawing code. QRhi is the layer you pick when the application is
 already Qt. The command buffer itself is easier to see in one real
@@ -395,31 +395,31 @@ API, after the shaders in this chapter are familiar.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch35-graphics}{Put the edge tests back so the rectangle reverses when it hits the window.}
+\notebooklink{ch33-graphics}{Put the edge tests back so the rectangle reverses when it hits the window.}
 
 Build the complete program and watch the rectangle. The started
 program draws the rectangle and never reverses the velocity. Put the
 edge tests back.
 
-<<project:labs/ch35-graphics/README.md>>=
+<<project:labs/ch33-graphics/README.md>>=
 # Lab: bounce
 
 Install the SDL2 development headers, then:
 
-    make -C labs/ch35-graphics/projects/complete
-    labs/ch35-graphics/projects/complete/bounce
+    make -C labs/ch33-graphics/projects/complete
+    labs/ch33-graphics/projects/complete/bounce
 
 Escape quits. Finish `projects/started/bounce.c` so the rectangle
 stays inside the window. The Makefile is the same in both directories.
 
-Notebook: `notebooks/ch35-graphics.ipynb`.
+Notebook: `notebooks/ch33-graphics.ipynb`.
 @
 
-<<project:labs/ch35-graphics/projects/complete/bounce.c>>=
+<<project:labs/ch33-graphics/projects/complete/bounce.c>>=
 <<cfrag:bounce>>
 @
 
-<<project:labs/ch35-graphics/projects/complete/Makefile>>=
+<<project:labs/ch33-graphics/projects/complete/Makefile>>=
 CFLAGS = -std=c11 -Wall -Wextra
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -430,7 +430,7 @@ bounce: bounce.c
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
 @
 
-<<project:labs/ch35-graphics/projects/started/Makefile>>=
+<<project:labs/ch33-graphics/projects/started/Makefile>>=
 CFLAGS = -std=c11 -Wall -Wextra
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS := $(shell sdl2-config --libs)
@@ -441,7 +441,7 @@ bounce: bounce.c
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
 @
 
-<<project:labs/ch35-graphics/projects/started/bounce.c>>=
+<<project:labs/ch33-graphics/projects/started/bounce.c>>=
 #include <SDL.h>
 #include <stdbool.h>
 
@@ -581,8 +581,8 @@ shader is no longer the hard part:
 \paragraph{Vulkan.} Khronos's explicit graphics and compute API. The application manages memory, command buffers, and synchronization. On a Mac, MoltenVK translates it to Metal.
 \paragraph{Work group.} The block of compute-shader invocations that can share a small memory and a barrier. The shader sets the group's size. \texttt{glDispatchCompute} says how many groups to run.
 
-<<beamer:ch35>>=
-\title{Chapter 35}
+<<beamer:ch33>>=
+\title{Chapter 33}
 \subtitle{SDL and OpenGL}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

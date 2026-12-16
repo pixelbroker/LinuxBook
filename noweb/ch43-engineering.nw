@@ -1,7 +1,7 @@
 @ \chapter{Basics of software engineering}
 \label{ch:eng}
 
-\presentationlink{41}
+\presentationlink{43}
 
 % ===================================================================
 \section{A program that more than one person can change}
@@ -119,7 +119,7 @@ design work is the sentences a caller may rely on: the arguments,
 the units, the errors, and the promises you intend to keep.
 
 Take a withdrawal. The cash and the cost are integer cents, for the
-reason in Section~\ref{ch:float}. A cost that is not positive is an
+reason in Chapter~\ref{ch:float}. A cost that is not positive is an
 error. A cost above the cash is an error, and the cash does not
 change. A successful call returns the cash that remains. A caller
 learns nothing about where the balance is stored.
@@ -428,7 +428,7 @@ The frame loop is the only caller.
 
 ## Check
 
-Build with the SDL2 flags from Chapter 35.
+Build with the SDL2 flags from Chapter 33.
 Play: a shot that meets an invader increases the title score.
 A build of the started overlap, which always returns 0, does not.
 
@@ -456,7 +456,7 @@ Sound, levels, a menu, a network.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch41-engineering}{Write one change note, and add the missing case to the withdraw test plan.}
+\notebooklink{ch43-engineering}{Write one change note, and add the missing case to the withdraw test plan.}
 
 The complete directory holds the shooter paragraph and a test plan
 for \texttt{withdraw}. The started files are forms. Fill the change
@@ -466,7 +466,7 @@ Name the check. Leave the program unimplemented unless the
 paragraph is boring, which is a good sign. Finish the test plan so
 the case of a cost above the cash is on the list.
 
-<<project:labs/ch41-engineering/README.md>>=
+<<project:labs/ch43-engineering/README.md>>=
 # Lab: the decision, and the cases
 
 Read `projects/complete/shooter-design.md`.
@@ -478,14 +478,14 @@ Read `projects/complete/plan.md`.
 Finish `projects/started/plan.md` so a cost above the cash
 is a case, with the cash left unchanged.
 
-Notebook: `notebooks/ch41-engineering.ipynb`.
+Notebook: `notebooks/ch43-engineering.ipynb`.
 @
 
-<<project:labs/ch41-engineering/projects/complete/shooter-design.md>>=
+<<project:labs/ch43-engineering/projects/complete/shooter-design.md>>=
 <<text:shooter-design>>
 @
 
-<<project:labs/ch41-engineering/projects/started/change.md>>=
+<<project:labs/ch43-engineering/projects/started/change.md>>=
 # Change
 
 ## Behavior
@@ -508,11 +508,11 @@ is wrong.
 TODO: one tempting addition you are not making.
 @
 
-<<project:labs/ch41-engineering/projects/complete/plan.md>>=
+<<project:labs/ch43-engineering/projects/complete/plan.md>>=
 <<text:test-plan>>
 @
 
-<<project:labs/ch41-engineering/projects/started/plan.md>>=
+<<project:labs/ch43-engineering/projects/started/plan.md>>=
 # Test plan: withdraw
 
 Cash and cost are integer cents.
@@ -731,7 +731,7 @@ a page, not a product.
 \paragraph{Validation.} The question of whether the specification is the one people needed.
 \paragraph{Verification.} The question of whether the program matches the specification. A passing case is evidence. A proof covers the inputs the property talks about.
 
-<<beamer:ch41>>=
+<<beamer:ch43>>=
 \title{Software engineering}
 \subtitle{Decisions a group can keep}
 \author{A Young Person's Guide To Development In Linux}

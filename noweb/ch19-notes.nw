@@ -14,18 +14,6 @@ Notes keeps it inside iCloud. This chapter treats all three as text
 you can read on this machine, because a password typed into a lab
 is a password you have given away.
 
-<<package:emacs-org>>=
-{
-  "name": "Emacs",
-  "install": "sudo apt install emacs-nox",
-  "home": "https://www.gnu.org/software/emacs/",
-  "docs": "https://www.gnu.org/software/emacs/manual/",
-  "tour": "https://www.gnu.org/software/emacs/tour/",
-  "note": "emacs-nox is Emacs without a graphical toolkit, which is enough for Org mode in a terminal. The integrated-development-environments chapter comes back to the editor itself.",
-  "fedora": "sudo dnf install emacs-nox"
-}
-@
-
 An Org file is outlines. A star starts a heading. TODO on that line
 is a heading you have not finished. The parser below collects those
 headings and ignores the rest.

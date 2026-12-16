@@ -27,6 +27,17 @@ echo "== largest =="
 find "$dir" -type f -exec wc -c {} + | sort -n
 @
 
+<<shell:default-argument>>=
+{
+  "title": "Arguments, and ${1:-default}",
+  "body": "The words you type after a script's name are its arguments. Inside the script, `$1` is the first one, as in the `have` function of Chapter 1's safety check. `dir=${1:-labs/...}` means: use the first argument if there is one, and otherwise use the text after `:-`. So `sh survey.sh` looks at the lab's sample tree, and `sh survey.sh ~/Documents` looks at your Documents folder instead. The quotes in `\"$dir\"` keep a folder name that contains a space from splitting into two names.",
+  "example": "sh survey.sh ~/Documents",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
 \marginphoto{vt100.jpg}{A DEC VT100. For years, this was what a shell looked like.}{Wikimedia Commons. CC BY 2.0. Jason Scott.}
 \marginphoto{teletype.jpg}{An Altair 8800 beside a Teletype. Early Unix sessions looked like this: a printer that was also the keyboard.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
@@ -187,39 +198,15 @@ print -r -- "zsh says: $name"
 }
 @
 
-<<package:bash>>=
+<<package:shells>>=
 {
-  "name": "Bash",
-  "install": "sudo apt install bash",
+  "name": "bash, zsh, and tcsh",
+  "install": "sudo apt install zsh tcsh",
+  "fedora": "sudo dnf install zsh tcsh",
   "home": "https://www.gnu.org/software/bash/",
   "docs": "https://www.gnu.org/software/bash/manual/",
-  "tour": "https://www.gnu.org/software/bash/manual/html_node/index.html",
-  "note": "Debian's default interactive shell is bash. /bin/sh is often a smaller shell, dash, which is why a script that starts with #!/bin/sh should stick to the common syntax.",
-  "fedora": "sudo dnf install bash"
-}
-@
-
-<<package:zsh>>=
-{
-  "name": "zsh",
-  "install": "sudo apt install zsh",
-  "home": "https://www.zsh.org/",
-  "docs": "https://zsh.sourceforge.io/Doc/",
   "tour": "https://zsh.sourceforge.io/Intro/intro_3.html",
-  "note": "zsh is the Bourne syntax plus stronger completion. You can try it without making it your login shell: just type zsh.",
-  "fedora": "sudo dnf install zsh"
-}
-@
-
-<<package:tcsh>>=
-{
-  "name": "tcsh",
-  "install": "sudo apt install tcsh",
-  "home": "https://www.tcsh.org/",
-  "docs": "https://www.tcsh.org/tcsh.html/top.html",
-  "tour": "https://www.tcsh.org/tcsh.html/First.html",
-  "note": "tcsh is here because you will meet it, not because you should write new scripts in it. setenv is its export. The shebang, not your habit, decides which syntax a file uses.",
-  "fedora": "sudo dnf install tcsh"
+  "note": "bash is already installed: it is the shell your terminal opened. /bin/sh is often a smaller shell, dash, which is why a script that starts with #!/bin/sh should stick to the common syntax. zsh is the Bourne syntax plus stronger completion; type zsh to try it without changing your login shell, and exit to come back. tcsh is here because you will meet it, not because you should write new scripts in it. The links are bash's home and manual, and a zsh introduction."
 }
 @
 
@@ -473,39 +460,15 @@ man ls | col -bx | head -n 25
 }
 @
 
-<<package:less>>=
+<<package:basics>>=
 {
-  "name": "less",
-  "install": "sudo apt install less",
-  "home": "https://www.greenwoodsoftware.com/less/",
-  "docs": "https://www.greenwoodsoftware.com/less/faq.html",
-  "tour": "https://manpages.debian.org/less",
-  "note": "less is usually already installed. The package is there if a minimal container omitted it. more, the older pager, comes from util-linux.",
-  "fedora": "sudo dnf install less"
-}
-@
-
-<<package:man-db>>=
-{
-  "name": "man-db",
-  "install": "sudo apt install man-db",
-  "home": "https://man-db.gitlab.io/man-db/",
-  "docs": "https://man-db.gitlab.io/man-db/manual/man-db.html",
-  "tour": "https://manpages.debian.org/man",
-  "note": "This is the manual-page reader. After you install a new package, its pages show up here. man -k uses the index that mandb builds.",
-  "fedora": "sudo dnf install man-db"
-}
-@
-
-<<package:coreutils>>=
-{
-  "name": "GNU coreutils",
-  "install": "sudo apt install coreutils",
+  "name": "coreutils, less, and man",
+  "install": "sudo apt install coreutils less man-db",
+  "fedora": "sudo dnf install coreutils less man-db",
   "home": "https://www.gnu.org/software/coreutils/",
   "docs": "https://www.gnu.org/software/coreutils/manual/coreutils.html",
-  "tour": "https://www.gnu.org/software/coreutils/manual/coreutils.html#Introduction",
-  "note": "ls, pwd, cat, head, tail, wc, sort, uniq, and env all live in this one package. Debian installs it for you. The sidebar is here so you know where the manual is when a flag surprises you.",
-  "fedora": "sudo dnf install coreutils"
+  "tour": "https://man-db.gitlab.io/man-db/",
+  "note": "Every desktop install already has these, so the command only matters in a minimal container. coreutils is ls, pwd, cat, head, tail, wc, sort, uniq, and env; its manual is the place to look when a flag surprises you. less is the pager man uses. man-db is the manual reader; man -k searches the index it builds, and a package you install adds its pages there."
 }
 @
 
@@ -554,6 +517,17 @@ END {
     printf "%7d  %s\n", count[e], e
 }
 ' | sort -n
+@
+
+<<shell:quoted-program>>=
+{
+  "title": "A program inside single quotes",
+  "body": "Everything from the single quote after `awk` to the single quote before `| sort` is one argument, even though it runs over many lines. Single quotes tell the shell to leave the text exactly as it is and hand it to `awk`, which reads it as a small program in its own language. That matters here: inside `awk`, `$0` means the whole input line, while to the shell `$0` is the shell's own name, as in the which-shell cookbook. Without the quotes, the shell would replace `$0` and the other `$` words before `awk` ever saw them.",
+  "example": "echo 'red green blue' | awk '{ print $2 }'",
+  "see": [
+    "ch:shell"
+  ]
+}
 @
 
 Read it from the inside. \texttt{find} prints paths. \texttt{awk}

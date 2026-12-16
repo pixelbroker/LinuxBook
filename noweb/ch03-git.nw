@@ -47,6 +47,27 @@ echo "repository: $demo"
 git log --oneline --decorate
 @
 
+<<shell:set-eu>>=
+{
+  "title": "set -eu",
+  "body": "`set` changes how the shell behaves for the rest of the script. `-e` means stop at the first command that fails, instead of carrying on as if it had worked: if a `git commit` fails, there is no point in trying to merge. `-u` means treat a variable that was never set as a mistake, so a misspelled name such as `$dmeo` stops the script instead of quietly becoming empty. Without these two letters, a script can fail halfway through and still print lines that look like success. Most scripts later in the book start the same way.",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
+<<shell:mktemp>>=
+{
+  "title": "$(...) and mktemp -d",
+  "body": "`mktemp -d` makes a new, empty directory with a random name, such as `/tmp/tmp.k3Q9xZ`, and prints that name. `$(...)` runs the command inside it and puts what the command printed in its place, so `demo=$(mktemp -d)` stores the new name in the variable `demo`. You met `$( )` in Chapter 1's safety check. `cd \"$demo\"` then moves into the new directory, so every file the script writes lands there and not among your own files. The script prints the name at the end so you can look around; most systems empty `/tmp` when they restart.",
+  "example": "echo \"today is $(date +%A)\"",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
 \marginphoto{linus.jpg}{Linus Torvalds wrote Git in 2005, after the kernel project lost its license to use BitKeeper.}{Wikimedia Commons. CC BY-SA 3.0.}
 
 Read the log from the bottom. Each line is a commit: a snapshot of
@@ -118,6 +139,17 @@ echo "---- branches ----"
 git branch
 echo "---- files in HEAD ----"
 git ls-tree --name-only HEAD
+@
+
+<<shell:required-argument>>=
+{
+  "title": "${1:?message}, a required argument",
+  "body": "This is the strict cousin of `${1:-default}` from Chapter 2. If you give no argument, the script stops and prints the message after `:?` instead of guessing. Run it with the directory the demo printed on its `repository:` line; your name will differ from the one in the example. Inside the `echo` line, `$( )` works as it did in the demo: `git rev-parse` prints a short hash, and the shell puts it into the sentence.",
+  "example": "sh git-look.sh /tmp/tmp.k3Q9xZ",
+  "see": [
+    "ch:shell"
+  ]
+}
 @
 
 <<quiz:branch>>=

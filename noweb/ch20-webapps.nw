@@ -19,18 +19,6 @@ The rule is the part people skip. A page name that contains a slash
 is a path. A path can point outside the folder. The wiki below
 refuses that name before it reads or writes anything.
 
-<<package:python-web>>=
-{
-  "name": "Python",
-  "install": "sudo apt install python3",
-  "home": "https://www.python.org/",
-  "docs": "https://docs.python.org/3/",
-  "tour": "https://docs.python.org/3/tutorial/",
-  "note": "The wiki is a dictionary in one process. Later sections check a personal page and run a paper-trading game in SQLite. FastAPI, Node, and Next.js are separate packages for when those functions become a site.",
-  "fedora": "sudo dnf install python3"
-}
-@
-
 <<py:wiki>>=
 class Wiki:
     def __init__(self):
@@ -119,25 +107,13 @@ library the pages are written in.
 
 <<package:nodejs>>=
 {
-  "name": "Node.js",
+  "name": "Node.js, React, and Next.js",
   "install": "sudo apt install nodejs npm",
-  "home": "https://nodejs.org/",
-  "docs": "https://nodejs.org/",
-  "tour": "https://nodejs.org/",
-  "note": "React and Next.js run on Node. The lab checks an HTML page with Python and does not run npm. Create a Next app, when you want one, with npx create-next-app@latest.",
-  "fedora": "sudo dnf install nodejs npm"
-}
-@
-
-<<package:nextjs>>=
-{
-  "name": "Next.js and React",
-  "install": "sudo apt install nodejs npm",
+  "fedora": "sudo dnf install nodejs npm",
   "home": "https://nextjs.org/",
   "docs": "https://react.dev/",
-  "tour": "https://nextjs.org/",
-  "note": "The home page is Next.js. The documentation link is React, which is the component library Next hosts. The lab's page is the same three sections you would put in a Next route.",
-  "fedora": "sudo dnf install nodejs npm"
+  "tour": "https://nodejs.org/",
+  "note": "React and Next.js run on Node, so one install covers all three. The links are Next.js, React (the component library Next hosts), and Node. The lab checks an HTML page with Python and does not run npm. Create a Next app, when you want one, with npx create-next-app@latest; if your distribution's Node is too old for it, the Node site lists newer builds."
 }
 @
 
@@ -277,7 +253,7 @@ and the same parser fills the order. Nothing in the cell opens the
 network.
 
 Prices are an integer number of cents. Ten dollars is 1000.
-Section~\ref{ch:float} is why: a binary fraction will not hold
+Chapter~\ref{ch:float} is why: a binary fraction will not hold
 every decimal price, and a trade that is off by a fraction of a
 cent is a bad game. The tables are the databases chapter again,
 with \texttt{?} for each value.
@@ -849,7 +825,7 @@ to call, and keep treating the result as a paper order.
 \item \url{https://nextjs.org/}
 \item \url{https://fastapi.tiangolo.com/}
 \item \url{https://docs.python.org/3/tutorial/}
-\item Chapter~\ref{ch:html}, Chapter~\ref{ch:db}, and Section~\ref{ch:float}.
+\item Chapter~\ref{ch:html}, Chapter~\ref{ch:db}, and Chapter~\ref{ch:float}.
 \end{itemize}
 
 \subsection{Glossary}
