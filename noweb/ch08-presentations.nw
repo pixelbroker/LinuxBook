@@ -736,80 +736,10 @@ thousand random numbers, made from seed 1; the same lengths, 500 to
 best of three runs of each. It prints one row a length and one column
 a sort. A sort that was not timed at a length gets \texttt{nan}, ``not
 a number'', which the chart skips and the table prints as a dash. It
-needs no SDL or OpenGL, only a C++ compiler.
+is the timing half of \texttt{sort\_view.cpp} without the window, so
+it needs no SDL or OpenGL, only a C++ compiler. You will read code
+like it in Chapter~\ref{ch:dsa}; here only its output matters.
 
-<<cppfrag:time-sorts>>=
-// Time the three sorts of the Chapter 28 lab the way its sort_view
-// does, and print timings.csv for the Chapter 8 decks. sorts.hpp is
-// the Chapter 28 file; the Makefile passes its folder with -I.
-#include "sorts.hpp"
-
-#include <chrono>
-#include <cstdio>
-
-constexpr int POOL = 200000;
-
-// The generator and seed of sort_view.cpp, so the numbers match.
-struct Rng {
-    unsigned state;
-    int next() {
-        state = state * 1664525u + 1013904223u;
-        return static_cast<int>(state >> 1);
-    }
-};
-
-// Best of three trials, in milliseconds, as in sort_view.cpp.
-double best_ms(void (*sort)(int*, int), const int* src, int n) {
-    double best = 1e300;
-    for (int trial = 0; trial < 3; trial++) {
-        int* a = new int[n];
-        for (int i = 0; i < n; i++) a[i] = src[i];
-        auto t0 = std::chrono::steady_clock::now();
-        sort(a, n);
-        auto t1 = std::chrono::steady_clock::now();
-        delete[] a;
-        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        if (ms < best) best = ms;
-    }
-    return best;
-}
-
-bool listed(const int* sizes, int count, int n) {
-    for (int i = 0; i < count; i++) {
-        if (sizes[i] == n) return true;
-    }
-    return false;
-}
-
-// One cell: the time if this sort is timed at this length, else nan.
-void cell(void (*sort)(int*, int), const int* pool, bool timed, int n) {
-    if (timed) std::printf(",%.3f", best_ms(sort, pool, n));
-    else std::printf(",nan");
-}
-
-int main() {
-    int* pool = new int[POOL];
-    Rng rng{1u};
-    for (int i = 0; i < POOL; i++) pool[i] = rng.next();
-
-    // The lengths of the Chapter 28 lab. Insertion sort stops at 8000.
-    const int insert_sizes[] = {500, 1000, 2000, 4000, 8000};
-    const int fast_sizes[] = {2000, 5000, 10000, 20000, 50000, 100000, 200000};
-    const int all_sizes[] = {500, 1000, 2000, 4000, 5000, 8000,
-                             10000, 20000, 50000, 100000, 200000};
-
-    std::printf("n,insertion,merge,quick\n");
-    for (int n : all_sizes) {
-        std::printf("%d", n);
-        cell(insertion_sort, pool, listed(insert_sizes, 5, n), n);
-        cell(merge_sort, pool, listed(fast_sizes, 7, n), n);
-        cell(quicksort, pool, listed(fast_sizes, 7, n), n);
-        std::printf("\n");
-    }
-    delete[] pool;
-    return 0;
-}
-@
 
 The numbers in the lab were measured once, on the computer this
 chapter was written on, an Apple laptop with an M4 Pro chip, with
@@ -882,22 +812,15 @@ decks; the minus sign in front of the first command tells
 
 \subsection{The bad deck}
 
-Here is \texttt{bad.tex}, all of it. Read it as the audience would
-meet it: a title, then the details.
+\texttt{bad.tex} has seven slides. After the title come, in order:
+``Sorting algorithms'', everything about the three sorts as bullets;
+``Insertion sort'', its C++ code; ``Analysis'', three formulas for
+the running times; ``Results'', every timing in one table;
+``Quicksort'', more code; and ``Thank you!'', with ``Any questions?''
+under it. Here is the second slide, the first thing the audience
+sees after the title:
 
-<<tex:sort-bad>>=
-\documentclass{beamer}
-\usepackage{pgfplotstable}
-\pgfplotsset{compat=1.18}
-\title{Sorting Algorithms}
-\author{Your Name}
-\date{Club meeting}
-\begin{document}
-
-\begin{frame}
-  \titlepage
-\end{frame}
-
+<<tex:sort-bad-bullets>>=
 \begin{frame}{Sorting algorithms}
   \footnotesize
   \begin{itemize}
@@ -922,71 +845,12 @@ meet it: a title, then the details.
       recursion gets deep, and std::stable\_sort is a mergesort
   \end{itemize}
 \end{frame}
-
-\begin{frame}[fragile]{Insertion sort}
-\footnotesize
-\begin{verbatim}
-inline void insertion_sort(int* a, int n) {
-    for (int i = 1; i < n; i++) {
-        int key = a[i];
-        int j = i - 1;
-        while (j >= 0 && a[j] > key) {
-            a[j + 1] = a[j];
-            j--;
-        }
-        a[j + 1] = key;
-    }
-}
-\end{verbatim}
-\end{frame}
-
-\begin{frame}{Analysis}
-  \[ T_{\mathrm{ins}}(n) = \sum_{i=1}^{n-1} i = \frac{n(n-1)}{2} = O(n^2) \]
-  \[ T_{\mathrm{merge}}(n) = 2\,T_{\mathrm{merge}}(n/2) + cn
-     \;\Rightarrow\; T_{\mathrm{merge}}(n) = O(n \log n) \]
-  \[ T_{\mathrm{quick}}(n) = T(k) + T(n-k-1) + cn,
-     \quad 0 \le k < n \]
-\end{frame}
-
-<<tex:sort-bad-results>>
-
-\begin{frame}[fragile]{Quicksort}
-\scriptsize
-\begin{verbatim}
-inline void quick_rec(int* a, int lo, int hi) {
-    if (lo >= hi) return;
-    int mid = lo + (hi - lo) / 2;
-    int pivot = a[mid];
-    int tmp = a[mid];
-    a[mid] = a[hi];
-    a[hi] = tmp;
-    int store = lo;
-    for (int i = lo; i < hi; i++) {
-        if (a[i] < pivot) {
-            tmp = a[store];
-            a[store] = a[i];
-            a[i] = tmp;
-            store++;
-        }
-    }
-    tmp = a[store];
-    a[store] = a[hi];
-    a[hi] = tmp;
-    quick_rec(a, lo, store - 1);
-    quick_rec(a, store + 1, hi);
-}
-\end{verbatim}
-\end{frame}
-
-\begin{frame}{Thank you!}
-  \centering\Large Any questions?
-\end{frame}
-
-\end{document}
 @
 
 Everything on it is true; most of it is copied from
-Chapter~\ref{ch:dsa}. Count what is wrong. There is no agenda, so
+Chapter~\ref{ch:dsa}. \texttt{\textbackslash footnotesize} is the
+first sign of trouble: the text did not fit, so the author shrank it.
+Now count what is wrong with the whole deck. There is no agenda, so
 nobody knows how long this is or where it is going (Rule~3). Slide
 two is nine bullets of twenty words, which the room reads while you
 talk (Rules~1 and~4). Two slides are code and one is formulas, where
@@ -1677,11 +1541,80 @@ Notebook: `notebooks/ch08-presentations.ipynb`.
 @
 
 <<project:labs/ch08-presentations/projects/complete/time_sorts.cpp>>=
-<<cppfrag:time-sorts>>
+// Time the three sorts of the Chapter 28 lab the way its sort_view
+// does, and print timings.csv for the Chapter 8 decks. sorts.hpp is
+// the Chapter 28 file; the Makefile passes its folder with -I.
+#include "sorts.hpp"
+
+#include <chrono>
+#include <cstdio>
+
+constexpr int POOL = 200000;
+
+// The generator and seed of sort_view.cpp, so the numbers match.
+struct Rng {
+    unsigned state;
+    int next() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<int>(state >> 1);
+    }
+};
+
+// Best of three trials, in milliseconds, as in sort_view.cpp.
+double best_ms(void (*sort)(int*, int), const int* src, int n) {
+    double best = 1e300;
+    for (int trial = 0; trial < 3; trial++) {
+        int* a = new int[n];
+        for (int i = 0; i < n; i++) a[i] = src[i];
+        auto t0 = std::chrono::steady_clock::now();
+        sort(a, n);
+        auto t1 = std::chrono::steady_clock::now();
+        delete[] a;
+        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        if (ms < best) best = ms;
+    }
+    return best;
+}
+
+bool listed(const int* sizes, int count, int n) {
+    for (int i = 0; i < count; i++) {
+        if (sizes[i] == n) return true;
+    }
+    return false;
+}
+
+// One cell: the time if this sort is timed at this length, else nan.
+void cell(void (*sort)(int*, int), const int* pool, bool timed, int n) {
+    if (timed) std::printf(",%.3f", best_ms(sort, pool, n));
+    else std::printf(",nan");
+}
+
+int main() {
+    int* pool = new int[POOL];
+    Rng rng{1u};
+    for (int i = 0; i < POOL; i++) pool[i] = rng.next();
+
+    // The lengths of the Chapter 28 lab. Insertion sort stops at 8000.
+    const int insert_sizes[] = {500, 1000, 2000, 4000, 8000};
+    const int fast_sizes[] = {2000, 5000, 10000, 20000, 50000, 100000, 200000};
+    const int all_sizes[] = {500, 1000, 2000, 4000, 5000, 8000,
+                             10000, 20000, 50000, 100000, 200000};
+
+    std::printf("n,insertion,merge,quick\n");
+    for (int n : all_sizes) {
+        std::printf("%d", n);
+        cell(insertion_sort, pool, listed(insert_sizes, 5, n), n);
+        cell(merge_sort, pool, listed(fast_sizes, 7, n), n);
+        cell(quicksort, pool, listed(fast_sizes, 7, n), n);
+        std::printf("\n");
+    }
+    delete[] pool;
+    return 0;
+}
 @
 
 <<project:labs/ch08-presentations/projects/started/time_sorts.cpp>>=
-<<cppfrag:time-sorts>>
+<<project:labs/ch08-presentations/projects/complete/time_sorts.cpp>>
 @
 
 <<project:labs/ch08-presentations/projects/complete/timings.csv>>=
@@ -1701,11 +1634,84 @@ Notebook: `notebooks/ch08-presentations.ipynb`.
 @
 
 <<project:labs/ch08-presentations/projects/complete/bad.tex>>=
-<<tex:sort-bad>>
+\documentclass{beamer}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\title{Sorting Algorithms}
+\author{Your Name}
+\date{Club meeting}
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+<<tex:sort-bad-bullets>>
+
+\begin{frame}[fragile]{Insertion sort}
+\footnotesize
+\begin{verbatim}
+inline void insertion_sort(int* a, int n) {
+    for (int i = 1; i < n; i++) {
+        int key = a[i];
+        int j = i - 1;
+        while (j >= 0 && a[j] > key) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = key;
+    }
+}
+\end{verbatim}
+\end{frame}
+
+\begin{frame}{Analysis}
+  \[ T_{\mathrm{ins}}(n) = \sum_{i=1}^{n-1} i = \frac{n(n-1)}{2} = O(n^2) \]
+  \[ T_{\mathrm{merge}}(n) = 2\,T_{\mathrm{merge}}(n/2) + cn
+     \;\Rightarrow\; T_{\mathrm{merge}}(n) = O(n \log n) \]
+  \[ T_{\mathrm{quick}}(n) = T(k) + T(n-k-1) + cn,
+     \quad 0 \le k < n \]
+\end{frame}
+
+<<tex:sort-bad-results>>
+
+\begin{frame}[fragile]{Quicksort}
+\scriptsize
+\begin{verbatim}
+inline void quick_rec(int* a, int lo, int hi) {
+    if (lo >= hi) return;
+    int mid = lo + (hi - lo) / 2;
+    int pivot = a[mid];
+    int tmp = a[mid];
+    a[mid] = a[hi];
+    a[hi] = tmp;
+    int store = lo;
+    for (int i = lo; i < hi; i++) {
+        if (a[i] < pivot) {
+            tmp = a[store];
+            a[store] = a[i];
+            a[i] = tmp;
+            store++;
+        }
+    }
+    tmp = a[store];
+    a[store] = a[hi];
+    a[hi] = tmp;
+    quick_rec(a, lo, store - 1);
+    quick_rec(a, store + 1, hi);
+}
+\end{verbatim}
+\end{frame}
+
+\begin{frame}{Thank you!}
+  \centering\Large Any questions?
+\end{frame}
+
+\end{document}
 @
 
 <<project:labs/ch08-presentations/projects/started/bad.tex>>=
-<<tex:sort-bad>>
+<<project:labs/ch08-presentations/projects/complete/bad.tex>>
 @
 
 <<project:labs/ch08-presentations/projects/complete/good.tex>>=
