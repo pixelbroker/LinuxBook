@@ -89,6 +89,16 @@ rise of agentic AI has turned programmers into architects, leads into
 managers, and managers into directors. You need to be more flexible in
 such times."
 
+Ch46.3, what a good one-on-one looks like (2026-12-17), in the
+author's words: "A good one on one should try to minimize surprise and
+astonishment on both sides of the table. The moment something seems
+like it might not go according to plan that should be communicated
+ahead of the meeting and put on the agenda. A good one on one should
+address the measurable metrics (progress, quality of work), clear
+communication of motivations and questions of concern, and concern for
+health/well being/career development. Plenty of intellectual honesty
+without emotional intensity, especially from the top down."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
