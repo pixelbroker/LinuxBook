@@ -66,6 +66,29 @@ flow where they generated traces in Windows. "It's not super exciting
 or helpful but it's what comes to mind." (Use in Chapter 24, with a
 pointer from the floating-point chapter.)
 
+## Ch46 Roles (2026-12-17)
+
+In the author's words: "I made it clear in my career that I didn't
+want to be a manager. I stayed on the individual contributor who
+graduated to a lead role. Individual contributor is appealing when the
+work is interesting (which it was). I found transitioning to lead to be
+difficult at first because I had spent so much time as an individual
+contributor able to maintain a very narrow focus in the weeds. A lead
+needs to be looking across the team and far ahead, more concerned about
+heading off potential issues before they become problems and focus
+more on tracking spreadsheets and schedules. The most rewarding role I
+had as a lead was shepherding a project from research to production
+because it was such a learning experience and so rewarding. When you
+are a lead you have more responsibility than an individual contributor
+and none of the power of a manager, but it's a practical necessity in
+highly competitive organizations to grow along the tracks they provide
+you. I particularly enjoyed the job of mentoring interns as an
+individual contributor. If I was entering the workforce today I would
+be more open to managing than I was at the outset of my career. The
+rise of agentic AI has turned programmers into architects, leads into
+managers, and managers into directors. You need to be more flexible in
+such times."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of

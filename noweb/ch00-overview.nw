@@ -307,7 +307,7 @@ The printed book is five volumes of chapters and a sixth volume of appendices. E
 \item Python 3, then Microsoft Excel from Python: COM on Windows, and file-format libraries everywhere.
 \item HTML and JavaScript, and a short tour of other languages.
 \item Databases, then enough data science to question a table.
-\item Notes: Org mode, Standard Notes, and a local copy of notes that started in iCloud.
+\item Notes: one place for the streams of information, a daily diary, priorities, meeting takeaways, and recurring meetings.
 \item Web applications: a wiki and a message board, then React and Next.js, FastAPI, a personal site, and a paper-trading game that reads stock quotes.
 \item Mathematics with Maxima, Sage, SymPy, and Common Lisp.
 \item Build tools, then Emacs, vi, and VS Code or Cursor.

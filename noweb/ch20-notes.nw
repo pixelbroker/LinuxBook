@@ -4,158 +4,1539 @@
 \presentationlink{20}
 
 % ===================================================================
-\section{A note is a text file with a habit}
+\section{Too many streams}
+\label{sec:notes-streams}
 % ===================================================================
 
-A note program is a text file plus a promise about how you will find
-it later. Emacs Org mode keeps that promise inside a file you can
-grep. Standard Notes keeps it inside an encrypted store. Apple's
-Notes keeps it inside iCloud. This chapter treats all three as text
-you can read on this machine, because a password typed into a lab
-is a password you have given away.
+It is Tuesday, 3:30 in the afternoon, and you have just got home.
+Since breakfast, this is what came in. The school's learning portal
+posted a new assignment and a grade. Your chemistry teacher emailed
+the class about Friday's lab report. The robotics club's Discord
+moved Thursday's build session to Wednesday. Your project group's
+chat has forty-one unread messages, and one of them, somewhere,
+asks you a question. A text from your coach says practice starts
+late. A friend wants to know about Saturday.
 
-An Org file is outlines. A star starts a heading. TODO on that line
-is a heading you have not finished. The parser below collects those
-headings and ignores the rest.
+Each of those is a \emph{stream}: a place where information arrives
+whether or not you are ready for it. A stream does not wait for
+you, and it does not sort itself. The grade and the lab report
+matter this week; most of the forty-one messages do not. When you
+have a job, the streams change names, to email, work chat, an
+\emph{issue tracker} (the list of bugs and tasks a team shares),
+calendar invitations, and meetings, but there are more of them,
+not fewer.
+
+You cannot keep all of that in your head, and you should not try.
+What you can do is give the things that matter one place to land.
+That place is your \emph{notes}: text you write for yourself, kept
+in one place, on every device you use. Your Linux machine, your
+phone, and the computer at school or at the library should all
+reach the same notes, so a to-do you write on the bus is there when
+you sit down to work. Notes that work on every device are
+\emph{cross-platform}.
+
+This chapter is about what to put in those notes and when, and
+about the tools that keep them. The habits come first, because the
+tool matters much less than the habit:
+
+\begin{itemize}
+\item a \emph{daily note} with a short diary, so you know when you
+  did what (Section~\ref{sec:notes-diary});
+\item your priorities for the day, and a record of what you
+  finished (Section~\ref{sec:notes-priorities});
+\item set times for reading your streams, so most of your day goes
+  to work you planned (Section~\ref{sec:notes-budget});
+\item your own takeaways from meetings and classes
+  (Section~\ref{sec:notes-meetings}), and a running note for each
+  meeting that happens every week (Section~\ref{sec:notes-recurring}).
+\end{itemize}
+
+The lab is \texttt{daily.py}, a small Python program that makes
+today's note, stamps the time on a line of your diary, carries
+yesterday's unfinished to-dos forward, keeps running notes for
+meetings, and tells you what you finished this week.
+
+\subsection{Executive function}
+
+Planning what to do, choosing what comes first, getting started,
+keeping track of what you have done and what is still open, and
+not getting pulled off course by every interruption: psychologists
+call that group of skills \emph{executive function}. Harvard's
+Center on the Developing Child describes it as skills that help us
+``focus on multiple streams of information at the same time, and
+revise plans as necessary.'' It is not a diagnosis or a grade. It
+is something everybody does, some days well and some days badly,
+and it gets better with practice and with tools. A pilot's
+checklist is a tool for it. So is a calendar. So are notes.
+
+The difference a tool makes is where the work happens. If your plan
+lives only in your head, the loudest stream decides what you do
+next. If it is written down, you decide, once, at a time you choose,
+and then you can stop deciding and do the work. That is the idea
+this whole chapter is built on, and the author of this book put it
+in one sentence:
+
+\maxim{Notes are the place where we wrest control of our own executive function.}
+
+Here is what he asked this chapter to teach, in his words. The rest
+of the chapter takes the points one at a time.
+
+<<workbench:what-notes-are-for>>=
+{
+  "title": "what notes are for",
+  "body": "Use cross-platform notes to stay on top of the multitude of different streams of information.\n\nKeep a lightweight diary, so you know when you did what.\n\nNotes are the place where you set your priorities and track completed tasks.\n\nBudget time to read from your streams, put to-dos in your notes, and spend the bulk of your day doing planned work rather than reacting to streams as they come in.\n\nCapture the important takeaways from meetings in your notes, even if AI transcription captures things verbatim. Keep tabs for specific meetings, especially recurring one-on-ones and specific team meetings.\n\nNotes are the place where we wrest control of our own executive function."
+}
+@
+
+Chapter~\ref{ch:scrim} built scrimshell, the author's work log for
+the command line: \texttt{mutter} and its friends stamp what you
+did at the prompt into a dated file under
+\texttt{\textasciitilde/Status}. Notes are the same idea for
+everything else. scrimshell is the diary of what you did at the
+keyboard; your notes are the diary, the to-do list, and the control
+center for the rest of your day.
+
+% ===================================================================
+\section{Where your notes live}
+\label{sec:notes-tools}
+% ===================================================================
+
+A notes tool has four jobs. It must be on every device you use, or
+the note you need will be on the other one. It must keep your notes
+in sync, so an edit on your phone shows up on your computer. It must
+let you get your notes out, as files you can read without it, so a
+company closing or a price going up cannot take your notes with it.
+And it should keep them private.
+
+There are two good ways to do that, and this section shows both: a
+folder of plain text files that you sync yourself, and an app that
+does the syncing for you. Pick one. Then use it every day for a
+month before you decide whether it suits you.
+
+\subsection{Plain Markdown files in a folder}
+
+The simplest notes are text files in one folder, say
+\texttt{\textasciitilde/Notes}. Any editor opens them, \texttt{grep}
+searches them (Chapter~\ref{ch:text}), and Git can keep their
+history (Chapter~\ref{ch:git}). They will still open in thirty
+years.
+
+Write them in \emph{Markdown}, a way of writing plain text that
+programs can also show as formatted text. A line that starts with
+\texttt{\#} and a space is a heading, \texttt{\#\#} is a smaller
+heading, and a line that starts with \texttt{-} is an item in a
+list. A list item that starts with \texttt{- [ ]} is a
+\emph{checkbox}: a to-do. Put an \texttt{x} between the brackets,
+\texttt{- [x]}, and it is done. Checkboxes come from GitHub's
+version of Markdown, and nearly every notes app understands them.
+Here is a whole note:
+
+<<text:markdown-sample>>=
+# 2026-12-14 Monday
+
+## To do
+
+- [x] Answer Jordan about Saturday
+- [ ] Ask Ms. Ortiz how to cite the lab manual
+@
+
+<<quiz:notes-checkbox>>=
+{
+  "question": "Which line is a finished to-do in Markdown?",
+  "choices": [
+    "- [ ] Buy poster board",
+    "- [x] Buy poster board",
+    "# Buy poster board",
+    "TODO: Buy poster board"
+  ],
+  "answer": 1,
+  "hint": "An x in the brackets means done.",
+  "context": "- [ ] is a to-do still open. A line starting with # is a heading. TODO: is just text, to a Markdown program."
+}
+@
+
+The folder has to reach your other devices. Between computers, the
+tool for that is \emph{Syncthing}. It copies a folder between your
+own devices directly, over your home network or the internet, with
+no company's server keeping a copy. You install it on each
+computer, tell each one about the other, and choose the folder to
+share. After that, a file you save on one machine appears on the
+other a few seconds later.
+
+<<package:syncthing>>=
+{
+  "name": "Syncthing",
+  "install": "sudo apt install syncthing",
+  "fedora": "sudo dnf install syncthing",
+  "home": "https://syncthing.net/",
+  "docs": "https://docs.syncthing.net/",
+  "tour": "https://docs.syncthing.net/intro/getting-started.html",
+  "note": "Start it, and have it start whenever you log in, with systemctl --user enable --now syncthing.service. Then open http://127.0.0.1:8384 in your browser: that page is where you add your other devices and choose the folders to share. Debian and Fedora both package it; the Syncthing project also runs its own apt repository at apt.syncthing.net with newer versions."
+}
+@
+
+Phones are the hard part, and you should know why. The Syncthing
+project stopped making its Android app at the end of 2024. A
+community version, \emph{Syncthing-Fork}, carries on; it is not
+made by the Syncthing team, and it has changed maintainers more
+than once. On an iPhone, the Syncthing app is \emph{M\"obius Sync},
+from another company, and some of what it can do costs money. Both
+work, and many people use them. But if the folder must reach your
+phone, read the current reviews before you trust either with your
+only copy. On Android, \emph{Markor} is a free, open-source editor
+for exactly this kind of folder of Markdown files.
+
+Git is the other way to sync a folder, and you already know it from
+Chapter~\ref{ch:git}. Make \texttt{\textasciitilde/Notes} a
+repository, keep it private, commit and push at the end of each
+session, and pull at the start of the next. It is more typing than
+Syncthing and it is awkward on a phone, but you get the whole
+history: every version of every note, with the date it changed.
+
+\subsection{Joplin, if you want one app everywhere}
+
+If you would rather install one program on every device and let it
+handle syncing, this book recommends \emph{Joplin}. It is free and
+open source. It runs on Linux, macOS, and Windows, on Android and
+iOS, and even in a terminal. You write notes in Markdown, with the
+same checkboxes, sorted into notebooks. It syncs through Joplin
+Cloud (a paid service from the people who make Joplin) or through
+storage you may already have: Nextcloud, Dropbox, OneDrive, or a
+WebDAV server. Turn on its \emph{end-to-end encryption}, and your
+notes are encrypted on your device before they are sent, so the
+service storing them cannot read them; only your devices, with
+your password, can.
+
+<<package:joplin>>=
+{
+  "name": "Joplin",
+  "install": "wget -O - https://raw.githubusercontent.com/laurent22/joplin/dev/Joplin_install_and_update.sh | bash",
+  "fedora": "wget -O - https://raw.githubusercontent.com/laurent22/joplin/dev/Joplin_install_and_update.sh | bash",
+  "home": "https://joplinapp.org/",
+  "docs": "https://joplinapp.org/help/",
+  "tour": "https://joplinapp.org/help/install/",
+  "note": "Joplin is not in Debian's or Fedora's own repositories. The command is Joplin's official installer, the same on both: it downloads the app into ~/.joplin, adds it to your desktop's menu, and updates it when you run it again. Run it as yourself, not with sudo. Flathub also has Joplin (flatpak install flathub net.cozic.joplin_desktop), but that package is made by a volunteer, not by the Joplin project. For your phone, install Joplin from Google Play or the App Store. Turn on encryption on the first device, let it sync, and only then set up the others."
+}
+@
+
+The trade-off is honest and small. Joplin keeps your notes in its
+own database, not as a folder of files, so \texttt{grep} cannot
+search them and the lab's program cannot read them. You can get
+them out whenever you like: File, Export all, ``MD - Markdown''
+writes every note as a Markdown file, one folder per notebook. Do
+that now and then, the same way you back up anything else (the
+Backups appendix shows how).
+
+\subsection{Org mode, if you use Emacs}
+
+Chapter~\ref{ch:text} taught Emacs, and Emacs comes with its own
+notes system, \emph{Org mode}. An Org file is an outline in plain
+text, ending in \texttt{.org}. A line that starts with one star and
+a space is a heading, two stars a heading under it, and so on. The
+word TODO right after the stars marks a heading you have not
+finished, and DONE one you have. In Emacs, \texttt{C-c C-t} on a
+heading switches it from nothing to TODO to DONE and back, and
+Org's agenda view collects the TODO headings from all your files
+into one list.
 
 <<text:today-org>>=
 * Class
 ** TODO Read the shell chapter
-Some notes under the heading.
+TODO: buy milk on the way home
 ** DONE Install git
-* TODO Backup the notes file
+* TODO Back up the notes folder
 @
 
+Because an Org file is text, a program can read it too. The
+function below collects the unfinished headings. An earlier version
+of this chapter had a bug worth seeing: it stripped stars and spaces
+off the front of every line and then asked whether the line started
+with TODO. That made the third line above, which is just a sentence
+in the body of a heading, look like a heading. A heading must start
+with at least one star and a space, so the pattern below insists on
+both.
+
 <<py:org-todos>>=
+import re
+
+ORG_TODO = re.compile(r"^\*+ +TODO +(.*\S)")
+
 def todos(text):
+    """The title of each Org heading marked TODO."""
     found = []
     for line in text.splitlines():
-        if line.lstrip("* ").startswith("TODO"):
-            rest = line.split("TODO", 1)[1]
-            found.append(rest.strip())
+        m = ORG_TODO.match(line)
+        if m:
+            found.append(m.group(1))
     return found
 
-sample = "\n".join([
-    "* Class",
-    "** TODO Read the shell chapter",
-    "** DONE Install git",
-    "",
-])
+sample = """\
+* Class
+** TODO Read the shell chapter
+TODO: buy milk on the way home
+** DONE Install git
+* TODO Back up the notes folder
+"""
 print(todos(sample))
 @
 
-The strip of stars is so a heading that begins with asterisks still
-counts. DONE is a different word, so it stays out of the list.
+It prints the two TODO headings, and not the line about milk or the
+DONE heading:
+
+<<text:org-todos-out>>=
+['Read the shell chapter', 'Back up the notes folder']
+@
+
+Org mode is a fine choice if you live in Emacs on every computer
+you use. Its weak spot is the phone: the Org apps for phones are
+small projects by volunteers, and you would still need Syncthing or
+Git to get the files there.
+
+\subsection{Other notes apps}
+
+You will hear about others. Three, briefly and honestly:
+
+\begin{description}
+\item[Obsidian] edits a folder of plain Markdown files, the same
+  kind of folder as above, with links between notes and many
+  plugins. It is free for any use, but it is not open source, and
+  its own syncing service costs money. On Linux it comes as an
+  AppImage, a \texttt{.deb}, or a Snap from \url{https://obsidian.md/};
+  the Flathub package is made by volunteers.
+\item[Standard Notes] is open source and end-to-end encrypted, on
+  every platform, with a free plan; Proton, the company behind
+  Proton Mail, now owns it. Its Linux app is an AppImage from
+  \url{https://standardnotes.com/}. Its notes live in its own
+  encrypted store, so use its export when you want files.
+\item[Apple Notes] is on iPhones, iPads, and Macs, and not on Linux
+  or Android. If your notes start there, you can get them out as
+  Markdown. On an iPhone with iOS~26 or later, open a note, tap
+  Share, and choose Export as Markdown, one note at a time. On a
+  Mac with macOS~26, choose File, Export as, Markdown. Nothing
+  keeps a folder of text files up to date as you go, so moving to a
+  cross-platform tool is a one-time job.
+\end{description}
+
+\subsection{What stays out of your notes}
+
+Never type a password into a note: not your school login, not your
+email, not the Wi-Fi password. Notes get synced, exported,
+searched, shared with a friend, and shown on a screen in class, and
+a password in them goes everywhere they go. A password belongs in a
+password manager, which is built to keep it. For the same reason,
+be wary of any program or website that offers to read your notes
+from Apple, Google, or anyone else if you give it your account
+password. Export the notes yourself, while you are signed in, and
+point the program at the files.
 
 % ===================================================================
-\section{Standard Notes}
+\section{The daily note: a lightweight diary}
+\label{sec:notes-diary}
 % ===================================================================
 
-Standard Notes is an editor whose store is encrypted text. The
-Debian archive may not carry it. The project site is where the
-application comes from. What matters for this book is the export:
-a folder of notes you can read without the application running.
-A script that asks for the account password is not a lab. It is a
-place the password gets logged.
+The center of your notes is one note per day, named for the date:
+\texttt{2026-12-15.md}, year first, so the files sort in order. Each
+morning you start a new one. It has three parts:
 
-<<package:standardnotes>>=
+\begin{description}
+\item[Priorities] the two or three things that matter most today,
+  most important first (the next section);
+\item[Log] a few short lines through the day, each starting with the
+  time;
+\item[To do] everything else you mean to do, as checkboxes, including
+  anything you did not finish yesterday.
+\end{description}
+
+The Log is a \emph{lightweight diary}: not how you felt, just what
+happened and when. One line, written the moment it happens, takes
+ten seconds. A Monday's log might read:
+
+<<text:log-sample>>=
+## Log
+
+- 07:52 Portal: lab report due Friday, graphs required
+- 12:10 Group chat: robotics moved to Thursday
+- 15:40 Ms. Ortiz says two primary sources is fine
+- 21:05 Submitted the history essay
+@
+
+That seems like nothing until the day you need it, and that day
+comes. The portal says your essay is late, and you can say you
+submitted it on Monday at 9:05 in the evening, and find the
+confirmation email from that minute. A teacher says she never told
+the class two sources would do, and you can say she told you on
+Monday after class. Your game starts crashing on Thursday, and your
+log says you updated the graphics driver on Wednesday night: that
+is where to look first. A coach asks how many practices you
+missed. A form asks when you started your summer job. Memory
+smooths all of these into ``a while ago''; the log has the date and
+the minute.
+
+\maxim{Write down when it happened, because you will forget, and someone will ask.}
+
+You do not need to write much. Things worth a log line: anything
+you submitted or sent that counts, anything someone told you that
+you may need to repeat (a deadline, a decision, a promise), the
+start of something going wrong, and the moment it went right
+again. Things not worth one: everything else.
+
+There are now two diaries in this book. scrimshell's
+\texttt{mutter} (Chapter~\ref{ch:scrim}) logs what you do at the
+command line, filed by project. The daily note logs everything
+else, filed by day. When a project needs the whole story, you
+read both.
+
+Making the note each morning, copying over the unchecked to-dos,
+and typing the time on each log line is the kind of chore a
+computer should do, so the lab does it:
+
+<<text:daily-preview>>=
+$ python3 daily.py today
+new note daily/2026-12-15.md, 3 carried from 2026-12-14
+$ python3 daily.py log Submitted the history essay
+@
+
+The first command makes today's note in
+\texttt{\textasciitilde/Notes/daily}, and copies yesterday's
+unfinished to-dos into it. The second adds \texttt{- 10:02
+Submitted the history essay} to its Log, with the
+time it is now, and prints nothing, as a command that worked
+usually does. Section~\ref{sec:notes-lab} builds the program.
+
+% ===================================================================
+\section{Priorities, and what you finished}
+\label{sec:notes-priorities}
+% ===================================================================
+
+A to-do list says what you could do. \emph{Priorities} say what you
+will do first. Each morning, before you open any stream, read your
+To do list and move the two or three items that matter most today
+up to Priorities, in order: the one you would finish if you could
+finish only one goes first. Three is plenty. A list of ten
+priorities is a to-do list with a new name.
+
+How do you choose? Ask of each item: what happens if it is not done
+today? The lab report due Friday needs graphs you have not made:
+that is a priority on Tuesday, because Thursday night is too late
+to ask anyone a question. Answering Jordan about Saturday is a
+to-do; it takes a minute, so do it when you read your messages.
+Something due in a month is a priority only on the days you have
+set aside for it.
+
+When you finish something, do not delete it. Check it off:
+\texttt{- [ ]} becomes \texttt{- [x]}, and the line stays in that
+day's note. Two good things follow. You can see, at the end of a
+bad day, that you did finish four things. And at the end of the
+week you have a record of what you completed, with dates, that you
+did not have to reconstruct from memory. When a teacher, a coach,
+a parent, or later a manager asks what you got done, you read it
+off:
+
+<<text:done-sample>>=
+$ python3 daily.py done
+2026-12-14  History essay: finish the draft
+2026-12-14  Answer Jordan about Saturday
+2026-12-15  Buy poster board
+3 done in the last 7 days
+@
+
+Unchecked items move forward on their own: when you make a new
+day's note, \texttt{daily.py} copies every unchecked box from your
+most recent note into the new To do list, priorities included. An
+unfinished priority does not stay a priority automatically.
+Tomorrow morning you choose again, and that is the point. If the
+same item has been carried forward for two weeks, make a decision
+about it: do it first tomorrow, ask someone for help, or delete it
+on purpose.
+
+<<quiz:notes-priority>>=
 {
-  "name": "Standard Notes",
-  "install": "see the project site; it may not be an apt package",
-  "home": "https://standardnotes.com/",
-  "docs": "https://standardnotes.com/help",
-  "tour": "https://standardnotes.com/",
-  "note": "Export the notes, then point the lab at the export folder. Do not put an account password in a script.",
-  "fedora": "see the project site; it may not be an apt package"
+  "question": "It is Tuesday morning. Which is the best first priority?",
+  "choices": [
+    "Read the 41 unread group-chat messages",
+    "Make the graphs for Friday's lab report, which you need to ask about by Wednesday",
+    "Answer Jordan about Saturday",
+    "Reorganize your notes folder"
+  ],
+  "answer": 1,
+  "hint": "What happens if it is not done today?",
+  "context": "The lab report has a deadline, and a question you can only ask in time if you start now. The chat and Jordan get answered when you read your streams. Reorganizing is not work on anything."
 }
 @
 
 % ===================================================================
-\section{Apple Notes, from a folder you exported}
+\section{Budget time for your streams}
+\label{sec:notes-budget}
 % ===================================================================
 
-Apple Notes lives in iCloud. There is no stable public interface
-for a script to log in and read it. Programs that offer one are
-asking for an Apple ID and a password, and then they are holding
-them. The approach this chapter will stand behind is the one that
-never sees the password: export the notes, or copy the text into a
-folder on this machine, and read that folder.
+Here is the habit that makes the rest work. Read your streams at
+set times, a few times a day. Between those times, do the work you
+planned, and leave the streams alone.
 
-The export is a list of file names. A name that contains a slash,
-or that starts with a dot, is not a note in the folder. It is a
-path, and a path is how a program is talked into reading something
-outside the folder. The function below keeps the text files and
-drops the other names.
+When you read a stream, you do one of three things with each
+message that needs anything from you:
 
-<<py:list-export>>=
-def titles(names):
-    found = []
-    for name in names:
-        if "/" in name or name.startswith("."):
-            continue
-        if name.endswith(".txt"):
-            found.append(name[:-4])
-    return found
+\begin{enumerate}
+\item If it takes a minute or two, do it now: answer Jordan, accept
+  the invitation, fill in the form.
+\item If it is real work, write it in your notes as a to-do, with
+  the date it is due, and close the stream. It will get its turn
+  when you choose your priorities.
+\item If it is something to discuss with a person you meet
+  regularly, put it on that meeting's list
+  (Section~\ref{sec:notes-recurring}) instead of interrupting them
+  now.
+\end{enumerate}
 
-names = [
-    "Monday.txt",
-    "../secret.txt",
-    ".hidden.txt",
-]
-print(titles(names))
+What you do not do is drop your planned work for every message as
+it arrives. Each interruption costs more than the minute it takes:
+you have to find your place again, and often you do not go back at
+all, because the stream has caught you. A day of reacting feels
+busy and ends with the priorities untouched.
+
+Here is a sample school day, written at the top of a daily note.
+Streams get four short slots. Planned work gets the big blocks:
+
+<<text:day-plan>>=
+07:30  Streams, 10 min. To-dos into notes.
+07:40  Choose today's priorities.
+08:00  School. (Phone in your bag.)
+12:15  Streams, 10 min, at lunch.
+15:30  Streams, 15 min. Answer what needs an answer.
+15:45  Planned work: priority 1, the lab report graphs.
+17:00  Practice.
+18:45  Planned work: priority 2.
+19:45  Streams, 15 min.
+20:00  Free.
+21:30  Check off what you did. Glance at tomorrow.
+@
+
+Notice what is not on the list: checking the group chat every time
+your phone buzzes. Turn off notifications for streams that can
+wait, which is most of them, and leave them on for the few people
+who might really need you within the hour, such as your family. At
+work the plan looks the same, with email, team chat, and the issue
+tracker in the stream slots and longer blocks of planned work.
+
+None of this means ignoring people. Everybody who sent you
+something gets an answer, at the next stream slot, a few hours
+later at most. What it means is that you, not the order in which
+messages happened to arrive, decide what you spend the afternoon on.
+
+\maxim{Read your streams at the times you choose; between those times, do the work you planned.}
+
+<<quiz:notes-interrupt>>=
+{
+  "question": "You are halfway through the lab report graphs. A chat message asks whether you can help plan the club bake sale next week. What do you do?",
+  "choices": [
+    "Answer now, in detail, so you do not forget",
+    "Write a to-do, \"Reply about bake sale\", and keep working; answer at the next stream slot",
+    "Ignore it for good: it is not a priority",
+    "Stop and plan the bake sale while you think of it"
+  ],
+  "answer": 1,
+  "hint": "Not urgent, not what you planned, but someone is waiting for an answer.",
+  "context": "Writing it down takes ten seconds and frees your head. You answer within a few hours, at a time you chose. Ignoring it for good is not the same thing as budgeting time for it."
+}
+@
+
+% ===================================================================
+\section{Meetings and classes: your takeaways}
+\label{sec:notes-meetings}
+% ===================================================================
+
+A meeting, or a class, is a stream that comes all at once: an hour
+of talk, most of which you will never need again, and a few things
+you must not lose. Those few things are the \emph{takeaways}, and
+they go in your notes, under the meeting's name and the date. There
+are three kinds:
+
+\begin{description}
+\item[Decisions] what was settled: ``We present on January 12.
+  Maya does the slides.''
+\item[Action items] what someone will do, with the person's name
+  and a date: ``Me: send Mr.~Reyes the science fair plan, by
+  Monday.'' An action item without a name belongs to nobody, and
+  one without a date never comes due. Your own action items are
+  also to-dos, so copy them into today's note.
+\item[Open questions] what nobody could answer yet, so that
+  somebody asks again next time.
+\end{description}
+
+Here is one meeting of a history project group, in your notes five
+minutes after it ended:
+
+<<text:takeaways-sample>>=
+## 2026-12-15 History project group
+
+Decisions
+- We present on 2027-01-12: the 1918 flu in town.
+- Maya does the slides; I do the timeline.
+
+Action items
+- [ ] Me: timeline, first draft (by Fri 12/18)
+- [ ] Sam: ask the library for old papers (by 12/16)
+- [ ] Maya: slide template, shared folder (by 12/18)
+
+Open questions
+- How long is the talk? Sam will ask Ms. Ortiz.
+@
+
+You may wonder why you should write any of that down when the
+video call can record and transcribe the whole meeting, or an app
+on your phone can. A \emph{transcript} is a word-for-word written
+record of what was said. It is useful, and it answers ``what
+exactly did she say?'' But a one-hour transcript is ten thousand
+words, and the three decisions are in there somewhere, said in
+passing, sometimes taken back ten minutes later. An AI summary is
+shorter, and it can still miss the one sentence that matters to
+you, or get an owner or a date wrong. Neither one tells you which
+of the action items are yours.
+
+Writing the takeaways yourself is how you find out whether you
+understood the meeting. If you cannot write the decision in one
+sentence, you do not know what was decided, and the time to ask is
+before everyone leaves, not on Thursday. Keep the transcript, if
+there is one, as the record you search when there is an argument;
+keep your takeaways as the list you act on.
+
+One more thing about recording: ask before you record anyone. In
+many places the law requires everyone's permission, and everywhere
+it is polite. Your school probably has rules about recording in
+class, too.
+
+\maxim{A transcript records what was said; your takeaways record what it means for you.}
+
+<<quiz:notes-transcript>>=
+{
+  "question": "Your group's call was transcribed by an AI tool. What should you still write in your notes?",
+  "choices": [
+    "Nothing; the transcript has every word",
+    "The decisions, the action items with names and dates, and the open questions",
+    "A copy of the whole transcript",
+    "Only the time the call started"
+  ],
+  "answer": 1,
+  "hint": "A record is not the same as a list to act on.",
+  "context": "The transcript is useful to search later. Your takeaways are short, checked by you, and say which action items are yours."
+}
+@
+
+% ===================================================================
+\section{Keep tabs on recurring meetings}
+\label{sec:notes-recurring}
+% ===================================================================
+
+Some meetings happen every week with the same people: a check-in
+with your advisor or a teacher, the robotics club's Tuesday
+meeting, your project group's Sunday call. At work there will be a
+\emph{one-on-one}, a regular meeting with just you and your
+manager, and a weekly team meeting. Each of these deserves a
+\emph{running note}: one note for that meeting that you keep adding
+to, week after week, instead of a new note each time.
+
+A running note has two parts:
+
+\begin{description}
+\item[Next time] the agenda for the next meeting, which you add to
+  \emph{between} meetings. This is where a non-urgent thing from a
+  stream goes. You think of a question for your advisor on Friday;
+  you do not email him on Friday, you put it on his list, and you
+  ask on Thursday, when he has set the time aside for you.
+\item[One dated entry per meeting] newest at the top, with the
+  agenda you brought, the takeaways, and the action items, each as
+  a checkbox.
+\end{description}
+
+When a new meeting starts, its agenda is the Next time list plus
+every item from the last meeting that is still not checked off: a
+question nobody answered, an action item not yet done. Those
+\emph{open items} keep coming back, meeting after meeting, until
+someone closes them. Nothing gets quietly forgotten. Here is a
+running note for a weekly meeting with an advisor, Mr.~Reyes,
+just as the second meeting starts:
+
+<<text:running-note>>=
+# advisor
+
+## Next time
+
+## 2026-12-17
+
+### Agenda
+
+- [ ] Spring courses
+- [ ] Show the science fair plan
+- [ ] Me: send Mr. Reyes the fair plan (by Mon 12/14)
+
+### Takeaways
+
+### Action items
+
+## 2026-12-10
+
+### Agenda
+
+- [x] Ask about the robotics elective
+- [ ] Show the science fair plan
+
+### Takeaways
+
+- The robotics elective is full; waitlist in March.
+
+### Action items
+
+- [ ] Me: send Mr. Reyes the fair plan (by Mon 12/14)
+- [x] Mr. Reyes: put me on the elective waitlist
+@
+
+Look at what the note just told you, before you said a word: you
+promised Mr.~Reyes the science fair plan by Monday, and you have
+not sent it. Better to say so first than to have him ask. That is
+what a running note is for.
+
+The lab's program keeps running notes in
+\texttt{\textasciitilde/Notes/meetings}, one file per meeting:
+
+<<text:meeting-preview>>=
+$ python3 daily.py meeting advisor Spring courses
+advisor next time: 1 on the agenda
+$ python3 daily.py meeting advisor
+new entry 2026-12-17 in meetings/advisor.md
+Agenda:
+- [ ] Spring courses
+- [ ] Show the science fair plan
+- [ ] Me: send Mr. Reyes the fair plan (by Mon 12/14)
+@
+
+The first command, with words after the meeting's name, adds them
+to Next time: that is what you type at a stream slot when something
+can wait for the meeting. The second, with no words, starts today's
+entry and prints its agenda, ready to take into the meeting.
+
+<<quiz:notes-next-time>>=
+{
+  "question": "On Friday you think of a question for your advisor, whom you meet every Thursday. It is not urgent. Where does it go?",
+  "choices": [
+    "An email to him now, so you do not forget",
+    "The Next time list in your advisor running note",
+    "Today's Priorities",
+    "Nowhere; you will remember on Thursday"
+  ],
+  "answer": 1,
+  "hint": "He has already set time aside for you.",
+  "context": "Writing it on the meeting's list costs you ten seconds and costs him nothing until Thursday, when the agenda brings it back."
+}
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:notes-lab}
 % ===================================================================
 
-\notebooklink{ch20-notes}{List the TODO headings, and skip the line that is already done.}
+\notebooklink{ch20-notes}{Carry yesterday's unchecked to-dos into today's note.}
 
-The complete program lists TODO headings from an Org sample and the
-stems of text files in an export folder it creates beside itself.
-The started program returns an empty list from \texttt{todos}. Fill
-it in so the TODO lines come back and the DONE line does not.
+The lab is \texttt{daily.py}, a Python program of about two
+hundred lines that keeps a folder of Markdown notes:
+
+\begin{itemize}
+\item \texttt{daily.py today} makes today's note, if it is not there
+  yet, with a date heading, Priorities, Log, and To do. To do starts
+  with every unchecked item from your most recent note.
+\item \texttt{daily.py log TEXT} adds a line to today's Log, starting
+  with the time.
+\item \texttt{daily.py done} lists every item you checked off in the
+  last seven days (\texttt{--days N} for another number), with the
+  date of the note it is in.
+\item \texttt{daily.py meeting NAME} starts today's entry in a
+  meeting's running note, and \texttt{daily.py meeting NAME TEXT}
+  adds \texttt{TEXT} to its Next time list.
+\end{itemize}
+
+Notes go in \texttt{\textasciitilde/Notes}: daily notes in
+\texttt{daily/}, running notes in \texttt{meetings/}. Anything else
+you keep in the folder, the program leaves alone. Two options
+change where and when it thinks it is. \texttt{--dir DIR}, or the
+environment variable \texttt{NOTES\_DIR}, uses another folder.
+\texttt{--now "YYYY-MM-DD HH:MM"}, or \texttt{DAILY\_NOW}, pretends
+it is that date and time. \texttt{--now} is how you test the
+program, playing a week in a scratch folder in a minute, and it is
+also how you log, the next morning, something you forgot to log
+last night. Both options go before the command:
+\texttt{daily.py --now "2026-12-14 21:05" log Submitted the essay}.
+
+\subsection{Reading checkboxes}
+
+The program starts with the usual imports and three patterns. A
+checkbox is a line that starts, maybe after some spaces, with
+\texttt{-} or \texttt{*}, a space, and brackets holding a space, an
+\texttt{x}, or an \texttt{X}; then the item's text. A daily note's
+name is a date. A meeting's name may use only letters, digits,
+\texttt{-}, and \texttt{\_}, so that a name like \texttt{../../x}
+cannot make the program write outside the notes folder.
+
+<<py:daily-start>>=
+#!/usr/bin/env python3
+"""daily.py: daily notes and meeting notes in Markdown.
+
+  today              make today's note
+  log TEXT...        add a timed line to today's Log
+  done [--days N]    what you checked off lately
+  meeting NAME       start today's entry for a meeting
+  meeting NAME TEXT  add TEXT to its Next time list
+
+The folder is --dir, else $NOTES_DIR, else ~/Notes.
+--now "YYYY-MM-DD HH:MM", or $DAILY_NOW, pretends it
+is that time: for tests, or a day you forgot to log.
+"""
+import argparse
+import os
+import re
+import sys
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+BOX = re.compile(r"^\s*[-*] \[([ xX])\]\s+(\S.*?)\s*$")
+DATED = re.compile(r"^## \d{4}-\d\d-\d\d$")
+NAME = re.compile(r"^[A-Za-z0-9_-]+$")
+
+def daily_path(folder, day):
+    name = f"{day:%Y-%m-%d}.md"
+    return Path(folder) / "daily" / name
+
+def note_days(folder):
+    """The dates of the daily notes, oldest first."""
+    days = []
+    for path in (Path(folder) / "daily").glob("*.md"):
+        try:
+            days.append(date.fromisoformat(path.stem))
+        except ValueError:
+            pass    # not a daily note; leave it alone
+    return sorted(days)
+@
+
+Two functions read the checkboxes out of a note. \texttt{unchecked}
+returns the open ones, each only once, in the order they appear;
+\texttt{checked} returns the finished ones. A box with nothing
+after it, \texttt{- [ ]} alone on a line, does not count: the
+pattern wants at least one character of text.
+
+<<py:daily-checkboxes>>=
+def unchecked(text):
+    """Each - [ ] item's text, in order, once each."""
+    items = []
+    for line in text.splitlines():
+        m = BOX.match(line)
+        if m and m.group(1) == " ":
+            if m.group(2) not in items:
+                items.append(m.group(2))
+    return items
+
+def checked(text):
+    """Each - [x] item's text, in order."""
+    items = []
+    for line in text.splitlines():
+        m = BOX.match(line)
+        if m and m.group(1) in "xX":
+            items.append(m.group(2))
+    return items
+@
+
+Try them on the note from Section~\ref{sec:notes-tools}, with an
+empty box added:
+
+<<py:daily-try-boxes>>=
+note = """\
+## To do
+
+- [x] Answer Jordan about Saturday
+- [ ] Ask Ms. Ortiz how to cite the lab manual
+- [ ]
+"""
+print(unchecked(note))
+print(checked(note))
+@
+
+<<text:daily-try-boxes-out>>=
+['Ask Ms. Ortiz how to cite the lab manual']
+['Answer Jordan about Saturday']
+@
+
+\subsection{Today's note}
+
+\texttt{make\_today} does nothing if today's note exists. Otherwise
+it finds the most recent earlier note. That is not always
+yesterday's: on Monday it is usually Friday's, and after a week away
+it is whatever day you last wrote. It copies that note's unchecked
+items into the new note's To do list and writes the new note. It
+returns a message saying what it did, with the note's name relative
+to the notes folder, so the message is the same on every computer.
+
+<<py:daily-today>>=
+def make_today(folder, now):
+    """Make today's note if it is missing."""
+    today = now.date()
+    path = daily_path(folder, today)
+    shown = path.relative_to(folder)
+    if path.exists():
+        return f"today's note is {shown}"
+    earlier = [d for d in note_days(folder)
+               if d < today]
+    carried = []
+    if earlier:
+        last = daily_path(folder, earlier[-1])
+        carried = unchecked(last.read_text())
+    todo = "".join(f"- [ ] {i}\n" for i in carried)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"# {today:%Y-%m-%d %A}\n\n"
+                    "## Priorities\n\n"
+                    "## Log\n\n"
+                    "## To do\n\n" + todo)
+    if carried:
+        return (f"new note {shown}, {len(carried)}"
+                f" carried from {earlier[-1]}")
+    return f"new note {shown}"
+@
+
+\subsection{Adding to a section}
+
+A log line goes at the end of the Log section, which ends where the
+next heading of the same level or higher begins (a \texttt{\#\#\#}
+heading inside it does not end it). \texttt{add\_to\_section} finds
+the heading, finds the end of its section, adds the line, and tidies
+the blank lines so there is exactly one before the section's body
+and one after it. If the heading is missing, because you deleted it,
+it adds the heading at the end of the note. The running notes use
+the same function for their Next time lists.
+
+<<py:daily-sections>>=
+def is_heading(line, level):
+    """Is line a heading of this level or higher?"""
+    m = re.match(r"^(#+) ", line)
+    return bool(m) and len(m.group(1)) <= level
+
+def add_to_section(text, heading, line):
+    """Add line at the end of heading's section."""
+    lines = text.rstrip("\n").splitlines()
+    if heading not in lines:
+        lines += ["", heading]
+    start = lines.index(heading) + 1
+    level = len(heading) - len(heading.lstrip("#"))
+    end = start
+    while (end < len(lines)
+           and not is_heading(lines[end], level)):
+        end += 1
+    body = "\n".join(lines[start:end]).strip("\n")
+    body = (body.splitlines() if body else []) + [line]
+    after = [""] if end < len(lines) else []
+    lines[start:end] = [""] + body + after
+    return "\n".join(lines) + "\n"
+
+def add_log(folder, now, text):
+    """Add '- HH:MM text' to today's Log."""
+    path = daily_path(folder, now.date())
+    message = None
+    if not path.exists():
+        message = make_today(folder, now)
+    entry = f"- {now:%H:%M} {text}"
+    text = add_to_section(path.read_text(), "## Log",
+                          entry)
+    path.write_text(text)
+    return message
+@
+
+\texttt{add\_log} makes today's note first if it is not there yet,
+so logging is the one thing you can do without thinking about
+anything else. It returns that note's message, or \texttt{None}
+when there was nothing to say.
+
+\subsection{Two days, in a scratch folder}
+
+Now play Monday and Tuesday in a folder made just for the test.
+\texttt{tempfile.mkdtemp} makes a new, empty directory and returns
+its name, so nothing here touches your real notes. The test makes
+Monday's note, then writes the note as it looks on Monday night,
+the way you would have left it in your editor. Then it is Tuesday
+morning.
+
+<<py:daily-two-days>>=
+import tempfile
+
+folder = Path(tempfile.mkdtemp())   # scratch notes
+monday = datetime(2026, 12, 14, 7, 45)
+print(make_today(folder, monday))
+daily_path(folder, monday.date()).write_text("""\
+# 2026-12-14 Monday
+
+## Priorities
+
+- [x] History essay: finish the draft
+- [ ] Chemistry lab report: make the graphs
+
+## Log
+
+- 07:52 Portal: lab report due Friday, graphs required
+- 15:40 Ms. Ortiz says two primary sources is fine
+
+## To do
+
+- [x] Answer Jordan about Saturday
+- [ ] Ask Ms. Ortiz how to cite the lab manual
+- [ ] Buy poster board
+""")
+
+tuesday = datetime(2026, 12, 15, 7, 50)
+print(make_today(folder, tuesday))
+add_log(folder, datetime(2026, 12, 15, 10, 2),
+        "Submitted the history essay")
+print(daily_path(folder, tuesday.date()).read_text())
+@
+
+It prints:
+
+<<text:daily-two-days-out>>=
+new note daily/2026-12-14.md
+new note daily/2026-12-15.md, 3 carried from 2026-12-14
+# 2026-12-15 Tuesday
+
+## Priorities
+
+## Log
+
+- 10:02 Submitted the history essay
+
+## To do
+
+- [ ] Chemistry lab report: make the graphs
+- [ ] Ask Ms. Ortiz how to cite the lab manual
+- [ ] Buy poster board
+@
+
+The unfinished priority, the graphs, came over as a to-do, and the
+two things you finished on Monday did not. Tuesday's Priorities are
+empty, waiting for you to choose.
+
+\subsection{What did I finish?}
+
+\texttt{done\_items} reads every daily note from the last
+\texttt{days} days, today included, and returns each checked item
+with its note's date. The default of seven days is a week.
+
+<<py:daily-done>>=
+def done_items(folder, now, days=7):
+    """(date, item) for each checked item in the
+    notes of the last days days, today included."""
+    first = now.date() - timedelta(days=days - 1)
+    found = []
+    for day in note_days(folder):
+        if first <= day <= now.date():
+            text = daily_path(folder, day).read_text()
+            for item in checked(text):
+                found.append((day, item))
+    return found
+@
+
+On Tuesday evening you buy the poster board and check it off. The
+test does the same with a text replacement:
+
+<<py:daily-done-try>>=
+path = daily_path(folder, tuesday.date())
+path.write_text(path.read_text().replace(
+    "- [ ] Buy poster board",
+    "- [x] Buy poster board"))
+evening = datetime(2026, 12, 15, 21, 30)
+for day, item in done_items(folder, evening):
+    print(day, item)
+@
+
+<<text:daily-done-try-out>>=
+2026-12-14 History essay: finish the draft
+2026-12-14 Answer Jordan about Saturday
+2026-12-15 Buy poster board
+@
+
+\subsection{Running notes for meetings}
+
+A running note is split into sections at its \texttt{\#\#} headings:
+the title at the top, Next time, and one section per meeting, named
+for its date. \texttt{split\_sections} turns the text into a list of
+those sections, each a heading and its lines, and
+\texttt{join\_sections} puts them back together with one blank line
+between parts. Working on a list is easier than working on text:
+starting a meeting is inserting one section after Next time.
+
+<<py:daily-meetings>>=
+def split_sections(text):
+    """[heading, lines] for each ## section. The part
+    above the first ## has the heading ''."""
+    parts = [["", []]]
+    for line in text.splitlines():
+        if line.startswith("## "):
+            parts.append([line, []])
+        else:
+            parts[-1][1].append(line)
+    return parts
+
+def join_sections(parts):
+    blocks = []
+    for heading, body in parts:
+        body = "\n".join(body).strip("\n")
+        block = "\n\n".join(x for x in (heading, body)
+                            if x)
+        if block:
+            blocks.append(block)
+    return "\n\n".join(blocks) + "\n"
+
+def meeting_path(folder, name):
+    if not NAME.match(name):
+        raise ValueError(f"meeting name {name!r}: use"
+                         " letters, digits, - and _")
+    return Path(folder) / "meetings" / f"{name}.md"
+
+def read_meeting(path, name):
+    if path.exists():
+        return path.read_text()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return f"# {name}\n\n## Next time\n"
+
+def section(parts, heading):
+    """The part with heading; add it if missing."""
+    for part in parts:
+        if part[0] == heading:
+            return part
+    parts.insert(1, [heading, []])
+    return parts[1]
+
+def add_next_time(folder, name, item):
+    """Put item on the next meeting's agenda."""
+    path = meeting_path(folder, name)
+    entry = f"- [ ] {item}"
+    text = read_meeting(path, name)
+    text = add_to_section(text, "## Next time", entry)
+    path.write_text(text)
+    parts = split_sections(text)
+    waiting = section(parts, "## Next time")
+    count = len(unchecked("\n".join(waiting[1])))
+    return f"{name} next time: {count} on the agenda"
+
+def start_meeting(folder, name, now):
+    """Start today's entry. Its agenda is Next time
+    plus what is still open from the last entry."""
+    path = meeting_path(folder, name)
+    shown = path.relative_to(folder)
+    parts = split_sections(read_meeting(path, name))
+    day = f"{now:%Y-%m-%d}"
+    if any(part[0] == f"## {day}" for part in parts):
+        return f"{shown} already has {day}"
+    waiting = section(parts, "## Next time")
+    agenda = unchecked("\n".join(waiting[1]))
+    dated = [p for p in parts if DATED.match(p[0])]
+    if dated:
+        still = unchecked("\n".join(dated[0][1]))
+        agenda += [i for i in still if i not in agenda]
+    waiting[1] = []
+    boxes = [f"- [ ] {item}" for item in agenda]
+    entry = ["### Agenda", ""] + boxes
+    if boxes:
+        entry.append("")
+    entry += ["### Takeaways", "", "### Action items"]
+    where = parts.index(waiting) + 1
+    parts.insert(where, [f"## {day}", entry])
+    path.write_text(join_sections(parts))
+    return "\n".join([f"new entry {day} in {shown}",
+                      "Agenda:"] + boxes)
+@
+
+\texttt{start\_meeting} takes the agenda from Next time, adds every
+unchecked item from the newest dated entry that is not already on
+it, empties Next time, and puts the new entry above the old ones.
+The old entry keeps its unchecked boxes: it is the record of that
+day. Try a first meeting, and a second one a week later, in the
+same scratch folder:
+
+<<py:daily-meeting-try>>=
+print(add_next_time(folder, "advisor",
+                    "Ask about the robotics elective"))
+print(add_next_time(folder, "advisor",
+                    "Show the science fair plan"))
+print(start_meeting(folder, "advisor",
+                    datetime(2026, 12, 10, 15, 30)))
+
+# In the meeting you ask about the elective, run out
+# of time for the plan, and write the takeaways and
+# action items.
+advisor = folder / "meetings" / "advisor.md"
+text = advisor.read_text()
+text = text.replace("- [ ] Ask", "- [x] Ask")
+text = text.replace("### Takeaways\n", """\
+### Takeaways
+
+- The robotics elective is full; waitlist in March.
+""")
+text = text.replace("### Action items", """\
+### Action items
+
+- [ ] Me: send Mr. Reyes the fair plan (by Mon 12/14)
+- [x] Mr. Reyes: put me on the elective waitlist""")
+advisor.write_text(text)
+
+print(add_next_time(folder, "advisor",
+                    "Spring courses"))
+print(start_meeting(folder, "advisor",
+                    datetime(2026, 12, 17, 15, 30)))
+@
+
+<<text:daily-meeting-try-out>>=
+advisor next time: 1 on the agenda
+advisor next time: 2 on the agenda
+new entry 2026-12-10 in meetings/advisor.md
+Agenda:
+- [ ] Ask about the robotics elective
+- [ ] Show the science fair plan
+advisor next time: 1 on the agenda
+new entry 2026-12-17 in meetings/advisor.md
+Agenda:
+- [ ] Spring courses
+- [ ] Show the science fair plan
+- [ ] Me: send Mr. Reyes the fair plan (by Mon 12/14)
+@
+
+The file \texttt{meetings/advisor.md} is now the running note in
+Section~\ref{sec:notes-recurring}, line for line.
+
+\subsection{The command line}
+
+Last, \texttt{main} reads the command line with \texttt{argparse},
+Python's standard module for options and arguments. It works out the
+folder and the time, then calls one of the functions above and
+prints what it returns. \texttt{nargs=argparse.REMAINDER} takes
+every word after \texttt{log} as the text, so you do not need quotes
+around a log line, except around one with \texttt{'}, \texttt{\&},
+\texttt{;}, or another character the shell treats specially.
+
+<<pyfrag:daily-main>>=
+def main(argv=None):
+    raw = argparse.RawDescriptionHelpFormatter
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=raw)
+    parser.add_argument("--dir", help="notes folder")
+    parser.add_argument("--now", help="date and time")
+    sub = parser.add_subparsers(dest="command",
+                                required=True)
+    sub.add_parser("today")
+    log = sub.add_parser("log")
+    log.add_argument("text", nargs=argparse.REMAINDER)
+    done = sub.add_parser("done")
+    done.add_argument("--days", type=int, default=7)
+    meet = sub.add_parser("meeting")
+    meet.add_argument("name")
+    meet.add_argument("text", nargs=argparse.REMAINDER)
+    args = parser.parse_args(argv)
+
+    folder = (args.dir or os.environ.get("NOTES_DIR")
+              or "~/Notes")
+    folder = Path(folder).expanduser()
+    when = args.now or os.environ.get("DAILY_NOW")
+    try:
+        now = (datetime.fromisoformat(when) if when
+               else datetime.now())
+    except ValueError:
+        parser.error(f"--now {when!r}: use"
+                     ' "YYYY-MM-DD HH:MM"')
+
+    if args.command == "today":
+        print(make_today(folder, now))
+    elif args.command == "log":
+        if not args.text:
+            parser.error("log needs some text")
+        text = " ".join(args.text)
+        message = add_log(folder, now, text)
+        if message:
+            print(message)
+    elif args.command == "done":
+        found = done_items(folder, now, args.days)
+        for day, item in found:
+            print(f"{day}  {item}")
+        days = f"{args.days} days"
+        if args.days == 1:
+            days = "day"
+        print(f"{len(found)} done in the last {days}")
+    elif args.command == "meeting":
+        name, text = args.name, " ".join(args.text)
+        try:
+            if text:
+                out = add_next_time(folder, name, text)
+            else:
+                out = start_meeting(folder, name, now)
+        except ValueError as err:
+            parser.error(str(err))
+        print(out)
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
+@
+
+\subsection{Run it}
+
+Try the whole program in a scratch folder first, so your real
+\texttt{\textasciitilde/Notes} stays untouched until you mean it.
+\texttt{export} sets an environment variable for every command
+after it in this terminal (Chapter~\ref{ch:shell}); writing
+\texttt{DAILY\_NOW=...} in front of a single command sets it for
+that command only.
+
+<<cookbook:daily-try>>=
+{
+  "title": "Play two days in a scratch folder",
+  "steps": [
+    "cd labs/ch20-notes/projects/complete",
+    "export NOTES_DIR=/tmp/notes-try",
+    "DAILY_NOW='2026-12-14 07:45' python3 daily.py today",
+    "DAILY_NOW='2026-12-14 15:40' python3 daily.py log Asked Ms. Ortiz about sources",
+    "printf -- '- [ ] Buy poster board\\n- [x] Answer Jordan\\n' >> $NOTES_DIR/daily/2026-12-14.md",
+    "DAILY_NOW='2026-12-15 07:50' python3 daily.py today",
+    "DAILY_NOW='2026-12-15 21:00' python3 daily.py done",
+    "cat $NOTES_DIR/daily/2026-12-15.md"
+  ],
+  "note": "The printf line stands in for you typing two to-dos into Monday's note in your editor; it adds them at the end of the file, which is the To do section. Tuesday's note should carry over the poster board and not Jordan, and done should list Jordan under 2026-12-14. When you are finished, rm -r /tmp/notes-try and unset NOTES_DIR."
+}
+@
+
+Those commands print:
+
+<<text:daily-try-out>>=
+new note daily/2026-12-14.md
+new note daily/2026-12-15.md, 1 carried from 2026-12-14
+2026-12-14  Answer Jordan
+1 done in the last 7 days
+# 2026-12-15 Tuesday
+
+## Priorities
+
+## Log
+
+## To do
+
+- [ ] Buy poster board
+@
+
+When it works, use it for real: \texttt{unset NOTES\_DIR} (or open a
+new terminal), run \texttt{python3 daily.py today} tomorrow
+morning, and open the note in your editor. If your notes folder is
+somewhere else, say a Syncthing folder, put
+\texttt{export NOTES\_DIR=\textasciitilde/Sync/Notes} in your
+\texttt{\textasciitilde/.bashrc}. An alias there, such as
+\texttt{alias today='python3 \textasciitilde/bin/daily.py today'}
+if you copied the program to \texttt{\textasciitilde/bin}, saves
+typing every morning.
+
+\subsection{Your turn}
+
+The started copy, \texttt{projects/started/daily.py}, is the same
+program with \texttt{unchecked} left empty: it returns an empty
+list, with a TODO where its body belongs. Everything else runs, so
+the started program makes notes, logs, and reports what is done,
+but a new day's To do list always starts empty, and a meeting's
+agenda never brings back the open items. Run the cookbook above
+with the started copy, and Tuesday's \texttt{today} prints only
+\texttt{new note daily/2026-12-15.md}.
+
+Write \texttt{unchecked} until Tuesday's note carries over the
+poster board. Then check the harder cases: an item that appears
+twice comes over once, an empty box does not come over at all, a
+box checked with a capital \texttt{X} stays behind, and a box
+indented under another item still comes over.
 
 <<project:labs/ch20-notes/README.md>>=
-# Lab: list the unfinished headings
+# Lab: daily.py, a daily note in Markdown
 
-    python3 labs/ch20-notes/projects/complete/todos.py
+    cd labs/ch20-notes/projects/complete
+    export NOTES_DIR=/tmp/notes-try
+    DAILY_NOW='2026-12-14 07:45' python3 daily.py today
+    DAILY_NOW='2026-12-14 15:40' python3 daily.py log Asked Ms. Ortiz about sources
+    printf -- '- [ ] Buy poster board\n- [x] Answer Jordan\n' >> $NOTES_DIR/daily/2026-12-14.md
+    DAILY_NOW='2026-12-15 07:50' python3 daily.py today
+    DAILY_NOW='2026-12-15 21:00' python3 daily.py done
+    cat $NOTES_DIR/daily/2026-12-15.md
 
-Finish todos in projects/started/todos.py.
-The list should contain the TODO headings and not the DONE one.
+Tuesday's note carries over `Buy poster board`, and `done` lists
+`Answer Jordan` under 2026-12-14. Always test in a scratch folder
+like `/tmp/notes-try`, never in your real `~/Notes`.
+
+Commands:
+
+    daily.py today              make today's note, if it is not there
+    daily.py log TEXT...        add a timestamped line to today's Log
+    daily.py done [--days N]    what you checked off in the last N days
+    daily.py meeting NAME       start today's entry in a meeting's note
+    daily.py meeting NAME TEXT  add TEXT to that meeting's Next time
+
+Options, before the command: `--dir DIR` (or `NOTES_DIR`) for the
+notes folder, default `~/Notes`; `--now "YYYY-MM-DD HH:MM"` (or
+`DAILY_NOW`) to pretend it is another time.
+
+The started copy, `projects/started/daily.py`, returns an empty list
+from `unchecked`, so nothing carries over to a new day. Write it
+(look for TODO) until the commands above carry over the poster
+board.
 
 Notebook: `notebooks/ch20-notes.ipynb`.
 @
 
-<<project:labs/ch20-notes/projects/complete/todos.py>>=
-<<py:org-todos>>
-print(todos("* TODO Backup\n** DONE Installed\n"))
+<<project:labs/ch20-notes/projects/complete/daily.py>>=
+<<py:daily-start>>
+
+<<py:daily-checkboxes>>
+
+<<py:daily-today>>
+
+<<py:daily-sections>>
+
+<<py:daily-done>>
+
+<<py:daily-meetings>>
+
+<<pyfrag:daily-main>>
 @
 
-<<project:labs/ch20-notes/projects/started/todos.py>>=
-def todos(text):
-    # TODO: return the text after TODO on each heading, and skip DONE.
+<<project:labs/ch20-notes/projects/started/daily.py>>=
+<<py:daily-start>>
+
+def unchecked(text):
+    """Each - [ ] item's text, in order, once each."""
+    # TODO: return the text of every unchecked box (- [ ] or * [ ])
+    # in text, in order, each item only once. Skip empty boxes and
+    # checked ones. BOX, at the top, matches a box; m.group(1) is
+    # what is between the brackets and m.group(2) is the item.
     return []
 
-print(todos("* TODO Backup\n** DONE Installed\n"))
+def checked(text):
+    """Each - [x] item's text, in order."""
+    items = []
+    for line in text.splitlines():
+        m = BOX.match(line)
+        if m and m.group(1) in "xX":
+            items.append(m.group(2))
+    return items
+
+<<py:daily-today>>
+
+<<py:daily-sections>>
+
+<<py:daily-done>>
+
+<<py:daily-meetings>>
+
+<<pyfrag:daily-main>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch32-export>>=
+<<quiz:ch20-mid-task>>=
 {
-  "question": "Why does this chapter read an exported folder instead of logging in to iCloud?",
+  "question": "You planned 4:00 to 5:30 for your lab report. At 4:20 the robotics Discord asks who can bring a drill to Wednesday's build session. What do you do?",
   "choices": [
-    "Exported text is a smaller font",
-    "A script that asks for an Apple ID password is holding a password it should never see",
-    "Org mode cannot store a heading",
-    "Standard Notes refuses text files"
+    "Answer right away, then read the rest of the Discord while you are there",
+    "Write \"Drill for Wednesday?\" in your To do, and answer at your 5:30 stream slot",
+    "Never answer; robotics is not today's priority",
+    "Move the lab report to tomorrow, since you were interrupted anyway"
   ],
   "answer": 1,
-  "hint": "The note is the text. The password is not part of the note.",
-  "context": "Org mode is a text file. Standard Notes can export. Apple Notes does not offer a stable public login for a student script. Read the export."
+  "hint": "Wednesday is not in the next hour.",
+  "context": "The message gets an answer the same afternoon, at a time you chose, and the planned work keeps its block. Reacting now usually costs more than the reply: the rest of the Discord is right there."
+}
+@
+
+<<quiz:ch20-diary>>=
+{
+  "question": "Which line is most worth a timestamped entry in your daily Log?",
+  "choices": [
+    "\"Had lunch\"",
+    "\"Ms. Ortiz said the essay can be two days late because of the tournament\"",
+    "\"Read the group chat\"",
+    "\"Feeling tired\""
+  ],
+  "answer": 1,
+  "hint": "Log what someone may later ask you to prove or repeat.",
+  "context": "An extension given out loud is exactly what you will need the date and time of, if the grade comes back marked late."
+}
+@
+
+<<quiz:ch20-carry>>=
+{
+  "question": "\"Clean up the robot code\" has been carried forward in your To do list for three weeks. What is the best move?",
+  "choices": [
+    "Leave it; daily.py will keep carrying it",
+    "Decide: make it tomorrow's first priority, ask someone for help, or delete it on purpose",
+    "Check it off, so the done list looks better",
+    "Copy it into every meeting's Next time list"
+  ],
+  "answer": 1,
+  "hint": "A to-do that moves forward forever is a decision you have not made.",
+  "context": "Carrying forward keeps an item from being forgotten. It does not make it happen. Checking it off without doing it makes your record wrong."
+}
+@
+
+<<quiz:ch20-action-item>>=
+{
+  "question": "Which is a well-written action item from a meeting?",
+  "choices": [
+    "\"Look into newspapers\"",
+    "\"Sam: ask the library about old newspapers (by Wed 12/16)\"",
+    "\"Newspapers were discussed\"",
+    "\"Someone should check the library at some point\""
+  ],
+  "answer": 1,
+  "hint": "Who, what, and by when.",
+  "context": "Without a name, an action item belongs to nobody; without a date, it never comes due. \"Newspapers were discussed\" is not an action at all."
+}
+@
+
+<<quiz:ch20-transcript>>=
+{
+  "question": "Your club records and transcribes its meetings. A friend says that means nobody needs to take notes. What is the best reply?",
+  "choices": [
+    "Agree: the transcript has everything",
+    "The transcript is the record; your own takeaways say what was decided and what is yours to do",
+    "Transcripts are always wrong, so never use them",
+    "Only the club president needs notes"
+  ],
+  "answer": 1,
+  "hint": "A record is not a decision list.",
+  "context": "A transcript is long and searchable. Writing the takeaways yourself is how you check you understood, and it finds your action items for you."
+}
+@
+
+<<quiz:ch20-tool>>=
+{
+  "question": "You use a Linux desktop at home, a Windows laptop at school, and an Android phone. Which setup keeps one set of notes on all three with the least fuss?",
+  "choices": [
+    "A Markdown folder synced with Git, edited on the phone by hand",
+    "Joplin on all three, with end-to-end encrypted sync",
+    "Apple Notes",
+    "A text file on the desktop that you email to yourself"
+  ],
+  "answer": 1,
+  "hint": "Which one has an app from its own project for every device?",
+  "context": "Apple Notes has no Linux or Android app. Git works but is awkward on a phone. Joplin syncs on its own, and encryption keeps the sync service out of your notes."
+}
+@
+
+<<quiz:ch20-password>>=
+{
+  "question": "Where should the password for your school portal go?",
+  "choices": [
+    "In a note titled Passwords, so you can find it",
+    "In a password manager, never in your notes",
+    "In today's Log",
+    "In the running note for your advisor meetings"
+  ],
+  "answer": 1,
+  "hint": "Notes get synced, exported, searched, and shown on screens.",
+  "context": "A password goes wherever your notes go. A password manager is built to keep it safe."
 }
 @
 
@@ -163,39 +1544,142 @@ print(todos("* TODO Backup\n** DONE Installed\n"))
 \section{For more information}
 % ===================================================================
 
-The Org mode compact guide is the page that matches this chapter.
-The Emacs tour is the editor. Standard Notes' help pages describe
-the export. Apple's own notes application is where the export
-starts, on the machine that is already signed in.
+The best way to learn this is a month of it. Tomorrow morning, make
+a daily note, choose two priorities, and log three lines. Pick your
+stream slots and write them at the top. After a week, run
+\texttt{daily.py done} and see what you finished. Start a running
+note for one meeting you have every week. If after a month the tool
+is in your way, change the tool, not the habit.
+
+Joplin's help pages cover installing it on each device, turning on
+encryption, and exporting. Syncthing's getting-started guide walks
+through sharing a first folder between two machines. If you chose
+Org mode, the Org manual's chapters on TODO items and the agenda are
+the place to go next; in Emacs, \texttt{C-h i} opens the manuals.
+Harvard's Center on the Developing Child has a short, readable page
+on executive function and how people build it up.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://orgmode.org/}
-\item \url{https://www.gnu.org/software/emacs/}
-\item \url{https://standardnotes.com/}
+\item Center on the Developing Child at Harvard University,
+  \emph{InBrief: Executive Function: Skills for Life and Learning}.
+  \url{https://developingchild.harvard.edu/resources/inbrief-executive-function-skills-for-life-and-learning/}
+\item Joplin, help and installation. \url{https://joplinapp.org/help/}
+  and \url{https://joplinapp.org/help/install/}
+\item Joplin, end-to-end encryption. \url{https://joplinapp.org/help/apps/sync/e2ee/}
+\item Joplin, import and export. \url{https://joplinapp.org/help/apps/import_export}
+\item Syncthing documentation. \url{https://docs.syncthing.net/}
+\item Syncthing-Fork, the community Android app. \url{https://github.com/researchxxl/syncthing-android}
+\item M\"obius Sync, a Syncthing app for iOS. \url{https://mobiussync.com/}
+\item Markor, a Markdown editor for Android. \url{https://github.com/gsantner/markor}
+\item GitHub Flavored Markdown, including task list items. \url{https://github.github.com/gfm/}
+\item The Org Manual, TODO basics. \url{https://orgmode.org/manual/TODO-Basics.html}
+\item Obsidian, license terms. \url{https://obsidian.md/license}
+\item Standard Notes. \url{https://standardnotes.com/}
+\item MacRumors, how to import and export Markdown in Apple Notes.
+  \url{https://www.macrumors.com/how-to/ios-import-export-markdown-apple-notes/}
+\item Chapter~\ref{ch:scrim}, for scrimshell, the command-line diary.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Export.} A copy of your notes as ordinary files, made while you are already signed in, so a later script never has to be.
-\paragraph{Org mode.} Emacs's outline format. A line of stars is a heading. TODO on that line is an unfinished one.
-\paragraph{TODO.} The marker on an Org heading you still mean to do. The lab collects these and leaves DONE lines out.
+\paragraph{Action item.} Something a person agreed in a meeting to do, written with that person's name and a date: ``Sam: ask the library, by Wednesday.''
+\paragraph{Checkbox.} In Markdown, a list item that starts \texttt{- [ ]}, a to-do; with an \texttt{x} in the brackets, \texttt{- [x]}, it is done.
+\paragraph{Cross-platform.} Working the same way on different operating systems and devices: Linux, macOS, Windows, Android, iOS.
+\paragraph{Daily note.} One note per day, named for the date, with your priorities, a short timestamped log, and your to-do list.
+\paragraph{End-to-end encryption.} Encryption done on your own device before data is sent, so the service that stores or carries it cannot read it; only your devices can.
+\paragraph{Executive function.} The skills of planning, choosing what comes first, starting, keeping track, and staying on course in spite of interruptions. Not a diagnosis: everybody uses them, and tools such as notes help.
+\paragraph{Joplin.} A free, open-source notes app for Linux, macOS, Windows, Android, and iOS that keeps notes in Markdown and syncs them, with optional end-to-end encryption.
+\paragraph{Markdown.} A way of writing plain text that programs can also show formatted: \texttt{\#} starts a heading, \texttt{-} a list item.
+\paragraph{One-on-one.} A regular meeting between two people, usually you and your manager, or you and an advisor.
+\paragraph{Open item.} An action item or question from a meeting that is not done yet, carried to each next meeting until someone closes it.
+\paragraph{Org mode.} Emacs's notes and outline system. A line that starts with stars is a heading; TODO or DONE after the stars marks a task.
+\paragraph{Priorities.} The two or three things you choose each morning to do first, most important first.
+\paragraph{Running note.} One note for a meeting that recurs, with a Next time list at the top and a dated entry for each meeting below it, newest first.
+\paragraph{Stream.} A place where information arrives whether or not you are ready for it: email, chats, a learning portal, texts, an issue tracker.
+\paragraph{Syncthing.} A program that keeps a folder the same on several of your own devices, copying changes directly between them.
+\paragraph{Takeaway.} Something from a meeting or class worth keeping: a decision, an action item, or an open question.
+\paragraph{Transcript.} A word-for-word written record of what was said, often made by software.
 
 <<beamer:ch20>>=
 \title{Notes}
-\subtitle{Text you can find later}
+\subtitle{Where you take control of your day}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
+  \note{Notes are the place where we wrest control of our own
+    executive function.}
 \end{frame}
-\begin{frame}{Three stores, one habit}
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item Streams, and one place for what matters
+    \item Where notes live: a Markdown folder, Joplin, Org mode
+    \item The daily note: priorities, log, to do
+    \item Budget time for streams
+    \item Meetings: takeaways and running notes
+    \item Questions; next time, the lab: \texttt{daily.py}
+  \end{enumerate}
+\end{frame}
+\begin{frame}{Too many streams}
   \begin{itemize}
-    \item Org mode is a text file. TODO is a heading you have not finished.
-    \item Standard Notes encrypts its store. Read the export.
-    \item Apple Notes stays in iCloud. Copy the text out. Do not collect the password.
+    \item Portal, email, chats, Discord, texts, schedules.
+    \item At work: email, chat, issue tracker, meetings.
+    \item Cross-platform notes: one place, on every device.
+    \item Executive function: plan, prioritize, start, keep track.
   \end{itemize}
+  \note{Written down, the plan decides, not the loudest stream.}
+\end{frame}
+\begin{frame}{Where notes live}
+  \begin{itemize}
+    \item Markdown files in a folder; Syncthing or Git to sync.
+    \item Joplin: open source, every platform, encrypted sync.
+    \item Org mode, if you live in Emacs.
+    \item Never a password in a note.
+  \end{itemize}
+\end{frame}
+\begin{frame}[fragile]{The daily note}
+\footnotesize
+\begin{verbatim}
+# 2026-12-15 Tuesday
+
+## Priorities
+- [ ] Chemistry lab report: make the graphs
+
+## Log
+- 10:02 Submitted the history essay
+
+## To do
+- [ ] Ask Ms. Ortiz how to cite the lab manual
+\end{verbatim}
+  \note{The diary answers: when did I submit it? Priorities
+    first. Done items stay, dated.}
+\end{frame}
+\begin{frame}{Budget time for streams}
+  \begin{itemize}
+    \item Read streams at set times: morning, lunch, after school, evening.
+    \item Quick reply: now. Real work: a to-do. For a meeting: its list.
+    \item The big blocks of the day go to planned work.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Meetings}
+  \begin{itemize}
+    \item Takeaways: decisions, action items (who, by when), open questions.
+    \item A transcript is a record, not a decision list.
+    \item Recurring meetings: one running note, Next time at the top,
+      open items carried until closed.
+  \end{itemize}
+\end{frame}
+\begin{frame}{What I told you}
+  \begin{itemize}
+    \item One place, on every device, for what matters.
+    \item A dated diary; priorities; a done list.
+    \item Streams at set times; planned work in between.
+    \item Your own takeaways, and a running note per meeting.
+  \end{itemize}
+  \note{Notes are the place where we wrest control of our own
+    executive function.}
 \end{frame}
 \end{document}
 @
