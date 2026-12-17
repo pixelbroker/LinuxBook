@@ -181,7 +181,7 @@ Here is why it matters, from the author's own career.
 <<workbench:ide-floating-point>>=
 {
   "title": "when the IDE build was the real build",
-  "body": "At one company, in its early years, the company relied on a specific version of Visual C++ from the 1990s, which had imprinted into the directed tests assumptions about floating-point settings.\n\nWhen the company got bigger, it migrated to builds on UNIX and Linux machines, and the tests started failing. They could not replicate the esoteric settings from Visual Studio in GCC, so they moved to a flow where they generated traces in Windows."
+  "body": "At one company I worked at, the company had in its early years relied on a specific version of Visual C++ from the 1990s, which had imprinted into our directed tests assumptions about floating-point settings.\n\nWhen the company got bigger, we migrated to builds on UNIX and Linux machines, and the tests started failing. We could not replicate the esoteric settings from Visual Studio in GCC, so we moved to a flow where we generated traces in Windows."
 }
 @
 
