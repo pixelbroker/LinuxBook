@@ -109,6 +109,19 @@ a transformer. Somewhere on GitHub there are examples where people
 implement training and inference in simple C code without the giant
 Python stack. Those would be good to incorporate into labs."
 
+## Ch17 Other programming languages (2026-12-17)
+
+The author wants funny quotes about the languages, for example "Java
+has the conciseness of C++ and the speed of Lisp." (Verify each quote's
+source and attribute it, or label it as folklore; the well-known form
+of this one is "the elegant simplicity of C++ and the blazing speed of
+Smalltalk", usually credited to Jan Steinman.)
+
+A story, in the author's words: "In industry we noticed when the
+wavefront of Java reached our shores. New college graduate applicants
+didn't understand pointers and didn't understand how algorithms worked.
+For all they knew, gnomes were working magic inside the CPU."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
