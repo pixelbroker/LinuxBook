@@ -1,7 +1,7 @@
 @ \chapter{Word processing}
 \label{ch:words}
 
-\presentationlink{6}
+\presentationlink{7}
 
 % ===================================================================
 \section{The page you can see}
@@ -150,7 +150,7 @@ two filenames are the two modern packages, DOCX and ODT.
 {
   "title": "Name the role, then the file",
   "steps": [
-    "python3 labs/ch06-wordproc/projects/complete/styles.py"
+    "python3 labs/ch07-wordproc/projects/complete/styles.py"
   ],
   "note": "The first line is role. The second is direct. In Writer or Words, apply Heading 1 from the style menu. The font size is then the style's decision, and you can change it for every heading at once."
 }
@@ -160,29 +160,29 @@ two filenames are the two modern packages, DOCX and ODT.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch06-wordproc}{Treat Heading 1 as a role rather than as direct formatting.}
+\notebooklink{ch07-wordproc}{Treat Heading 1 as a role rather than as direct formatting.}
 
 The finished program treats Heading 1 as a role. The started
 program calls every name direct formatting. Teach it the four role
 names.
 
-<<project:labs/ch06-wordproc/README.md>>=
+<<project:labs/ch07-wordproc/README.md>>=
 # Lab: a style is a role
 
-    python3 labs/ch06-wordproc/projects/complete/styles.py
+    python3 labs/ch07-wordproc/projects/complete/styles.py
 
 The first line is `role`. The started program prints `direct`
 there. Finish `projects/started/styles.py` until the four lines
 match.
 
-Notebook: `notebooks/ch06-wordproc.ipynb`.
+Notebook: `notebooks/ch07-wordproc.ipynb`.
 @
 
-<<project:labs/ch06-wordproc/projects/complete/styles.py>>=
+<<project:labs/ch07-wordproc/projects/complete/styles.py>>=
 <<py:doc-style>>
 @
 
-<<project:labs/ch06-wordproc/projects/started/styles.py>>=
+<<project:labs/ch07-wordproc/projects/started/styles.py>>=
 def style_kind(name):
     # TODO: Title, Heading 1, Heading 2, and Body Text are roles.
     return "direct"
@@ -262,7 +262,7 @@ file stores the role and never stores the font size at all.
 \paragraph{ODT.} OpenDocument Text. A zip of XML. A native file for LibreOffice Writer and Calligra Words.
 \paragraph{Style.} A named role for a paragraph, such as Heading 1 or Body Text. The role can be given a new look without touching every paragraph.
 \paragraph{WYSIWYG.} What you see is what you get. The screen shows the page, and the file remembers the page.
-<<beamer:ch06>>=
+<<beamer:ch07>>=
 \title{Word processing}
 \subtitle{The page you can see}
 \author{A Young Person's Guide To Development In Linux}

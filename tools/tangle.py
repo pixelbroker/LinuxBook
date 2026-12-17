@@ -22,6 +22,9 @@ REF = re.compile(r"@<<|<<([^<>\n]+)>>")
 
 def load_chunks() -> dict[str, str]:
     chunks: dict[str, str] = {}
+    # Every chapter shares one set of chunk names. A name defined in two
+    # files would silently take the later file's body, so refuse it.
+    owner: dict[str, str] = {}
     for path in sorted(NOWEB.glob("*.nw")):
         lines = path.read_text().splitlines(keepends=True)
         i = 0
@@ -31,6 +34,11 @@ def load_chunks() -> dict[str, str]:
                 i += 1
                 continue
             name = m.group(1)
+            if owner.setdefault(name, path.name) != path.name:
+                raise SystemExit(
+                    f"chunk <<{name}>> is defined in both "
+                    f"{owner[name]} and {path.name}; rename one"
+                )
             i += 1
             body: list[str] = []
             while i < len(lines) and not CHUNK_END.match(lines[i]):

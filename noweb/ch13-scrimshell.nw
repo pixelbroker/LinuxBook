@@ -1,7 +1,7 @@
 @ \chapter{Project: scrimshell}
 \label{ch:scrim}
 
-\presentationlink{12}
+\presentationlink{13}
 
 % ===================================================================
 \section{Where did the afternoon go?}
@@ -391,7 +391,7 @@ the book's repository, after \texttt{make labs}:
 
 <<bash:scrim-try>>=
 #!/bin/sh
-scrim=$PWD/labs/ch12-scrimshell/projects/complete/scrim.sh
+scrim=$PWD/labs/ch13-scrimshell/projects/complete/scrim.sh
 HOME=$(mktemp -d)
 export HOME
 sh "$scrim" mutter "no project yet" || echo "status $?"
@@ -950,8 +950,8 @@ they are interactive, so their line needs no test.
   "steps": [
     "make labs",
     "mkdir -p ~/.scrimshell",
-    "cp labs/ch12-scrimshell/projects/complete/scrim.* ~/.scrimshell/",
-    "cp labs/ch12-scrimshell/projects/complete/report.awk ~/.scrimshell/",
+    "cp labs/ch13-scrimshell/projects/complete/scrim.* ~/.scrimshell/",
+    "cp labs/ch13-scrimshell/projects/complete/report.awk ~/.scrimshell/",
     "chmod +x ~/.scrimshell/scrim.sh",
     "echo '. ~/.scrimshell/scrim.bash' >> ~/.bashrc"
   ],
@@ -1768,7 +1768,7 @@ same text under the heading \texttt{Plan:}.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch12-scrimshell}{Finish the deepest-level rule in scrim.sh, and prove it with the lab's test script.}
+\notebooklink{ch13-scrimshell}{Finish the deepest-level rule in scrim.sh, and prove it with the lab's test script.}
 
 The lab has two copies of scrimshell. \texttt{projects/complete} is
 the one in this chapter. \texttt{projects/started} is the same,
@@ -1825,7 +1825,7 @@ exit $failed
 @
 
 <<text:check-output>>=
-$ cd labs/ch12-scrimshell/projects/started
+$ cd labs/ch13-scrimshell/projects/started
 $ sh check.sh
 ok    p
 FAIL  p/c
@@ -1842,12 +1842,12 @@ of 0. Then install your finished copy with the recipe in
 Section~\ref{sec:scrim-layers}, work with it for a day, and run
 \texttt{report 1}.
 
-<<project:labs/ch12-scrimshell/README.md>>=
+<<project:labs/ch13-scrimshell/README.md>>=
 # Lab: scrimshell
 
 From the top of the repository, after `make labs`:
 
-    cd labs/ch12-scrimshell/projects/complete
+    cd labs/ch13-scrimshell/projects/complete
     sh check.sh
 
 prints six lines that start with `ok`. In `projects/started`,
@@ -1859,38 +1859,38 @@ Both copies also hold the chapter's other files: the layers
 small `sample` directory to try `snapshot` on. To install
 scrimshell, follow the "Install scrimshell" recipe in the chapter.
 
-Notebook: `notebooks/ch12-scrimshell.ipynb`.
+Notebook: `notebooks/ch13-scrimshell.ipynb`.
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/scrim.sh>>=
+<<project:labs/ch13-scrimshell/projects/complete/scrim.sh>>=
 <<shfrag:scrim.sh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/scrim.bash>>=
+<<project:labs/ch13-scrimshell/projects/complete/scrim.bash>>=
 <<bashfrag:scrim.bash>>
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/scrim.zsh>>=
+<<project:labs/ch13-scrimshell/projects/complete/scrim.zsh>>=
 <<zshfrag:scrim.zsh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/scrim.tcsh>>=
+<<project:labs/ch13-scrimshell/projects/complete/scrim.tcsh>>=
 <<tcshfrag:scrim.tcsh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/report.awk>>=
+<<project:labs/ch13-scrimshell/projects/complete/report.awk>>=
 <<awkfrag:report.awk>>
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/check.sh>>=
+<<project:labs/ch13-scrimshell/projects/complete/check.sh>>=
 <<shfrag:check.sh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/complete/sample/note.txt>>=
+<<project:labs/ch13-scrimshell/projects/complete/sample/note.txt>>=
 Please archive this file, and do not delete the original.
 @
 
-<<project:labs/ch12-scrimshell/projects/started/scrim.sh>>=
+<<project:labs/ch13-scrimshell/projects/started/scrim.sh>>=
 <<shfrag:scrim.sh: settings>>
 <<shfrag:scrim.sh: die, now, and name checks>>
 # Set dir to the deepest level that is set. A level
@@ -1917,27 +1917,27 @@ level_dir() {
 <<shfrag:scrim.sh: commands>>
 @
 
-<<project:labs/ch12-scrimshell/projects/started/scrim.bash>>=
+<<project:labs/ch13-scrimshell/projects/started/scrim.bash>>=
 <<bashfrag:scrim.bash>>
 @
 
-<<project:labs/ch12-scrimshell/projects/started/scrim.zsh>>=
+<<project:labs/ch13-scrimshell/projects/started/scrim.zsh>>=
 <<zshfrag:scrim.zsh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/started/scrim.tcsh>>=
+<<project:labs/ch13-scrimshell/projects/started/scrim.tcsh>>=
 <<tcshfrag:scrim.tcsh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/started/report.awk>>=
+<<project:labs/ch13-scrimshell/projects/started/report.awk>>=
 <<awkfrag:report.awk>>
 @
 
-<<project:labs/ch12-scrimshell/projects/started/check.sh>>=
+<<project:labs/ch13-scrimshell/projects/started/check.sh>>=
 <<shfrag:check.sh>>
 @
 
-<<project:labs/ch12-scrimshell/projects/started/sample/note.txt>>=
+<<project:labs/ch13-scrimshell/projects/started/sample/note.txt>>=
 Please archive this file, and do not delete the original.
 @
 
@@ -2047,8 +2047,8 @@ the references at the end of Chapter~\ref{ch:shell} still apply.
 \paragraph{Typescript.} The file \texttt{script} writes: everything that appeared in the terminal while it ran.
 \paragraph{UTC.} Coordinated Universal Time, the reference time from which every time zone is an offset.
 
-<<beamer:ch12>>=
-\title{Chapter 12}
+<<beamer:ch13>>=
+\title{Chapter 13}
 \subtitle{Project: scrimshell}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

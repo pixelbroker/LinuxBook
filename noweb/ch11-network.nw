@@ -1,7 +1,7 @@
 @ \chapter{Network applications}
 \label{ch:net}
 
-\presentationlink{10}
+\presentationlink{11}
 
 % ===================================================================
 \section{Another machine, on purpose}
@@ -148,30 +148,30 @@ that command tries to leave the building, the match rule is wrong.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch10-network}{Accept a mail config that listens on lo, and refuse one that relays.}
+\notebooklink{ch11-network}{Accept a mail config that listens on lo, and refuse one that relays.}
 
 The complete check accepts the local configuration and rejects one
 that mentions a relay. The started check always returns True. Make
 it look for \texttt{listen on lo} and refuse the word relay.
 
-<<project:labs/ch10-network/README.md>>=
+<<project:labs/ch11-network/README.md>>=
 # Lab: local mail stays local
 
-    python3 labs/ch10-network/projects/complete/check_mail.py
+    python3 labs/ch11-network/projects/complete/check_mail.py
 
 Finish local_only in projects/started/check_mail.py.
 A configuration that relays is not the one this chapter is willing to call done.
 
-Notebook: `notebooks/ch10-network.ipynb`.
+Notebook: `notebooks/ch11-network.ipynb`.
 @
 
-<<project:labs/ch10-network/projects/complete/check_mail.py>>=
+<<project:labs/ch11-network/projects/complete/check_mail.py>>=
 <<py:local-only>>
 bad = "listen on lo\naction \"out\" relay\n"
 print(local_only(bad))
 @
 
-<<project:labs/ch10-network/projects/started/check_mail.py>>=
+<<project:labs/ch11-network/projects/started/check_mail.py>>=
 def local_only(text):
     # TODO: True only when the text listens on lo and does not relay.
     return True
@@ -231,7 +231,7 @@ example becomes a service you enable.
 \paragraph{Relay.} A mail server accepting a message in order to send it on. An unlimited relay is a machine other people will use to send spam.
 \paragraph{rsync.} A copy program that can send only what changed, and that treats a trailing slash on the source as the contents of the directory.
 
-<<beamer:ch10>>=
+<<beamer:ch11>>=
 \title{Network applications}
 \subtitle{Talk to a machine you named}
 \author{A Young Person's Guide To Development In Linux}

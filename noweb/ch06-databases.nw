@@ -1,7 +1,7 @@
 @ \chapter{Databases}
 \label{ch:db}
 
-\presentationlink{18}
+\presentationlink{6}
 
 % ===================================================================
 \section{From a sheet to a database}
@@ -107,7 +107,7 @@ header line.
 #!/bin/sh
 rm -f /tmp/team.db
 sqlite3 /tmp/team.db <<'END'
-.import --csv labs/ch18-databases/projects/complete/team.csv sheet
+.import --csv labs/ch06-databases/projects/complete/team.csv sheet
 .schema sheet
 SELECT count(*) FROM sheet;
 END
@@ -177,7 +177,7 @@ A \emph{schema} is the description of what the data may look like.
 In the spreadsheet it lived in your head. In a database you write
 it, in SQL, and the database checks every change against it. Here
 is the team's schema, the first part of
-\texttt{labs/ch18-databases/projects/complete/schema.sql}:
+\texttt{labs/ch06-databases/projects/complete/schema.sql}:
 
 <<sql:db-schema>>=
 PRAGMA foreign_keys = ON;
@@ -268,8 +268,8 @@ and takes that person's \texttt{id}:
 <<bash:db-build>>=
 #!/bin/sh
 sqlite3 /tmp/team.db <<'END'
-.read labs/ch18-databases/projects/complete/schema.sql
-.read labs/ch18-databases/projects/complete/people.sql
+.read labs/ch06-databases/projects/complete/schema.sql
+.read labs/ch06-databases/projects/complete/people.sql
 INSERT INTO session (person, day, start, finish, task)
   SELECT person.id, Date, Start, End, Task
     FROM sheet JOIN person ON person.name = sheet.Name;
@@ -1043,7 +1043,7 @@ will keep coming back to it:
 
 <<bash:db-load>>=
 #!/bin/sh
-sh labs/ch18-databases/projects/complete/load.sh ~/robotics.db
+sh labs/ch06-databases/projects/complete/load.sh ~/robotics.db
 @
 
 <<text:db-load-out>>=
@@ -1268,7 +1268,7 @@ number, against the long one. It runs both queries with
 \texttt{sqlite3 -csv}, which writes CSV, and hands both outputs to a
 short \texttt{awk} program:
 
-<<shfrag:check.sh>>=
+<<shfrag:check the pivot.sh>>=
 #!/bin/sh
 # check.sh DB [PIVOT]: print the pivot, then check every number in
 # it against a plain GROUP BY. PIVOT defaults to pivot.sql here.
@@ -1337,7 +1337,7 @@ missing person, a missing Total row, or a wrong number is a
 
 <<bash:db-check>>=
 #!/bin/sh
-sh labs/ch18-databases/projects/complete/check.sh ~/robotics.db
+sh labs/ch06-databases/projects/complete/check.sh ~/robotics.db
 @
 
 <<text:db-check-out>>=
@@ -1378,7 +1378,7 @@ debugging you will do with data.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch18-databases}{Finish the pivot query so all three answers agree: Friday's column and the Total row.}
+\notebooklink{ch06-databases}{Finish the pivot query so all three answers agree: Friday's column and the Total row.}
 
 The finished lab is the chapter's last section. The started copy is
 the same, except that its \texttt{pivot.sql} stops at Thursday and
@@ -1386,7 +1386,7 @@ has no Total row. The check script says so:
 
 <<bash:db-check-started>>=
 #!/bin/sh
-sh labs/ch18-databases/projects/started/check.sh ~/robotics.db
+sh labs/ch06-databases/projects/started/check.sh ~/robotics.db
 @
 
 <<text:db-check-started-out>>=
@@ -1424,7 +1424,7 @@ before you touch \texttt{pivot.sql}: what does it say, and how does
 column and fix the Total row until it agrees again. Then make the SQL pivot answer a different question: the
 number of each \texttt{tag} per person, one column per tag.
 
-<<project:labs/ch18-databases/README.md>>=
+<<project:labs/ch06-databases/README.md>>=
 # Lab: the spreadsheet comes back as a viewer
 
 Build the database from the team sheet's CSV and three scrimshell
@@ -1432,13 +1432,13 @@ logs, then answer "how many lines did each person log each day?"
 three ways: a LibreOffice Calc pivot table reading the database
 through ODBC, the SQL in pivot.sql, and check.sh.
 
-    sh labs/ch18-databases/projects/complete/load.sh ~/robotics.db
-    sh labs/ch18-databases/projects/complete/check.sh ~/robotics.db
+    sh labs/ch06-databases/projects/complete/load.sh ~/robotics.db
+    sh labs/ch06-databases/projects/complete/check.sh ~/robotics.db
 
 The started copy's pivot.sql has no Friday column and no Total
 row, so its check fails:
 
-    sh labs/ch18-databases/projects/started/check.sh ~/robotics.db
+    sh labs/ch06-databases/projects/started/check.sh ~/robotics.db
 
 Finish `projects/started/pivot.sql` until the check passes.
 
@@ -1452,66 +1452,66 @@ robotics, Table, line: login in rows, day in columns, Count of tag.
 Packages: sqlite3; unixodbc, libsqliteodbc, libreoffice-base
 (Debian); unixODBC, sqliteodbc, libreoffice-base (Fedora).
 
-Notebook: `notebooks/ch18-databases.ipynb`.
+Notebook: `notebooks/ch06-databases.ipynb`.
 @
 
-<<project:labs/ch18-databases/projects/complete/schema.sql>>=
+<<project:labs/ch06-databases/projects/complete/schema.sql>>=
 <<sql:db-schema>>
 
 <<sql:db-line>>
 @
 
-<<project:labs/ch18-databases/projects/started/schema.sql>>=
+<<project:labs/ch06-databases/projects/started/schema.sql>>=
 <<sql:db-schema>>
 
 <<sql:db-line>>
 @
 
-<<project:labs/ch18-databases/projects/complete/people.sql>>=
+<<project:labs/ch06-databases/projects/complete/people.sql>>=
 <<sql:db-people>>
 @
 
-<<project:labs/ch18-databases/projects/started/people.sql>>=
+<<project:labs/ch06-databases/projects/started/people.sql>>=
 <<sql:db-people>>
 @
 
-<<project:labs/ch18-databases/projects/complete/log2csv.awk>>=
+<<project:labs/ch06-databases/projects/complete/log2csv.awk>>=
 <<awkfrag:log2csv.awk>>
 @
 
-<<project:labs/ch18-databases/projects/started/log2csv.awk>>=
+<<project:labs/ch06-databases/projects/started/log2csv.awk>>=
 <<awkfrag:log2csv.awk>>
 @
 
-<<project:labs/ch18-databases/projects/complete/load.sh>>=
+<<project:labs/ch06-databases/projects/complete/load.sh>>=
 <<shfrag:load.sh>>
 @
 
-<<project:labs/ch18-databases/projects/started/load.sh>>=
+<<project:labs/ch06-databases/projects/started/load.sh>>=
 <<shfrag:load.sh>>
 @
 
-<<project:labs/ch18-databases/projects/complete/check.sh>>=
-<<shfrag:check.sh>>
+<<project:labs/ch06-databases/projects/complete/check.sh>>=
+<<shfrag:check the pivot.sh>>
 @
 
-<<project:labs/ch18-databases/projects/started/check.sh>>=
-<<shfrag:check.sh>>
+<<project:labs/ch06-databases/projects/started/check.sh>>=
+<<shfrag:check the pivot.sh>>
 @
 
-<<project:labs/ch18-databases/projects/complete/compare.awk>>=
+<<project:labs/ch06-databases/projects/complete/compare.awk>>=
 <<awkfrag:compare.awk>>
 @
 
-<<project:labs/ch18-databases/projects/started/compare.awk>>=
+<<project:labs/ch06-databases/projects/started/compare.awk>>=
 <<awkfrag:compare.awk>>
 @
 
-<<project:labs/ch18-databases/projects/complete/pivot.sql>>=
+<<project:labs/ch06-databases/projects/complete/pivot.sql>>=
 <<sqlfrag:pivot.sql>>
 @
 
-<<project:labs/ch18-databases/projects/started/pivot.sql>>=
+<<project:labs/ch06-databases/projects/started/pivot.sql>>=
 -- pivot.sql: lines each person logged each day,
 -- one column per day, a total column, and a Total row.
 -- TODO: add Friday's column (2026-12-11, as fri), then the
@@ -1526,31 +1526,31 @@ SELECT login AS person,
   GROUP BY login;
 @
 
-<<project:labs/ch18-databases/projects/complete/logs/maya.log>>=
+<<project:labs/ch06-databases/projects/complete/logs/maya.log>>=
 <<text:db-log-maya>>
 @
 
-<<project:labs/ch18-databases/projects/started/logs/maya.log>>=
+<<project:labs/ch06-databases/projects/started/logs/maya.log>>=
 <<text:db-log-maya>>
 @
 
-<<project:labs/ch18-databases/projects/complete/logs/dev.log>>=
+<<project:labs/ch06-databases/projects/complete/logs/dev.log>>=
 <<text:db-log-dev>>
 @
 
-<<project:labs/ch18-databases/projects/started/logs/dev.log>>=
+<<project:labs/ch06-databases/projects/started/logs/dev.log>>=
 <<text:db-log-dev>>
 @
 
-<<project:labs/ch18-databases/projects/complete/logs/sam.log>>=
+<<project:labs/ch06-databases/projects/complete/logs/sam.log>>=
 <<text:db-log-sam>>
 @
 
-<<project:labs/ch18-databases/projects/started/logs/sam.log>>=
+<<project:labs/ch06-databases/projects/started/logs/sam.log>>=
 <<text:db-log-sam>>
 @
 
-<<project:labs/ch18-databases/projects/complete/team.csv>>=
+<<project:labs/ch06-databases/projects/complete/team.csv>>=
 Date,Name,Subteam,Task,Start,End,Hours,Share
 2026-12-07,Maya,software,drive,15:30,17:30,2.00,6.8%
 2026-12-07,Dev,software,vision,15:30,17:15,1.75,5.9%
@@ -1575,7 +1575,7 @@ Date,Name,Subteam,Task,Start,End,Hours,Share
 Total,,,,,,29.50,100.0%
 @
 
-<<project:labs/ch18-databases/projects/started/team.csv>>=
+<<project:labs/ch06-databases/projects/started/team.csv>>=
 Date,Name,Subteam,Task,Start,End,Hours,Share
 2026-12-07,Maya,software,drive,15:30,17:30,2.00,6.8%
 2026-12-07,Dev,software,vision,15:30,17:15,1.75,5.9%
@@ -1729,7 +1729,7 @@ page.
 \paragraph{SQLite.} A relational database stored in one file, with no server.
 \paragraph{Transaction.} A group of changes that take effect together at \texttt{COMMIT} or not at all after \texttt{ROLLBACK}.
 
-<<beamer:ch18>>=
+<<beamer:ch06>>=
 \title{Databases}
 \subtitle{The sheet's rules, written down}
 \author{A Young Person's Guide To Development In Linux}

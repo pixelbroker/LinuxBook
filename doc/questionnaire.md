@@ -100,46 +100,46 @@ Part A collects design decisions still open. Part B is per chapter.
 - **Ch4.3** A time a regular expression did something you did not
   expect.
 
-### Ch5–Ch8. Spreadsheets, word processing, TeX, presentations
+### Ch5–Ch9. Spreadsheets, databases, word processing, TeX, presentations
 - **Ch5.1** A spreadsheet you built that people relied on, or one that
   went wrong.
-- **Ch7.1** Why you write in LaTeX and noweb; what got you started.
-- **Ch8.1** Your rules for a technical talk: slides, length, demos.
+- **Ch6.1** A database you designed, and the mistake you would not make
+  again.
+- **Ch8.1** Why you write in LaTeX and noweb; what got you started.
+- **Ch9.1** Your rules for a technical talk: slides, length, demos.
 
-### Ch9–Ch10. Graphics applications, network applications
-- **Ch9.1** A diagram or plot that changed someone's mind.
-- **Ch10.1** Your first time logging in to another machine over a
+### Ch10–Ch11. Graphics applications, network applications
+- **Ch10.1** A diagram or plot that changed someone's mind.
+- **Ch11.1** Your first time logging in to another machine over a
   network; and an `ssh` or `rsync` habit you rely on.
 
-### Ch11. Shell scripting
-- **Ch11.1** The first script you wrote that saved real time.
-- **Ch11.2** A script that did damage, and what you changed after.
+### Ch12. Shell scripting
+- **Ch12.1** The first script you wrote that saved real time.
+- **Ch12.2** A script that did damage, and what you changed after.
 
-### Ch12. Project: scrimshell
-- **Ch12.1** Where scrimshell came from: what problem made you write it.
+### Ch13. Project: scrimshell
+- **Ch13.1** Where scrimshell came from: what problem made you write it.
   (Partly answered: decades of composing and communicating status.)
-- **Ch12.2** What a typical day's log looked like, and which command you
+- **Ch13.2** What a typical day's log looked like, and which command you
   typed most.
 
-### Ch13. ANSI C and C++20
-- **Ch13.1** The first C program you remember writing, and on what.
-- **Ch13.2** The worst memory bug you have chased.
-- **Ch13.3** Which parts of modern C++ you actually use, and which you
+### Ch14. ANSI C and C++20
+- **Ch14.1** The first C program you remember writing, and on what.
+- **Ch14.2** The worst memory bug you have chased.
+- **Ch14.3** Which parts of modern C++ you actually use, and which you
   avoid.
 
-### Ch14–Ch15. Python, Python and Excel
-- **Ch14.1** When Python became your go-to, and for what.
-- **Ch15.1** A time a spreadsheet had to be generated or read by a
+### Ch15–Ch16. Python, Python and Excel
+- **Ch15.1** When Python became your go-to, and for what.
+- **Ch16.1** A time a spreadsheet had to be generated or read by a
   program.
 
-### Ch16–Ch17. HTML and JavaScript, other languages
-- **Ch16.1** Your first web page.
-- **Ch17.1** The most unusual language you have used for real work, and
+### Ch17–Ch18. HTML and JavaScript, other languages
+- **Ch17.1** Your first web page.
+- **Ch18.1** The most unusual language you have used for real work, and
   why it was the right one.
 
-### Ch18–Ch22. Databases, data science, notes, web apps, mathematics
-- **Ch18.1** A database you designed, and the mistake you would not make
-  again.
+### Ch19–Ch22. Data science, notes, web apps, mathematics
 - **Ch19.1** A number in a report that turned out to be wrong, and how
   you caught it.
 - **Ch20.1** How you keep notes, and what you have stopped doing.

@@ -1,7 +1,7 @@
 @ \chapter{Python and Microsoft Excel}
 \label{ch:office}
 
-\presentationlink{15}
+\presentationlink{16}
 
 % ===================================================================
 \section{Two ways to reach a workbook}
@@ -272,36 +272,36 @@ book.save("scores.xlsx")
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch15-python-office}{Refuse a zip that has no workbook part.}
+\notebooklink{ch16-python-office}{Refuse a zip that has no workbook part.}
 
 The finished program builds a tiny workbook and then refuses two
 lookalikes: a zip that has no workbook part, and bytes that are not
 a zip. The started program treats every zip as a workbook. Require
 the workbook part.
 
-<<project:labs/ch15-python-office/README.md>>=
+<<project:labs/ch16-python-office/README.md>>=
 # Lab: a workbook is a zip with a workbook part
 
-    python3 labs/ch15-python-office/projects/complete/workbook.py
+    python3 labs/ch16-python-office/projects/complete/workbook.py
 
 The complete program prints the part names, then True, True, True,
 False, False. Mia is in the sheet, 42 is in the sheet, the archive
 is a workbook, a zip of a readme is not, and plain bytes are not.
 
-    python3 labs/ch15-python-office/projects/started/workbook.py
+    python3 labs/ch16-python-office/projects/started/workbook.py
 
 The started program prints True, then False. The True is the bug:
 a zip of a readme is not a workbook. When `is_xlsx` requires the
 part `xl/workbook.xml`, that line is False.
 
-Notebook: `notebooks/ch15-python-office.ipynb`.
+Notebook: `notebooks/ch16-python-office.ipynb`.
 @
 
-<<project:labs/ch15-python-office/projects/complete/workbook.py>>=
+<<project:labs/ch16-python-office/projects/complete/workbook.py>>=
 <<py:office-xlsx>>
 @
 
-<<project:labs/ch15-python-office/projects/started/workbook.py>>=
+<<project:labs/ch16-python-office/projects/started/workbook.py>>=
 import zipfile
 from io import BytesIO
 
@@ -382,7 +382,7 @@ files came from.
 \paragraph{Office Open XML.} The family of zip-and-XML formats behind XLSX and DOCX. ECMA-376 describes it.
 \paragraph{openpyxl.} A Python library that reads and writes XLSX without starting Excel.
 \paragraph{pywin32.} The Python package that exposes Windows COM. \texttt{win32com.client.Dispatch} is the call that asks for Excel.
-<<beamer:ch15>>=
+<<beamer:ch16>>=
 \title{Python and Microsoft Excel}
 \subtitle{COM, and the file}
 \author{A Young Person's Guide To Development In Linux}

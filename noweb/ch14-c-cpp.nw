@@ -1,7 +1,7 @@
 @ \chapter{ANSI C and C++20}
 \label{ch:cpp}
 
-\presentationlink{13}
+\presentationlink{14}
 
 % ===================================================================
 \section{Count the words, and mean it}
@@ -623,37 +623,37 @@ is the HTML and JavaScript of Chapter~\ref{ch:html}.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch13-c-cpp}{Compile the C word count, then finish the C++ map so the counts match.}
+\notebooklink{ch14-c-cpp}{Compile the C word count, then finish the C++ map so the counts match.}
 
 Compile the C program and run it on a sentence. The started C++ file
 compiles, prints \texttt{TODO}, and leaves the map for you. Match the
 counts, not the order, unless you sort both.
 
-<<project:labs/ch13-c-cpp/README.md>>=
+<<project:labs/ch14-c-cpp/README.md>>=
 # Lab: words in C and C++20
 
     gcc -std=c11 -Wall -Wextra -o /tmp/wc \
-        labs/ch13-c-cpp/projects/complete/wordcount.c
+        labs/ch14-c-cpp/projects/complete/wordcount.c
     printf 'One one two.\n' | /tmp/wc
 
 Finish `projects/started/wordcount.cpp` so it counts words.
 A finished version is in `projects/complete/wordcount.cpp`.
 
     g++ -std=c++20 -Wall -Wextra -o /tmp/wcpp \
-        labs/ch13-c-cpp/projects/started/wordcount.cpp
+        labs/ch14-c-cpp/projects/started/wordcount.cpp
 
-Notebook: `notebooks/ch13-c-cpp.ipynb`.
+Notebook: `notebooks/ch14-c-cpp.ipynb`.
 @
 
-<<project:labs/ch13-c-cpp/projects/complete/wordcount.c>>=
+<<project:labs/ch14-c-cpp/projects/complete/wordcount.c>>=
 <<c:wordcount>>
 @
 
-<<project:labs/ch13-c-cpp/projects/complete/wordcount.cpp>>=
+<<project:labs/ch14-c-cpp/projects/complete/wordcount.cpp>>=
 <<cpp:wordcount>>
 @
 
-<<project:labs/ch13-c-cpp/projects/started/wordcount.cpp>>=
+<<project:labs/ch14-c-cpp/projects/started/wordcount.cpp>>=
 #include <cstdio>
 #include <string>
 
@@ -806,8 +806,8 @@ the second edition.
 \paragraph{vector.} A growable array. Prefer it to allocating with \texttt{new}.
 \paragraph{WebAssembly.} A compiled module a browser runs beside JavaScript. The file begins with the bytes for a zero and the letters asm. The module has a linear memory and the functions the page imports and exports. Emscripten is how a C++ program becomes one.
 
-<<beamer:ch13>>=
-\title{Chapter 13}
+<<beamer:ch14>>=
+\title{Chapter 14}
 \subtitle{C and C++20}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

@@ -1,7 +1,7 @@
 @ \chapter{HTML and JavaScript}
 \label{ch:html}
 
-\presentationlink{16}
+\presentationlink{17}
 
 % ===================================================================
 \section{Publish the notes}
@@ -43,7 +43,7 @@ you have not lost the plot.
 {
   "title": "Open the lab page",
   "steps": [
-    "python3 -m http.server -d labs/ch16-html-js/projects/complete 8000"
+    "python3 -m http.server -d labs/ch17-html-js/projects/complete 8000"
   ],
   "note": "Then visit http://127.0.0.1:8000/ . A local server avoids the browser's restrictions on file URLs, which sometimes refuse to load a script next to the page. Ctrl-C stops the server."
 }
@@ -412,7 +412,7 @@ the version without the library is no longer the hard one.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch16-html-js}{Keep only the notes that match the query, and watch the canvas bar shrink with the list.}
+\notebooklink{ch17-html-js}{Keep only the notes that match the query, and watch the canvas bar shrink with the list.}
 
 The complete page filters as you type, and the bar on the canvas
 shrinks with the list. The started script renders every note and
@@ -422,10 +422,10 @@ a browser, and confirm that the node cell in the notebook prints
 the same selections. Then open \texttt{form.html} on the same
 server, submit a title, and find it in the address bar.
 
-<<project:labs/ch16-html-js/README.md>>=
+<<project:labs/ch17-html-js/README.md>>=
 # Lab: a filterable page
 
-    python3 -m http.server -d labs/ch16-html-js/projects/complete 8000
+    python3 -m http.server -d labs/ch17-html-js/projects/complete 8000
 
 Finish `filterNotes` in `projects/started/filter.js` so the started
 page matches the complete one. The bar on the canvas counts the
@@ -435,31 +435,31 @@ you want them side by side.
 The form demo is `form.html` on that same server. Submit a title
 and read the address bar.
 
-Notebook: `notebooks/ch16-html-js.ipynb`.
+Notebook: `notebooks/ch17-html-js.ipynb`.
 @
 
-<<project:labs/ch16-html-js/projects/complete/index.html>>=
+<<project:labs/ch17-html-js/projects/complete/index.html>>=
 <<html:page>>
 @
 
-<<project:labs/ch16-html-js/projects/complete/filter.js>>=
+<<project:labs/ch17-html-js/projects/complete/filter.js>>=
 <<jsfrag:draw-count>>
 <<jsfrag:page-script>>
 @
 
-<<project:labs/ch16-html-js/projects/complete/form.html>>=
+<<project:labs/ch17-html-js/projects/complete/form.html>>=
 <<html:add-form>>
 @
 
-<<project:labs/ch16-html-js/projects/started/form.html>>=
+<<project:labs/ch17-html-js/projects/started/form.html>>=
 <<html:add-form>>
 @
 
-<<project:labs/ch16-html-js/projects/started/index.html>>=
+<<project:labs/ch17-html-js/projects/started/index.html>>=
 <<html:page>>
 @
 
-<<project:labs/ch16-html-js/projects/started/filter.js>>=
+<<project:labs/ch17-html-js/projects/started/filter.js>>=
 <<jsfrag:draw-count>>
 const NOTES = [
   "pipes and files",
@@ -623,8 +623,8 @@ thinner than it looks once you know what it is calling.
 \paragraph{jQuery.} A library that shortens DOM operations. The function is named \texttt{\$}.
 \paragraph{Node.} A JavaScript runtime outside the browser. The Debian package is \texttt{nodejs}.
 
-<<beamer:ch16>>=
-\title{Chapter 16}
+<<beamer:ch17>>=
+\title{Chapter 17}
 \subtitle{HTML and JavaScript}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

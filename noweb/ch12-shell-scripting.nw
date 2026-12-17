@@ -1,7 +1,7 @@
 @ \chapter{Shell scripting}
 \label{ch:shell}
 
-\presentationlink{11}
+\presentationlink{12}
 
 % ===================================================================
 \section{Do it more than twice}
@@ -135,12 +135,12 @@ To try the backup script, make the chapter's lab files with
 earlier chapters, and run it twice:
 
 <<text:backup-run>>=
-$ sh labs/ch11-shell-scripting/projects/complete/backup.sh \
-    labs/ch11-shell-scripting/projects/complete/sample \
+$ sh labs/ch12-shell-scripting/projects/complete/backup.sh \
+    labs/ch12-shell-scripting/projects/complete/sample \
     /tmp/sample.tgz
 wrote /tmp/sample.tgz (324 bytes)
-$ sh labs/ch11-shell-scripting/projects/complete/backup.sh \
-    labs/ch11-shell-scripting/projects/complete/sample \
+$ sh labs/ch12-shell-scripting/projects/complete/backup.sh \
+    labs/ch12-shell-scripting/projects/complete/sample \
     /tmp/sample.tgz
 refusing to overwrite /tmp/sample.tgz (use --force)
 $ echo $?
@@ -519,9 +519,9 @@ script on them twice:
 dir=$(mktemp -d)
 touch -d 2026-10-03 "$dir/IMG_0001.jpg" "$dir/beach day.jpg"
 touch -d 2026-10-04 "$dir/IMG_0002.JPG"
-sh labs/ch11-shell-scripting/projects/complete/datename.sh "$dir"
+sh labs/ch12-shell-scripting/projects/complete/datename.sh "$dir"
 echo "a second run:"
-sh labs/ch11-shell-scripting/projects/complete/datename.sh "$dir"
+sh labs/ch12-shell-scripting/projects/complete/datename.sh "$dir"
 ls "$dir"
 @
 
@@ -749,7 +749,7 @@ something you might use every day.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch11-shell-scripting}{Make backup.sh refuse to overwrite an archive, and prove it with the lab's test script.}
+\notebooklink{ch12-shell-scripting}{Make backup.sh refuse to overwrite an archive, and prove it with the lab's test script.}
 
 The lab has two copies of this chapter's scripts, \texttt{backup.sh}
 and \texttt{datename.sh}, with a small \texttt{sample} directory to
@@ -823,7 +823,7 @@ command's exit status when \texttt{set -e} is on: a command tested by
 asks, without printing anything, whether some line matches exactly.
 
 <<text:check-backup-output>>=
-$ cd labs/ch11-shell-scripting/projects/started
+$ cd labs/ch12-shell-scripting/projects/started
 $ sh check.sh
 ok    refuses a missing directory
 ok    writes a new archive
@@ -838,12 +838,12 @@ Success is five lines that start with \texttt{ok} and an exit status
 of 0. Then try \texttt{datename.sh} on a copy of some real photos,
 never the only copy, and look at the names it chose.
 
-<<project:labs/ch11-shell-scripting/README.md>>=
+<<project:labs/ch12-shell-scripting/README.md>>=
 # Lab: scripts that fail loudly
 
 From the top of the repository, after `make labs`:
 
-    cd labs/ch11-shell-scripting/projects/complete
+    cd labs/ch12-shell-scripting/projects/complete
     sh check.sh
 
 prints five lines that start with `ok`. In `projects/started`,
@@ -860,26 +860,26 @@ Both copies also hold `datename.sh`, the photo renamer, and a
 
 Try `datename.sh` on a copy of your photos, not the only copy.
 
-Notebook: `notebooks/ch11-shell-scripting.ipynb`.
+Notebook: `notebooks/ch12-shell-scripting.ipynb`.
 @
 
-<<project:labs/ch11-shell-scripting/projects/complete/backup.sh>>=
+<<project:labs/ch12-shell-scripting/projects/complete/backup.sh>>=
 <<bash:backup>>
 @
 
-<<project:labs/ch11-shell-scripting/projects/complete/datename.sh>>=
+<<project:labs/ch12-shell-scripting/projects/complete/datename.sh>>=
 <<shfrag:datename.sh>>
 @
 
-<<project:labs/ch11-shell-scripting/projects/complete/check.sh>>=
+<<project:labs/ch12-shell-scripting/projects/complete/check.sh>>=
 <<shfrag:check-backup.sh>>
 @
 
-<<project:labs/ch11-shell-scripting/projects/complete/sample/note.txt>>=
+<<project:labs/ch12-shell-scripting/projects/complete/sample/note.txt>>=
 Please archive this file, and do not delete the original.
 @
 
-<<project:labs/ch11-shell-scripting/projects/started/backup.sh>>=
+<<project:labs/ch12-shell-scripting/projects/started/backup.sh>>=
 #!/bin/sh
 # backup.sh: copy a directory into a .tgz archive.
 # Usage: backup.sh [--force] DIRECTORY ARCHIVE.tgz
@@ -902,15 +902,15 @@ tar -czf "$dest" -C "$(dirname "$src")" "$(basename "$src")"
 echo "wrote $dest ($(wc -c < "$dest") bytes)"
 @
 
-<<project:labs/ch11-shell-scripting/projects/started/datename.sh>>=
+<<project:labs/ch12-shell-scripting/projects/started/datename.sh>>=
 <<shfrag:datename.sh>>
 @
 
-<<project:labs/ch11-shell-scripting/projects/started/check.sh>>=
+<<project:labs/ch12-shell-scripting/projects/started/check.sh>>=
 <<shfrag:check-backup.sh>>
 @
 
-<<project:labs/ch11-shell-scripting/projects/started/sample/note.txt>>=
+<<project:labs/ch12-shell-scripting/projects/started/sample/note.txt>>=
 Please archive this file, and do not delete the original.
 @
 
@@ -1015,8 +1015,8 @@ names the quoting mistakes this chapter warned you about.
 \paragraph{Sourcing.} Reading a file of commands into the current shell with \texttt{.} or \texttt{source}, with no child process.
 \paragraph{trap.} The shell command that runs a command when the script exits or receives a signal.
 
-<<beamer:ch11>>=
-\title{Chapter 11}
+<<beamer:ch12>>=
+\title{Chapter 12}
 \subtitle{Shell scripting}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

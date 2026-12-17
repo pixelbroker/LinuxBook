@@ -1,7 +1,7 @@
 @ \chapter{Other programming languages}
 \label{ch:langs}
 
-\presentationlink{17}
+\presentationlink{18}
 
 % ===================================================================
 \section{Five more, briefly}
@@ -162,31 +162,31 @@ print "hello\n";
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch17-languages}{Add the Debian and Fedora install lines for Scheme, Common Lisp, Java, and Perl.}
+\notebooklink{ch18-languages}{Add the Debian and Fedora install lines for Scheme, Common Lisp, Java, and Perl.}
 
 The complete table names the Debian and Fedora install lines for
 each language in this chapter. The started table has assembly and
 Fortran only, and returns TODO for the rest. Add Scheme, Common
 Lisp, Java, and Perl.
 
-<<project:labs/ch17-languages/README.md>>=
+<<project:labs/ch18-languages/README.md>>=
 # Lab: the install line
 
-    python3 labs/ch17-languages/projects/complete/installs.py
+    python3 labs/ch18-languages/projects/complete/installs.py
 
 Finish the table in projects/started/installs.py so java prints
 both the apt line and the dnf line, joined by a semicolon, instead
 of TODO.
 
-Notebook: `notebooks/ch17-languages.ipynb`.
+Notebook: `notebooks/ch18-languages.ipynb`.
 @
 
-<<project:labs/ch17-languages/projects/complete/installs.py>>=
+<<project:labs/ch18-languages/projects/complete/installs.py>>=
 <<py:install-line>>
 print(install_line("java"))
 @
 
-<<project:labs/ch17-languages/projects/started/installs.py>>=
+<<project:labs/ch18-languages/projects/started/installs.py>>=
 INSTALL = {
     "assembly": (
         "sudo apt install nasm binutils",
@@ -251,7 +251,7 @@ Fluency is a different project.
 \paragraph{Listener.} The prompt in Scheme or Common Lisp that reads an expression and prints its value.
 \paragraph{Virtual machine.} The program that runs a Java class file. javac writes the class file. java starts the machine.
 
-<<beamer:ch17>>=
+<<beamer:ch18>>=
 \title{Other programming languages}
 \subtitle{History, a package, a hello}
 \author{A Young Person's Guide To Development In Linux}

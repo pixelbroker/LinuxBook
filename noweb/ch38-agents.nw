@@ -26,7 +26,7 @@ whatever agent you have. Do not let it commit. Read the diff as if a
 stranger had mailed it to you.
 
 <<text:task>>=
-Task: finish labs/ch13-c-cpp/projects/started/wordcount.cpp
+Task: finish labs/ch14-c-cpp/projects/started/wordcount.cpp
 
 The program must read words from standard input, count them,
 and print lines of the form "      n  word".

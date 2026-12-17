@@ -1,7 +1,7 @@
 @ \chapter{\TeX, \LaTeX, and LyX}
 \label{ch:tex}
 
-\presentationlink{7}
+\presentationlink{8}
 
 % ===================================================================
 \section{What you see is what you mean}
@@ -75,7 +75,7 @@ Mia finished level one in 42 seconds.
 {
   "title": "Typeset one page",
   "steps": [
-    "cd labs/ch07-tex/projects/complete",
+    "cd labs/ch08-tex/projects/complete",
     "pdflatex notes.tex"
   ],
   "note": "The build writes notes.tex there. You can also type the listing into a file of that name. pdflatex writes notes.pdf, and also notes.aux and notes.log. The PDF is the page. The log is where a mistake is explained, with a line number."
@@ -169,17 +169,17 @@ wanted to leave on the screen.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch07-tex}{Mark the first line as a section, then run pdfLaTeX.}
+\notebooklink{ch08-tex}{Mark the first line as a section, then run pdfLaTeX.}
 
 The finished note marks its first line as a section. The started
 note has the sentence, and a comment where the section command
 belongs. Add the command. Then run pdf\LaTeX. The PDF should show
 a heading.
 
-<<project:labs/ch07-tex/README.md>>=
+<<project:labs/ch08-tex/README.md>>=
 # Lab: one section
 
-    cd labs/ch07-tex/projects/complete
+    cd labs/ch08-tex/projects/complete
     pdflatex notes.tex
 
 That writes notes.pdf. The started file has the sentence and a
@@ -187,14 +187,14 @@ comment where the section command belongs. Add the command, then
 run pdflatex on `projects/started/notes.tex` as well. The PDF
 should show a heading.
 
-Notebook: `notebooks/ch07-tex.ipynb`.
+Notebook: `notebooks/ch08-tex.ipynb`.
 @
 
-<<project:labs/ch07-tex/projects/complete/notes.tex>>=
+<<project:labs/ch08-tex/projects/complete/notes.tex>>=
 <<tex:lab-notes>>
 @
 
-<<project:labs/ch07-tex/projects/started/notes.tex>>=
+<<project:labs/ch08-tex/projects/started/notes.tex>>=
 \documentclass{article}
 \begin{document}
 % TODO: mark the next line as a section title.
@@ -279,7 +279,7 @@ learning \LaTeX.
 \paragraph{LyX.} A visual editor that writes \LaTeX. The screen shows the structure. The saved file is still text, and the PDF is still produced by \TeX. This is the program that uses the name WYSIWYM.
 \paragraph{\TeX.} Donald Knuth's typesetting language. It places boxes and stretchable space. \LaTeX{} and this book run on top of it. \texttt{pdflatex} reads a \TeX{} file and writes a PDF.
 \paragraph{WYSIWYM.} What you see is what you mean. You name the structure of the document, and a program places it.
-<<beamer:ch07>>=
+<<beamer:ch08>>=
 \title{What you see is what you mean}
 \subtitle{\TeX, \LaTeX, and LyX}
 \author{A Young Person's Guide To Development In Linux}

@@ -5,7 +5,7 @@ in chat or in writing, with the date. Workbench boxes and the
 chapters' personal material come from here and nowhere else. Quote or
 lightly tidy; do not add facts.
 
-## Ch8.1 Your rules for a technical talk (2026-12-16)
+## Ch9.1 Your rules for a technical talk (2026-12-16)
 
 0) Compose your slides the week before your presentation and run them
 by your team. Send out your final slides to the people you are
@@ -109,7 +109,7 @@ a transformer. Somewhere on GitHub there are examples where people
 implement training and inference in simple C code without the giant
 Python stack. Those would be good to incorporate into labs."
 
-## Ch17 Other programming languages (2026-12-17)
+## Ch18 Other programming languages (2026-12-17)
 
 The author wants funny quotes about the languages, for example "Java
 has the conciseness of C++ and the speed of Lisp." (Verify each quote's

@@ -1,7 +1,7 @@
 @ \chapter{Python 3}
 \label{ch:python}
 
-\presentationlink{14}
+\presentationlink{15}
 
 % ===================================================================
 \section{A roll sheet grew a structure}
@@ -348,7 +348,7 @@ margin shows the Lab window, one sentence about that lab, and a
 link to its notebook. The picture is the same window. The link
 is that lab's file. It opens in the browser when the launch
 script below is running on this machine. This chapter's file, if
-you open it from the disk instead, is \notebookhref{ch14-python}.
+you open it from the disk instead, is \notebookhref{ch15-python}.
 
 Jupyter's window is a page from a web server on your own machine.
 The kernel, the Python that runs the cells, is a process next to
@@ -448,7 +448,7 @@ understands a path.
 
 <<py:level-demo>>=
 from pathlib import Path
-sample = Path("labs/ch14-python/projects/complete/roll.txt")
+sample = Path("labs/ch15-python/projects/complete/roll.txt")
 if sample.exists():
     for status, n in sorted(level_counts(sample.read_text()).items()):
         print(f"{n:4d}  {status}")
@@ -609,7 +609,7 @@ from a fixed list of names it wrote itself.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch14-python}{Make the level counts match the finished program on the roll sheet, then close the SQL injection in grades.py.}
+\notebooklink{ch15-python}{Make the level counts match the finished program on the roll sheet, then close the SQL injection in grades.py.}
 
 The started module defines \texttt{level\_counts} and returns an empty
 dictionary. Make it match the complete program on the roll sheet.
@@ -620,7 +620,7 @@ its SQL. Run it with \texttt{"x' OR '1'='1"} as the name and it
 prints the whole team; fix it with a placeholder until it prints
 \texttt{no one named x' OR '1'='1}, as the finished copy does.
 
-<<project:labs/ch14-python/projects/complete/roll.txt>>=
+<<project:labs/ch15-python/projects/complete/roll.txt>>=
 2026-04-02 present Mia
 2026-04-02 absent Sam
 2026-04-03 present Mia
@@ -629,11 +629,11 @@ prints the whole team; fix it with a placeholder until it prints
 2026-04-04 present Mia
 @
 
-<<project:labs/ch14-python/README.md>>=
+<<project:labs/ch15-python/README.md>>=
 # Lab: who showed up
 
-    python3 labs/ch14-python/projects/complete/parse_log.py \
-        labs/ch14-python/projects/complete/roll.txt
+    python3 labs/ch15-python/projects/complete/parse_log.py \
+        labs/ch15-python/projects/complete/roll.txt
 
 Finish `level_counts` in `projects/started/parse_log.py`.
 Keep `main` as it is. Run the started program on the same roll
@@ -641,17 +641,17 @@ sheet and compare.
 
 ## Part two: grades.py
 
-    python3 labs/ch14-python/projects/complete/grades.py Maya
-    python3 labs/ch14-python/projects/complete/grades.py "x' OR '1'='1"
+    python3 labs/ch15-python/projects/complete/grades.py Maya
+    python3 labs/ch15-python/projects/complete/grades.py "x' OR '1'='1"
 
 The started `grades.py` builds its SQL with an f-string, so the
 second command prints the whole team. Change `grade` to use a `?`
 placeholder until it prints `no one named x' OR '1'='1`.
 
-Notebook: `notebooks/ch14-python.ipynb`.
+Notebook: `notebooks/ch15-python.ipynb`.
 @
 
-<<project:labs/ch14-python/projects/complete/parse_log.py>>=
+<<project:labs/ch15-python/projects/complete/parse_log.py>>=
 import sys
 from pathlib import Path
 
@@ -670,7 +670,7 @@ if __name__ == "__main__":
     raise SystemExit(main(sys.argv))
 @
 
-<<project:labs/ch14-python/projects/started/parse_log.py>>=
+<<project:labs/ch15-python/projects/started/parse_log.py>>=
 import sys
 from pathlib import Path
 
@@ -695,7 +695,7 @@ if __name__ == "__main__":
     raise SystemExit(main(sys.argv))
 @
 
-<<project:labs/ch14-python/projects/complete/grades.py>>=
+<<project:labs/ch15-python/projects/complete/grades.py>>=
 """grades.py NAME: look up a team member's grade."""
 import sys
 
@@ -709,7 +709,7 @@ def grade(con, name):
 <<pyfrag:pydb-main>>
 @
 
-<<project:labs/ch14-python/projects/started/grades.py>>=
+<<project:labs/ch15-python/projects/started/grades.py>>=
 """grades.py NAME: look up a team member's grade."""
 import sys
 
@@ -918,8 +918,8 @@ library.
 \paragraph{sqlite3 (module).} The standard-library module that opens SQLite databases from Python: \texttt{connect}, \texttt{execute}, \texttt{executemany}, and \texttt{with con:} for a transaction.
 \paragraph{venv.} A virtual environment: a directory holding a Python interpreter and a private library folder for one project. Activating it puts that interpreter first on \texttt{PATH}.
 
-<<beamer:ch14>>=
-\title{Chapter 14}
+<<beamer:ch15>>=
+\title{Chapter 15}
 \subtitle{Python 3}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

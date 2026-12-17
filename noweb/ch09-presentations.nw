@@ -1,7 +1,7 @@
 @ \chapter{Presentations}
 \label{ch:talks}
 
-\presentationlink{8}
+\presentationlink{9}
 
 % ===================================================================
 \section{A talk has a job}
@@ -711,7 +711,7 @@ its last words: so that your presentation stays on message.
 \label{sec:talks-lab}
 % ===================================================================
 
-\notebooklink{ch08-presentations}{Turn the table into a chart and write the summary until check\_deck.py passes.}
+\notebooklink{ch09-presentations}{Turn the table into a chart and write the summary until check\_deck.py passes.}
 
 The lab is one talk made twice. The topic is the sorting lab in
 Chapter~\ref{ch:dsa}: three sorts, insertion sort, mergesort, and
@@ -1230,7 +1230,7 @@ in a \texttt{tabular}, or the lines of the CSV file that
 
 <<pyfrag:check-deck>>=
 #!/usr/bin/env python3
-"""Name the antipatterns of Chapter 8 that a program can find in a
+"""Name the antipatterns of Chapter 9 that a program can find in a
 beamer deck, frame by frame. Usage: python3 check_deck.py deck.tex"""
 import argparse
 import os
@@ -1382,7 +1382,7 @@ refuse to send a deck that fails.
 {
   "title": "Check the two decks, then build them",
   "steps": [
-    "cd labs/ch08-presentations/projects/complete",
+    "cd labs/ch09-presentations/projects/complete",
     "python3 check_deck.py bad.tex",
     "python3 check_deck.py good.tex",
     "make"
@@ -1476,14 +1476,14 @@ the deck shows your own computer's numbers, and check that its
 messages are still true. Last, give the talk to someone, out loud,
 from the speaker copy.
 
-<<project:labs/ch08-presentations/README.md>>=
+<<project:labs/ch09-presentations/README.md>>=
 # Lab: one talk, two decks
 
 The talk summarizes the sorting lab of Chapter 28 (Data structures
-and algorithms). `bad.tex` breaks the rules of Chapter 8; `good.tex`
+and algorithms). `bad.tex` breaks the rules of Chapter 9; `good.tex`
 keeps them. `check_deck.py` names each antipattern it finds.
 
-    cd labs/ch08-presentations/projects/complete
+    cd labs/ch09-presentations/projects/complete
     python3 check_deck.py bad.tex     # 16 problems
     python3 check_deck.py good.tex    # no problems found
     make                              # bad.pdf, good.pdf, good-notes.pdf
@@ -1529,20 +1529,20 @@ Draw the chart, move the table to a backup slide, write the summary,
 and run the checker until it finds nothing. Then give the talk out
 loud to someone.
 
-Notebook: `notebooks/ch08-presentations.ipynb`.
+Notebook: `notebooks/ch09-presentations.ipynb`.
 @
 
-<<project:labs/ch08-presentations/projects/complete/Makefile>>=
+<<project:labs/ch09-presentations/projects/complete/Makefile>>=
 <<make:ch08-lab>>
 @
 
-<<project:labs/ch08-presentations/projects/started/Makefile>>=
+<<project:labs/ch09-presentations/projects/started/Makefile>>=
 <<make:ch08-lab>>
 @
 
-<<project:labs/ch08-presentations/projects/complete/time_sorts.cpp>>=
+<<project:labs/ch09-presentations/projects/complete/time_sorts.cpp>>=
 // Time the three sorts of the Chapter 28 lab the way its sort_view
-// does, and print timings.csv for the Chapter 8 decks. sorts.hpp is
+// does, and print timings.csv for the Chapter 9 decks. sorts.hpp is
 // the Chapter 28 file; the Makefile passes its folder with -I.
 #include "sorts.hpp"
 
@@ -1613,27 +1613,27 @@ int main() {
 }
 @
 
-<<project:labs/ch08-presentations/projects/started/time_sorts.cpp>>=
-<<project:labs/ch08-presentations/projects/complete/time_sorts.cpp>>
+<<project:labs/ch09-presentations/projects/started/time_sorts.cpp>>=
+<<project:labs/ch09-presentations/projects/complete/time_sorts.cpp>>
 @
 
-<<project:labs/ch08-presentations/projects/complete/timings.csv>>=
+<<project:labs/ch09-presentations/projects/complete/timings.csv>>=
 <<text:sort-timings>>
 @
 
-<<project:labs/ch08-presentations/projects/started/timings.csv>>=
+<<project:labs/ch09-presentations/projects/started/timings.csv>>=
 <<text:sort-timings>>
 @
 
-<<project:labs/ch08-presentations/projects/complete/check_deck.py>>=
+<<project:labs/ch09-presentations/projects/complete/check_deck.py>>=
 <<pyfrag:check-deck>>
 @
 
-<<project:labs/ch08-presentations/projects/started/check_deck.py>>=
+<<project:labs/ch09-presentations/projects/started/check_deck.py>>=
 <<pyfrag:check-deck>>
 @
 
-<<project:labs/ch08-presentations/projects/complete/bad.tex>>=
+<<project:labs/ch09-presentations/projects/complete/bad.tex>>=
 \documentclass{beamer}
 \usepackage{pgfplotstable}
 \pgfplotsset{compat=1.18}
@@ -1710,11 +1710,11 @@ inline void quick_rec(int* a, int lo, int hi) {
 \end{document}
 @
 
-<<project:labs/ch08-presentations/projects/started/bad.tex>>=
-<<project:labs/ch08-presentations/projects/complete/bad.tex>>
+<<project:labs/ch09-presentations/projects/started/bad.tex>>=
+<<project:labs/ch09-presentations/projects/complete/bad.tex>>
 @
 
-<<project:labs/ch08-presentations/projects/complete/good.tex>>=
+<<project:labs/ch09-presentations/projects/complete/good.tex>>=
 <<tex:sort-good-preamble>>
 
 <<tex:sort-good-opening>>
@@ -1737,7 +1737,7 @@ inline void quick_rec(int* a, int lo, int hi) {
 \end{document}
 @
 
-<<project:labs/ch08-presentations/projects/started/good.tex>>=
+<<project:labs/ch09-presentations/projects/started/good.tex>>=
 <<tex:sort-good-preamble>>
 
 <<tex:sort-good-opening>>
@@ -1909,7 +1909,7 @@ chapter.
 \paragraph{Presenter console.} The speaker's screen during a talk: the current slide, the next one, your notes, and a timer, while the audience sees only the slide.
 \paragraph{Speaker notes.} What you plan to say on a slide, kept with the slide but shown only to you. In Beamer, \texttt{\textbackslash note\{...\}}; in Impress, the Notes view.
 \paragraph{Summary slide.} The ``tell them what you told them'' slide near the end: the talk's messages again, as results, in the same words.
-<<beamer:ch08>>=
+<<beamer:ch09>>=
 \title{Presentations}
 \subtitle{Six rules for a technical talk}
 \author{A Young Person's Guide To Development In Linux}

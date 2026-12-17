@@ -1,7 +1,7 @@
 @ \chapter{Graphics applications}
 \label{ch:gapps}
 
-\presentationlink{9}
+\presentationlink{10}
 
 % ===================================================================
 \section{A picture is a file}
@@ -161,43 +161,43 @@ script runs, writes a file, and exits.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch09-graphics-apps}{Check a Graphviz file for the edge from the shell to the process.}
+\notebooklink{ch10-graphics-apps}{Check a Graphviz file for the edge from the shell to the process.}
 
 The complete Graphviz file has an edge from \texttt{shell} to
 \texttt{fork}. The started file has the two names and no arrow.
 Add the edge. \texttt{has\_edge} should print True for the finished
 file.
 
-<<project:labs/ch09-graphics-apps/README.md>>=
+<<project:labs/ch10-graphics-apps/README.md>>=
 # Lab: one edge
 
-    python3 labs/ch09-graphics-apps/projects/complete/check_dot.py
+    python3 labs/ch10-graphics-apps/projects/complete/check_dot.py
 
 Finish projects/started/proc.dot so the check prints True.
 dot -Tpng -o proc.png proc.dot draws it, after you install graphviz.
 
-Notebook: `notebooks/ch09-graphics-apps.ipynb`.
+Notebook: `notebooks/ch10-graphics-apps.ipynb`.
 @
 
-<<project:labs/ch09-graphics-apps/projects/complete/proc.dot>>=
+<<project:labs/ch10-graphics-apps/projects/complete/proc.dot>>=
 <<text:proc-dot>>
 @
 
-<<project:labs/ch09-graphics-apps/projects/complete/check_dot.py>>=
+<<project:labs/ch10-graphics-apps/projects/complete/check_dot.py>>=
 <<py:has-edge>>
 from pathlib import Path
 text = (Path(__file__).resolve().parent / "proc.dot").read_text()
 print(has_edge(text))
 @
 
-<<project:labs/ch09-graphics-apps/projects/started/proc.dot>>=
+<<project:labs/ch10-graphics-apps/projects/started/proc.dot>>=
 digraph g {
   shell;
   fork;
 }
 @
 
-<<project:labs/ch09-graphics-apps/projects/started/check_dot.py>>=
+<<project:labs/ch10-graphics-apps/projects/started/check_dot.py>>=
 <<py:has-edge>>
 from pathlib import Path
 text = (Path(__file__).resolve().parent / "proc.dot").read_text()
@@ -249,7 +249,7 @@ side. Inkscape's own learn pages are the vector side.
 \paragraph{SVG.} A picture stored as shapes in a text file. Inkscape edits it. Scaling it does not throw away pixels, because the pixels are made later.
 \paragraph{dot.} The Graphviz language, and the program that lays out a graph described in that language.
 
-<<beamer:ch09>>=
+<<beamer:ch10>>=
 \title{Graphics applications}
 \subtitle{Pictures from programs that already exist}
 \author{A Young Person's Guide To Development In Linux}
