@@ -4,138 +4,1588 @@
 \presentationlink{24}
 
 % ===================================================================
-\section{The editor is part of the toolchain}
+\section{One window, and the same build}
+\label{sec:ide-window}
 % ===================================================================
 
-An integrated environment is an editor that also knows how to build,
-jump to an error, and start the debugger. Emacs and vi have been
-that place for decades, even when the build command is a key that
-runs make. Visual Studio Code and Cursor are the same idea in a
-newer window. This book is being written in Cursor. The files are
-still the files from the shell chapter. The editor does not replace
-them.
+In Chapter~\ref{ch:build} you built a small C program with
+\texttt{make}: a terminal in one window, an editor in another, and
+you went back and forth. You typed \texttt{make}, read an error
+like \texttt{main.c:7:5: error: ...}, found line 7 by hand, fixed
+it, and typed \texttt{make} again. When the program misbehaved,
+Chapter~\ref{ch:debug} had you start \texttt{gdb} in a third
+window.
+
+An \emph{integrated development environment}, or \emph{IDE}, puts
+all of that in one window. Open the same project folder in Visual
+Studio Code, press Ctrl+Shift+B, and the build runs in a panel at
+the bottom. The errors become a clickable list; click one, and the
+editor opens the file at that line. Press F5 and the debugger
+starts, stopped on a line you marked. Here is what an IDE adds to a
+plain editor:
+
+\begin{itemize}
+\item \textbf{Build}: a key that runs the project's build and reads
+  the compiler's error messages into a list.
+\item \textbf{Debug}: breakpoints you set by clicking beside a line,
+  and panels that show variables and the call stack.
+\item \textbf{Go to definition}: put the cursor on a function name,
+  press a key, and land where the function is written. Find every
+  place it is used.
+\item \textbf{Search}: across every file in the project, faster than
+  you can type the \texttt{grep} command from Chapter~\ref{ch:text}.
+\item \textbf{Version control}: what changed since your last commit,
+  shown in the margin, and a panel for Git (Chapter~\ref{ch:git}).
+\item \textbf{A terminal}: a shell in a panel, in the project folder.
+\end{itemize}
+
+None of that replaces the tools you already know. The build key runs
+\texttt{make} or \texttt{gcc}. The debugger panel is \texttt{gdb}
+with buttons. The Git panel runs \texttt{git}. An IDE is a
+\emph{front end}: a window that runs the same programs you can run
+in a terminal, and shows you their answers in a friendlier way. That
+is the most important fact in this chapter, and
+Section~\ref{sec:ide-truth} is about what goes wrong when people
+forget it.
+
+Emacs and vi, from Chapter~\ref{ch:text}, have been integrated
+environments for decades. \texttt{M-x compile} in Emacs runs
+\texttt{make} and lets you step through the errors; \texttt{:make}
+in Vim does the same. What is newer is the way editors learned to
+understand your code, which is the next section.
+
+The lab for this chapter takes the program from
+Chapter~\ref{ch:build}, adds one file, and sets it up for an IDE the
+right way: the IDE's build button runs \texttt{make}, the debugger
+builds with that same \texttt{make} before it starts, and a script
+called \texttt{regress.sh} proves that the IDE and the command line
+build the same program.
 
 % ===================================================================
-\section{Emacs and vi}
+\section{Language servers}
+\label{sec:ide-lsp}
 % ===================================================================
 
-Emacs is the editor you can live in. The two chords to memorize
-before any others: Ctrl-x Ctrl-s writes the file, and Ctrl-x Ctrl-c
-leaves. Org mode, from the notes chapter, is one of the reasons
-people stay. The build key, once you ask for it, runs make and
-puts the error list where you can step through it.
+How does an editor know where \texttt{greet} is defined? It has to
+understand C: read the \texttt{\#include} lines, know which
+directories to search for headers, know which macros are defined,
+and parse the code the way the compiler will. Doing that for one
+language is a large program. Doing it again inside every editor, for
+every language, was the old way, and every editor did it a little
+differently and a little wrong.
 
-vi is the editor that is on the machine even when almost nothing
-else is. You are in insert mode or you are not. Esc leaves insert
-mode. Then \texttt{:w} writes the file and \texttt{:q} quits. Until
-Esc has become a habit, vi feels like it ate the keyboard. It did
-not. You were still in insert mode.
+In 2016 Microsoft published the \emph{Language Server Protocol}, or
+\emph{LSP}. A \emph{language server} is a separate program that
+understands one language. The editor starts it in the background
+and sends it messages: ``this file changed,'' ``where is the thing
+under the cursor defined?'', ``what can come after this dot?'' The
+server answers with file names, line numbers, and lists of
+completions. The messages are small JSON documents, the same format
+as the lab's settings files. Because the protocol is shared, one
+server works in every editor that speaks LSP:
 
-Both are worth knowing a little of. vi because a server will have
-it. Emacs because a person who writes every day often ends up there.
-Neither requires a mouse, which matters when the connection is
-\texttt{ssh} from the network chapter.
+\begin{itemize}
+\item \textbf{clangd} for C and C++, from the LLVM project, the
+  people who make the \texttt{clang} compiler.
+\item \textbf{pyright} or \textbf{python-lsp-server} (\texttt{pylsp})
+  for Python.
+\item Servers exist for nearly every language in this book:
+  JavaScript, Rust, Go, LaTeX, even Bash.
+\end{itemize}
 
-% ===================================================================
-\section{Visual Studio Code and Cursor}
-% ===================================================================
+And one editor works with every server. Visual Studio Code uses
+LSP through its extensions. Emacs has had a client called
+\emph{eglot} built in since Emacs 29: open a C file, type
+\texttt{M-x eglot}, and \texttt{M-.} now jumps to the definition.
+Neovim has an LSP client built in as well; once a server is
+attached, Ctrl-] jumps to the definition. Kate, Qt Creator, and
+GNOME Builder all speak it. The ``go to definition'' you get in VS
+Code, Emacs, and Neovim is the same clangd giving the same answer.
 
-Visual Studio Code is an editor from Microsoft, built around
-extensions: one for Python, one for C++, one that talks to a
-language server and marks the error before you run. Cursor is the
-same family of editor with an agent in the window, which is the
-subject of the chapter on agentic programming. The manuscript of
-this book is a directory of noweb files open in Cursor. Saving
-still writes a file. Git still sees the diff. The shell still
-builds the PDF.
-
-Debian's archive is not where you get either one. Use the project
-site, and then open the same directory you would have opened in
-Emacs. The \texttt{projects/started} tree does not change because
-the window did.
-
-<<cookbook:save-and-quit>>=
+<<package:clangd>>=
 {
-  "title": "Write the file and leave",
-  "steps": [
-    "Emacs: Ctrl-x Ctrl-s, then Ctrl-x Ctrl-c.",
-    "vi: Esc, then :w to write, then :q to quit."
+  "name": "clangd",
+  "install": "sudo apt install clangd",
+  "fedora": "sudo dnf install clang-tools-extra",
+  "home": "https://clangd.llvm.org/",
+  "docs": "https://clangd.llvm.org/installation",
+  "tour": "https://clangd.llvm.org/features",
+  "note": "On Fedora clangd comes in clang-tools-extra, along with clang-format. In VS Code, install the clangd extension (llvm-vs-code-extensions.vscode-clangd). Emacs's eglot and Neovim find the clangd command on their own. clangd needs a compile_commands.json to know your flags; see the next section."
+}
+@
+
+<<package:pylsp>>=
+{
+  "name": "python-lsp-server (pylsp)",
+  "install": "sudo apt install python3-pylsp",
+  "fedora": "sudo dnf install python3-lsp-server",
+  "home": "https://github.com/python-lsp/python-lsp-server",
+  "docs": "https://github.com/python-lsp/python-lsp-server#configuration",
+  "tour": "https://microsoft.github.io/pyright/",
+  "note": "pylsp is packaged by Debian and Fedora. Pyright, Microsoft's Python type checker and language server (the tour link), is not; install it into a virtual environment with pip install pyright, or with npm install -g pyright. VS Code's Python extension uses Pylance, which is built on pyright."
+}
+@
+
+There is one thing clangd cannot work out by reading your files:
+the flags. Which C standard? Which \texttt{-I} directories hold the
+headers? Which \texttt{-D} macros are defined? Those live in the
+Makefile, not in the code. A server that guesses will mark correct
+code as broken, or broken code as correct. clangd solves this with a
+file called \texttt{compile\_commands.json}, a list that says, for
+each source file, the exact compiler command that builds it. Where
+that file should come from is the subject of the next section.
+
+<<quiz:ides-lsp>>=
+{
+  "question": "Go to definition in VS Code, Emacs (eglot), and Neovim all ask:",
+  "choices": [
+    "The same kind of program, a language server such as clangd",
+    "Three different C parsers, one built into each editor",
+    "gdb, which reads the program's symbols",
+    "GitHub, over the network"
   ],
-  "note": "If vi seems to ignore the letters you type, you are in insert mode. Esc first."
+  "answer": 0,
+  "hint": "LSP is one protocol shared by many editors.",
+  "context": "The editor sends JSON messages to the language server and shows its answers. One server serves every editor that speaks LSP."
+}
+@
+
+% ===================================================================
+\section{The command-line build is the source of truth}
+\label{sec:ide-truth}
+% ===================================================================
+
+Every IDE offers to manage your build for you. Visual Studio keeps
+the compiler flags in a project file that only Visual Studio reads.
+VS Code's own C++ tutorial starts you with a build task that runs
+\texttt{g++} on whatever file is open, with flags typed into the
+task. Click through a few settings dialogs and you have a second
+build: one that lives in your editor, that nobody else runs, and
+that nobody checks.
+
+The author of this book asked this chapter to teach one thing above
+everything else: support the command-line build, and regress it. To
+\emph{regress} a build is to check it again, automatically, every
+time something changes, so that you find out when it breaks (the
+word comes from \emph{regression}, a thing that used to work and
+stopped). The command-line build, the \texttt{make} or
+\texttt{cmake} that anyone can run from a clean copy of the project,
+is the build everyone shares: your teammates, the server that tests
+every change, and you, six months from now, on a different computer.
+If the IDE has to build too, it runs that build. If you must support
+a second build, because a tool insists on its own project files,
+then you regress both, and a script tells you the day they disagree.
+
+Here is why it matters, from the author's own career.
+
+<<workbench:ide-floating-point>>=
+{
+  "title": "when the IDE build was the real build",
+  "body": "At one company, in its early years, the company relied on a specific version of Visual C++ from the 1990s, which had imprinted into the directed tests assumptions about floating-point settings.\n\nWhen the company got bigger, it migrated to builds on UNIX and Linux machines, and the tests started failing. They could not replicate the esoteric settings from Visual Studio in GCC, so they moved to a flow where they generated traces in Windows."
+}
+@
+
+Two words in that story need explaining. A \emph{directed test} is a
+test written by hand to check one particular behavior: these inputs,
+and exactly these expected outputs. A \emph{trace} is a record of
+what a program computed, step by step, which another run can be
+compared against. The expected answers in those tests had been
+produced by one compiler, with one set of floating-point settings,
+chosen in one IDE. Nobody had written the settings down as part of
+a build anyone else could run, because the IDE \emph{was} the build.
+When the company moved to Linux, GCC computed slightly different
+numbers, the tests failed, and no combination of GCC flags would
+reproduce the old ones. The way forward was to keep producing the
+traces on Windows. A setting that lived only in an IDE had become a
+permanent part of how the company worked.
+
+\subsection{Why compiler settings change the numbers}
+
+Chapter~\ref{ch:float} explains floating-point numbers: a
+\texttt{double} holds 53 bits of a binary fraction, every operation
+rounds its answer to the nearest number that fits, and the order of
+operations changes the result. That last part is the opening the
+compiler walks through. Four kinds of settings decide how your C
+code becomes floating-point instructions, and each can change the
+last digits of an answer:
+
+\begin{itemize}
+\item \textbf{Extended precision.} The floating-point unit in older
+  32-bit PCs, the \emph{x87}, kept numbers in 80-bit registers, with
+  64 bits of fraction instead of 53. An intermediate result stayed
+  extra-precise while it sat in a register and was rounded to 53 bits
+  only when the compiler stored it to memory, which depends on the
+  optimization level. Windows and Linux even set the x87 unit up
+  differently by default: Windows told it to round to double
+  precision, and Linux left it at extended precision. Modern 64-bit
+  PCs do their floating-point arithmetic with \emph{SSE}
+  instructions, which round every operation to exactly 53 bits, so
+  this one has mostly gone away, but it is the classic cause of
+  ``same code, different answer.''
+\item \textbf{Fast math.} \texttt{-ffast-math} tells GCC and clang
+  that you do not care about the exact rules. The compiler may then
+  regroup \texttt{(a + b) + c} as \texttt{a + (b + c)}, which
+  Chapter~\ref{ch:float} shows can give a different sum, and may
+  assume that no value is ever NaN or infinity. GCC's manual warns
+  that it can produce incorrect output for programs that depend on
+  the exact IEEE rules.
+\item \textbf{Contraction.} Many processors have a \emph{fused
+  multiply-add} instruction, FMA, that computes \(a \times b + c\)
+  with one rounding at the end instead of two. If the compiler is
+  allowed to \emph{contract} your \texttt{a * b + c} into one FMA, the
+  answer can change. GCC's \texttt{-ffp-contract=off} forbids it;
+  \texttt{-ffp-contract=fast} allows it. GCC's default depends on
+  whether you asked for strict ISO C (\texttt{-std=c11}: off) or GNU
+  C (no \texttt{-std}: fast), and clang's default is different again.
+\item \textbf{The math library.} \texttt{sin}, \texttt{exp}, and
+  \texttt{pow} are written separately for each system's C library,
+  and two libraries can round the last bit differently.
+\end{itemize}
+
+You can watch contraction change an answer in Python, which has had
+\texttt{math.fma} since version 3.13. The ordinary expression rounds
+twice; \texttt{fma} rounds once.
+
+<<py:ides-fma>>=
+import math
+
+a, b, c = 0.1, 10.0, -1.0
+print(a * b + c)          # multiply, round, add, round
+print(math.fma(a, b, c))  # multiply and add, round once
+@
+
+It prints:
+
+<<text:ides-fma-out>>=
+0.0
+5.551115123125783e-17
+@
+
+The decimal \(0.1\) is stored as a binary fraction a tiny bit larger
+than one tenth. Multiplied by 10 and rounded, that error happens to
+disappear, and \(1 - 1 = 0\). Fused, the product is not rounded,
+so the tiny error survives the subtraction. Neither answer is wrong;
+they are answers to two different calculations. A test that expects
+exactly \texttt{0.0} passes with one build and fails with the other,
+and the source code is the same. The lab program prints this very
+calculation from C, and you will see it change with the flags.
+
+\subsection{Three rules}
+
+\textbf{The IDE runs the real build.} The build button in your IDE
+runs \texttt{make}, or \texttt{cmake -{}-build}, the same command
+you would type. It never compiles with flags of its own. All the
+flags live in the Makefile or \texttt{CMakeLists.txt}, which is in
+Git, where a teammate and a test server will read the same ones.
+
+\textbf{The language server reads the real flags.} Generate
+\texttt{compile\_commands.json} from the real build, never by hand.
+CMake writes one when you set \texttt{CMAKE\_EXPORT\_COMPILE\_COMMANDS}
+(it works with the Makefile and Ninja generators). For a plain
+Makefile, a program called \emph{Bear} runs your build, watches
+every compiler command it starts, and writes them down:
+\texttt{bear -{}- make}. The \texttt{-{}-} means ``the rest is the
+command to run.''
+
+<<package:bear>>=
+{
+  "name": "Bear",
+  "install": "sudo apt install bear",
+  "fedora": "sudo dnf install bear",
+  "home": "https://github.com/rizsotto/Bear",
+  "docs": "https://github.com/rizsotto/Bear/blob/master/README.md",
+  "tour": "https://clangd.llvm.org/installation#project-setup",
+  "note": "Bear writes compile_commands.json in the directory you run it from. Run it on a full build (make clean first), or it records only the files make decided to recompile. The tour link is clangd's page on project setup."
+}
+@
+
+<<cookbook:ides-compdb>>=
+{
+  "title": "Give clangd the real flags",
+  "steps": [
+    "make clean",
+    "bear -- make",
+    "cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+    "ln -s build/compile_commands.json ."
+  ],
+  "note": "The first two lines are for a Makefile project; the last two for CMake. clangd looks for compile_commands.json in the source file's directory and its parents, and in a subdirectory of each called build. Regenerate it whenever the flags change."
+}
+@
+
+\textbf{Regress both builds.} If anything besides the command line
+can build the project, whether an IDE task, a second IDE's project
+file, or a test server's script, then a script builds both ways from
+a clean copy and fails if the compiler flags or the results differ.
+Run it before you commit, and on the test server. In the story
+above, a check like that, run from the first week, would have shown
+that the Visual C++ settings were part of the answer, while the
+people who chose them were still there to ask.
+
+\maxim{The build that anyone can run from a clean checkout is the real one; every other build must prove it matches.}
+
+<<quiz:ides-truth>>=
+{
+  "question": "Your IDE build passes the tests and make fails them. Which build do you trust?",
+  "choices": [
+    "The IDE build, because it is the one you use",
+    "make, the build everyone shares; then find the difference",
+    "Whichever is faster",
+    "Neither; delete the tests"
+  ],
+  "answer": 1,
+  "hint": "Which build will your teammate and the test server run?",
+  "context": "The command-line build is the source of truth. A difference between it and the IDE is a bug in the IDE's setup, and it is cheapest to find on the day it appears."
+}
+@
+
+% ===================================================================
+\section{Make it yours, and keep it shared}
+\label{sec:ide-custom}
+% ===================================================================
+
+An IDE should bend to your hands, not the other way round. That is
+the author's second point for this chapter: vi or Emacs key
+bindings, for those who need them. If you learned vi's \texttt{hjkl}
+and \texttt{dd} in Chapter~\ref{ch:text}, or Emacs's \texttt{C-a}
+and \texttt{C-k}, your fingers already know how to edit. Every major
+IDE can learn those keys:
+
+\begin{itemize}
+\item \textbf{VS Code}: the Vim extension (\texttt{vscodevim.vim})
+  gives you modes, motions, and \texttt{:w}. Awesome Emacs Keymap
+  (\texttt{tuttieee.emacs-mcx}) gives you the Emacs chords, the mark,
+  and the kill ring.
+\item \textbf{JetBrains IDEs} (CLion, PyCharm, IntelliJ IDEA): the
+  IdeaVim plugin for vi keys; an Emacs keymap is built in, under
+  Settings, Keymap.
+\item \textbf{Qt Creator}: FakeVim, built in; turn it on in the
+  preferences, under FakeVim.
+\item \textbf{Kate}: a vi input mode, built in; turn it on in the
+  editing settings.
+\item \textbf{Emacs} itself can take vi keys with the Evil package,
+  and \textbf{Neovim} \emph{is} vi.
+\end{itemize}
+
+<<cookbook:ides-keys>>=
+{
+  "title": "vi or Emacs keys in VS Code",
+  "steps": [
+    "code --install-extension vscodevim.vim",
+    "code --install-extension tuttieee.emacs-mcx"
+  ],
+  "note": "Install one, not both. Both are also on Open VSX, so codium --install-extension works in VSCodium. code --list-extensions prints what you have, which is worth saving with your dotfiles."
+}
+@
+
+Your key bindings are yours. But some settings belong to the
+project, and those must be the same for everyone, whatever editor
+each person likes. The trick is to keep them in files that every
+editor reads.
+
+\textbf{EditorConfig.} A file called \texttt{.editorconfig} at the
+top of the project says, for each kind of file: tabs or spaces, how
+wide, which line ending, whether to end with a newline, whether to
+trim spaces at the ends of lines. Neovim, Vim, Emacs, GNOME Builder,
+and the JetBrains IDEs read it without a plugin; Kate reads it when
+it was built with the EditorConfig library; VS Code needs the
+EditorConfig extension. Remember the tab that a Makefile recipe must
+begin with (Chapter~\ref{ch:build})? An \texttt{.editorconfig} that
+says \texttt{indent\_style = tab} for \texttt{Makefile} stops an
+editor from quietly turning it into spaces.
+
+\textbf{A shared formatter.} EditorConfig handles whitespace; a
+\emph{formatter} rewrites the whole layout of the code: where braces
+go, how long lines are broken, how \texttt{\#include}s are ordered.
+For C and C++ that is \emph{clang-format}, configured by a
+\texttt{.clang-format} file in the project. For Python it is
+\emph{Black}, which has almost no settings, on purpose. Every IDE
+can run the formatter when you save, and the formatter, not the
+editor, decides the layout. Two people using two editors then
+produce identical files, and \texttt{git diff} (Chapter~\ref{ch:git})
+shows only the changes that mean something.
+
+<<package:clang-format>>=
+{
+  "name": "clang-format",
+  "install": "sudo apt install clang-format",
+  "fedora": "sudo dnf install clang-tools-extra",
+  "home": "https://clang.llvm.org/docs/ClangFormat.html",
+  "docs": "https://clang.llvm.org/docs/ClangFormatStyleOptions.html",
+  "tour": "https://clang.llvm.org/docs/ClangFormat.html",
+  "note": "clang-format --dry-run --Werror *.c *.h checks the files and changes nothing; clang-format -i *.c *.h rewrites them. A team should agree on one version, because a newer clang-format can lay out the same code a little differently."
+}
+@
+
+<<package:black>>=
+{
+  "name": "Black",
+  "install": "sudo apt install black",
+  "fedora": "sudo dnf install black",
+  "home": "https://github.com/psf/black",
+  "docs": "https://black.readthedocs.io/",
+  "tour": "https://black.readthedocs.io/en/stable/getting_started.html",
+  "note": "black --check . reports which files it would change; black . changes them. Black has very few options, so there is little to argue about."
+}
+@
+
+\textbf{Your own settings, in Git.} Your personal settings, the key
+bindings, the theme, the font, are \emph{dotfiles}: files in your
+home directory whose names start with a dot, or that live under
+\texttt{\textasciitilde/.config}. VS Code keeps yours in
+\texttt{\textasciitilde/.config/Code/User/}, in
+\texttt{settings.json} and \texttt{keybindings.json}; Neovim in
+\texttt{\textasciitilde/.config/nvim/}; Emacs in
+\texttt{\textasciitilde/.config/emacs/init.el} or
+\texttt{\textasciitilde/.emacs.d/init.el}. Keep them in a Git
+repository of your own, and a new computer feels like yours after
+one \texttt{git clone}. VS Code can also sync its settings through a
+Microsoft or GitHub account, but a Git repository works for every
+editor, and you can read its history.
+
+The line between the two kinds of settings is simple. Anything that
+changes what gets built, or how the files look, goes in the project:
+\texttt{.editorconfig}, \texttt{.clang-format}, the Makefile, and
+the IDE's build and debug files. Anything that changes only how the
+editor feels to you goes in your dotfiles, never in the project.
+
+<<quiz:ides-shared>>=
+{
+  "question": "Your friend uses Emacs; you use VS Code with Vim keys. Which belongs in the project's repository?",
+  "choices": [
+    "Your Vim key bindings",
+    ".editorconfig and .clang-format",
+    "Your color theme",
+    "Nothing; each editor formats its own way"
+  ],
+  "answer": 1,
+  "hint": "Which settings change the files themselves?",
+  "context": "Settings that change the files are shared, in files every editor reads. Settings that change only how the editor feels are yours, kept in your dotfiles."
+}
+@
+
+% ===================================================================
+\section{IDEs on Linux}
+\label{sec:ide-tools}
+% ===================================================================
+
+Here are the IDEs worth trying on Linux, each with its install box.
+Emacs and Vim were installed in Chapter~\ref{ch:text}; their boxes
+are there. Try one or two for a week each, on the lab project, with
+the build button running \texttt{make}.
+
+\subsection{Visual Studio Code and VSCodium}
+
+\emph{Visual Studio Code}, or VS Code, is Microsoft's editor, and
+the most widely used one today. It is built around extensions:
+install the C/C++ extension, or clangd, and it understands C;
+install Python, and it understands Python. Its source code is open,
+under the MIT license, but the program Microsoft ships adds
+Microsoft's branding, \emph{telemetry} (usage reports sent back to
+Microsoft), and a license of its own, and it is not in Debian's or
+Fedora's archive. Install it from Microsoft's own package
+repository.
+
+<<package:vscode>>=
+{
+  "name": "Visual Studio Code",
+  "install": "sudo apt install ./code_*.deb   # the .deb from code.visualstudio.com",
+  "fedora": "sudo dnf install --refresh code   # after adding Microsoft's repo",
+  "home": "https://code.visualstudio.com/",
+  "docs": "https://code.visualstudio.com/docs/setup/linux",
+  "tour": "https://code.visualstudio.com/docs/cpp/config-linux",
+  "note": "On Debian, installing the .deb also adds Microsoft's apt repository, so apt upgrade keeps it current. On Fedora, the setup page (the docs link) gives a command that imports Microsoft's key and writes /etc/yum.repos.d/vscode.repo; then dnf install code. The tour link is Microsoft's C++ on Linux tutorial; it builds with g++ directly, which this chapter asks you to replace with make."
+}
+@
+
+\emph{VSCodium} is the same source code, built by volunteers without
+Microsoft's branding and telemetry, under the MIT license. It gets
+extensions from \emph{Open VSX}, an open registry, instead of
+Microsoft's marketplace. A few of Microsoft's extensions are
+licensed to work only in Microsoft's own build of VS Code; among
+them are the Remote Development extensions and some of Microsoft's
+debuggers. In VSCodium, use the clangd extension for C, and a
+debugger extension from Open VSX, such as Native Debug, for gdb.
+
+<<package:vscodium>>=
+{
+  "name": "VSCodium",
+  "install": "sudo apt install codium   # after adding the VSCodium repo",
+  "fedora": "sudo dnf install codium   # after adding the VSCodium repo",
+  "home": "https://vscodium.com/",
+  "docs": "https://github.com/VSCodium/vscodium/blob/master/docs/index.md",
+  "tour": "https://open-vsx.org/",
+  "note": "vscodium.com gives the commands that add its key and repository for apt or dnf. It is also on Flathub as com.vscodium.codium. The tour link is Open VSX, where its extensions come from."
+}
+@
+
+There is also a Flatpak of VS Code on Flathub,
+\nolinkurl{com.visualstudio.code}, but Flathub marks it as a community
+package that Microsoft does not support. A Flatpak runs in a sandbox
+(Appendix~\ref{app:containers}), and an IDE in a sandbox may not see
+the compiler, \texttt{make}, or \texttt{gdb} you installed with
+\texttt{apt}, or may find different ones inside its runtime. For an
+IDE, that is exactly the second-build problem. Prefer the package
+from the repository, and if you do use a Flatpak IDE, run the lab's
+\texttt{regress.sh} from the IDE's terminal to see which compiler
+it really used.
+
+\emph{Cursor} is an editor built from VS Code with an AI agent in
+the window; Chapter~\ref{ch:agents} is about what that agent does.
+Everything in this chapter applies to it unchanged.
+
+\subsection{Qt Creator}
+
+Qt Creator is the IDE from the Qt project, the toolkit behind KDE
+and many desktop programs (Chapter~\ref{ch:toolkits}). It is a fast,
+focused C and C++ IDE with clangd inside. It opens CMake projects
+directly, and it can open a \texttt{compile\_commands.json} as a
+project, which is one more reason to generate that file from your
+real build.
+
+<<package:qtcreator>>=
+{
+  "name": "Qt Creator",
+  "install": "sudo apt install qtcreator",
+  "fedora": "sudo dnf install qt-creator",
+  "home": "https://www.qt.io/product/development-tools",
+  "docs": "https://doc.qt.io/qtcreator/",
+  "tour": "https://doc.qt.io/qtcreator/creator-overview.html",
+  "note": "Note the hyphen in Fedora's package name. FakeVim, its vi mode, is built in."
+}
+@
+
+\subsection{Kate}
+
+Kate is KDE's text editor, and with its plugins it is a light IDE:
+a project view, a build plugin that runs \texttt{make}, an LSP
+client for clangd and pylsp, a terminal panel, Git, and a vi input
+mode. It starts in a second, and it is a good first step up from a
+plain editor.
+
+<<package:kate>>=
+{
+  "name": "Kate",
+  "install": "sudo apt install kate",
+  "fedora": "sudo dnf install kate",
+  "home": "https://kate-editor.org/",
+  "docs": "https://docs.kde.org/stable/en/kate/kate/",
+  "tour": "https://docs.kde.org/stable/en/kate/kate/",
+  "note": "On a GNOME desktop this also installs a good part of KDE's libraries. The LSP client and the build plugin are switched on under Settings, Configure Kate, Plugins."
+}
+@
+
+\subsection{GNOME Builder}
+
+GNOME Builder is the GNOME project's IDE, for C, Python, Rust,
+JavaScript, and more. It knows Make, CMake, and Meson, and it is
+built around Flatpak: it can build your program inside a Flatpak
+SDK so that it runs the same on any distribution. That is the same
+``where does the build run?'' question as above, answered on
+purpose.
+
+<<package:gnome-builder>>=
+{
+  "name": "GNOME Builder",
+  "install": "sudo apt install gnome-builder",
+  "fedora": "sudo dnf install gnome-builder",
+  "home": "https://apps.gnome.org/Builder/",
+  "docs": "https://builder.readthedocs.io/",
+  "tour": "https://builder.readthedocs.io/",
+  "note": "GNOME's own build is on Flathub as org.gnome.Builder, verified by gnome.org: flatpak install flathub org.gnome.Builder."
+}
+@
+
+\subsection{Neovim}
+
+Neovim is a modern vi: the same modes and keys as Vim, plus a
+built-in LSP client, a built-in terminal, and configuration in the
+Lua language. You build up an IDE from plugins, one piece at a time,
+which is more work than VS Code and leaves you knowing exactly what
+each piece does. It runs in a terminal, so it is the same over
+\texttt{ssh} as at your desk.
+
+<<package:neovim>>=
+{
+  "name": "Neovim",
+  "install": "sudo apt install neovim",
+  "fedora": "sudo dnf install neovim",
+  "home": "https://neovim.io/",
+  "docs": "https://neovim.io/doc/",
+  "tour": "https://neovim.io/doc/user/lsp.html",
+  "note": "The command is nvim. Type :Tutor inside it for the tutorial. The tour link is its LSP client. Its settings live in ~/.config/nvim/, which belongs in your dotfiles repository."
+}
+@
+
+\subsection{Emacs}
+
+Emacs, from Chapter~\ref{ch:text}, is the oldest IDE on this list
+and still a good one: \texttt{M-x compile} for the build, eglot for
+clangd and pylsp, \texttt{M-x gdb} for the debugger, Magit for Git,
+and Org mode (Chapter~\ref{ch:notes}) for everything else.
+
+<<quiz:ides-flatpak>>=
+{
+  "question": "Why can a Flatpak IDE build differently from your terminal?",
+  "choices": [
+    "Flatpak apps cannot run make at all",
+    "Its sandbox may see a different compiler, or none",
+    "Flatpak rewrites your Makefile",
+    "It always builds with -O3"
+  ],
+  "answer": 1,
+  "hint": "What can a program inside a sandbox see?",
+  "context": "A Flatpak sees its runtime and what its permissions allow. A build inside it can use a different compiler, which is the second-build problem again. regress.sh shows which flags each build used."
+}
+@
+
+% ===================================================================
+\section{Debugging inside the IDE}
+\label{sec:ide-debug}
+% ===================================================================
+
+The debugger panel in an IDE is \texttt{gdb}, the same one you drove
+by typing in Chapter~\ref{ch:debug}. The IDE starts it, sends it
+commands through gdb's machine interface (a form of its commands
+made for programs instead of people), and draws the answers.
+Clicking in the margin beside a line is \texttt{break}; the Step
+Over button is \texttt{next}; the Variables panel is \texttt{print},
+done for every variable at once.
+
+In VS Code a \emph{launch configuration}, in
+\texttt{.vscode/launch.json}, says which program to start and how.
+This is the lab's:
+
+<<json:ides-launch>>=
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug hello with gdb",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/hello",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "stopAtEntry": true,
+      "preLaunchTask": "build"
+    }
+  ]
+}
+@
+
+\texttt{cppdbg} is the debugger in Microsoft's C/C++ extension, and
+\texttt{MIMode} and \texttt{miDebuggerPath} tell it to drive
+\texttt{/usr/bin/gdb}. \texttt{\$\{workspaceFolder\}} is VS Code's
+name for the folder you opened. \texttt{stopAtEntry} stops at the
+first line of \texttt{main}, so you can step from the start.
+
+The line that matters for this chapter is the last one.
+\texttt{preLaunchTask} names the build task, so pressing F5 first
+runs the same \texttt{make} as the build button, which is the same
+\texttt{make} you type. The program you debug is the program
+everyone else builds. The Makefile compiles with \texttt{-g -O0},
+for the reason Chapter~\ref{ch:debug} gave: \texttt{-g} writes line
+numbers into the program, and \texttt{-O0} stops the compiler from
+moving lines and removing the variable you wanted to look at.
+
+You can try the launch configuration without an IDE at all. This is
+what pressing F5 amounts to, typed by hand:
+
+<<cookbook:ides-f5>>=
+{
+  "title": "F5, by hand",
+  "steps": [
+    "make",
+    "gdb -q ./hello",
+    "break main",
+    "run",
+    "break mul_add",
+    "continue",
+    "info args",
+    "quit"
+  ],
+  "note": "make is the preLaunchTask, and break main is stopAtEntry. At the second stop, info args prints a = 0.10000000000000001, b = 10, c = -1: the 0.1 that is not quite a tenth."
+}
+@
+
+<<quiz:ides-prelaunch>>=
+{
+  "question": "What does preLaunchTask in launch.json do?",
+  "choices": [
+    "Runs a task, such as the build, before the debugger starts",
+    "Installs gdb",
+    "Chooses -O2 for speed",
+    "Starts the program without a debugger"
+  ],
+  "answer": 0,
+  "hint": "pre: before. launch: starting the debugger.",
+  "context": "Pointing preLaunchTask at the build task that runs make means you always debug a fresh program, built with the real flags."
+}
+@
+
+% ===================================================================
+\section{Remote and container development}
+\label{sec:ide-remote}
+% ===================================================================
+
+Sometimes the code has to build and run on another machine: a
+Raspberry Pi on your desk, a school server, a fast computer in a
+lab. \texttt{ssh} from Chapter~\ref{ch:net} gets you a shell there,
+and there are three ways to bring the editor along.
+
+\begin{itemize}
+\item \textbf{Run the editor there.} \texttt{ssh pi}, then
+  \texttt{nvim} or \texttt{emacs -nw}. A terminal editor works the
+  same over any connection, which is one reason to know one.
+\item \textbf{Edit remote files from here.} Emacs's TRAMP opens
+  \texttt{/ssh:pi:project/main.c} as if it were local, and
+  \texttt{M-x compile} in that buffer runs \texttt{make} on the Pi.
+\item \textbf{Split the IDE in two.} VS Code's Remote - SSH
+  extension installs a small server on the other machine. The
+  window stays on your computer; the files, the build, the language
+  server, and gdb all run on the remote. (This is one of the
+  extensions that works only in Microsoft's VS Code.)
+\end{itemize}
+
+In every case the build runs where the program will run, with that
+machine's compiler and libraries, which is the point.
+
+A \emph{container} is the same idea on your own computer: a small,
+separate Linux with exactly the tools the project needs
+(Appendix~\ref{app:containers}). This book has one. Its source
+contains \texttt{tools/linux-test/Dockerfile}, a few lines that say
+``start from Debian; install bash, zsh, Python, make, and Git,'' and
+\texttt{tools/linux-test/run.sh}, which runs any command inside that
+Debian with the book's folder at \texttt{/book}. The book's shell
+examples are checked in that container, because a Mac's
+\texttt{sed} and \texttt{date}, for example, are not the ones on
+your Linux machine. The Dockerfile is in Git, so the test machine is
+part of the build, written down where anyone can rebuild it.
+
+A \emph{dev container} takes that one step further, for an IDE. A
+file in the project, \texttt{.devcontainer/devcontainer.json}, names
+a container image or Dockerfile and the editor extensions to use.
+VS Code's Dev Containers extension (Microsoft's again) and the
+open-source \texttt{devcontainer} command-line tool read it, start
+the container, and run the build, the language server, and the
+debugger inside it. Everyone on the team, and the test server, then
+builds in the same Linux. It is the rule of this chapter, made into
+a file.
+
+<<quiz:ides-remote>>=
+{
+  "question": "With VS Code's Remote - SSH, where does make run?",
+  "choices": [
+    "On your laptop; the program is copied over",
+    "On the remote machine, with its compiler",
+    "In the browser",
+    "Nowhere; Remote - SSH only edits files"
+  ],
+  "answer": 1,
+  "hint": "The extension installs a server on the other machine.",
+  "context": "The window is local; the files, the build, the language server, and the debugger are remote. The build runs where the program will run."
 }
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:ide-lab}
 % ===================================================================
 
-\notebooklink{ch24-ides}{Fill in the vi save command on the cheatsheet.}
+\notebooklink{ch24-ides}{Make the IDE's build task run make, so regress.sh passes.}
 
-The cheatsheet is a text file. The complete one has both save
-commands. The started one has Emacs and a TODO where vi should be.
-Fill in the vi line.
+The lab project is the program from Chapter~\ref{ch:build}, with one
+new file. Here is everything in \texttt{projects/complete}:
+
+\begin{itemize}
+\item \texttt{main.c}, \texttt{greet.c}, \texttt{greet.h}: the
+  program from Chapter~\ref{ch:build}.
+\item \texttt{fp.c}, \texttt{fp.h}: one function that computes
+  \(a \times b + c\), the calculation from
+  Section~\ref{sec:ide-truth}.
+\item \texttt{Makefile}: the real build.
+\item \texttt{.vscode/tasks.json}: the IDE's build button, which runs
+  \texttt{make}.
+\item \texttt{.vscode/launch.json}: the debugger, from
+  Section~\ref{sec:ide-debug}.
+\item \texttt{.editorconfig} and \texttt{.clang-format}: the shared
+  layout rules.
+\item \texttt{regress.sh}: the script that proves the IDE builds
+  what the command line builds.
+\end{itemize}
+
+The \texttt{projects/started} copy is identical except for one file:
+its \texttt{tasks.json} compiles with \texttt{gcc} directly, with
+flags of its own, the way many tutorials set it up. Your job is to
+make \texttt{regress.sh} pass by fixing that one file.
+
+\subsection{The program}
+
+\texttt{fp.c} holds the calculation that the compiler may or may not
+contract. It is in a file of its own so that the compiler, while
+building \texttt{main.c}, cannot see the numbers and work out the
+answer in advance.
+
+<<cfrag:ides-fp>>=
+#include "fp.h"
+
+/* Two operations as written: a multiply, then an add. A compiler
+   allowed to contract them makes one fused multiply-add, which
+   rounds once instead of twice. -ffp-contract decides. */
+double mul_add(double a, double b, double c) {
+    return a * b + c;
+}
+@
+
+<<cfrag:ides-fp-h>>=
+#ifndef FP_H
+#define FP_H
+double mul_add(double a, double b, double c);
+#endif
+@
+
+<<cfrag:ides-main>>=
+#include <stdio.h>
+
+#include "fp.h"
+#include "greet.h"
+
+int main(void) {
+    greet("linux");
+    printf("0.1 * 10 - 1 = %g\n", mul_add(0.1, 10.0, -1.0));
+    return 0;
+}
+@
+
+\texttt{greet.c} and \texttt{greet.h} are Chapter~\ref{ch:build}'s,
+with a blank line between the \texttt{<stdio.h>} include and the
+project's own, the layout \texttt{.clang-format} asks for.
+
+<<cfrag:ides-greet>>=
+#include <stdio.h>
+
+#include "greet.h"
+
+void greet(const char *name) {
+    printf("hello %s\n", name);
+}
+@
+
+<<cfrag:ides-greet-h>>=
+#ifndef GREET_H
+#define GREET_H
+void greet(const char *name);
+#endif
+@
+
+\subsection{The real build}
+
+The Makefile is Chapter~\ref{ch:build}'s, with the third object
+added and more in \texttt{CFLAGS}: \texttt{-g -O0} for the debugger,
+and \texttt{-ffp-contract=off}, because this project wants the same
+floating-point answer on every machine. At the end is a rule that
+makes \texttt{compile\_commands.json} for clangd with Bear, from
+this very build.
+
+<<make:ides-makefile>>=
+# The one build. The terminal, the IDE, the language server, and any
+# script that checks the project all run this file.
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra -g -O0 -ffp-contract=off
+
+hello: main.o greet.o fp.o
+	$(CC) $(CFLAGS) -o hello main.o greet.o fp.o
+
+main.o: main.c greet.h fp.h
+	$(CC) $(CFLAGS) -c main.c
+
+greet.o: greet.c greet.h
+	$(CC) $(CFLAGS) -c greet.c
+
+fp.o: fp.c fp.h
+	$(CC) $(CFLAGS) -c fp.c
+
+# The compile commands of this very build, for clangd. Needs bear.
+compile_commands.json: Makefile
+	$(MAKE) clean
+	bear -- $(MAKE) hello
+
+.PHONY: clean
+clean:
+	rm -f hello main.o greet.o fp.o
+@
+
+\texttt{compile\_commands.json} depends only on the Makefile, because
+that is where the flags live: when the Makefile changes,
+\texttt{make compile\_commands.json} makes the list again. Run
+\texttt{make} and the program:
+
+<<text:ides-make-out>>=
+$ make
+gcc -std=c11 -Wall -Wextra -g -O0 -ffp-contract=off -c main.c
+gcc -std=c11 -Wall -Wextra -g -O0 -ffp-contract=off -c greet.c
+gcc -std=c11 -Wall -Wextra -g -O0 -ffp-contract=off -c fp.c
+gcc -std=c11 -Wall -Wextra -g -O0 -ffp-contract=off -o hello main.o greet.o fp.o
+$ ./hello
+hello linux
+0.1 * 10 - 1 = 0
+@
+
+\subsection{The IDE's build button}
+
+VS Code calls a command it can run a \emph{task}, and reads tasks
+from \texttt{.vscode/tasks.json}. The task in the \texttt{build}
+group marked \texttt{isDefault} is the one Ctrl+Shift+B runs. Here
+it runs \texttt{make}, and nothing else:
+
+<<json:ides-tasks>>=
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "detail": "The same make the command line runs",
+      "type": "shell",
+      "command": "make",
+      "args": [],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
+@
+
+\texttt{"type": "shell"} runs the command in a shell, as if you
+typed it. \texttt{"problemMatcher": ["\$gcc"]} tells VS Code to read
+GCC's \texttt{file:line:column: error:} messages into its Problems
+list, so you can click them. VS Code allows comments in this file;
+keep it plain JSON anyway, so that a script can read it.
+
+The started copy's task looks like this. It builds a working
+program, which is why nobody notices that it is wrong:
+
+<<json:ides-tasks-started>>=
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "detail": "TODO: run the same make the command line runs",
+      "type": "shell",
+      "command": "gcc",
+      "args": ["-g", "-O2", "-o", "hello", "main.c", "greet.c", "fp.c"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
+@
+
+\subsection{Shared layout}
+
+<<text:ides-editorconfig>>=
+# One set of whitespace rules for every editor. root = true stops
+# the search for more .editorconfig files in the parent directories.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{c,h}]
+indent_style = space
+indent_size = 4
+
+[Makefile]
+indent_style = tab
+
+[*.json]
+indent_style = space
+indent_size = 2
+@
+
+<<text:ides-clang-format>>=
+# clang-format --dry-run --Werror *.c *.h checks the layout;
+# clang-format -i *.c *.h rewrites the files to match.
+BasedOnStyle: LLVM
+IndentWidth: 4
+AllowShortFunctionsOnASingleLine: None
+@
+
+\texttt{BasedOnStyle: LLVM} starts from the LLVM project's own
+style; the next two lines change what this project wants different:
+four-space indents, and a function body always on lines of its own.
+LLVM's style also sorts the \texttt{\#include} lines within each
+block, which is why the system header sits in a block of its own.
+
+\subsection{regress.sh}
+
+The script builds the project twice, each time in a fresh scratch
+directory that holds only the sources: once with \texttt{make}, and
+once with whatever the IDE's build task says. It records every
+compiler command each build ran, compares the flags, runs both
+programs, and compares what they print. It uses \texttt{set -eu},
+\texttt{mktemp}, \texttt{trap}, and here-documents, all from
+Chapter~\ref{ch:shell}. The first part makes the scratch directory
+and arranges for it to be deleted when the script exits:
+
+<<bashfrag:ides-regress-start>>=
+#!/bin/sh
+# regress.sh: the command-line build is the source of truth.
+# Build from clean sources with make, build again with the IDE's
+# default build task, and fail if the compiler flags or the
+# program's output differ. Exit 0 when they agree, 1 when not.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export LC_ALL=C
+@
+
+To see every command a build runs, the script uses the trick Bear
+uses, in a simpler form. It writes a tiny script named
+\texttt{gcc} into a directory of its own and puts that directory
+first on \texttt{PATH}. When \texttt{make}, or the IDE's task, runs
+\texttt{gcc}, the shell finds this \emph{spy} first. The spy appends
+its arguments to a log and then runs the real compiler with them, so
+the build works exactly as before. A copy named \texttt{cc} catches
+builds that use that name.
+
+<<bashfrag:ides-regress-spy>>=
+# A spy compiler, first on PATH: it writes down its arguments and
+# then runs the real gcc. Both builds go through it.
+real=$(command -v gcc) || { echo "regress: no gcc on PATH" >&2; exit 2; }
+mkdir "$work/bin"
+cat >"$work/bin/gcc" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"\$SPY_LOG"
+exec "$real" "\$@"
+EOF
+chmod +x "$work/bin/gcc"
+cp "$work/bin/gcc" "$work/bin/cc"
+@
+
+In the here-document, \texttt{\$real} is filled in now, with the real
+compiler's path, while \texttt{\textbackslash\$*} and
+\texttt{\textbackslash\$SPY\_LOG} are escaped, so they are filled in
+later, each time the spy runs.
+
+From a log of compiler commands, the next function keeps only the
+options, the words that start with a dash, and prints each one once,
+sorted. It skips \texttt{-c}, and \texttt{-o} with the file name
+after it, because those say what to build, not how. The Python
+program is one argument in single quotes, like the \texttt{awk}
+programs in Chapter~\ref{ch:files}.
+
+<<bashfrag:ides-regress-flags>>=
+# The distinct options in a log of compiler commands: everything
+# that starts with -, except -c, and -o with the name after it.
+flags() {
+    python3 -c '
+import sys
+seen = set()
+for line in open(sys.argv[1]):
+    skip = False
+    for w in line.split():
+        if skip:
+            skip = False
+        elif w == "-o":
+            skip = True
+        elif w.startswith("-") and w != "-c":
+            seen.add(w)
+for f in sorted(seen):
+    print(f)
+' "$1"
+}
+
+# A clean copy of the sources: no objects, no old program.
+fresh() {
+    mkdir "$work/$1"
+    cp "$here"/Makefile "$here"/*.c "$here"/*.h "$work/$1"/
+}
+@
+
+Now the IDE's side. The script reads \texttt{tasks.json} with
+Python's \texttt{json} module, finds the task in the \texttt{build}
+group, and joins its command and arguments into one shell command.
+\texttt{shlex.join} quotes any argument that needs it.
+\texttt{\$\{workspaceFolder\}} becomes \texttt{.}, because the
+script runs the task from inside the project folder, as VS Code
+does.
+
+<<bashfrag:ides-regress-task>>=
+# The IDE's default build task, as one shell command.
+task=$(python3 -c '
+import json, shlex, sys
+tasks = json.load(open(sys.argv[1]))["tasks"]
+def is_build(t):
+    g = t.get("group")
+    return g == "build" or (isinstance(g, dict) and g.get("kind") == "build")
+t = next(t for t in tasks if is_build(t))
+words = [t["command"]] + t.get("args", [])
+print(shlex.join(w.replace("${workspaceFolder}", ".") for w in words))
+' "$here/.vscode/tasks.json")
+@
+
+The two builds, each in its own clean directory, each with the spy
+first on \texttt{PATH} and its own log:
+
+<<bashfrag:ides-regress-builds>>=
+# 1. The command-line build, and 2. the IDE's task, each in its
+# own clean directory.
+fresh cli
+(cd "$work/cli" && SPY_LOG="$work/cli.log" PATH="$work/bin:$PATH" \
+    make >/dev/null)
+fresh ide
+: >"$work/ide.log"
+(cd "$work/ide" && SPY_LOG="$work/ide.log" PATH="$work/bin:$PATH" \
+    sh -c "$task" >/dev/null)
+@
+
+The line that begins with a colon creates an empty log first. If the
+IDE's task called a compiler by a path the spy cannot catch, such as
+\texttt{/usr/bin/gcc}, the log stays empty, the flags cannot match,
+and the script fails, which is the safe way to fail.
+
+Then the comparisons. \texttt{comm -23} prints the lines that are
+only in the first of two sorted files, and \texttt{comm -13} the
+lines only in the second, so the message names exactly the flags
+that differ. A failed check sets \texttt{status} to 1 and the script
+keeps going, so one run reports every difference.
+
+<<bashfrag:ides-regress-compare>>=
+status=0
+flags "$work/cli.log" >"$work/cli.flags"
+flags "$work/ide.log" >"$work/ide.flags"
+echo "command line: make"
+echo "IDE task:     $task"
+if cmp -s "$work/cli.flags" "$work/ide.flags"; then
+    echo "flags agree:  $(paste -sd ' ' "$work/cli.flags")"
+else
+    echo "FAIL: the IDE task compiles with different flags."
+    echo "  only on the command line: $(comm -23 "$work/cli.flags" \
+        "$work/ide.flags" | paste -sd ' ' -)"
+    echo "  only in the IDE task:     $(comm -13 "$work/cli.flags" \
+        "$work/ide.flags" | paste -sd ' ' -)"
+    status=1
+fi
+
+# 3. The two programs must print the same thing.
+"$work/cli/hello" >"$work/cli.out"
+"$work/ide/hello" >"$work/ide.out"
+if cmp -s "$work/cli.out" "$work/ide.out"; then
+    echo "output agrees: $(wc -l <"$work/cli.out" | tr -d ' ') lines"
+else
+    echo "FAIL: the two programs print different output."
+    diff "$work/cli.out" "$work/ide.out" | sed 's/^/  /' || true
+    status=1
+fi
+@
+
+Two more checks cover the debugger and the language server. Every
+launch configuration must name a build task as its
+\texttt{preLaunchTask}, so F5 never debugs a stale program. And if
+the project has a \texttt{compile\_commands.json}, its flags must be
+the command line's too, or clangd is reading a different build.
+
+<<bashfrag:ides-regress-more>>=
+# 4. The debugger must build with that task before it starts.
+python3 -c '
+import json, sys
+tasks = json.load(open(sys.argv[1]))["tasks"]
+labels = {t["label"] for t in tasks}
+for c in json.load(open(sys.argv[2]))["configurations"]:
+    if c.get("preLaunchTask") not in labels:
+        sys.exit("FAIL: launch config %r does not build first" % c["name"])
+' "$here/.vscode/tasks.json" "$here/.vscode/launch.json" || status=1
+
+# 5. If clangd has a compile_commands.json, it must match too.
+if [ -f "$here/compile_commands.json" ]; then
+    python3 -c '
+import json, shlex, sys
+for e in json.load(open(sys.argv[1])):
+    print(" ".join(e.get("arguments") or shlex.split(e["command"])))
+' "$here/compile_commands.json" >"$work/db.log"
+    flags "$work/db.log" >"$work/db.flags"
+    if cmp -s "$work/cli.flags" "$work/db.flags"; then
+        echo "compile_commands.json agrees"
+    else
+        echo "FAIL: compile_commands.json is stale; run make compile_commands.json"
+        status=1
+    fi
+fi
+
+if [ "$status" -eq 0 ]; then
+    echo "PASS: the IDE builds what the command line builds."
+fi
+exit "$status"
+@
+
+\subsection{Run it}
+
+The tangled script is not marked executable, so run it with
+\texttt{sh}. On the complete project:
+
+<<bash:ides-regress-complete>>=
+#!/bin/sh
+set -eu
+root=$(pwd)
+while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
+  root=$(dirname "$root")
+done
+sh "$root/labs/ch24-ides/projects/complete/regress.sh"
+@
+
+<<text:ides-regress-pass>>=
+command line: make
+IDE task:     make
+flags agree:  -O0 -Wall -Wextra -ffp-contract=off -g -std=c11
+output agrees: 2 lines
+PASS: the IDE builds what the command line builds.
+@
+
+The flags are sorted with capital letters first, which is why
+\texttt{-O0} comes before \texttt{-Wall}. Success is the last line,
+and an exit status of 0. On the started project, on an ordinary
+64-bit PC:
+
+<<text:ides-regress-fail>>=
+$ sh regress.sh; echo "exit status $?"
+command line: make
+IDE task:     gcc -g -O2 -o hello main.c greet.c fp.c
+FAIL: the IDE task compiles with different flags.
+  only on the command line: -O0 -Wall -Wextra -ffp-contract=off -std=c11
+  only in the IDE task:     -O2
+output agrees: 2 lines
+exit status 1
+@
+
+The IDE's build has no warnings, a different optimization level, no
+C standard, and no rule against contraction. The two programs print
+the same thing on this PC, because an ordinary x86-64 build does not
+use FMA instructions; only the flag check caught the difference. On
+a computer with a 64-bit ARM processor, such as a recent Raspberry
+Pi or Mac, FMA is always there, the started build contracts
+\texttt{a * b + c}, and the output check fails too:
+
+<<text:ides-regress-fail-arm>>=
+FAIL: the two programs print different output.
+  2c2
+  < 0.1 * 10 - 1 = 0
+  ---
+  > 0.1 * 10 - 1 = 5.55112e-17
+@
+
+That is the author's story in a few lines: the same source, a
+different build, a different number, and a test that cares.
+
+\subsection{Your turn}
+
+\begin{enumerate}
+\item In \texttt{projects/started}, run \texttt{sh regress.sh} and
+  read the failure.
+\item Fix \texttt{.vscode/tasks.json} so that the build task runs
+  \texttt{make}, with no arguments of its own, and change the
+  \texttt{detail} line. Do not copy the flags into the task instead:
+  then there would be two lists to keep in step.
+\item Run \texttt{sh regress.sh} again until it prints
+  \texttt{PASS}.
+\item If you have VS Code or VSCodium, open the folder, press
+  Ctrl+Shift+B, then set a breakpoint in \texttt{mul\_add} and press
+  F5. If you have Bear, run \texttt{make compile\_commands.json},
+  open \texttt{main.c}, and use go to definition on
+  \texttt{mul\_add}. Then change \texttt{-O0} to \texttt{-O1} in the
+  Makefile without remaking the list, and run \texttt{regress.sh}:
+  it reports that the list is stale.
+\end{enumerate}
 
 <<project:labs/ch24-ides/README.md>>=
-# Lab: two ways to save
+# Lab: the IDE runs the real build
 
-    python3 labs/ch24-ides/projects/complete/check_sheet.py
+The program from the build-tools chapter, set up for an IDE:
+a Makefile, VS Code's .vscode/tasks.json and launch.json,
+.editorconfig, .clang-format, and regress.sh, which builds with make
+and with the IDE's build task from clean copies and fails if the
+compiler flags or the program's output differ.
 
-Finish projects/started/cheatsheet.txt so the check prints True.
-The vi line should mention :w.
+    cd labs/ch24-ides/projects/complete
+    sh regress.sh
+
+That prints PASS. In projects/started, .vscode/tasks.json calls gcc
+directly with flags of its own (look for TODO), and regress.sh
+fails. Make the build task run make, and run regress.sh until it
+passes.
+
+Needs gcc, make, and python3. Optional: bear (make
+compile_commands.json), clang-format (clang-format --dry-run
+--Werror *.c *.h), gdb, and VS Code or VSCodium.
 
 Notebook: `notebooks/ch24-ides.ipynb`.
 @
 
-<<py:sheet-ok>>=
-def sheet_ok(text):
-    has_emacs = "Ctrl-s" in text
-    has_vi = ":w" in text
-    return has_emacs and has_vi
+<<project:labs/ch24-ides/projects/complete/main.c>>=
+#include <stdio.h>
 
-sample = "Emacs: Ctrl-x Ctrl-s\nvi: Esc then :w\n"
-print(sheet_ok(sample))
+#include "fp.h"
+#include "greet.h"
+
+int main(void) {
+    greet("linux");
+    printf("0.1 * 10 - 1 = %g\n", mul_add(0.1, 10.0, -1.0));
+    return 0;
+}
 @
 
-<<project:labs/ch24-ides/projects/complete/cheatsheet.txt>>=
-Emacs: Ctrl-x Ctrl-s writes the file. Ctrl-x Ctrl-c quits.
-vi: Esc, then :w writes the file, and :q quits.
+<<project:labs/ch24-ides/projects/complete/greet.c>>=
+#include <stdio.h>
+
+#include "greet.h"
+
+void greet(const char *name) {
+    printf("hello %s\n", name);
+}
 @
 
-<<project:labs/ch24-ides/projects/complete/check_sheet.py>>=
-<<py:sheet-ok>>
-from pathlib import Path
-text = (Path(__file__).resolve().parent / "cheatsheet.txt").read_text()
-print(sheet_ok(text))
+<<project:labs/ch24-ides/projects/complete/greet.h>>=
+#ifndef GREET_H
+#define GREET_H
+void greet(const char *name);
+#endif
 @
 
-<<project:labs/ch24-ides/projects/started/cheatsheet.txt>>=
-Emacs: Ctrl-x Ctrl-s writes the file. Ctrl-x Ctrl-c quits.
-vi: TODO
+<<project:labs/ch24-ides/projects/complete/fp.c>>=
+#include "fp.h"
+
+/* Two operations as written: a multiply, then an add. A compiler
+   allowed to contract them makes one fused multiply-add, which
+   rounds once instead of twice. -ffp-contract decides. */
+double mul_add(double a, double b, double c) {
+    return a * b + c;
+}
 @
 
-<<project:labs/ch24-ides/projects/started/check_sheet.py>>=
-<<py:sheet-ok>>
-from pathlib import Path
-text = (Path(__file__).resolve().parent / "cheatsheet.txt").read_text()
-print(sheet_ok(text))
+<<project:labs/ch24-ides/projects/complete/fp.h>>=
+#ifndef FP_H
+#define FP_H
+double mul_add(double a, double b, double c);
+#endif
+@
+
+<<project:labs/ch24-ides/projects/complete/Makefile>>=
+<<make:ides-makefile>>
+@
+
+<<project:labs/ch24-ides/projects/complete/.vscode/tasks.json>>=
+<<json:ides-tasks>>
+@
+
+<<project:labs/ch24-ides/projects/complete/.vscode/launch.json>>=
+<<json:ides-launch>>
+@
+
+<<project:labs/ch24-ides/projects/complete/.editorconfig>>=
+<<text:ides-editorconfig>>
+@
+
+<<project:labs/ch24-ides/projects/complete/.clang-format>>=
+<<text:ides-clang-format>>
+@
+
+<<project:labs/ch24-ides/projects/complete/regress.sh>>=
+<<bashfrag:ides-regress-start>>
+
+<<bashfrag:ides-regress-spy>>
+
+<<bashfrag:ides-regress-flags>>
+
+<<bashfrag:ides-regress-task>>
+
+<<bashfrag:ides-regress-builds>>
+
+<<bashfrag:ides-regress-compare>>
+
+<<bashfrag:ides-regress-more>>
+@
+
+<<project:labs/ch24-ides/projects/started/main.c>>=
+#include <stdio.h>
+
+#include "fp.h"
+#include "greet.h"
+
+int main(void) {
+    greet("linux");
+    printf("0.1 * 10 - 1 = %g\n", mul_add(0.1, 10.0, -1.0));
+    return 0;
+}
+@
+
+<<project:labs/ch24-ides/projects/started/greet.c>>=
+#include <stdio.h>
+
+#include "greet.h"
+
+void greet(const char *name) {
+    printf("hello %s\n", name);
+}
+@
+
+<<project:labs/ch24-ides/projects/started/greet.h>>=
+#ifndef GREET_H
+#define GREET_H
+void greet(const char *name);
+#endif
+@
+
+<<project:labs/ch24-ides/projects/started/fp.c>>=
+#include "fp.h"
+
+/* Two operations as written: a multiply, then an add. A compiler
+   allowed to contract them makes one fused multiply-add, which
+   rounds once instead of twice. -ffp-contract decides. */
+double mul_add(double a, double b, double c) {
+    return a * b + c;
+}
+@
+
+<<project:labs/ch24-ides/projects/started/fp.h>>=
+#ifndef FP_H
+#define FP_H
+double mul_add(double a, double b, double c);
+#endif
+@
+
+<<project:labs/ch24-ides/projects/started/Makefile>>=
+<<make:ides-makefile>>
+@
+
+<<project:labs/ch24-ides/projects/started/.vscode/tasks.json>>=
+<<json:ides-tasks-started>>
+@
+
+<<project:labs/ch24-ides/projects/started/.vscode/launch.json>>=
+<<json:ides-launch>>
+@
+
+<<project:labs/ch24-ides/projects/started/.editorconfig>>=
+<<text:ides-editorconfig>>
+@
+
+<<project:labs/ch24-ides/projects/started/.clang-format>>=
+<<text:ides-clang-format>>
+@
+
+<<project:labs/ch24-ides/projects/started/regress.sh>>=
+<<bashfrag:ides-regress-start>>
+
+<<bashfrag:ides-regress-spy>>
+
+<<bashfrag:ides-regress-flags>>
+
+<<bashfrag:ides-regress-task>>
+
+<<bashfrag:ides-regress-builds>>
+
+<<bashfrag:ides-regress-compare>>
+
+<<bashfrag:ides-regress-more>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch35-vi>>=
+<<quiz:ides-ch-frontend>>=
 {
-  "question": "vi seems to type your command into the file. What do you press first?",
+  "question": "When you press the build button in an IDE set up the way this chapter recommends, what runs?",
   "choices": [
-    "Ctrl-x Ctrl-c",
-    "Esc, because you are still in insert mode",
-    "The apt package for Cursor",
-    ":w before you have left insert mode, which will write the letters :w into the file"
+    "A compiler built into the IDE",
+    "make, the same command you would type in a terminal",
+    "Whatever flags the IDE's settings dialog last saved",
+    "The language server, which compiles as you type"
   ],
   "answer": 1,
-  "hint": "Insert mode inserts. Commands start after you leave it.",
-  "context": "Emacs saves with Ctrl-x Ctrl-s. vi saves with Esc and then :w. Visual Studio Code and Cursor are the newer window on the same files, and this book is being written in Cursor. The files do not change their names because the window did."
+  "hint": "An IDE is a front end for tools you already have.",
+  "context": "The build task in tasks.json runs make. The flags live in the Makefile, in Git, where everyone reads the same ones."
+}
+@
+
+<<quiz:ides-ch-compdb>>=
+{
+  "question": "clangd marks correct code as an error because it cannot find a header in include/. What is the right fix?",
+  "choices": [
+    "Copy the header next to every source file",
+    "Type the -I flag into the editor's settings",
+    "Generate compile_commands.json from the real build",
+    "Turn clangd off"
+  ],
+  "answer": 2,
+  "hint": "Where do the real flags live?",
+  "context": "Typing flags into the editor makes a second, unchecked copy. A compilation database generated from the build, with bear -- make or CMAKE_EXPORT_COMPILE_COMMANDS, has the build's own flags, and regress.sh checks that it is not stale."
+}
+@
+
+<<quiz:ides-ch-fma>>=
+{
+  "question": "In Python, 0.1 * 10.0 - 1.0 is 0.0, but math.fma(0.1, 10.0, -1.0) is about 5.55e-17. Why?",
+  "choices": [
+    "fma has a bug",
+    "fma rounds once, at the end; the plain expression rounds after the multiply and again after the subtraction",
+    "0.1 is stored exactly, and fma adds noise",
+    "Python uses 32-bit floats in fma"
+  ],
+  "answer": 1,
+  "hint": "Count the roundings.",
+  "context": "Rounding the product to 1.0 hides the tiny error in 0.1; a fused multiply-add keeps it. A compiler allowed to contract a * b + c into an FMA can change a program's output, which is why -ffp-contract is part of the build."
+}
+@
+
+<<quiz:ides-ch-x87>>=
+{
+  "question": "Why could the same C code give different floating-point answers on an old 32-bit PC at different optimization levels?",
+  "choices": [
+    "The x87 unit kept intermediate results at 80 bits and rounded them only when the compiler stored them to memory",
+    "Optimization changes the value of 0.1",
+    "32-bit PCs cannot do floating point",
+    "The debugger rounds numbers"
+  ],
+  "answer": 0,
+  "hint": "Where did intermediate results live, and how wide was it?",
+  "context": "Extra precision in registers, rounded whenever the compiler chose to store a value, made results depend on the build. 64-bit PCs use SSE, which rounds every operation to the type's precision."
+}
+@
+
+<<quiz:ides-ch-regress>>=
+{
+  "question": "On a 64-bit PC, the started regress.sh prints 'output agrees' but still fails. What caught the problem?",
+  "choices": [
+    "The program crashed",
+    "The flag comparison: the IDE task used -O2 and left out -Wall, -Wextra, -std=c11, and -ffp-contract=off",
+    "clang-format",
+    "gdb"
+  ],
+  "answer": 1,
+  "hint": "Outputs can agree by luck on one machine.",
+  "context": "On a 64-bit ARM machine the outputs differ too. Comparing flags catches the difference on every machine, before it becomes a wrong number."
+}
+@
+
+<<quiz:ides-ch-dotfiles>>=
+{
+  "question": "Where should your VS Code Vim key bindings and color theme live?",
+  "choices": [
+    "In the project's .vscode folder, so everyone gets them",
+    "In .editorconfig",
+    "In your own dotfiles repository",
+    "In the Makefile"
+  ],
+  "answer": 2,
+  "hint": "They change how the editor feels to you, not the files.",
+  "context": "Project files hold what must be the same for everyone: the build, the debugger setup, the layout. Your dotfiles hold what is yours, and one git clone brings them to a new computer."
 }
 @
 
@@ -143,40 +1593,115 @@ print(sheet_ok(text))
 \section{For more information}
 % ===================================================================
 
-The Emacs tour and Vim's own documentation are the two manuals.
-The Visual Studio Code and Cursor sites are where those editors
-are downloaded. Chapter~\ref{ch:agents} is what the agent in the
-window is doing. Chapter~\ref{ch:notes} is Org mode, which is a
-reason to learn Emacs beyond the two chords.
+The Language Server Protocol's own site lists the servers and the
+editors that speak it. clangd's project-setup page explains
+\texttt{compile\_commands.json} better than anyone. VS Code's C++
+on Linux tutorial is a good walk through tasks and launch
+configurations; read it, then replace its \texttt{g++} task with
+\texttt{make}. Chapter~\ref{ch:float} is the floating-point
+background for Section~\ref{sec:ide-truth}, and David Goldberg's
+paper is the classic long version. Chapter~\ref{ch:agents} is about
+the AI agents now built into editors.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://www.gnu.org/software/emacs/}
-\item \url{https://www.vim.org/}
-\item \url{https://code.visualstudio.com/}
-\item \url{https://cursor.com/}
+\item Language Server Protocol. \url{https://microsoft.github.io/language-server-protocol/}
+\item clangd, getting started and project setup. \url{https://clangd.llvm.org/installation}
+\item CMake, CMAKE\_EXPORT\_COMPILE\_COMMANDS. \url{https://cmake.org/cmake/help/latest/variable/CMAKE_EXPORT_COMPILE_COMMANDS.html}
+\item Bear. \url{https://github.com/rizsotto/Bear}
+\item Visual Studio Code on Linux. \url{https://code.visualstudio.com/docs/setup/linux}
+\item Visual Studio Code, using C++ on Linux (tasks and launch configurations). \url{https://code.visualstudio.com/docs/cpp/config-linux}
+\item VSCodium. \url{https://vscodium.com/}
+\item EditorConfig. \url{https://editorconfig.org/}
+\item ClangFormat. \url{https://clang.llvm.org/docs/ClangFormat.html}
+\item GCC, options that control optimization (\texttt{-ffp-contract}, \texttt{-ffast-math}). \url{https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html}
+\item Development Containers. \url{https://containers.dev/}
+\item Eglot manual. \url{https://www.gnu.org/software/emacs/manual/html_node/eglot/}
+\item David Goldberg, ``What Every Computer Scientist Should Know About Floating-Point Arithmetic,'' \emph{ACM Computing Surveys}, 1991. \url{https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Insert mode.} The vi mode in which keys are written into the file. Esc leaves it.
-\paragraph{Integrated environment.} An editor that can also build, show errors, and start a debugger. Emacs, vi, Visual Studio Code, and Cursor are all this, to different depths.
-\paragraph{Chord.} Two keystrokes that together mean one command. Ctrl-x Ctrl-s in Emacs is the chord that writes the file.
+\paragraph{IDE.} Integrated development environment: an editor that also builds, debugs, searches, and runs version control, by driving the same command-line tools you could run yourself.
+\paragraph{Front end.} A program that gives a friendlier window onto other programs and runs them for you. An IDE is a front end for the compiler, make, gdb, and git.
+\paragraph{Language server.} A program that understands one programming language and answers an editor's questions about the code, such as where a name is defined. clangd and pylsp are language servers.
+\paragraph{LSP.} The Language Server Protocol: the JSON messages an editor and a language server exchange, shared by VS Code, Emacs, Neovim, and many others.
+\paragraph{compile\_commands.json.} A compilation database: for each source file, the exact compiler command that builds it. clangd reads it to learn the flags. Generate it from the real build.
+\paragraph{Source of truth.} The one place a fact is kept, which every other copy must agree with. For a build, the command-line build.
+\paragraph{Regress.} To check again, automatically and often, that something which worked still works. A regression is something that used to work and stopped.
+\paragraph{Directed test.} A test written by hand to check one particular behavior, with chosen inputs and exact expected outputs.
+\paragraph{Trace.} A record of what a program computed, step by step, that another run can be compared against.
+\paragraph{Fused multiply-add (FMA).} One instruction that computes \(a \times b + c\) with a single rounding at the end.
+\paragraph{Contraction.} The compiler turning separate floating-point operations, such as a multiply and an add, into one fused instruction. GCC's \texttt{-ffp-contract} controls it.
+\paragraph{x87.} The floating-point unit of older x86 processors, which kept intermediate results in 80-bit registers.
+\paragraph{Telemetry.} Usage reports a program sends back to the company that made it.
+\paragraph{Task.} In VS Code, a named command the editor can run, kept in \texttt{.vscode/tasks.json}. The default build task is the build button.
+\paragraph{Launch configuration.} In VS Code, the settings in \texttt{launch.json}, in the project's \texttt{.vscode} folder, that say which program the debugger starts and how.
+\paragraph{EditorConfig.} A file, \texttt{.editorconfig}, of whitespace rules that most editors read, so every editor indents the same way.
+\paragraph{Formatter.} A program, such as clang-format or Black, that rewrites source code into one standard layout.
+\paragraph{Dotfiles.} Your personal configuration files, named with a leading dot or kept under \texttt{\textasciitilde/.config}. Worth keeping in Git.
+\paragraph{Dev container.} A container, described by a \texttt{devcontainer.json} file in the project's \texttt{.devcontainer} folder, that an IDE starts and builds inside, so everyone builds in the same Linux.
 
 <<beamer:ch24>>=
 \title{Integrated development environments}
-\subtitle{Emacs, vi, and the newer window}
+\subtitle{One window, and the same build}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{The file is the same}
+\begin{frame}{What an IDE adds}
   \begin{itemize}
-    \item Emacs: Ctrl-x Ctrl-s saves. Ctrl-x Ctrl-c quits.
-    \item vi: Esc, then :w, then :q.
-    \item Visual Studio Code and Cursor open the same directory. This book is being written in Cursor.
+    \item Build, with clickable errors. Debug, with breakpoints.
+    \item Go to definition, search, Git, a terminal, in one window.
+    \item A front end: the build button runs make; the debugger is gdb.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Language servers}
+  \begin{itemize}
+    \item LSP: an editor asks a language server about the code, in JSON.
+    \item clangd for C and C++; pyright or pylsp for Python.
+    \item Same answers in VS Code, Emacs (eglot), Neovim, Kate, Qt Creator.
+    \item clangd learns your flags from compile\_commands.json.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The command-line build is the source of truth}
+  \begin{itemize}
+    \item The IDE's build task runs make, never flags of its own.
+    \item compile\_commands.json comes from the real build: \texttt{bear -{}- make}, or CMAKE\_EXPORT\_COMPILE\_COMMANDS.
+    \item Regress both builds: same flags, same output, from a clean copy.
+    \item The author's story: a 1990s Visual C++ setup imprinted floating-point settings into tests, and GCC could not reproduce them.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Why flags change numbers}
+  \begin{itemize}
+    \item x87 kept 80-bit intermediates; SSE rounds every step.
+    \item \texttt{-ffast-math} lets the compiler regroup sums.
+    \item Contraction: \texttt{a * b + c} as one FMA rounds once.
+    \item \texttt{0.1 * 10.0 - 1.0} is 0.0; fused, it is 5.55e-17.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Make it yours, keep it shared}
+  \begin{itemize}
+    \item vi or Emacs keys: vscodevim, Awesome Emacs Keymap, IdeaVim, FakeVim, Kate's vi mode.
+    \item Shared, in the project: .editorconfig, .clang-format, Black, the Makefile.
+    \item Yours: key bindings and themes, in a dotfiles repository.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Debug, remote, containers}
+  \begin{itemize}
+    \item launch.json drives gdb; preLaunchTask runs the build first.
+    \item Remote: a terminal editor over ssh, TRAMP, or Remote - SSH.
+    \item Containers: build in the Linux the project names; a dev container puts it in a file.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab: regress.sh}
+  \begin{itemize}
+    \item A spy gcc first on PATH logs every compiler command.
+    \item Build with make, then with the task from tasks.json, from clean copies.
+    \item Compare flags and output; exit 1 on any difference.
+    \item Started: the task calls gcc -g -O2 directly. Make it run make.
   \end{itemize}
 \end{frame}
 \end{document}

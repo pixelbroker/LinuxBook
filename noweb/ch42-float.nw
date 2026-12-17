@@ -331,6 +331,13 @@ Chapter~\ref{ch:trace} starts each shadow ray a small step off the
 surface, because the hit point it computed is a float near the
 surface, not on it.
 
+Expect the compiler to matter too. The same source can round
+differently with different settings: extended-precision registers,
+\texttt{-ffast-math}, or a multiply and an add fused into one step.
+Section~\ref{sec:ide-truth} tells how one company's tests came to
+depend on a compiler's floating-point settings, and what it took to
+move them to another compiler.
+
 % ===================================================================
 \section{Lab}
 % ===================================================================
