@@ -5,6 +5,295 @@
 
 % ===================================================================
 \section{The sum is wrong, and the program is calm}
+\label{sec:debug-sum}
+% ===================================================================
+
+This function is supposed to add the integers from 1 through \(n\).
+It does not. Save it as \texttt{sum.c} and run it before you read
+any further.
+
+<<c:sum-bug>>=
+#include <stdio.h>
+
+static int sum_through(int n) {
+    int total = 0;
+    for (int i = 1; i < n; i++) {
+        total += i;
+    }
+    return total;
+}
+
+int main(void) {
+    int n = 5;
+    printf("sum_through(%d) = %d\n", n, sum_through(n));
+    return 0;
+}
+@
+
+It prints \texttt{sum\_through(5) = 10}. One plus two plus three
+plus four plus five is 15. The program did not crash, print an
+error, or warn you. It did exactly what the source says, and the
+source says something you did not mean.
+
+That is what a bug is. You hold a belief about the program: ``this
+loop adds 1 through \(n\).'' The machine does what is written:
+``this loop adds 1 through \(n-1\).'' Debugging is the work of
+finding the line where your belief and the machine part ways, and
+then changing one of them. Usually you change the program. Sometimes
+you change the belief, because the program was right and your idea
+of the problem was wrong.
+
+\maxim{A bug is a disagreement between what you believe the program does and what it does.}
+
+You can spot this bug by reading: the comparison is \texttt{i < n},
+and the last value you wanted is \texttt{n} itself. In a program of
+fifteen lines, reading works. In a program of fifteen thousand lines,
+written partly by other people, you will not know where to read, and
+staring at code you believe in is a slow way to find where it is
+wrong. So this chapter uses the little sum as a specimen, and teaches
+the habits and tools that still work when the program is too big to
+read:
+
+\begin{itemize}
+\item A method: observe, guess, test the guess, and write down what
+  happened (Section~\ref{sec:debug-method}).
+\item A debugger, \texttt{gdb}, which stops a running C program so
+  you can look inside it (Section~\ref{sec:debug-gdb}).
+\item Sanitizers and \texttt{valgrind}, which catch memory mistakes
+  the program itself would hide (Section~\ref{sec:debug-sanitizers}).
+\item \texttt{pdb}, Python's debugger, and how to read a traceback
+  (Section~\ref{sec:debug-python}).
+\item Profilers, which answer a different question: not ``what is
+  wrong?'' but ``where did the time go?''
+  (Section~\ref{sec:debug-profile}).
+\end{itemize}
+
+\subsection{Printing is a tool, too}
+
+The oldest debugger is \texttt{printf}. Put a line inside the loop
+that prints \texttt{i} and \texttt{total}, run it, and you would see
+\texttt{i} stop at 4. There is nothing wrong with that. A few rules
+make printing work better:
+
+\begin{itemize}
+\item Print the state you will wish you had: the index, the total,
+  the branch taken. A line that says only ``here'' tells you the
+  program got somewhere, and nothing about why.
+\item Print in the terms of the bug. If the bug is about a missing
+  last element, print the bound and the index.
+\item Print to standard error (\texttt{fprintf(stderr, ...)} in C,
+  \texttt{print(..., file=sys.stderr)} in Python), so the debugging
+  output does not mix with the program's real output.
+\item When you are done, delete the print, or turn it into a feature:
+  a \texttt{--trace} option, off by default, that writes the same
+  lines to a log file. A trace you will need again is worth keeping.
+  A \texttt{printf} left in a busy loop is just noise.
+\end{itemize}
+
+What printing cannot do is answer a question you did not think to
+ask before you compiled. A debugger can, and that is why it gets a
+section of its own.
+
+<<quiz:debug-belief>>=
+{
+  "question": "sum_through(5) prints 10, not 15. Which is the best description of the bug?",
+  "choices": [
+    "The compiler added the numbers wrong",
+    "The source says to stop before n, and you believed it said to stop at n",
+    "printf rounded the result down",
+    "The program ran out of memory"
+  ],
+  "answer": 1,
+  "hint": "The machine did what was written.",
+  "context": "The computer did exactly what i < n says. The bug lives in the gap between that line and what you meant by it."
+}
+@
+
+% ===================================================================
+\section{Debugging is an experiment}
+\label{sec:debug-method}
+% ===================================================================
+
+Debugging by guessing goes like this: you have a hunch, you change
+something, you run the program, it still fails, you have another
+hunch, you change something else. An hour later the program has six
+changes in it, you do not know which ones mattered, and one of them
+caused a new bug.
+
+The cure is a method you already know from science class. It has
+five steps, and each one has a scrimshell command with the same name
+(Chapter~\ref{ch:scrim}), so you can write each step down as you take
+it:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.62\textwidth}@{}}
+Command & What you write\\\hline
+\texttt{observation} & Something you saw, exactly: the input, the output, the message.\\
+\texttt{theory} & One guess at why, specific enough to be wrong.\\
+\texttt{experiment} & The test that would show the guess is wrong, if it is.\\
+\texttt{result} & What the test showed. Not what you hoped.\\
+\texttt{conclusion} & What you now believe, and what you changed.\\
+\end{tabular}
+\end{center}
+
+\marginphoto{grace-hopper.jpg}{Grace Hopper. In 1947 the operators of the Harvard Mark II, a machine she programmed, taped a moth from a relay into their logbook: ``First actual case of bug being found.'' Engineers had said ``bug'' for decades. The lesson is the log.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Here is the sum bug, worked through with scrimshell. The first three
+commands say where you are; the rest are the five steps:
+
+<<text:sum-hunt-commands>>=
+$ project homework
+$ context sum-bug
+$ purpose debug
+$ observation "sum_through(5) prints 10; 1+2+3+4+5 is 15"
+$ theory "the loop stops one short of n"
+$ experiment "gdb: break sum.c:6, display i, continue"
+$ result "i runs 1 to 4; the body never sees i == 5"
+$ conclusion "i < n should be i <= n; fixed, prints 15"
+@
+
+Each command appends one line to the day's log, in
+\texttt{\textasciitilde/Status/homework/sum-bug/debug/}. The file
+reads like this (your date, times, and user name will be your own):
+
+<<text:sum-hunt-log>>=
+2026-12-15 16:02:34 -0800 ada OBSERVATION: "sum_through(5) prints 10; 1+2+3+4+5 is 15"
+2026-12-15 16:04:10 -0800 ada THEORY: "the loop stops one short of n"
+2026-12-15 16:05:02 -0800 ada EXPERIMENT: "gdb: break sum.c:6, display i, continue"
+2026-12-15 16:09:47 -0800 ada RESULT: "i runs 1 to 4; the body never sees i == 5"
+2026-12-15 16:11:20 -0800 ada CONCLUSION: "i < n should be i <= n; fixed, prints 15"
+@
+
+Writing it down feels slow for a bug this small. It pays off on the
+big ones, for three reasons. You do not run the same experiment twice
+by accident when the first one is in the log. When a theory turns out
+wrong, you keep the result that killed it, which narrows the next
+guess. And when someone asks ``what did you try?''---a teammate, a
+teacher, or you after a weekend---the answer is a file, not a vague
+memory. The \texttt{report} command from Chapter~\ref{ch:scrim} turns
+these lines into a chain with the time between the steps.
+
+\subsection{First, make it fail}
+
+You cannot test a theory about a bug you cannot see. So the first
+job, before any theory, is to \emph{reproduce} the bug: find the exact
+steps, input, and settings that make it happen every time. This
+book's author called that purpose \texttt{repro}, and it is often the
+longest part of a hunt. Write the steps as a script, so that ``it
+failed'' means the same thing every time you say it.
+
+Then make it fail \emph{fast} and \emph{small}. The author's word for
+that purpose is \texttt{fastfail}. If the bug appears after the
+program has read a 10-megabyte file for two minutes, cut the file in
+half and see whether the bug survives. Keep the half that still
+fails, and cut again. A bug that shows up in one second on a
+five-line input is one you can run fifty experiments on before lunch.
+A bug that takes two minutes to appear, you will test four times and
+then start guessing.
+
+In scrimshell each of these is a purpose of its own, so the notes
+about reproducing the bug stay apart from the notes about fixing it:
+
+<<text:repro-purposes>>=
+$ context sum-bug
+$ purpose repro
+$ mutter "fails for every n >= 2; sum_through(1) is 0, should be 1"
+$ purpose fastfail
+$ mutter "smallest case: n = 2 gives 1, should be 3"
+$ purpose debug
+@
+
+\subsection{Bisect: let Git find the commit}
+
+Sometimes the fastest experiment is not on the code but on its
+history. If the program worked last week and fails today, one of the
+commits in between broke it, and Git can find which
+(Chapter~\ref{ch:git}). \texttt{git bisect} checks out the commit
+halfway between a good one and a bad one. You test it and type
+\texttt{git bisect good} or \texttt{git bisect bad}, and it halves
+the range again. A hundred commits take about seven tests.
+
+If the test is a script that exits with 0 when the program works and
+with anything else when it fails, Git can run the whole search by
+itself: \texttt{git bisect run}. The cell below builds a throwaway
+repository with six commits. The fourth, ``tidy total,'' plants the
+same off-by-one as \texttt{sum.c}, in Python. A one-line test checks
+that \texttt{total(5)} is 15, and Git does the rest.
+
+<<bash:bisect-run>>=
+set -eu
+demo=$(mktemp -d)
+cd "$demo"
+git init -q -b main
+git config user.name Ada
+git config user.email ada@example.com
+save() { git add -A; git commit -qm "$1"; }
+
+printf 'def total(n):\n    return sum(range(1, n + 1))\n' > total.py
+save "add total"
+echo 'def mean(xs): return sum(xs) / len(xs)' > mean.py
+save "add mean"
+echo 'def highest(xs): return max(xs)' > highest.py
+save "add highest"
+printf 'def total(n):\n    return sum(range(1, n))\n' > total.py
+save "tidy total"
+echo 'def lowest(xs): return min(xs)' > lowest.py
+save "add lowest"
+echo 'Score helpers.' > README
+save "add a README"
+
+# The test: exit 0 when total(5) is 15.
+echo "python3 -B -c 'import total; assert total.total(5) == 15'" \
+  > test-total.sh
+
+git bisect start HEAD HEAD~5 > /dev/null
+git bisect run sh test-total.sh > bisect.log 2>&1
+echo "tests run: $(grep -c '^running' bisect.log)"
+git log -1 --format='first bad commit: %s' refs/bisect/bad
+git bisect reset > /dev/null 2>&1
+cd /
+rm -rf "$demo"
+@
+
+It prints:
+
+<<text:bisect-output>>=
+tests run: 3
+first bad commit: tidy total
+@
+
+\texttt{git bisect start HEAD HEAD\textasciitilde5} names the bad
+commit first (the newest, \texttt{HEAD}) and then a good one (five
+commits back, ``add total''). Git ran the test three times and named
+``tidy total.'' This is why Chapter~\ref{ch:git} asks for small
+commits with honest messages: bisect hands you one commit, and a
+commit that changes one thing is a commit you can read. The test
+script is not committed, so it stays put while Git checks out old
+versions around it, and \texttt{-B} stops Python from leaving
+compiled copies of old code behind. \texttt{git bisect reset} puts
+you back where you started.
+
+\maxim{Make it fail, then make it fail fast, and only then ask why.}
+
+<<quiz:debug-fastfail>>=
+{
+  "question": "A bug appears after a program reads a large file for two minutes. What comes before a theory?",
+  "choices": [
+    "Rewriting the function you suspect",
+    "Shrinking the input until the bug still appears, but quickly",
+    "Adding print statements everywhere",
+    "Running it again and hoping"
+  ],
+  "answer": 1,
+  "hint": "This is the fastfail purpose.",
+  "context": "A small, fast failure lets you run many experiments. A slow one tempts you to guess."
+}
+@
+
+% ===================================================================
+\section{gdb, one belief at a time}
+\label{sec:debug-gdb}
 % ===================================================================
 
 <<package:gdb>>=
@@ -14,139 +303,973 @@
   "home": "https://www.sourceware.org/gdb/",
   "docs": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/",
   "tour": "https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html",
-  "note": "Compile with gcc -g -O0 before you believe a debugger. Optimized code will stop on lines you did not write, because the compiler moved them.",
+  "note": "Compile with gcc -g -O0 before you believe a debugger. Optimized code stops on lines in an order you did not write, because the compiler moved them.",
   "fedora": "sudo dnf install gdb"
 }
 @
 
-A bug is a disagreement between what you believe the program does and
-what it does. The work is to make the disagreement visible at a
-particular line, and then to stop believing the thing that was false.
-Printing is a legitimate tool. A log file is printing you can keep.
-A debugger is printing you did not have to insert, aimed at a process
-that is stopped.
+\texttt{gdb}, the GNU debugger, runs your program under its control.
+It can stop the program at a line you choose, show you any variable,
+step forward one line at a time, and show you which function called
+which. It does not fix anything. It lets you check one belief at one
+line.
 
-This function is supposed to add the integers from 1 through \(n\).
-It does not. Run it before you fix it.
+First, build the program so that the debugger can match the machine
+code back to your source:
 
-<<c:sum-bug>>=
+<<text:gdb-compile>>=
+$ gcc -std=c11 -Wall -Wextra -g -O0 -o sum sum.c
+@
+
+\texttt{-g} writes \emph{debugging information} into the program: a
+map from each machine instruction back to a file and a line, and the
+name and type of each variable. \texttt{-O0} turns optimization off.
+An optimizing compiler keeps variables in registers, deletes the ones
+it can do without, and reorders lines. That is what makes optimized
+code fast, and it is why \texttt{gdb} on an optimized program says
+\texttt{<optimized out>} or jumps around the source. While you debug,
+ask for the program exactly as written.
+
+The sessions below were captured on Debian, on a computer with an ARM
+processor. On an ordinary PC the addresses (long hexadecimal numbers
+such as \texttt{0x0000aaaaaaaa0810}), the \texttt{libthread\_db}
+path, and the process numbers will differ, and so will any value
+that was never set. Everything else will match.
+
+\subsection{Break where the question is}
+
+The obvious first move is to stop at the start of the function and
+look at \texttt{i}. It does not work:
+
+<<text:gdb-wrong-break>>=
+$ gdb -q ./sum
+Reading symbols from ./sum...
+(gdb) break sum_through
+Breakpoint 1 at 0x7b0: file sum.c, line 4.
+(gdb) run
+Starting program: /home/ada/debug/sum
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 1, sum_through (n=5) at sum.c:4
+4           int total = 0;
+(gdb) print i
+No symbol "i" in current context.
+(gdb) print total
+$1 = 65535
+@
+
+A \emph{breakpoint} is a place where \texttt{gdb} stops the program.
+\texttt{break sum\_through} put one at the function's first line,
+line 4, and \texttt{run} started the program and stopped there,
+\emph{before} line 4 ran. At that moment the loop has not started, so
+\texttt{i} does not exist yet: it is declared inside the
+\texttt{for}. And \texttt{total} holds 65535, because \texttt{total =
+0} has not run either, so the variable holds whatever was left in
+that memory. Had \texttt{i} been declared at the top of the function,
+\texttt{print i} would have printed a leftover number just like that,
+which is worse, because it looks like an answer.
+
+The question is about the loop, so break \emph{in} the loop. Line 6
+of \texttt{sum.c} is \texttt{total += i;}, and \texttt{break
+sum.c:6} stops there each time around:
+
+<<text:gdb-right-break>>=
+$ gdb -q ./sum
+Reading symbols from ./sum...
+(gdb) break sum.c:6
+Breakpoint 1 at 0x7c0: file sum.c, line 6.
+(gdb) run
+Starting program: /home/ada/debug/sum
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 1, sum_through (n=5) at sum.c:6
+6               total += i;
+(gdb) print i
+$1 = 1
+(gdb) print total
+$2 = 0
+(gdb) display i
+1: i = 1
+(gdb) display total
+2: total = 0
+(gdb) continue
+Continuing.
+
+Breakpoint 1, sum_through (n=5) at sum.c:6
+6               total += i;
+1: i = 2
+2: total = 1
+(gdb) continue
+Continuing.
+
+Breakpoint 1, sum_through (n=5) at sum.c:6
+6               total += i;
+1: i = 3
+2: total = 3
+(gdb) continue
+Continuing.
+
+Breakpoint 1, sum_through (n=5) at sum.c:6
+6               total += i;
+1: i = 4
+2: total = 6
+(gdb) continue
+Continuing.
+sum_through(5) = 10
+[Inferior 1 (process 2327) exited normally]
+(gdb) quit
+@
+
+\texttt{print} shows a value once. \texttt{display} shows it again
+every time the program stops, so you can watch it change.
+\texttt{continue} runs to the next breakpoint. (``Inferior'' is
+\texttt{gdb}'s word for the program it is running.) Read the displays
+down the page: \texttt{i} is 1, 2, 3, 4, and then the program
+finishes. The body of the loop never runs with \texttt{i} equal to 5.
+That is the experiment's result, and the repair is one character:
+
+<<cfrag:sum-fixed>>=
+    for (int i = 1; i <= n; i++) {
+@
+
+\subsection{Moving through the program}
+
+Three commands move one step at a time. \texttt{next} runs the
+current line and stops at the next one in the same function; if the
+line calls a function, the whole call happens in that one step.
+\texttt{step} also runs one line, but if the line calls a function of
+yours, it stops at that function's first line. \texttt{finish} runs
+until the current function returns, and prints what it returned.
+
+The \emph{stack} is the list of function calls in progress:
+\texttt{main} called \texttt{sum\_through}, which is running now.
+Each call has a \emph{stack frame}, which holds its arguments and
+local variables. \texttt{bt} (short for \texttt{backtrace}) lists the
+frames, newest first, and \texttt{frame N} lets you look at the
+variables of frame \texttt{N}:
+
+<<text:gdb-step>>=
+(gdb) break main
+Breakpoint 1 at 0x800: file sum.c, line 12.
+(gdb) run
+Starting program: /home/ada/debug/sum
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 1, main () at sum.c:12
+12          int n = 5;
+(gdb) next
+13          printf("sum_through(%d) = %d\n", n, sum_through(n));
+(gdb) step
+sum_through (n=5) at sum.c:4
+4           int total = 0;
+(gdb) bt
+#0  sum_through (n=5) at sum.c:4
+#1  0x0000aaaaaaaa0810 in main () at sum.c:13
+(gdb) frame 1
+#1  0x0000aaaaaaaa0810 in main () at sum.c:13
+13          printf("sum_through(%d) = %d\n", n, sum_through(n));
+(gdb) print n
+$1 = 5
+(gdb) frame 0
+#0  sum_through (n=5) at sum.c:4
+4           int total = 0;
+(gdb) finish
+Run till exit from #0  sum_through (n=5) at sum.c:4
+0x0000aaaaaaaa0810 in main () at sum.c:13
+13          printf("sum_through(%d) = %d\n", n, sum_through(n));
+Value returned is $2 = 10
+@
+
+\texttt{next} ran line 12. \texttt{step} on line 13 went into
+\texttt{sum\_through}, because that call has to finish before
+\texttt{printf} can print anything. \texttt{bt} shows two frames:
+\texttt{\#0} is where you are, and \texttt{\#1} is the line in
+\texttt{main} that will carry on when this call returns.
+\texttt{frame 1} moved the view to \texttt{main}, where \texttt{n} is
+5, and \texttt{finish} ran the rest of \texttt{sum\_through} and
+reported that it returned 10. When a program crashes deep inside a
+call, \texttt{bt} is the first command to type: it says not only
+where you are but how you got there.
+
+\subsection{Watchpoints}
+
+A breakpoint stops at a \emph{place}. A \emph{watchpoint} stops when
+a \emph{value} changes, wherever that happens. It is the tool for
+``who keeps changing this variable?'':
+
+<<text:gdb-watch>>=
+(gdb) break sum_through
+Breakpoint 1 at 0x7b0: file sum.c, line 4.
+(gdb) run
+...
+Breakpoint 1, sum_through (n=5) at sum.c:4
+4           int total = 0;
+(gdb) watch total
+Hardware watchpoint 2: total
+(gdb) continue
+Continuing.
+
+Hardware watchpoint 2: total
+
+Old value = 65535
+New value = 0
+sum_through (n=5) at sum.c:5
+5           for (int i = 1; i < n; i++) {
+(gdb) continue
+Continuing.
+
+Hardware watchpoint 2: total
+
+Old value = 0
+New value = 1
+sum_through (n=5) at sum.c:5
+5           for (int i = 1; i < n; i++) {
+@
+
+You can only watch \texttt{total} once it exists, so the session
+first stops inside \texttt{sum\_through}. Each change is reported
+with its old and new value, and \texttt{gdb} stops just after the
+line that made it. ``Hardware'' means the processor itself watches
+the memory, so the program runs at full speed until the value
+changes.
+
+\subsection{A breakpoint that prints}
+
+You can attach commands to a breakpoint, to run each time it is hit.
+With \texttt{silent} and \texttt{continue}, a breakpoint becomes a
+print statement you did not have to compile in. Put these lines in a
+file called \texttt{trace.gdb}:
+
+<<gdb:trace.gdb>>=
+break sum.c:6
+commands
+  silent
+  printf "i=%d total=%d\n", i, total
+  continue
+end
+run
+@
+
+Then \texttt{gdb -q -x trace.gdb ./sum} prints \texttt{i=1 total=0}
+through \texttt{i=4 total=6}, then the program's own line, and leaves
+you at the \texttt{(gdb)} prompt. The lab uses the same trick.
+
+\subsection{A core dump: debugging after the crash}
+
+Some bugs crash the program. This one looks up a player who is not on
+the team. \texttt{find} returns \texttt{NULL}, a pointer to nothing,
+and \texttt{show} follows it anyway:
+
+<<cfrag:crash.c>>=
 #include <stdio.h>
+#include <string.h>
 
-static int sum_through(int n) {
-    int total = 0;
-    int i;
-    FILE *log = fopen("/tmp/linuxbook-sum.log", "w");
-    for (i = 1; i < n; i++) {
-        total += i;
-        if (log) {
-            fprintf(log, "i=%d total=%d\n", i, total);
+struct player {
+    const char *name;
+    int score;
+};
+
+static struct player team[] = {
+    {"Ada", 12}, {"Grace", 9}, {"Linus", 7},
+};
+
+static struct player *find(const char *name) {
+    for (int i = 0; i < 3; i++) {
+        if (strcmp(team[i].name, name) == 0) {
+            return &team[i];
         }
     }
-    if (log) {
-        fclose(log);
-    }
-    return total;
+    return NULL;
+}
+
+static void show(const struct player *p) {
+    printf("%s has %d points\n", p->name, p->score);
 }
 
 int main(void) {
-    printf("%d\n", sum_through(5));
+    show(find("Grace"));
+    show(find("Dennis"));
     return 0;
 }
 @
 
-\marginphoto{eniac.jpg}{ENIAC in operation, a U.S. Army photograph. Debugging is older than the word for it: look at the state.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+Reading memory through a \texttt{NULL} pointer is not allowed, so the
+kernel stops the program with a \emph{segmentation fault}. If you ask
+for it, the kernel also writes a \emph{core dump}: a file holding the
+program's memory at the moment it died. \texttt{gdb} can open that
+file later, as if the program had stopped at a breakpoint on the
+fatal line. The shell's \texttt{ulimit -c} sets the largest core file
+allowed, and it is usually 0, which means none:
 
-For \(n = 5\) the closed form is 15. The program prints 10. The log
-says the loop stopped at 4. You now have a fact, which is worth more
-than a guess about off-by-one errors in the abstract. The comparison
-is \texttt{i < n}. The last value you wanted is \texttt{n}.
+<<shell:ulimit>>=
+{
+  "title": "ulimit",
+  "body": "`ulimit` sets limits on the programs a shell starts: how much memory, how many open files, how large a core dump. `ulimit -c` prints the core-dump limit, and `ulimit -c unlimited` lifts it, for this shell and the programs it starts. A new terminal starts with the old limit.",
+  "example": "ulimit -c",
+  "see": ["ch:files"]
+}
+@
+
+<<text:crash-run>>=
+$ gcc -std=c11 -Wall -Wextra -g -O0 -o crash crash.c
+$ ulimit -c unlimited
+$ ./crash
+Grace has 9 points
+Segmentation fault (core dumped)
+$ gdb -q ./crash core
+Reading symbols from ./crash...
+[New LWP 2367]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+Core was generated by `./crash'.
+Program terminated with signal SIGSEGV, Segmentation fault.
+#0  0x0000aaaac0ac08b0 in show (p=0x0) at crash.c:23
+23          printf("%s has %d points\n", p->name, p->score);
+(gdb) bt
+#0  0x0000aaaac0ac08b0 in show (p=0x0) at crash.c:23
+#1  0x0000aaaac0ac0900 in main () at crash.c:28
+(gdb) print p
+$1 = (const struct player *) 0x0
+(gdb) frame 1
+#1  0x0000aaaac0ac0900 in main () at crash.c:28
+28          show(find("Dennis"));
+@
+
+Read it from the top. The program died in \texttt{show}, on line 23,
+with \texttt{p} equal to \texttt{0x0}, which is \texttt{NULL}. Frame 1
+says who passed that pointer: line 28, \texttt{find("Dennis")}. There
+is no Dennis on the team. The fix is a decision, not a character:
+\texttt{main} should check what \texttt{find} returns before using
+it.
+
+Where the core file goes depends on your system. On a plain Debian
+install it is a file named \texttt{core} in the current directory, as
+above. Many distributions, Fedora and Ubuntu among them, hand core
+dumps to a system service instead: there, \texttt{coredumpctl list}
+shows the recent crashes, and \texttt{coredumpctl gdb} opens the
+newest one in \texttt{gdb}. \texttt{cat
+/proc/sys/kernel/core\_pattern} says which kind of system you have.
+And if the crash happens every time, you need no core file at all:
+run the program under \texttt{gdb}, and when it crashes, type
+\texttt{bt}.
 
 <<cookbook:gdb>>=
 {
-  "title": "Stop inside the function",
+  "title": "A gdb session",
   "steps": [
-    "gcc -std=c11 -g -O0 -o sum sum.c",
+    "gcc -std=c11 -Wall -Wextra -g -O0 -o sum sum.c",
     "gdb -q ./sum",
-    "break sum_through",
+    "break sum.c:6",
     "run",
-    "next",
-    "print i",
+    "display i",
+    "continue",
+    "bt",
     "quit"
   ],
-  "note": "-g writes line numbers into the binary. -O0 stops the compiler from deleting the variable you wanted to print. next steps over a call. step steps into it. print reads state. The program is stopped; the rest of the machine is not."
+  "note": "Break on the line your question is about, not at the function's entry, where the locals are unset or do not exist yet. Also: next (one line, over calls), step (one line, into calls), finish (to the end of this function), print EXPR, frame N, watch VAR, info breakpoints, delete N. run ARGS passes arguments to the program. Enter repeats the last command."
 }
 @
 
-% ===================================================================
-\section{Logs, traces, and a debugger}
-% ===================================================================
-
-A log line should say the state you will wish you had: the index, the
-total, the branch taken. A log line that says ``here'' is a worse
-version of a breakpoint, because you cannot ask it a follow-up
-question. Write the log in the same terms as the bug. If the bug is
-about a missing last element, log the bound and the index.
-
-A trace you can replay is a log with a grammar. The file
-\texttt{/tmp/linuxbook-sum.log} is one: each line is an iteration.
-You can write a second program that reads it. You can also just read
-it. The point of a format is that tomorrow's program can read it
-without you.
-
-\texttt{gdb} attaches to a process and stops it at a breakpoint. While
-it is stopped you may print variables, move up the stack of calls,
-and continue. It does not fix the program. It lets you check a belief
-at a line. The belief here is ``the loop reaches \texttt{i == 5}.''
-It does not. Once you have seen that, the repair is a character.
-
-<<cfrag:sum-fixed>>=
-static int sum_through(int n) {
-    int total = 0;
-    int i;
-    for (i = 1; i <= n; i++) {
-        total += i;
-    }
-    return total;
-}
-@
-
-Add the capability to the program when the bug is the kind you will
-have again. A \texttt{--trace} flag that writes the log, off by
-default, is a feature. A \texttt{printf} left in a hot loop is a
-performance bug and a noise bug. The difference is whether you can
-turn it off without an edit.
-
-<<quiz:optimize>>=
+<<quiz:debug-entry>>=
 {
-  "question": "Why compile with -O0 as well as -g when you are about to use gdb?",
+  "question": "You break at a function's first line and print a counter declared at the top of it. It says 21845. Why?",
   "choices": [
-    "-g disables the C language",
-    "Optimizations can delete or merge the variables and the line structure you wanted to inspect",
-    "gdb cannot read an optimized binary's output",
-    "-O0 turns on the log file"
+    "gdb misreads variables at -O0",
+    "The loop has not started, so the counter holds whatever was in that memory",
+    "-g scrambles local variables",
+    "21845 is the counter's true value"
   ],
   "answer": 1,
-  "hint": "The debugger shows the program the compiler actually produced.",
-  "context": "A bug that disappears at -O0 is a real bug, often undefined behavior the optimizer exploited. Do not 'fix' it by shipping -O0. Find the line the language does not define. The C chapter's unsigned-char cast is that kind of line."
+  "hint": "A breakpoint stops before its line runs.",
+  "context": "Break on a line inside the loop, such as total += i, and the counter holds its real value."
+}
+@
+
+% ===================================================================
+\section{Sanitizers and valgrind}
+\label{sec:debug-sanitizers}
+% ===================================================================
+
+The sum bug was polite: a wrong answer, the same every time. C allows
+a ruder kind. Read memory after you have given it back, or use a
+variable you never set, and the C language does not say what happens.
+That is \emph{undefined behavior}: the program may print a plausible
+number, a wild one, crash, or work perfectly until the day you show it
+to someone. A debugger can show you the state, but it cannot tell you
+that the state came from somewhere illegal. Three kinds of tool can.
+
+\subsection{Warnings first}
+
+The cheapest tool is the compiler. Always build with \texttt{-Wall
+-Wextra}, and read every warning. Here is a program that gives memory
+back with \texttt{free} and then reads it:
+
+<<cfrag:uaf.c>>=
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int *scores = malloc(3 * sizeof *scores);
+    scores[0] = 12;
+    scores[1] = 9;
+    scores[2] = 7;
+    free(scores);
+    printf("first score: %d\n", scores[0]);
+    return 0;
+}
+@
+
+<<text:uaf-plain>>=
+$ gcc -std=c11 -Wall -Wextra -g -O0 -o uaf uaf.c
+uaf.c: In function 'main':
+uaf.c:10:5: warning: pointer 'scores' used after 'free' [-Wuse-after-free]
+   10 |     printf("first score: %d\n", scores[0]);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+uaf.c:9:5: note: call to 'free' here
+    9 |     free(scores);
+      |     ^~~~~~~~~~~~
+$ ./uaf
+first score: -1431260481
+@
+
+GCC 12 and later catch this one, because the \texttt{free} and the
+read sit a line apart in one function. A warning is still only a
+warning: the program built, and it printed a wild number instead of
+12. In a real program the \texttt{free} is in one function and the
+read is in another file, and the compiler cannot see both. For that
+you need a check that runs while the program runs.
+
+\subsection{AddressSanitizer}
+
+A \emph{sanitizer} is a checker that the compiler builds into your
+program. With \texttt{-fsanitize=address}, GCC adds code around every
+memory access to check that the memory is really yours, and links in
+a library that keeps freed memory off limits for a while, so a late
+read can be caught. That is \emph{AddressSanitizer}, or ASan. The
+program runs about half as fast, and stops at the first bad access
+with a report:
+
+<<text:uaf-asan>>=
+$ gcc -std=c11 -g -O0 -fsanitize=address,undefined -o uaf uaf.c
+$ ./uaf
+=================================================================
+==1699==ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000010 at pc 0xaaaadfaf1294 bp 0xffffe783af10 sp 0xffffe783af28
+READ of size 4 at 0x502000000010 thread T0
+    #0 0xaaaadfaf1290 in main /home/ada/debug/uaf.c:10
+    #1 0xffff8a012258 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #2 0xffff8a012338 in __libc_start_main_impl ../csu/libc-start.c:360
+    #3 0xaaaadfaf0eec in _start (/home/ada/debug/uaf+0xeec) (BuildId: 4376f23f6c63e97d5035a96d8093f73e26fc69f6)
+
+0x502000000010 is located 0 bytes inside of 12-byte region [0x502000000010,0x50200000001c)
+freed by thread T0 here:
+    #0 0xffff8a8f92b4 in free ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:52
+    #1 0xaaaadfaf1208 in main /home/ada/debug/uaf.c:9
+    ...
+
+previously allocated by thread T0 here:
+    #0 0xffff8a8fa400 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69
+    #1 0xaaaadfaf0ff8 in main /home/ada/debug/uaf.c:5
+    ...
+
+SUMMARY: AddressSanitizer: heap-use-after-free /home/ada/debug/uaf.c:10 in main
+Shadow bytes around the buggy address:
+...
+==1699==ABORTING
+@
+
+(The \texttt{...} lines are trimmed: the same startup frames again,
+and a table of ASan's bookkeeping that you can skip.) The report has
+three stack traces, and each reads like \texttt{gdb}'s \texttt{bt},
+newest call first. In each one, look for the first line in a file of
+yours:
+
+\begin{itemize}
+\item \texttt{heap-use-after-free} and \texttt{READ of size 4}: the
+  kind of mistake, and the access that made it. Four bytes is one
+  \texttt{int}. The read was at \texttt{uaf.c:10}.
+\item \texttt{freed by thread T0 here}: the memory was freed at
+  \texttt{uaf.c:9}.
+\item \texttt{previously allocated by thread T0 here}: it came from
+  the \texttt{malloc} at \texttt{uaf.c:5}.
+\item \texttt{SUMMARY}: the one line to copy into your log.
+\end{itemize}
+
+ASan catches other mistakes the same way and names each one:
+\texttt{heap-buffer-overflow} (reading past the end of memory from
+\texttt{malloc}, the classic off-by-one), \texttt{stack-buffer-overflow}
+(past the end of a local array), \texttt{global-buffer-overflow}, and
+memory leaks, which it lists when the program exits.
+
+\subsection{UndefinedBehaviorSanitizer}
+
+The \texttt{undefined} in \texttt{-fsanitize=address,undefined} adds a
+second checker, \emph{UndefinedBehaviorSanitizer} (UBSan), for
+mistakes that are not about memory: a signed integer that overflows,
+a shift by too many bits, an array index out of bounds, a division by
+zero. This program computes factorials in an \texttt{int}, which holds
+numbers up to 2{,}147{,}483{,}647:
+
+<<c:factorial>>=
+#include <stdio.h>
+
+static int factorial(int n) {
+    int product = 1;
+    for (int i = 2; i <= n; i++) {
+        product *= i;
+    }
+    return product;
+}
+
+int main(void) {
+    for (int n = 11; n <= 13; n++) {
+        printf("%d! = %d\n", n, factorial(n));
+    }
+    return 0;
+}
+@
+
+Built normally, it prints \texttt{13! = 1932053504} without a murmur.
+The real value is 6{,}227{,}020{,}800, which does not fit. Built with
+the sanitizer, it says so, at the line that did it:
+
+<<text:factorial-ubsan>>=
+$ gcc -std=c11 -g -O0 -fsanitize=address,undefined -o factorial factorial.c
+$ ./factorial
+11! = 39916800
+12! = 479001600
+factorial.c:6:17: runtime error: signed integer overflow: 479001600 * 13 cannot be represented in type 'int'
+13! = 1932053504
+@
+
+UBSan reports and keeps going, so you see every problem in one run.
+The fix is a wider type (\texttt{long long} holds numbers up to about
+\(9 \times 10^{18}\)) or a check before you multiply.
+
+Build with both sanitizers when you test, and without them when you
+ship: they make the program slower and larger. They also get in the
+way of other checkers. ASan cannot run under \texttt{valgrind}, which
+is next.
+
+\subsection{Uninitialized variables, and valgrind}
+
+Neither of GCC's sanitizers catches a variable you forgot to set.
+Here \texttt{sum} starts as whatever was in that memory:
+
+<<cfrag:uninit.c>>=
+#include <stdio.h>
+
+static int total(const int *v, int n) {
+    int sum;
+    for (int i = 0; i < n; i++) {
+        sum += v[i];
+    }
+    return sum;
+}
+
+int main(void) {
+    int scores[] = {12, 9, 7};
+    int t = total(scores, 3);
+    if (t > 20) {
+        printf("total %d: a good game\n", t);
+    }
+    return 0;
+}
+@
+
+Built with \texttt{-Wall -Wextra -O0}, GCC says nothing, and the
+program prints \texttt{total 65563: a good game}. The real total is
+28. GCC finds uninitialized variables while it optimizes, so it only
+warns about them when it optimizes. Ask with \texttt{-O2}:
+
+<<text:uninit-warn>>=
+$ gcc -std=c11 -Wall -Wextra -g -O2 -o uninit uninit.c
+In function 'total',
+    inlined from 'main' at uninit.c:13:13:
+uninit.c:6:13: warning: 'sum' is used uninitialized [-Wuninitialized]
+    6 |         sum += v[i];
+      |         ~~~~^~~~~~~
+uninit.c: In function 'main':
+uninit.c:4:9: note: 'sum' was declared here
+    4 |     int sum;
+      |         ^~~
+$ ./uninit
+total 28: a good game
+@
+
+The \texttt{-O2} program prints 28, the right answer, by luck. The
+same source printed 65563 a minute ago. That is undefined behavior at
+its most dangerous: the bug can hide in exactly the build you test.
+
+<<package:valgrind>>=
+{
+  "name": "Valgrind",
+  "install": "sudo apt install valgrind",
+  "home": "https://valgrind.org/",
+  "docs": "https://valgrind.org/docs/manual/manual.html",
+  "tour": "https://valgrind.org/docs/manual/quick-start.html",
+  "note": "Run valgrind on a program built with -g and without -fsanitize. It needs no special build, so it works on programs you cannot rebuild. It is slow: ten to fifty times slower than the program alone.",
+  "fedora": "sudo dnf install valgrind"
+}
+@
+
+\texttt{valgrind} catches it while the program runs. Valgrind runs
+your program on a simulated processor that tracks, for every byte,
+whether it was allocated and whether it was ever set. Its default
+tool, \emph{memcheck}, complains the moment an unset value decides
+anything. It needs no special build, only \texttt{-g} for line
+numbers:
+
+<<text:uninit-valgrind>>=
+$ gcc -std=c11 -Wall -Wextra -g -O0 -o uninit uninit.c
+$ valgrind --track-origins=yes ./uninit
+==1682== Memcheck, a memory error detector
+==1682== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==1682== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==1682== Command: ./uninit
+==1682==
+==1682== Conditional jump or move depends on uninitialised value(s)
+==1682==    at 0x108840: main (uninit.c:14)
+==1682==  Uninitialised value was created by a stack allocation
+==1682==    at 0x1087A8: total (uninit.c:3)
+==1682==
+...
+total 28: a good game
+...
+==1682== ERROR SUMMARY: 7 errors from 5 contexts (suppressed: 0 from 0)
+@
+
+``Conditional jump or move depends on uninitialised value(s)'' means
+that an \texttt{if}, here \texttt{if (t > 20)} on line 14, made a
+decision from a value nobody set. \texttt{--track-origins=yes} adds
+where that value came from: a local variable of \texttt{total}, the
+function that starts on line 3. The trimmed errors are the same unset
+value travelling on into \texttt{printf}. Fix the first error and run
+again; later errors are often echoes of the first. Under valgrind the
+program printed 28, by luck again, which is why you believe
+valgrind's report and not the program's output.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.55\textwidth}@{}}
+Mistake & What finds it\\\hline
+Wrong answer, no crash & \texttt{gdb}: break in the loop, display the variables\\
+Crash & \texttt{gdb}: run it, or open the core, and type \texttt{bt}\\
+Use after free, overflow, leak & \texttt{-Wall}, then ASan (\texttt{-fsanitize=address})\\
+Integer overflow, bad shift & UBSan (\texttt{-fsanitize=undefined})\\
+Uninitialized variable & \texttt{-Wall -Wextra -O2}, then \texttt{valgrind}\\
+\end{tabular}
+\end{center}
+
+\maxim{A program that prints the right answer can still be wrong.}
+
+<<quiz:debug-sanitizer>>=
+{
+  "question": "Which build catches a use after free while you test?",
+  "choices": [
+    "gcc -O3, so the bug happens sooner",
+    "gcc -g -fsanitize=address,undefined",
+    "An ASan build, run under valgrind",
+    "Any build: the program will crash"
+  ],
+  "answer": 1,
+  "hint": "A sanitizer is built into the program.",
+  "context": "ASan reports the bad read, where the memory was freed, and where it was allocated. Run valgrind on a build without sanitizers; the two do not mix."
+}
+@
+
+% ===================================================================
+\section{Python: tracebacks and pdb}
+\label{sec:debug-python}
+% ===================================================================
+
+Python checks far more for you than C does. Read past the end of a
+list and you get an \texttt{IndexError}, not a wild number. When a
+Python program fails, it usually fails loudly, with a
+\emph{traceback}. Here is a program that averages scores, given one
+that someone typed with a capital O instead of a zero:
+
+<<pyfrag:average.py>>=
+def parse(lines):
+    scores = []
+    for line in lines:
+        scores.append(int(line))
+    return scores
+
+
+def average(lines):
+    scores = parse(lines)
+    return sum(scores) / len(scores)
+
+
+print(average(["72", "85", "9O"]))
+@
+
+<<text:average-traceback>>=
+$ python3 average.py
+Traceback (most recent call last):
+  File "/home/ada/debug/average.py", line 13, in <module>
+    print(average(["72", "85", "9O"]))
+          ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/ada/debug/average.py", line 9, in average
+    scores = parse(lines)
+  File "/home/ada/debug/average.py", line 4, in parse
+    scores.append(int(line))
+                  ~~~^^^^^^
+ValueError: invalid literal for int() with base 10: '9O'
+@
+
+A traceback is Python's \texttt{bt}, printed in the other order:
+``most recent call last.'' So read it from the bottom up:
+
+\begin{enumerate}
+\item The last line is the error: a \texttt{ValueError}, because
+  \texttt{int()} was handed the text \texttt{'9O'}.
+\item Just above it is the line that raised the error, line 4, in
+  \texttt{parse}. The rows of \texttt{\textasciitilde} and
+  \texttt{\textasciicircum} under a line point at the part of it
+  that failed (Python 3.11 and later).
+\item Each pair of lines above that is one caller: \texttt{average}
+  called \texttt{parse} on line 9, and the main program called
+  \texttt{average} on line 13.
+\end{enumerate}
+
+The bottom line says what went wrong. The frames above it say how the
+program got there, and somewhere along that chain is the line where
+your belief went wrong: here, the belief that every line would be a
+number.
+
+\subsection{pdb}
+
+Python's debugger is \texttt{pdb}. It is in the standard library, so
+there is nothing to install, and there are two easy ways in.
+
+The first is \texttt{breakpoint()}. Put the call on a line of your
+program, run the program normally, and it stops there at a
+\texttt{(Pdb)} prompt. Suppose \texttt{average} has
+\texttt{breakpoint()} on a line of its own just before \texttt{scores
+= parse(lines)}, and the bad score has been fixed to \texttt{"90"}:
+
+<<text:pdb-breakpoint>>=
+$ python3 average.py
+> /home/ada/debug/average.py(9)average()
+-> breakpoint()
+(Pdb) p lines
+['72', '85', '90']
+(Pdb) next
+> /home/ada/debug/average.py(10)average()
+-> scores = parse(lines)
+(Pdb) next
+> /home/ada/debug/average.py(11)average()
+-> return sum(scores) / len(scores)
+(Pdb) p scores
+[72, 85, 90]
+(Pdb) continue
+82.33333333333333
+@
+
+Python 3.13 stops on the \texttt{breakpoint()} line itself; older
+versions stop on the line after it. The commands are mostly
+\texttt{gdb}'s: \texttt{p} prints an
+expression, \texttt{next} and \texttt{step} run one line over or into
+a call, \texttt{continue} runs on, \texttt{where} prints the
+backtrace, \texttt{up} and \texttt{down} move between frames,
+\texttt{list} shows the source around you, \texttt{b 26} sets a
+breakpoint on line 26, and \texttt{quit} stops the program. Delete
+the \texttt{breakpoint()} line when you are done. It is easy to
+forget, and the next person to run the program will find themselves
+at a \texttt{(Pdb)} prompt.
+
+The second way needs no edit at all. \texttt{python3 -m pdb
+average.py} starts the program under \texttt{pdb}, stopped at its
+first line. Type \texttt{continue}. If the program raises an
+exception that nothing catches, \texttt{pdb} prints the traceback and
+then stops \emph{at the line that raised it}, with every variable
+still there. That is \emph{post-mortem} debugging, Python's version of
+opening a core dump:
+
+<<text:pdb-postmortem>>=
+$ python3 -m pdb average.py
+> /home/ada/debug/average.py(1)<module>()
+-> def parse(lines):
+(Pdb) continue
+Traceback (most recent call last):
+...
+ValueError: invalid literal for int() with base 10: '9O'
+Uncaught exception. Entering post mortem debugging
+Running 'cont' or 'step' will restart the program
+> /home/ada/debug/average.py(4)parse()
+-> scores.append(int(line))
+(Pdb) p line
+'9O'
+(Pdb) p scores
+[72, 85]
+(Pdb) up
+> /home/ada/debug/average.py(9)average()
+-> scores = parse(lines)
+(Pdb) p lines
+['72', '85', '9O']
+(Pdb) quit
+@
+
+The traceback in the middle is trimmed; it is the one above, with a
+few of \texttt{pdb}'s own frames on top. The post-mortem prompt
+answered what the traceback could not: \texttt{scores} held two good
+numbers when the third line failed, and the list that came in held
+the bad text.
+
+<<cookbook:pdb>>=
+{
+  "title": "Debug a Python program",
+  "steps": [
+    "python3 -m pdb program.py",
+    "continue",
+    "where",
+    "p some_variable",
+    "up",
+    "quit"
+  ],
+  "note": "Or put breakpoint() on the line you care about and run the program normally. b 26 sets a breakpoint at line 26, pp pretty-prints, l lists the source, and Enter repeats the last command."
+}
+@
+
+<<quiz:debug-traceback>>=
+{
+  "question": "Where in a Python traceback is the line that raised the error?",
+  "choices": [
+    "The first line after 'Traceback'",
+    "Just above the error message at the bottom",
+    "In the longest frame",
+    "Tracebacks do not show it"
+  ],
+  "answer": 1,
+  "hint": "Most recent call last.",
+  "context": "The bottom line names the error, the frame above it is where it was raised, and each frame above that is a caller."
 }
 @
 
 % ===================================================================
 \section{Profiling}
+\label{sec:debug-profile}
 % ===================================================================
 
-A debugger answers ``what is this value?'' A profile answers ``where
-did the time go?'' They are different questions. Guessing the slow
-function feels like debugging and is usually wrong, because the time
-is often in a function you were not looking at.
+A debugger answers ``what is this value?'' A \emph{profiler} answers
+``where did the time go?'' They are different questions. Guessing the
+slow function feels like debugging, and the guess is usually wrong:
+the time is often in a function you were not looking at. So the
+method is the same as before. Measure, read the top of the report,
+and only then change something.
 
-On Debian, \texttt{perf} counts what the CPU actually retired, down
-to a function or a line, for a program you compiled with \texttt{-g}.
-The package is \texttt{linux-perf}. The cell below does not need it.
-\texttt{cProfile} is in the Python standard library, and it counts
-calls and the time inside them. The same habit works in either tool:
-run the program, read the few lines at the top of the report, and
-only then change something.
+\subsection{time}
+
+The coarsest measurement is the shell's \texttt{time}, which runs one
+command and reports how long it took:
+
+<<cookbook:time-a-command>>=
+{
+  "title": "Time one command",
+  "steps": [
+    "time python3 -c 'sum(i*i for i in range(1000000))'"
+  ],
+  "note": "real is the time on the wall clock. user is the time the processor spent running the program, and sys the time the kernel spent working for it. If real is much bigger than user plus sys, the program was waiting: for the disk, the network, or you."
+}
+@
+
+\texttt{time} tells you that a program is slow. It cannot tell you
+where. For that, you need a profile.
+
+\subsection{cProfile}
+
+Python's standard library includes a profiler, \texttt{cProfile}. It
+counts every call of every function, and the time spent in each. This
+cell profiles two ways of counting the repeated words in a list of
+20{,}000: one remembers the words it has seen in a list, and the
+other in a set.
+
+<<py:profile>>=
+import cProfile
+import pstats
+
+
+def make_words(n):
+    return ["w" + str(i % 2000) for i in range(n)]
+
+
+def repeats_list(words):
+    seen = []
+    repeats = 0
+    for w in words:
+        if w in seen:
+            repeats += 1
+        else:
+            seen.append(w)
+    return repeats
+
+
+def repeats_set(words):
+    seen = set()
+    repeats = 0
+    for w in words:
+        if w in seen:
+            repeats += 1
+        else:
+            seen.add(w)
+    return repeats
+
+
+def work():
+    words = make_words(20_000)
+    return repeats_list(words), repeats_set(words)
+
+
+profiler = cProfile.Profile()
+profiler.enable()
+answers = work()
+profiler.disable()
+print("repeats:", answers)
+stats = pstats.Stats(profiler)
+stats.strip_dirs()
+stats.sort_stats("cumulative").print_stats(5)
+@
+
+Saved as \texttt{prof.py} and run on Debian, it printed this. Your
+times will differ, and in a notebook so will the file name:
+
+<<text:profile-output>>=
+repeats: (18000, 18000)
+         4005 function calls in 0.113 seconds
+
+   Ordered by: cumulative time
+   List reduced from 7 to 5 due to restriction <5>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.113    0.113 prof.py:31(work)
+        1    0.110    0.110    0.110    0.110 prof.py:9(repeats_list)
+        1    0.002    0.002    0.002    0.002 prof.py:5(make_words)
+        1    0.001    0.001    0.001    0.001 prof.py:20(repeats_set)
+     2000    0.000    0.000    0.000    0.000 {method 'add' of 'set' objects}
+@
+
+Both functions find 18{,}000 repeats. \texttt{cumtime} is the total
+time in a function's calls, counting the functions it called;
+\texttt{tottime} counts only its own lines. \texttt{sort\_stats(
+"cumulative")} puts the biggest \texttt{cumtime} first,
+\texttt{print\_stats(5)} keeps the top five rows, and
+\texttt{strip\_dirs()} shortens the file names. Read the first rows:
+\texttt{work} took all the time, and inside it \texttt{repeats\_list}
+took nearly all of that, about a hundred times as long as
+\texttt{repeats\_set}. To ask whether \texttt{w} is in a list, Python
+compares it with each element in turn, up to 2{,}000 of them; a set
+finds it in one step. The profile did not tell you why. It told you
+where to look, which is the half of the job that guessing gets wrong.
+
+You do not need to edit a script to profile it: \texttt{python3 -m
+cProfile -s cumulative program.py} runs it and prints the same kind
+of report, sorted.
+
+\subsection{perf}
 
 <<package:perf>>=
 {
@@ -155,162 +1278,767 @@ only then change something.
   "home": "https://perf.wiki.kernel.org/",
   "docs": "https://manpages.debian.org/perf",
   "tour": "https://perf.wiki.kernel.org/index.php/Tutorial",
-  "note": "perf is a Linux tool. The notebook cell uses Python's cProfile so it runs before you install anything. Compile C with -g if you point perf at it.",
+  "note": "perf is part of the Linux kernel's source. On Ubuntu the package is linux-tools-generic. It may refuse to run inside a container, which blocks the system call it uses unless the container was started with extra permissions.",
   "fedora": "sudo dnf install perf"
 }
 @
 
-<<py:profile>>=
-import cProfile
-import pstats
+For compiled programs, Linux has \texttt{perf}. It does not count
+calls. It \emph{samples}: a thousand or more times a second, the
+kernel notes which instruction your program is running, and afterwards
+\texttt{perf} adds up the samples by function. A function that got
+40\% of the samples used about 40\% of the time. Sampling hardly slows
+the program, and it works on any program, even one you did not
+write, though it can only name the functions if the program still
+has its symbols.
 
-def work():
-    total = 0
-    for i in range(200000):
-        total += i * i
-    return total
+This program counts the primes below 200{,}000 two ways: by trying
+every possible divisor, and with the sieve of Eratosthenes, which
+crosses out multiples.
 
-pr = cProfile.Profile()
-pr.enable()
-work()
-pr.disable()
-stats = pstats.Stats(pr)
-print("calls", stats.total_calls)
-print("seconds", round(stats.total_tt, 4))
+<<c:primes>>=
+#include <stdio.h>
+#include <stdlib.h>
+
+/* Trial division: try every possible divisor. */
+static int is_prime(int n) {
+    if (n < 2) {
+        return 0;
+    }
+    for (int d = 2; d < n; d++) {
+        if (n % d == 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int count_by_division(int limit) {
+    int count = 0;
+    for (int n = 0; n < limit; n++) {
+        count += is_prime(n);
+    }
+    return count;
+}
+
+/* The sieve of Eratosthenes: cross out multiples. */
+static int count_by_sieve(int limit) {
+    char *composite = calloc(limit, 1);
+    int count = 0;
+    for (int n = 2; n < limit; n++) {
+        if (!composite[n]) {
+            count++;
+            for (int m = 2 * n; m < limit; m += n) {
+                composite[m] = 1;
+            }
+        }
+    }
+    free(composite);
+    return count;
+}
+
+int main(void) {
+    int limit = 200000;
+    printf("division: %d primes\n", count_by_division(limit));
+    printf("sieve:    %d primes\n", count_by_sieve(limit));
+    return 0;
+}
 @
 
-<<cookbook:time-a-command>>=
+Both lines say 17984 primes, and the program takes about a second.
+Save it as \texttt{primes.c} and compile it with optimization, as you
+would a program whose speed you care about, plus \texttt{-fno-inline},
+which is explained below. Then \texttt{perf stat} gives the totals,
+\texttt{perf record} takes the samples, and \texttt{perf report}
+sorts them:
+
+<<text:perf-session>>=
+$ gcc -std=c11 -Wall -Wextra -g -O2 -fno-inline -o primes primes.c
+$ perf stat ./primes
+division: 17984 primes
+sieve:    17984 primes
+
+ Performance counter stats for './primes':
+
+           1077.33 msec task-clock:u          #    1.000 CPUs utilized
+                 0      context-switches:u    #    0.000 /sec
+                 0      cpu-migrations:u      #    0.000 /sec
+                98      page-faults:u         #   90.966 /sec
+   <not supported>      cycles:u
+   <not supported>      instructions:u
+   <not supported>      branches:u
+   <not supported>      branch-misses:u
+
+       1.077770876 seconds time elapsed
+
+       1.076708000 seconds user
+       0.000999000 seconds sys
+$ perf record ./primes
+division: 17984 primes
+sieve:    17984 primes
+[ perf record: Woken up 1 times to write data ]
+[ perf record: Captured and wrote 0.043 MB perf.data (1097 samples) ]
+$ perf report --stdio
+...
+# Samples: 1K of event 'task-clock:upppH'
+# Event count (approx.): 274250000
+#
+# Overhead  Command  Shared Object  Symbol
+# ........  .......  .............  ......
+#
+    99.91%  primes   primes         [.] is_prime
+     0.09%  primes   primes         [.] count_by_sieve.constprop.0
+@
+
+The report is the answer: 99.91\% of the samples were in
+\texttt{is\_prime}. The sieve finished so fast that only one sample
+in a thousand landed in it. (\texttt{.constprop.0} is GCC's note that
+it made a copy of the function specialized for the one
+\texttt{limit} it is called with.) Without \texttt{--stdio},
+\texttt{perf report} opens the same table as an interactive screen;
+press Enter on a function to see its machine code, annotated with
+where the samples fell.
+
+Two lessons came from capturing this. First, without
+\texttt{-fno-inline} the report said 100\% \texttt{main}. At
+\texttt{-O2} GCC copied the small functions into \texttt{main}, so as
+far as the processor could tell there was only one function. When a
+profile blames a function that does little by itself, inlining is the
+usual reason. Second, this capture ran in a virtual machine, which
+does not give programs the processor's hardware counters, so
+\texttt{perf stat} says \texttt{<not supported>} for cycles and
+instructions, and \texttt{perf record} sampled by the clock instead.
+On an ordinary Linux PC those lines show real counts.
+
+\texttt{perf} needs permission to watch a program, and the kernel
+setting \texttt{kernel.perf\_event\_paranoid} decides how much. At 2,
+the Linux kernel's own default and the value in the capture above,
+you may profile your own programs while they run their own code. At
+1 you may also see the time they spend inside the kernel. Debian's
+kernel ships with 3, and some other distributions with 4; both keep
+ordinary users out entirely, so there \texttt{perf} refuses until you
+lower the setting. The first command prints the current value, and
+the second sets it to 2 until the next reboot and prints the new
+setting back:
+
+<<text:perf-paranoid>>=
+$ cat /proc/sys/kernel/perf_event_paranoid
+$ sudo sysctl kernel.perf_event_paranoid=2
+@
+
+To keep the setting after a reboot, put the line
+\texttt{kernel.perf\_event\_paranoid = 2} in a file of its own in
+\texttt{/etc/sysctl.d/}, such as \texttt{perf.conf}. Inside a
+container (a Docker or Podman box, Appendix~\ref{app:containers}),
+\texttt{perf} often fails whatever the setting, because the container
+blocks the \texttt{perf\_event\_open} system call that \texttt{perf}
+depends on. Run it on the host instead, or start the container with
+that permission; the capture above came from a container started with
+\texttt{docker run --privileged}.
+
+\maxim{Measure before you speed anything up; the slow part is rarely the one you suspect.}
+
+<<quiz:debug-profile>>=
 {
-  "title": "Time one command",
-  "steps": [
-    "time python3 -c 'sum(i*i for i in range(100000))'"
+  "question": "perf report puts 100% of the time in main, which only calls two functions. What is the likely reason?",
+  "choices": [
+    "main is slow and the other functions are fast",
+    "The compiler inlined the functions into main",
+    "perf cannot see functions",
+    "The program was built with -g"
   ],
-  "note": "time reports the clock. A profile reports which function the clock was inside. Use time to see that a program is slow, and a profile to see where."
+  "answer": 1,
+  "hint": "Look at how it was compiled.",
+  "context": "At -O2, GCC copies small static functions into their caller. Build with -fno-inline to see them separately."
 }
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:debug-lab}
 % ===================================================================
 
-\notebooklink{ch25-debugging}{Fix the off-by-one sum after you have seen the bad comparison in the debugger.}
+\notebooklink{ch25-debugging}{Find four planted bugs, each with the right tool, and log the hunt with scrimshell.}
 
-The started program is the buggy sum, with the log. The complete
-program returns 15 for an argument of 5 and does not need the log to
-be believed, though you may keep a trace flag if you want one. Fix
-the comparison. Then run it under gdb once, on the buggy version,
-before you fix it, so you have seen a breakpoint in a program you
-understand.
+The lab is a crime scene with four bugs in it. \texttt{stats.c}
+prints the count, mean, highest, lowest, and median of seven quiz
+scores, and has three bugs: an off-by-one, a use after free, and an
+uninitialized variable. \texttt{grades.py} prints the highest and
+lowest score in \texttt{scores.txt}, and has one. Here is the started
+C program:
+
+<<cfrag:stats.c>>=
+/* stats.c: the count, mean, highest, lowest, and median
+   of a list of quiz scores.
+
+   TODO: this file has three bugs: an off-by-one, a use
+   after free, and an uninitialized variable. Find each
+   one with the tool the debugging chapter names for it,
+   log the hunt with scrimshell, and fix it.
+   sh check.sh says which bugs remain. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const int scores[] = {72, 85, 90, 64, 77, 83, 99};
+#define NSCORES (int)(sizeof scores / sizeof scores[0])
+
+/* The mean, as a double. */
+static double mean(const int *s, int n) {
+    int sum;
+    for (int i = 0; i < n; i++) {
+        sum += s[i];
+    }
+    return (double)sum / n;
+}
+
+/* The largest score. */
+static int highest(const int *s, int n) {
+    int best = s[0];
+    for (int i = 1; i < n - 1; i++) {
+        if (s[i] > best) {
+            best = s[i];
+        }
+    }
+    return best;
+}
+
+static int compare(const void *a, const void *b) {
+    int x = *(const int *)a;
+    int y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+
+/* A sorted copy of the scores. The caller frees it. */
+static int *sorted_copy(const int *s, int n) {
+    int *t = malloc(n * sizeof *t);
+    if (t == NULL) {
+        perror("malloc");
+        exit(1);
+    }
+    memcpy(t, s, n * sizeof *t);
+    qsort(t, n, sizeof *t, compare);
+    return t;
+}
+
+/* The middle score of a sorted list. */
+static int middle(const int *sorted, int n) {
+    return sorted[n / 2];
+}
+
+int main(void) {
+    int *sorted = sorted_copy(scores, NSCORES);
+    printf("count:   %d\n", NSCORES);
+    printf("mean:    %.1f\n", mean(scores, NSCORES));
+    printf("highest: %d\n", highest(scores, NSCORES));
+    printf("lowest:  %d\n", sorted[0]);
+    free(sorted);
+    printf("median:  %d\n", middle(sorted, NSCORES));
+    return 0;
+}
+@
+
+And the Python program, with its scores, one per line:
+
+<<pyfrag:grades.py>>=
+"""grades.py: the count, highest, and lowest score in a
+file of scores, one per line.
+
+TODO: the highest and lowest it prints are wrong. Find
+out why with pdb (python3 -m pdb grades.py scores.txt),
+and fix it.
+"""
+import sys
+
+
+def read_scores(path):
+    """Return the scores in the file at path."""
+    scores = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                scores.append(line)
+    return scores
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "scores.txt"
+    scores = read_scores(path)
+    print("count:  ", len(scores))
+    print("highest:", max(scores))
+    print("lowest: ", min(scores))
+
+
+if __name__ == "__main__":
+    main()
+@
+
+<<text:scores.txt>>=
+72
+85
+90
+64
+100
+77
+83
+@
+
+The right C output is a count of 7, a mean of 81.4, a highest of 99, a
+lowest of 64, and a median of 83; the right Python output is a
+highest of 100 and a lowest of 64. Do not fix the bugs by reading the
+source, even if you can see them. Find each one with the tool this
+chapter names for it, so that you have used each tool once on a bug
+you understand:
+
+\begin{itemize}
+\item \textbf{The off-by-one}: \texttt{highest} says 90. Use
+  \texttt{gdb}. The lab's \texttt{debug.gdb} sets a breakpoint on
+  line 29, inside the loop, that prints \texttt{i}, \texttt{s[i]},
+  and \texttt{best} and carries on: \texttt{gdb -q -x debug.gdb
+  ./stats}.
+\item \textbf{The use after free}: the median is a different wild
+  number each run. Build with \texttt{-fsanitize=address,undefined}
+  and read the report. (\texttt{-Wall} warns about this one too; ASan
+  proves it.)
+\item \textbf{The uninitialized variable}: the mean changes from
+  build to build. Build with \texttt{-Wall -Wextra -O2} and read the
+  warning, then confirm it with \texttt{valgrind} on a build without
+  sanitizers.
+\item \textbf{The Python bug}: \texttt{python3 grades.py scores.txt}
+  says the highest score is 90 and the lowest is 100. Run
+  \texttt{python3 -m pdb grades.py scores.txt}, set a breakpoint on
+  the line that prints the highest score with \texttt{b 26},
+  \texttt{continue}, and \texttt{p scores}.
+\end{itemize}
+
+<<gdb:debug.gdb>>=
+# debug.gdb: print each step of highest()'s loop.
+# Usage: gdb -q -x debug.gdb ./stats
+# Line 29 is the if inside the loop. At the function's
+# first line, i does not exist yet.
+break stats.c:29
+commands
+  silent
+  printf "i=%d s[i]=%d best=%d\n", i, s[i], best
+  continue
+end
+run
+@
+
+Log the hunt as you go. Set a \texttt{project}, a \texttt{context},
+and \texttt{purpose debug}, and for each bug write an
+\texttt{observation}, a \texttt{theory}, an \texttt{experiment}, a
+\texttt{result}, and a \texttt{conclusion}. The complete copy has a
+sample log, \texttt{EXAMPLE-hunt.log}, written for the book to show
+the shape of one. Write your own before you look at it.
+
+\texttt{check.sh} tests all four. It builds \texttt{stats.c} three
+ways: plain, to check the highest score; with the sanitizers, which
+must stay quiet; and with \texttt{-O2 -Wall -Wextra}, which must not
+warn about anything uninitialized. Then it runs \texttt{grades.py}.
+In the started copy:
+
+<<text:check-started>>=
+$ cd labs/ch25-debugging/projects/started
+$ sh check.sh
+BUG   off-by-one: highest is 99
+BUG   use after free: the sanitizers are quiet
+BUG   uninitialized: gcc -O2 -Wall -Wextra is quiet
+BUG   grades.py: highest is 100
+4 of 4 bugs remain
+@
+
+Each check looks at one bug only, so the lines turn to \texttt{ok}
+one at a time as you fix them. Success is four lines that start with
+\texttt{ok}, then \texttt{0 of 4 bugs remain}, and an exit status of
+0.
+
+<<shfrag:check.sh for the bug hunt>>=
+#!/bin/sh
+# check.sh: build stats.c three ways, run it and
+# grades.py, and say which of the four planted bugs
+# remain. Run it in projects/started or
+# projects/complete: sh check.sh
+set -u
+cd "$(dirname "$0")"
+for tool in gcc python3; do
+  command -v "$tool" >/dev/null ||
+    { echo "check.sh needs $tool"; exit 2; }
+done
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+left=0
+
+# say WHAT yes|no: print one line for one bug.
+say() {
+  if [ "$2" = yes ]; then
+    echo "ok    $1"
+  else
+    echo "BUG   $1"
+    left=$((left + 1))
+  fi
+}
+
+# 1. Off by one: the highest score is 99.
+gcc -std=c11 -g -O0 -o "$tmp/plain" stats.c 2>/dev/null
+"$tmp/plain" > "$tmp/plain.out" 2>&1
+if grep -qx 'highest: 99' "$tmp/plain.out"; then f=yes; else f=no; fi
+say "off-by-one: highest is 99" $f
+
+# 2. Use after free: under AddressSanitizer and
+# UBSan, the program runs and reports nothing.
+gcc -std=c11 -g -O0 -fsanitize=address,undefined \
+  -o "$tmp/asan" stats.c 2>/dev/null
+if "$tmp/asan" > "$tmp/asan.out" 2> "$tmp/asan.err" &&
+   [ ! -s "$tmp/asan.err" ]; then f=yes; else f=no; fi
+say "use after free: the sanitizers are quiet" $f
+
+# 3. Uninitialized: gcc warns about it only when it
+# optimizes, so ask with -O2 as well as -Wall -Wextra.
+gcc -std=c11 -O2 -Wall -Wextra -c -o "$tmp/stats.o" \
+  stats.c 2> "$tmp/warnings"
+if grep -q uninitialized "$tmp/warnings"; then f=no; else f=yes; fi
+say "uninitialized: gcc -O2 -Wall -Wextra is quiet" $f
+
+# 4. Python: the highest score in scores.txt is 100.
+python3 grades.py scores.txt > "$tmp/py.out" 2>&1
+if grep -qx 'highest: 100' "$tmp/py.out"; then f=yes; else f=no; fi
+say "grades.py: highest is 100" $f
+
+echo "$left of 4 bugs remain"
+[ "$left" = 0 ]
+@
+
+The sanitizer check passes only when the sanitizer build writes
+nothing at all to standard error. So a ``fix'' for the off-by-one
+that reads one past the end of the array (\texttt{i <= n}) fails
+there, as a \texttt{global-buffer-overflow}, even if the plain build
+happens to print 99.
 
 <<project:labs/ch25-debugging/README.md>>=
-# Lab: a wrong total
+# Lab: four bugs, four tools
 
-    gcc -std=c11 -Wall -Wextra -g -O0 -o /tmp/sum \
-        labs/ch25-debugging/projects/started/sum.c
-    /tmp/sum
-    cat /tmp/linuxbook-sum.log
+`projects/started` holds a C program, `stats.c`, with three planted
+bugs (an off-by-one, a use after free, and an uninitialized
+variable), and a Python program, `grades.py`, with one. Find each
+with the tool the debugging chapter names for it, log the hunt with
+scrimshell (`observation`, `theory`, `experiment`, `result`,
+`conclusion`), and fix it.
 
-The program prints 10. It should print 15 for the built-in call
-sum_through(5). Fix the started program. The complete program is
-the reference. Try gdb on the buggy binary before you change the
-source: break sum_through, run, and print i across a few nexts.
+From the top of the repository, after `make labs`:
+
+    cd labs/ch25-debugging/projects/started
+    sh check.sh
+
+prints one `BUG` line for each bug that remains. You need gcc,
+python3, gdb, and valgrind
+(`sudo apt install build-essential gdb valgrind`).
+
+The tools, run in `projects/started`:
+
+    gcc -std=c11 -Wall -Wextra -g -O0 -o stats stats.c
+    ./stats
+    gdb -q -x debug.gdb ./stats            # the off-by-one
+    gcc -std=c11 -g -O0 -fsanitize=address,undefined -o stats stats.c
+    ./stats                                # the use after free
+    gcc -std=c11 -Wall -Wextra -g -O2 -o stats stats.c
+    valgrind --track-origins=yes ./stats   # the uninitialized variable
+    python3 -m pdb grades.py scores.txt    # the Python bug
+
+Success: `sh check.sh` prints four lines that start with `ok` and
+`0 of 4 bugs remain`. `projects/complete` has the fixed programs,
+each repair marked `Fixed:`, and `EXAMPLE-hunt.log`, a sample
+scrimshell log written for the book (not a recording of a real
+session) to show what a logged hunt looks like.
 
 Notebook: `notebooks/ch25-debugging.ipynb`.
 @
 
-<<project:labs/ch25-debugging/projects/started/sum.c>>=
-<<c:sum-bug>>
+<<project:labs/ch25-debugging/projects/started/stats.c>>=
+<<cfrag:stats.c>>
 @
 
-<<project:labs/ch25-debugging/projects/complete/sum.c>>=
-#include <stdio.h>
+<<project:labs/ch25-debugging/projects/complete/stats.c>>=
+/* stats.c: the count, mean, highest, lowest, and median
+   of a list of quiz scores.
 
-static int sum_through(int n) {
-    int total = 0;
-    int i;
-    for (i = 1; i <= n; i++) {
-        total += i;
+   The fixed copy. Each repair is marked "Fixed:". The
+   hunt that found them is in EXAMPLE-hunt.log, a sample
+   scrimshell log written for the book. Line numbers
+   match the started copy, so debug.gdb works in both.
+   sh check.sh prints four lines that start with ok. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const int scores[] = {72, 85, 90, 64, 77, 83, 99};
+#define NSCORES (int)(sizeof scores / sizeof scores[0])
+
+/* The mean, as a double. */
+static double mean(const int *s, int n) {
+    int sum = 0;  /* Fixed: was uninitialized */
+    for (int i = 0; i < n; i++) {
+        sum += s[i];
     }
-    return total;
+    return (double)sum / n;
+}
+
+/* The largest score. */
+static int highest(const int *s, int n) {
+    int best = s[0];
+    for (int i = 1; i < n; i++) {  /* Fixed: was n - 1 */
+        if (s[i] > best) {
+            best = s[i];
+        }
+    }
+    return best;
+}
+
+static int compare(const void *a, const void *b) {
+    int x = *(const int *)a;
+    int y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+
+/* A sorted copy of the scores. The caller frees it. */
+static int *sorted_copy(const int *s, int n) {
+    int *t = malloc(n * sizeof *t);
+    if (t == NULL) {
+        perror("malloc");
+        exit(1);
+    }
+    memcpy(t, s, n * sizeof *t);
+    qsort(t, n, sizeof *t, compare);
+    return t;
+}
+
+/* The middle score of a sorted list. */
+static int middle(const int *sorted, int n) {
+    return sorted[n / 2];
 }
 
 int main(void) {
-    int n = 5;
-    int got = sum_through(n);
-    printf("%d\n", got);
-    return got == 15 ? 0 : 1;
+    int *sorted = sorted_copy(scores, NSCORES);
+    printf("count:   %d\n", NSCORES);
+    printf("mean:    %.1f\n", mean(scores, NSCORES));
+    printf("highest: %d\n", highest(scores, NSCORES));
+    printf("lowest:  %d\n", sorted[0]);
+    printf("median:  %d\n", middle(sorted, NSCORES));
+    free(sorted);  /* Fixed: was before middle() */
+    return 0;
 }
 @
 
+<<project:labs/ch25-debugging/projects/started/grades.py>>=
+<<pyfrag:grades.py>>
+@
+
+<<project:labs/ch25-debugging/projects/complete/grades.py>>=
+"""grades.py: the count, highest, and lowest score in a
+file of scores, one per line.
+
+The fixed copy: read_scores turns each line into an
+int, so max and min compare numbers, not text. The
+started copy compared strings, and "90" > "100".
+"""
+import sys
+
+
+def read_scores(path):
+    """Return the scores in the file at path."""
+    scores = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                scores.append(int(line))  # Fixed: was line
+    return scores
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "scores.txt"
+    scores = read_scores(path)
+    print("count:  ", len(scores))
+    print("highest:", max(scores))
+    print("lowest: ", min(scores))
+
+
+if __name__ == "__main__":
+    main()
+@
+
+<<project:labs/ch25-debugging/projects/started/scores.txt>>=
+<<text:scores.txt>>
+@
+
+<<project:labs/ch25-debugging/projects/complete/scores.txt>>=
+<<text:scores.txt>>
+@
+
+<<project:labs/ch25-debugging/projects/started/debug.gdb>>=
+<<gdb:debug.gdb>>
+@
+
 <<project:labs/ch25-debugging/projects/complete/debug.gdb>>=
-break sum_through
-run
-next
-print n
-quit
+<<gdb:debug.gdb>>
+@
+
+<<project:labs/ch25-debugging/projects/started/check.sh>>=
+<<shfrag:check.sh for the bug hunt>>
+@
+
+<<project:labs/ch25-debugging/projects/complete/check.sh>>=
+<<shfrag:check.sh for the bug hunt>>
+@
+
+<<project:labs/ch25-debugging/projects/complete/EXAMPLE-hunt.log>>=
+2026-12-15 16:00:05 -0800 ada MUTTER: "EXAMPLE LOG, written for the book to show the shape of a hunt; not a recording of a real session"
+2026-12-15 16:00:41 -0800 ada BEGINTASK: "find the four bugs in stats.c and grades.py"
+2026-12-15 16:01:30 -0800 ada OBSERVATION: "stats prints highest: 90; the scores include 99"
+2026-12-15 16:02:12 -0800 ada THEORY: "highest() never looks at the last score"
+2026-12-15 16:03:05 -0800 ada EXPERIMENT: "gdb -q -x debug.gdb ./stats: print i, s[i], best on line 29"
+2026-12-15 16:04:20 -0800 ada RESULT: "i runs 1 to 5 and stops; s[6] is 99 and is never read"
+2026-12-15 16:06:02 -0800 ada CONCLUSION: "loop bound was i < n - 1; now i < n; highest: 99"
+2026-12-15 16:07:15 -0800 ada OBSERVATION: "mean is 92.4 at -O0; 570 / 7 is 81.4"
+2026-12-15 16:08:01 -0800 ada THEORY: "mean() starts sum from garbage"
+2026-12-15 16:08:30 -0800 ada EXPERIMENT: "gcc -std=c11 -Wall -Wextra -O2 -c stats.c"
+2026-12-15 16:09:02 -0800 ada RESULT: "warning: 'sum' may be used uninitialized, stats.c:20"
+2026-12-15 16:10:44 -0800 ada CONCLUSION: "int sum = 0; mean: 81.4 at -O0 and -O2"
+2026-12-15 16:12:10 -0800 ada OBSERVATION: "median is a different huge number every run"
+2026-12-15 16:12:58 -0800 ada THEORY: "middle() reads memory that was already freed"
+2026-12-15 16:13:40 -0800 ada EXPERIMENT: "build with -fsanitize=address,undefined and run"
+2026-12-15 16:14:05 -0800 ada RESULT: "heap-use-after-free in middle, stats.c:56; freed in main, stats.c:65"
+2026-12-15 16:16:31 -0800 ada CONCLUSION: "free(sorted) moved below the last use; median: 83; ASan quiet"
+2026-12-15 16:18:00 -0800 ada OBSERVATION: "grades.py says highest 90, lowest 100"
+2026-12-15 16:18:45 -0800 ada THEORY: "max and min are comparing something other than numbers"
+2026-12-15 16:19:20 -0800 ada EXPERIMENT: "python3 -m pdb grades.py scores.txt; b 26; c; p scores"
+2026-12-15 16:20:02 -0800 ada RESULT: "scores is ['72', '85', '90', ...]: strings; '90' > '100' as text"
+2026-12-15 16:22:15 -0800 ada CONCLUSION: "read_scores appends int(line); highest 100, lowest 64"
+2026-12-15 16:23:40 -0800 ada ENDTASK: "sh check.sh: four ok, 0 of 4 bugs remain"
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch21-log>>=
+<<quiz:debug-ch-method>>=
 {
-  "question": "The log file shows i stopping at 4 when n is 5. What do you know?",
+  "question": "You have a theory about a bug. What should the experiment you log next be?",
   "choices": [
-    "printf is broken",
-    "The loop condition excludes n",
-    "The file was truncated by the kernel at random",
-    "gdb would have printed a different i"
+    "A change to the code that might fix it",
+    "A test whose result would show the theory is wrong, if it is wrong",
+    "Rerunning the program to see whether the bug is still there",
+    "Asking a classmate what they think"
   ],
   "answer": 1,
-  "hint": "Believe the log over your memory of the operator you meant to type.",
-  "context": "Off-by-one errors survive because the loop looks plausible. A trace of the bound is the cheapest way to make them implausible."
+  "hint": "A theory is only useful if some result could kill it.",
+  "context": "An experiment is a question you ask the program, such as 'does i ever reach 5?' A change that 'might fix it' muddles the evidence: if the bug goes away you do not know why, and if it does not, you have one more change to undo."
 }
 @
 
-<<quiz:ch21-break>>=
+<<quiz:debug-ch-bisect>>=
 {
-  "question": "A breakpoint differs from a log line because:",
+  "question": "The program worked 64 commits ago and fails now. About how many tests does git bisect need to find the commit that broke it?",
   "choices": [
-    "It edits the source",
-    "The process stops, and you can ask about state you did not think to print",
-    "It only works on optimized builds",
-    "It deletes the log"
+    "64",
+    "32",
+    "6",
+    "1"
   ],
-  "answer": 1,
-  "hint": "The log contains what you predicted you would need. The debugger lets you change the question.",
-  "context": "gdb is the GNU debugger, part of the toolchain Stallman's project set out to build. It is not the only one. lldb and a tracer such as strace answer different questions: one about your variables, one about the system calls you actually made."
+  "answer": 2,
+  "hint": "Each test halves the range.",
+  "context": "64, 32, 16, 8, 4, 2, 1: six halvings. With git bisect run and a test script that exits 0 when the program works, Git runs those tests by itself."
 }
 @
 
-<<quiz:ch21-feature>>=
+<<quiz:debug-ch-break>>=
 {
-  "question": "When should a trace become a flag in the program, rather than a printf you delete?",
+  "question": "A loop gives the wrong total. Where do you put the breakpoint?",
   "choices": [
-    "When the bug is already fixed and will never return",
-    "When you expect to need the same trace the next time this part of the program misbehaves",
-    "When gdb is not installed",
-    "Never. Traces are unprofessional."
+    "At the function's first line, then print the loop counter",
+    "On a line inside the loop, then display the counter and the total and continue",
+    "At the end of main",
+    "Nowhere: gdb cannot help with a wrong answer"
   ],
   "answer": 1,
-  "hint": "A feature has a switch. A leftover print does not.",
-  "context": "The shooter could log spawns. The ray tracer could log a single pixel's ray. Both are better as a flag than as a comment that says 'uncomment this.' The art is knowing which state is worth keeping."
+  "hint": "At the first line, the loop has not started.",
+  "context": "At the function's entry the loop counter does not exist yet, or holds leftover memory. Inside the loop, each stop is one trip around it, and display shows the values every time."
 }
 @
 
-<<quiz:ch21-profile>>=
+<<quiz:debug-ch-o0>>=
 {
-  "question": "A program is slow. What does a profile tell you that a breakpoint does not?",
+  "question": "Why compile with -O0 as well as -g before using gdb?",
   "choices": [
-    "The value of a local variable at one line",
+    "-g does nothing without -O0",
+    "Optimization can delete, merge, or reorder the variables and lines you want to inspect",
+    "gdb cannot open an optimized program",
+    "-O0 turns on AddressSanitizer"
+  ],
+  "answer": 1,
+  "hint": "The debugger shows the program the compiler actually produced.",
+  "context": "A bug that disappears at -O0 is still a real bug, often undefined behavior that the optimizer treated differently. Find the line the language does not define; do not ship -O0 to hide it."
+}
+@
+
+<<quiz:debug-ch-uninit>>=
+{
+  "question": "A C program prints the right mean when built with -O2 and a wrong one with -O0, and -Wall -Wextra -O0 gives no warning. What should you try?",
+  "choices": [
+    "Ship the -O2 build, since it is right",
+    "-fsanitize=address, which catches uninitialized variables",
+    "-Wall -Wextra -O2, and valgrind on the -O0 build",
+    "More printf calls, until the -O0 build is right too"
+  ],
+  "answer": 2,
+  "hint": "GCC finds uninitialized variables while it optimizes.",
+  "context": "Different answers from different builds point to undefined behavior, often an uninitialized variable. GCC warns about those only when optimizing, and ASan does not check for them; valgrind's memcheck does, while the program runs."
+}
+@
+
+<<quiz:debug-ch-asan>>=
+{
+  "question": "An ASan report says heap-use-after-free, and under 'freed by thread T0 here' lists main at stats.c:65. What is on line 65?",
+  "choices": [
+    "The read of freed memory",
+    "The call to free that gave the memory back",
+    "The malloc that allocated it",
+    "The line where ASan was turned on"
+  ],
+  "answer": 1,
+  "hint": "The report has three stack traces.",
+  "context": "The first trace is the bad access, the second is where the memory was freed, and the third is where it was allocated. The fix is usually to move the free after the last use."
+}
+@
+
+<<quiz:debug-ch-pdb>>=
+{
+  "question": "How do you get a pdb prompt at the line where a Python program crashes, without editing the program?",
+  "choices": [
+    "python3 -O program.py",
+    "python3 -m pdb program.py, then continue",
+    "python3 -m cProfile program.py",
+    "Add breakpoint() to every function"
+  ],
+  "answer": 1,
+  "hint": "Post-mortem.",
+  "context": "Under python3 -m pdb, an uncaught exception prints its traceback and then stops at the line that raised it, with all the variables still there to print."
+}
+@
+
+<<quiz:debug-ch-profile>>=
+{
+  "question": "A program is slow. What does a profile tell you that a debugger does not?",
+  "choices": [
+    "The value of a variable at one line",
     "Which functions the time was spent in",
     "Whether the source matches the binary",
-    "The name of the signal that stopped the process"
+    "Why the slow function is slow"
   ],
   "answer": 1,
   "hint": "A breakpoint is a place. A profile is a budget.",
-  "context": "perf on Linux and cProfile in Python answer the same kind of question. Change the function the report names. The function you suspected is often not the one the clock was inside."
+  "context": "cProfile for Python and perf for compiled programs answer the same question. The profile says where to look; why it is slow is still your job, and the function you suspected is often not the one the clock was inside."
 }
 @
 
@@ -318,52 +2046,117 @@ quit
 \section{For more information}
 % ===================================================================
 
-GDB's sample session is the tour, and it is short:
-\url{https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html}.
-After that, the section on breakpoints is the one you will reread.
+GDB's sample session is the tour, and it is short. After that, the
+manual's chapter on stopping and continuing (breakpoints,
+watchpoints, and the commands you attach to them) is the one you will
+reread. For the sanitizers, the AddressSanitizer wiki explains each
+kind of report. Brendan Gregg's pages on \texttt{perf} are the best
+practical guide to profiling on Linux, and go much further than this
+chapter. For the method, David Agans's short book is full of war
+stories.
 
 \subsection{References}
 
 \begin{itemize}
-\item GDB manual. \url{https://sourceware.org/gdb/documentation/}
-\item \texttt{man gdb}.
+\item GDB documentation, including ``A Sample GDB Session.''
+  \url{https://sourceware.org/gdb/documentation/}
+\item AddressSanitizer wiki, Google's sanitizers project.
+  \url{https://github.com/google/sanitizers/wiki/AddressSanitizer}
+\item GCC manual, ``Program Instrumentation Options'' (every
+  \texttt{-fsanitize} option).
+  \url{https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html}
+\item Valgrind Quick Start Guide.
+  \url{https://valgrind.org/docs/manual/quick-start.html}
+\item Python documentation: \texttt{pdb}, and the Python profilers.
+  \url{https://docs.python.org/3/library/pdb.html},
+  \url{https://docs.python.org/3/library/profile.html}
+\item Brendan Gregg, ``perf Examples.''
+  \url{https://www.brendangregg.com/perf.html}
+\item \texttt{git help bisect}: the manual page for \texttt{git
+  bisect}, including \texttt{git bisect run}.
+\item David J. Agans, \emph{Debugging: The 9 Indispensable Rules for
+  Finding Even the Most Elusive Software and Hardware Problems}.
+  AMACOM, 2002.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Breakpoint.} A place where the debugger will stop the process.
-\paragraph{GDB.} The GNU debugger.
-\paragraph{Log.} Output the program writes for a person to read later, usually a file.
-\paragraph{Stack frame.} The record of one function call: its arguments, its locals, and where to return.
-\paragraph{Profile.} A report of where a program spent its time, or which functions it called. \texttt{perf} measures a Linux process. \texttt{cProfile} measures a Python process.
-\paragraph{Trace.} A recording of what the program did, detailed enough to replay the question you are asking.
+\paragraph{AddressSanitizer (ASan).} A checker that GCC and Clang build into a program with \texttt{-fsanitize=address}; it stops the program at the first bad memory access and reports where that memory was allocated and freed.
+\paragraph{Backtrace.} The list of function calls in progress, newest first: \texttt{bt} in \texttt{gdb}, \texttt{where} in \texttt{pdb}.
+\paragraph{Bisect.} To find the commit that introduced a bug by testing the commit halfway between a good one and a bad one, again and again: \texttt{git bisect}.
+\paragraph{Breakpoint.} A place in a program where the debugger stops it, before that line runs.
+\paragraph{Bug.} A disagreement between what you believe a program does and what it does.
+\paragraph{Core dump.} A file holding a program's memory at the moment it crashed, which a debugger can open later.
+\paragraph{Debugging information.} The map from machine code back to source files, lines, and variable names that \texttt{gcc -g} writes into a program.
+\paragraph{GDB.} The GNU debugger, for C, C++, and other compiled languages.
+\paragraph{Post-mortem debugging.} Looking at a program's state after it has crashed: a core dump in \texttt{gdb}, or an uncaught exception under \texttt{python3 -m pdb}.
+\paragraph{Profile.} A report of where a program spent its time. \texttt{cProfile} counts Python calls; \texttt{perf} samples any Linux program.
+\paragraph{Sanitizer.} A checker compiled into a program that watches it while it runs, such as AddressSanitizer or UndefinedBehaviorSanitizer.
+\paragraph{Segmentation fault.} The kernel stopping a program that touched memory it may not use, such as through a \texttt{NULL} pointer.
+\paragraph{Stack frame.} The record of one function call in progress: its arguments, its local variables, and where to return.
+\paragraph{Traceback.} Python's report of an uncaught exception: the calls in progress, most recent last, and then the error.
+\paragraph{Undefined behavior.} An operation the C language gives no meaning to, such as reading freed memory or overflowing a signed integer; the program may then do anything at all.
+\paragraph{Valgrind.} A tool that runs a program on a simulated processor to find memory errors and uses of unset values; its default tool is memcheck.
+\paragraph{Watchpoint.} A debugger instruction to stop whenever a given variable or piece of memory changes.
 
 <<beamer:ch25>>=
 \title{Chapter 25}
-\subtitle{Debugging and profiling}
+\subtitle{The art of debugging and profiling}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Make the disagreement visible}
+\begin{frame}{What a bug is}
   \begin{itemize}
-    \item A log records the state you predicted you would need.
-    \item A breakpoint lets you ask a new question while the process is stopped.
-    \item Compile \texttt{-g -O0} when you want the source and the binary to match.
+    \item \texttt{sum\_through(5)} prints 10, not 15. No crash, no warning.
+    \item A bug is a disagreement between what you believe the program does and what it does.
+    \item Debugging finds the line where the two part ways.
   \end{itemize}
 \end{frame}
-\begin{frame}{Then fix the belief}
+\begin{frame}{The method}
   \begin{itemize}
-    \item The loop stopped at 4. The comparison was the bug.
-    \item Keep a trace that you will need again. Delete a print that is noise.
+    \item \texttt{observation}, \texttt{theory}, \texttt{experiment}, \texttt{result}, \texttt{conclusion}: scrimshell logs each step.
+    \item \texttt{repro}: make it fail. \texttt{fastfail}: make it fail fast and small.
+    \item \texttt{git bisect run sh test.sh}: Git finds the commit that broke it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{gdb}
+  \begin{itemize}
+    \item Build with \texttt{-g -O0}.
+    \item Break inside the loop (\texttt{break sum.c:6}), not at the function's entry.
+    \item \texttt{print}, \texttt{display}, \texttt{next}, \texttt{step}, \texttt{finish}, \texttt{bt}, \texttt{frame}, \texttt{watch}.
+    \item A crash: \texttt{ulimit -c unlimited}, then \texttt{gdb ./prog core} and \texttt{bt}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Sanitizers and valgrind}
+  \begin{itemize}
+    \item \texttt{-Wall -Wextra} first, and read every warning.
+    \item \texttt{-fsanitize=address,undefined}: use after free, overflows, integer overflow.
+    \item Uninitialized variables: \texttt{-Wall -Wextra -O2}, then \texttt{valgrind}.
+    \item The right output does not prove the program right.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Python}
+  \begin{itemize}
+    \item Read a traceback from the bottom: the error, the line that raised it, then the callers.
+    \item \texttt{breakpoint()} stops where you put it.
+    \item \texttt{python3 -m pdb prog.py}, then \texttt{continue}: post-mortem at the crash.
   \end{itemize}
 \end{frame}
 \begin{frame}{Profiling}
   \begin{itemize}
     \item A debugger asks what a value is. A profile asks where the time went.
-    \item \texttt{perf} on Linux, \texttt{cProfile} in Python.
+    \item \texttt{time}, then \texttt{cProfile} with \texttt{sort\_stats("cumulative")}.
+    \item \texttt{perf stat}, \texttt{perf record}, \texttt{perf report}; watch for inlining.
     \item Change the function the report names, not the one you suspected.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab: four bugs, four tools}
+  \begin{itemize}
+    \item Off-by-one: \texttt{gdb}. Use after free: ASan. Uninitialized: \texttt{-O2 -Wall}, then \texttt{valgrind}. Python: \texttt{pdb}.
+    \item Log each hunt with scrimshell.
+    \item \texttt{sh check.sh}: four lines of \texttt{ok}.
   \end{itemize}
 \end{frame}
 \end{document}
