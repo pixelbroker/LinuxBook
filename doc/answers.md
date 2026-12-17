@@ -46,6 +46,9 @@ come in; and capturing important takeaways from meetings in notes even
 if AI transcription captures things verbatim. "Notes are the place
 where we wrest control of our own executive function."
 
+Added the same day: keep tabs for specific meetings, especially
+recurring one-on-ones and specific team meetings.
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
