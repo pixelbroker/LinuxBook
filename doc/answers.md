@@ -122,6 +122,12 @@ wavefront of Java reached our shores. New college graduate applicants
 didn't understand pointers and didn't understand how algorithms worked.
 For all they knew, gnomes were working magic inside the CPU."
 
+## Ch19 Data science (2026-12-17)
+
+The author: the data science chapter "should probably cover pandas and
+SciPy (at least in labs) and at least gesture at math and statistics
+prerequisites."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
