@@ -99,6 +99,16 @@ communication of motivations and questions of concern, and concern for
 health/well being/career development. Plenty of intellectual honesty
 without emotional intensity, especially from the top down."
 
+## AI chapter: what it should cover (2026-12-17)
+
+In the author's words: the AI chapter "should cover plenty of history
+including the dead ends. Cover the AI boom and bust and winter of the
+1980s. The resurgence in the 2010s. Why did AI fail in the 1980s and
+succeed in the 2010s? Explain what a neural net is, the architecture of
+a transformer. Somewhere on GitHub there are examples where people
+implement training and inference in simple C code without the giant
+Python stack. Those would be good to incorporate into labs."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
