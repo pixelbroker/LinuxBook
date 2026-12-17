@@ -1,0 +1,88 @@
+# LinuxBook — notes for Claude
+
+"A Young Person's Guide To Development In Linux": a literate-programming
+book (noweb → kaobook PDF, lab files, Jupyter notebooks) for a
+high-school sophomore who has just installed Linux. The author is
+William P. Newhall, Jr. (initials WPN), Digital Antiquities, LLC.
+
+## Where things are
+
+- Working copy: `~/playpen/LinuxBook`. GitHub: `pixelbroker/LinuxBook`
+  (public), pushed over HTTPS.
+- `/Volumes/MicroSD/ThingADay/LinuxBook` is a backup on a card that
+  sometimes unmounts. Never edit it; after pushing, bring it up to date
+  with `git pull --ff-only` if `/Volumes/MicroSD` is mounted.
+- Sibling repos: `~/playpen/nnw` (private, `pixelbroker/nnw`) and
+  `~/playpen/GameTheoryBook` (private, "Hidden State", same tooling).
+
+## Build and test
+
+- `make` builds the PDF, labs, and notebooks; `make slides` the decks;
+  `make check-weave` compares `noweave` with `tools/nnw.py`.
+- `tools/nnw.py` is a copy of `~/playpen/nnw/nnw.py`. Change nnw in its
+  own repo, run its tests, then copy the file here. Never edit the copy.
+- Shared tools (`tools/postprocess_tex.py`, `tools/nw2nb.py`, `main.tex`
+  macros) are improved here first, then copied to GameTheoryBook.
+- Linux tests: `tools/linux-test/run.sh CMD` runs CMD in a Debian
+  container (bash 5, zsh, tcsh, util-linux `script`, GNU coreutils) with
+  the repo at `/book` and a home that exists only in the container.
+  Linux is the target; the Mac's bash, `date`, `sed`, and `script` differ.
+- Never touch the real home directory in tests: no `~/Status`,
+  `~/.plan`, or dotfiles. On the Mac use `HOME=/private/tmp/fakehome`.
+
+## Conventions
+
+Read `CHAPTER-STRUCTURE.md`. In short:
+
+- `noweb/chNN-slug.nw`, where NN is the printed chapter number. When
+  chapters move, rename the files, replace the stems everywhere
+  (`labs/`, `notebooks/` paths), update `\presentationlink{N}` and the
+  `beamer:chNN` chunk in each moved file, and rewrite the `\input` list
+  in `main.tex`. Use `\ref{ch:...}`, never a hard-coded chapter number.
+- Sidebars are JSON chunks: `quiz:`, `cookbook:`, `package:`, `shell:`,
+  `workbench:`. A Python library or a tool gets one install sidebar, at
+  its first use.
+- Every `py:`/`bash:` chunk must run as printed, and the prose must
+  match its output.
+
+## Writing
+
+- Second person to the reader. Define a term before using it, show what
+  each command prints, and say what success looks like.
+- A maxim is set apart with `\maxim{...}` (centered italic, one source
+  line). It must make sense on its own, it follows the explanation it
+  sums up, and a section has at most about one. A clever line never
+  stands in for an explanation.
+- `workbench:` boxes are the author in the first person, signed WPN.
+  They contain only the author's own words and facts, from his answers
+  to `doc/questionnaire.md` or what he has said; never invent them.
+
+## scrimshell
+
+The author's work-logging toolkit, reconstructed (the originals stayed
+with a previous employer). `doc/scrimshell.md` is the authoritative
+spec, including the author's approved decisions; read it before
+changing scrimshell code. Chapter 11 teaches shell scripting; the next
+chapter, "Project: scrimshell", builds the toolkit. Not built yet: the
+agent commands (`agentsave`, `agentload`, `agentlist`, `agentshare`,
+with `kvsave`/`kvload`/`kvlist`/`kvshare` for llama.cpp), `.redact` and
+`.nolog`, the pull/build/regression scripts, and the aliases (`ftog`,
+`ffwg`, `shazam`, `shazamf`, `blam`, `rm` to the trash), which belong in
+Chapters 2 and 4.
+
+## Open work
+
+- Questionnaire Part B (`doc/questionnaire.md`): go through it in
+  chapter order, a few chapters at a time, when the author asks.
+- A writing pass across the book, then chapter batches by agents that
+  each own a range of chapters (so no two edit the same file):
+  technical errors, expansions, stronger labs and quizzes, and the
+  author's workbench material.
+- The stock trading game in the web-applications chapter must fetch
+  real quotes from a REST API (keys out of git, caching, a saved
+  response for offline tests), not random prices.
+- The agents chapter: LLM basics, prompt injection, academic integrity,
+  age limits on hosted tools, a tutor that calls a local model, and the
+  saved-context lab with llama.cpp.
+- Margin quizzes that run off the page, answers printed right under
+  margin quizzes, and cookbook commands that break mid-line.

@@ -117,7 +117,8 @@ reads it and checks the day's log.
 ## Decisions made while building (Chapter 11)
 
 Where the spec was silent, the first implementation chose the
-following. Change any of them here first.
+following, and the author approved them. Change any of them here
+first.
 
 - A level can only be set when the level above it is set
   ("set a project first").
@@ -177,7 +178,7 @@ deepest level that is set, in whatever form the agent allows:
 
 | Command | Does |
 |---|---|
-| `agentsave NAME` | Save the current agent's context here. **(open: name)** |
+| `agentsave NAME` | Save the current agent's context here. |
 | `agentload NAME` | Restore it. |
 | `agentlist` | List saved contexts at this scope and above. |
 | `agentshare NAME` | Bundle one for someone else, after redaction. |
