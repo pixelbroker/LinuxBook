@@ -33,6 +33,19 @@ backup slides. Those should be deferred to the appropriate slide, the
 question section at the end, or a follow-up meeting, so that your
 presentation stays on message.
 
+## Ch20 Notes: what the chapter should say (2026-12-17)
+
+In the author's words: the notes chapter should talk about using
+cross-platform notes to stay on top of the multitude of different
+streams of information; the practical value of keeping a lightweight
+diary so you know when you did what; notes as the place where you set
+your priorities and track completed tasks; the utility of budgeting
+time to read from streams, put to-dos in notes, and spend the bulk of
+your day doing planned work rather than reacting to streams as they
+come in; and capturing important takeaways from meetings in notes even
+if AI transcription captures things verbatim. "Notes are the place
+where we wrest control of our own executive function."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
