@@ -4,238 +4,1441 @@
 \presentationlink{26}
 
 % ===================================================================
-\section{Write the failure first}
+\section{A tool you will trust with your files}
+\label{sec:tdd-intro}
 % ===================================================================
+
+For years the author kept two aliases in his shell.
+\texttt{shazam A B} read text on its standard input and replaced every
+match of the regular expression \texttt{A} with \texttt{B}.
+\texttt{shazamf A B FILE} did the same to a file, in place. They were
+one line each, built on \texttt{sed}, and they stayed behind with an
+employer when he left. This book rebuilds them, as it rebuilt
+scrimshell in Chapter~\ref{ch:scrim}: the versions here are the book's
+reconstruction, not the originals. In this chapter you write
+\texttt{shazam.py}, one Python program that does both jobs:
+
+\begin{itemize}
+\item \texttt{python3 shazam.py A B} reads standard input and writes
+  the result to standard output, so it can sit in a pipeline.
+\item \texttt{python3 shazam.py A B --in-place FILE} edits
+  \texttt{FILE} and keeps the original as \texttt{FILE.bak}.
+\end{itemize}
+
+A program that rewrites your files had better be right, and ``I ran
+it once and it looked fine'' is not much of a guarantee. So you will
+build it the other way round: first a small program that checks
+\texttt{shazam.py}, and only then \texttt{shazam.py} itself.
+
+\subsection{What a test is}
+
+A \emph{test} is a small program that runs a piece of your program on
+an input you chose and fails, loudly, if the result is not the one you
+expected. Python's \texttt{assert} statement is the smallest test
+there is. It does nothing when its condition is true, and stops the
+program with an \texttt{AssertionError} when it is false:
+
+<<py:tdd-first-assert>>=
+def count_words(text):
+    return len(text.split())
+
+assert count_words("one two three") == 3
+assert count_words("") == 0
+print("both checks passed")
+@
+
+This prints \texttt{both checks passed}. Change the \texttt{3} to
+\texttt{4} and run it again: you get a traceback that ends in
+\texttt{AssertionError}, and the \texttt{print} never runs. That is
+the whole idea. The rest of this chapter is about writing many such
+checks, running them all with one command, and reading what they say
+when one fails.
+
+\emph{Test-driven development} (TDD), as Kent Beck named and practised
+it, is an order of work:
+
+\begin{enumerate}
+\item \textbf{Red.} Write a test for behavior that does not exist yet.
+  Run it and watch it fail.
+\item \textbf{Green.} Write the least code that makes it pass.
+\item \textbf{Refactor.} Clean the code up without changing anything
+  the tests can see. Run the tests again; they must still pass.
+\end{enumerate}
+
+Then you pick the next behavior and go round again. The names come
+from test runners that print failures in red and passes in green. A
+test written after a finished program still has value, but it is a
+different habit: such a test tends to describe what the program
+happens to do, rather than what you wanted it to do.
+
+\marginphoto{hamilton.jpg}{Margaret Hamilton, whose software team for the Apollo guidance computer treated failure as something the software had to rehearse.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+\subsection{What a test is allowed to know}
+
+A test may know the behavior: given this pattern, this replacement,
+and this text, the output is that. It should not know how the program
+gets there. \texttt{shazam.py} will use Python's \texttt{re.sub}. If
+you someday replace that with a loop of your own, no test should have
+to change. That rule is what makes the refactor step safe: the tests
+check what the program does, so you are free to change how.
+
+A test that reaches into the inside of a program, a private variable
+or a helper's exact arguments, is a test of today's implementation. It
+fails during a cleanup that changed no behavior, and a test that
+fails when nothing is wrong trains you to ignore failures. Don't write
+it.
+
+\maxim{Test what the program does, not how it does it.}
+
+<<quiz:tdd-order>>=
+{
+  "question": "In test-driven development, when do you write the test?",
+  "choices": [
+    "After the code is cleaned up, as documentation",
+    "Only after a bug has escaped to a user",
+    "Before the behavior exists, so you see it fail for the reason you expect",
+    "Never, if the code is short enough to read"
+  ],
+  "answer": 2,
+  "hint": "A test that has never failed has not shown that it can.",
+  "context": "Beck's Extreme Programming books made the order famous. The useful part, outside any brand of process, is that a failing test is a reproducible bug report you wrote yourself, before the bug."
+}
+@
+
+% ===================================================================
+\section{Red, green, refactor}
+\label{sec:tdd-cycle}
+% ===================================================================
+
+\subsection{Installing pytest}
+
+You could run a file full of \texttt{assert} lines with
+\texttt{python3}, but it stops at the first failure and tells you
+little. \emph{pytest} is a test runner: it finds your tests, runs
+every one of them, and for each failure prints the values it saw.
 
 <<package:pytest>>=
 {
   "name": "pytest",
   "install": "sudo apt install python3-pytest",
+  "fedora": "sudo dnf install python3-pytest",
   "home": "https://pytest.org/",
   "docs": "https://docs.pytest.org/",
   "tour": "https://docs.pytest.org/en/stable/getting-started.html",
-  "note": "You can also pip install pytest inside the virtual environment from the Python chapter. The Debian package is the one you want if you are not in a venv.",
-  "fedora": "sudo dnf install python3-pytest"
+  "note": "Check it with python3 -m pytest --version. Do not use sudo pip, and do not run pip outside a virtual environment: on Debian 12 and later, and on recent Ubuntu, pip stops with error: externally-managed-environment. If you need a newer pytest than your distribution's, install it inside a venv, as in the cookbook below."
 }
 @
 
-A test is a small program that fails when the program under it is
-wrong. Test-driven development, as Kent Beck named and practised it,
-is the order: write a test that fails, write the least code that
-makes it pass, then clean the code without changing what the test
-observes. The order is the whole method. A test written after a
-finished program still has value. It is a different habit, because
-the test then tends to describe what the program happens to do.
+Install it with your package manager, as the sidebar says. The
+refusal you would get from a plain \texttt{pip install pytest} on a
+recent Debian or Ubuntu is \emph{PEP 668}, which you met in
+Chapter~\ref{ch:python}: the system's Python belongs to the package
+manager, which has to keep the Python tools it installs working, so
+pip will not write into it. A virtual environment is your own
+directory, so pip may install there freely.
 
-The object under test is a stack. Last in, first out. Empty pop is
-an error. The test file is the specification.
-
-\marginphoto{hamilton.jpg}{Margaret Hamilton, whose software team for the Apollo guidance computer treated failure as something the software had to rehearse.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
-
-<<py:stack-demo>>=
-class Stack:
-    def __init__(self):
-        self._items = []
-
-    def push(self, item):
-        self._items.append(item)
-
-    def pop(self):
-        if not self._items:
-            raise IndexError("empty")
-        return self._items.pop()
-
-    def __len__(self):
-        return len(self._items)
-
-stack = Stack()
-stack.push("first")
-stack.push("second")
-assert stack.pop() == "second"
-assert len(stack) == 1
-try:
-    Stack().pop()
-    raise SystemExit("empty pop should have failed")
-except IndexError:
-    pass
-print("stack ok")
-@
-
-<<cookbook:pytest>>=
+<<cookbook:tdd-venv-pytest>>=
 {
-  "title": "Run the tests",
+  "title": "pytest and coverage in a virtual environment",
   "steps": [
-    "python3 -m pip install pytest",
-    "python3 -m pytest labs/ch26-tdd/projects/complete"
+    "sudo apt install python3-venv",
+    "python3 -m venv .venv",
+    ". .venv/bin/activate",
+    "pip install pytest coverage",
+    "python3 -m pytest --version"
   ],
-  "note": "pytest collects functions named test_ and reports failures with the values it saw. Run it from the repository root so the imports in the lab resolve, or run it from the project directory as the README says."
+  "note": "Use this instead of the apt packages when you want the newest pytest, or on a machine where you cannot use sudo. The prompt shows (.venv) while it is active; deactivate leaves it. On Fedora, python3 -m venv works without an extra package."
+}
+@
+
+The book runs pytest as \texttt{python3 -m pytest} rather than plain
+\texttt{pytest}. Both work, but the first uses exactly the
+\texttt{python3} you would run your program with (the venv's, when one
+is active) and puts the current directory on Python's import path, so
+the tests can \texttt{import shazam}.
+
+pytest finds tests by name. It looks for files named
+\texttt{test\_*.py} and, inside them, for functions whose names start
+with \texttt{test\_}. Each such function is one test. It passes if it
+returns, and fails if it raises an exception, which is what a false
+\texttt{assert} does.
+
+\subsection{Red: a test for a program that does not exist}
+
+Make an empty directory, say \texttt{\textasciitilde/shazam}, and
+\texttt{cd} into it. The first test runs \texttt{shazam.py} the way
+you will: as a command, with text on its standard input. Python's
+\texttt{subprocess.run} starts a program, hands it \texttt{input},
+and collects what it prints. Save these lines as
+\texttt{test\_shazam.py}, the imports first:
+
+<<pyfrag:tdd-first-imports>>=
+import subprocess
+import sys
+from pathlib import Path
+@
+
+<<pyfrag:tdd-run-shazam>>=
+HERE = Path(__file__).parent
+
+
+def run_shazam(*args, stdin=""):
+    """Run shazam.py as a user would; return stdout."""
+    result = subprocess.run(
+        [sys.executable, HERE / "shazam.py", *args],
+        input=stdin, capture_output=True, text=True)
+    return result.stdout
+
+
+def test_command_line():
+    out = run_shazam("colour", "color",
+                     stdin="the colour of colours\n")
+    assert out == "the color of colors\n"
+@
+
+\texttt{sys.executable} is the path of the Python that is running the
+tests, and \texttt{HERE} is the directory the test file is in, so the
+test finds \texttt{shazam.py} wherever you run it from. The test reads
+like a sentence: run shazam with \texttt{colour} and \texttt{color},
+feed it ``the colour of colours'', and expect ``the color of colors''.
+A regular expression replaces \emph{every} match, so
+\texttt{colours} becomes \texttt{colors} too.
+
+There is no \texttt{shazam.py} yet. Run the test anyway:
+
+<<text:tdd-run-red>>=
+$ python3 -m pytest
+================= test session starts =================
+platform linux -- Python 3.13.5, pytest-8.3.5, pluggy-1.5.0
+rootdir: /home/student/shazam
+collected 1 item
+
+test_shazam.py F                                [100%]
+
+====================== FAILURES =======================
+__________________ test_command_line __________________
+
+    def test_command_line():
+        out = run_shazam("colour", "color",
+                         stdin="the colour of colours\n")
+>       assert out == "the color of colors\n"
+E       AssertionError: assert '' == 'the color of colors\n'
+E         
+E         - the color of colors
+
+test_shazam.py:19: AssertionError
+=============== short test summary info ===============
+FAILED test_shazam.py::test_command_line - Assertion...
+================== 1 failed in 0.11s ==================
+@
+
+This is red, and it is red for the reason you expected. Read the
+report from the bottom up. The last line counts the results:
+\texttt{1 failed}. Above it, the line marked \texttt{>} is the
+\texttt{assert} that failed, and the lines marked \texttt{E} explain
+it. pytest has rewritten your plain \texttt{assert} so that it shows
+both sides: the program printed \texttt{''}, nothing at all, and the
+test expected \texttt{'the color of colors\textbackslash n'}. Under
+that is a line-by-line comparison. A line starting with \texttt{-} is
+in the expected value and missing from what the program printed; a
+line starting with \texttt{+} would be in the output and not
+expected. The program printed nothing because \texttt{python3} could
+not open \texttt{shazam.py}; that complaint went to standard error,
+which the test collected and ignored. pytest's own exit status is 1
+when any test fails and 0 when they all pass, so scripts and
+\texttt{make} can tell. The time at the end of the last line will be
+different on your machine, and \texttt{rootdir} will be your
+directory.
+
+Why run a test you know will fail? Because a test can be broken too.
+A test with a typo that never calls your program, or that compares a
+value with itself, passes every time and checks nothing. Watching it
+fail first, for the reason you expected, is how you know it can fail.
+
+\maxim{Watch a new test fail before you trust it to pass.}
+
+\subsection{Green: the least code that passes}
+
+Now write the smallest \texttt{shazam.py} that could pass. Python's
+\texttt{re.sub(pattern, replacement, text)} returns \texttt{text} with
+every match of the regular expression \texttt{pattern} replaced
+(regular expressions are in Chapter~\ref{ch:text}), and
+\texttt{sys.argv} is the list of command-line arguments, with the
+program's own name first:
+
+<<pyfrag:tdd-shazam-green>>=
+import re
+import sys
+
+a, b = sys.argv[1], sys.argv[2]
+sys.stdout.write(re.sub(a, b, sys.stdin.read()))
+@
+
+<<text:tdd-run-green>>=
+$ python3 -m pytest
+================= test session starts =================
+platform linux -- Python 3.13.5, pytest-8.3.5, pluggy-1.5.0
+rootdir: /home/student/shazam
+collected 1 item
+
+test_shazam.py .                                [100%]
+
+================== 1 passed in 0.10s ==================
+@
+
+Green. Each character after the file name is one test: a dot for a
+pass, an \texttt{F} for a failure. The percentage says how far
+through the tests pytest is.
+
+\subsection{Refactor: clean up, stay green}
+
+The two lines work, but they are not a program you want to grow. Run
+\texttt{python3 shazam.py} with no arguments and it dies at once
+with an \texttt{IndexError} traceback. Later tests will
+want to call the replacing part directly, as a function, instead of
+starting a new Python for every check. And an option,
+\texttt{--in-place}, is coming. So reshape the program: a function
+\texttt{replace} that does the work, a function \texttt{main} that
+reads the command line with \texttt{argparse} (Python's standard
+command-line parser), and the usual
+\texttt{if \_\_name\_\_ == "\_\_main\_\_"} line, which runs
+\texttt{main} only when the file is run as a program, not when a test
+imports it.
+
+<<pyfrag:tdd-shazam-refactor>>=
+"""shazam: replace every match of a regular expression.
+
+    python3 shazam.py A B < old.txt > new.txt
+"""
+import argparse
+import re
+import sys
+
+
+def replace(pattern, replacement, text):
+    """Replace every match of pattern in text."""
+    return re.sub(pattern, replacement, text)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Replace every match of A with B.")
+    parser.add_argument("A", help="a regex")
+    parser.add_argument("B", help="its replacement")
+    args = parser.parse_args(argv)
+    text = sys.stdin.read()
+    sys.stdout.write(replace(args.A, args.B, text))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+@
+
+\texttt{main} takes an optional list of arguments: when it is
+\texttt{None}, \texttt{argparse} reads \texttt{sys.argv}, and a test
+can pass a list instead. \texttt{sys.exit(main())} makes
+\texttt{main}'s return value the program's exit status. Run the test
+again:
+
+<<text:tdd-run-refactor>>=
+$ python3 -m pytest
+================= test session starts =================
+platform linux -- Python 3.13.5, pytest-8.3.5, pluggy-1.5.0
+rootdir: /home/student/shazam
+collected 1 item
+
+test_shazam.py .                                [100%]
+
+================== 1 passed in 0.03s ==================
+@
+
+Still green, so the reshaping broke nothing the test checks. Strictly,
+a refactor changes no behavior at all, and this one changed one thing
+that no test pins down: run without arguments, the program now prints
+a usage line and exits with status 2 instead of a traceback. That is
+the kind of change you make on purpose, and then decide whether it
+deserves a test of its own.
+
+That is one full cycle, in three runs of pytest. The rest of the
+chapter goes round the same loop for the remaining behavior. The book
+shows the tests; you write the code for the last of them in the lab.
+
+<<quiz:tdd-red-first>>=
+{
+  "question": "You write a new test and run pytest, and it passes the first time, before you have written any code for it. What should you suspect?",
+  "choices": [
+    "That the test does not check what you think it checks, or the behavior already existed",
+    "Nothing; a passing test is the goal",
+    "That pytest is caching an old result",
+    "That the test needs a fixture"
+  ],
+  "answer": 0,
+  "hint": "A test that cannot fail is not a test.",
+  "context": "Sometimes the behavior really was already there, and the test is still worth keeping. But find out which it is: break the code on purpose, or flip the expected value, and watch the test go red."
 }
 @
 
 % ===================================================================
-\section{What a test is allowed to know}
+\section{pytest essentials}
+\label{sec:tdd-pytest}
 % ===================================================================
 
-The test may know the behavior: push then pop returns the same
-object, the most recent push wins, an empty stack raises. The test
-should not know that the storage is a list. If you rename
-\texttt{\_items}, no test should change. That rule is what makes the
-cleanup step safe. You may replace the list with a deque because you
-measured something, and the tests say whether the stack is still a
-stack.
+From here on, the tests call \texttt{replace} and \texttt{main}
+directly, so the top of \texttt{test\_shazam.py} grows. These are the
+final imports; \texttt{HERE}, the helper, and the first test stay
+below them, unchanged.
 
-A test that reads a private attribute is a test of the current
-implementation. It will fail during a cleanup that did not change
-behavior, which trains you to ignore failures. Don't write it.
+<<pyfrag:tdd-test-header>>=
+"""Tests for shazam.py: python3 -m pytest"""
+import re
+import subprocess
+import sys
+from pathlib import Path
 
-<<pyfrag:test-stack>>=
 import pytest
-from stack import Stack
 
-def test_lifo():
-    stack = Stack()
-    stack.push("a")
-    stack.push("b")
-    assert stack.pop() == "b"
-    assert stack.pop() == "a"
-
-def test_empty_pop():
-    with pytest.raises(IndexError):
-        Stack().pop()
-
-def test_len():
-    stack = Stack()
-    assert len(stack) == 0
-    stack.push(1)
-    assert len(stack) == 1
+from shazam import main, replace, replace_in_place
 @
 
-<<quiz:order>>=
+The last line imports a function, \texttt{replace\_in\_place}, that
+does not exist yet. Until it does, pytest stops while
+\emph{collecting} the file, with an \texttt{ImportError}, and runs
+nothing at all. That is a red too. A stub in \texttt{shazam.py},
+\texttt{def replace\_in\_place(pattern, replacement, path):} with the
+body \texttt{raise NotImplementedError}, lets the other tests run
+while that one waits its turn.
+
+\subsection{Plain asserts}
+
+pytest needs no special checking functions. You write
+\texttt{assert got == want}, and when it fails pytest shows you
+\texttt{got} and \texttt{want}, and for strings, lists, and
+dictionaries, where they differ. You saw that in the red run. Compare
+whole values rather than pieces: \texttt{assert out == "the color of
+colors\textbackslash n"} catches a missing newline that
+\texttt{assert "color" in out} would let through.
+
+\subsection{Many cases, one test: parametrize}
+
+\texttt{shazam} has to handle a literal word, a pattern with groups,
+text where nothing matches, empty input, and a pattern with a slash in
+it. Those are five tests with the same shape: a pattern, a
+replacement, a text, and the expected result. Five nearly identical
+functions invite copying mistakes. Instead, write the cases as data
+and the test once:
+
+<<pyfrag:tdd-test-replace>>=
+CASES = [
+    pytest.param("colour", "color",
+                 "a colour", "a color", id="literal"),
+    pytest.param(r"(\w+), (\w+)", r"\2 \1",
+                 "Lovelace, Ada", "Ada Lovelace",
+                 id="groups"),
+    pytest.param("purple", "violet",
+                 "a colour", "a colour",
+                 id="no-match"),
+    pytest.param("colour", "color",
+                 "", "", id="empty"),
+    pytest.param("/usr/local", "/opt",
+                 "PATH=/usr/local/bin",
+                 "PATH=/opt/bin", id="slash"),
+]
+
+
+@pytest.mark.parametrize("a, b, text, want", CASES)
+def test_replace(a, b, text, want):
+    assert replace(a, b, text) == want
+@
+
+\texttt{@pytest.mark.parametrize} is a \emph{decorator}, a line
+starting with \texttt{@} that modifies the function under it. It tells
+pytest to run \texttt{test\_replace} once per case, passing the four
+values as \texttt{a}, \texttt{b}, \texttt{text}, and \texttt{want}.
+Each \texttt{pytest.param} gives its case an \texttt{id}, the name
+pytest shows for it.
+
+The \texttt{groups} case is the one regular expressions are for.
+\verb|(\w+)| matches a word and remembers it as a group. In the
+replacement, \verb|\1| and \verb|\2| put back the first and second
+groups, so ``Lovelace, Ada'' becomes ``Ada Lovelace.'' The \texttt{r}
+before each of those strings makes it a \emph{raw} string, in which
+Python leaves the backslashes alone for \texttt{re} to read.
+
+The \texttt{slash} case is there because of \texttt{sed}. Its usual
+command is \texttt{s/A/B/g}, with slashes between the parts, so a
+slash inside \texttt{A} ends the pattern early and the command fails.
+That is why the alias was written with bars, \texttt{s|A|B|g}.
+\texttt{shazam.py} takes \texttt{A} and \texttt{B} as separate
+arguments and has no such problem, and the test makes sure it never
+grows one.
+
+With \texttt{-v} (verbose), pytest names every test it runs, and
+\texttt{-k replace} keeps only the tests whose names contain
+``replace'':
+
+<<text:tdd-run-param>>=
+$ python3 -m pytest -v -k replace
+================= test session starts =================
+collecting ... collected 12 items / 7 deselected / 5 selected
+
+test_shazam.py::test_replace[literal] PASSED    [ 20%]
+test_shazam.py::test_replace[groups] PASSED     [ 40%]
+test_shazam.py::test_replace[no-match] PASSED   [ 60%]
+test_shazam.py::test_replace[empty] PASSED      [ 80%]
+test_shazam.py::test_replace[slash] PASSED      [100%]
+
+=========== 5 passed, 7 deselected in 0.11s ===========
+@
+
+The header lines are trimmed here, and the time will differ.
+
+\subsection{Expecting an error: pytest.raises}
+
+Some behavior is an error. A pattern with an unclosed parenthesis is
+not a regular expression, and \texttt{re} raises \texttt{re.error}
+for it. A test that the error happens is written with
+\texttt{pytest.raises}:
+
+<<pyfrag:tdd-test-raises>>=
+def test_bad_pattern():
+    with pytest.raises(re.error):
+        replace("(", "x", "some text")
+@
+
+The \texttt{with} block passes only if the code inside it raises that
+exception, or a subclass of it. If it raises nothing, or something
+else, the test fails. Ask for the narrowest exception you mean: a test
+that expects any \texttt{Exception} also passes when your code dies
+of a typo.
+
+\subsection{Files without mess: the tmp\_path fixture}
+
+\texttt{--in-place} edits a file and keeps a backup. A test of it
+needs a real file, and must not touch any of yours. pytest's answer is
+a \emph{fixture}: something a test needs, which pytest prepares before
+the test and cleans up after it. A test asks for a fixture by naming
+it as a parameter. \texttt{tmp\_path} is a fresh, empty directory for
+each test, as a \texttt{pathlib.Path}:
+
+<<pyfrag:tdd-test-in-place>>=
+def test_in_place_keeps_backup(tmp_path):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("a colour\n")
+    replace_in_place("colour", "color", notes)
+    assert notes.read_text() == "a color\n"
+    backup = tmp_path / "notes.txt.bak"
+    assert backup.read_text() == "a colour\n"
+
+
+def test_missing_file(tmp_path):
+    missing = tmp_path / "nope.txt"
+    with pytest.raises(FileNotFoundError):
+        replace_in_place("a", "b", missing)
+    assert list(tmp_path.iterdir()) == []
+@
+
+These two tests are the specification of
+\texttt{replace\_in\_place(pattern, replacement, path)}. After it
+runs, the file holds the replaced text and \texttt{FILE.bak} holds the
+original. Given a file that does not exist, it raises
+\texttt{FileNotFoundError}, and the last line checks that it left
+nothing behind: no empty \texttt{nope.txt}, no \texttt{nope.txt.bak}.
+A version that opened the file for writing before reading it would
+create it, and fail.
+
+\subsection{Testing what a program prints: capsys}
+
+The last two tests check \texttt{main}: that \texttt{--in-place}
+prints nothing when it works, and that a missing file gets a one-line
+message on standard error and exit status 1. The \texttt{capsys}
+fixture captures everything the test prints to standard output and
+standard error. \texttt{capsys.readouterr()} returns what was captured
+so far, as \texttt{.out} and \texttt{.err}.
+
+<<pyfrag:tdd-test-capsys>>=
+def test_in_place_prints_nothing(tmp_path, capsys):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("colour\n")
+    status = main(["colour", "color",
+                   "--in-place", str(notes)])
+    assert status == 0
+    assert capsys.readouterr().out == ""
+    assert notes.read_text() == "color\n"
+
+
+def test_missing_file_message(tmp_path, capsys):
+    missing = str(tmp_path / "nope.txt")
+    status = main(["a", "b", "--in-place", missing])
+    captured = capsys.readouterr()
+    assert status == 1
+    assert captured.out == ""
+    assert captured.err == (
+        f"shazam: no such file: {missing}\n")
+@
+
+A message on standard error rather than standard output matters for a
+filter: with \texttt{> out.txt} on the command line, the complaint
+still reaches your screen instead of hiding in the file. A test is
+the cheapest place to make that promise stick.
+
+These four tests drive the last part of \texttt{shazam.py}: an
+\texttt{--in-place} option for \texttt{argparse}, a
+\texttt{replace\_in\_place} that reads, backs up, and rewrites, and a
+\texttt{try} in \texttt{main} that turns \texttt{FileNotFoundError}
+into the message. Writing them is the lab
+(Section~\ref{sec:tdd-lab}). Once that is done, the finished tool
+behaves like this:
+
+<<text:tdd-shazam-session>>=
+$ echo "a colour" | python3 shazam.py colour color
+a color
+$ echo "Lovelace, Ada" | python3 shazam.py '(\w+), (\w+)' '\2 \1'
+Ada Lovelace
+$ echo "a colour" > notes.txt
+$ python3 shazam.py colour color --in-place notes.txt
+$ cat notes.txt notes.txt.bak
+a color
+a colour
+$ python3 shazam.py colour color --in-place nope.txt
+shazam: no such file: nope.txt
+$ echo $?
+1
+@
+
+<<cookbook:tdd-pytest>>=
 {
-  "question": "In the habit this chapter teaches, when do you write the test?",
+  "title": "Run some of the tests",
+  "steps": [
+    "python3 -m pytest",
+    "python3 -m pytest -v",
+    "python3 -m pytest -k backup",
+    "python3 -m pytest -x",
+    "python3 -m pytest --lf"
+  ],
+  "note": "Run these in the directory that holds test_shazam.py. -v names each test. -k keeps only the tests whose names contain a word. -x stops at the first failure. --lf (last failed) reruns only the tests that failed last time, which is what you want while you fix them one at a time."
+}
+@
+
+<<quiz:tdd-fixture>>=
+{
+  "question": "A test function begins def test_backup(tmp_path):. Where does tmp_path come from?",
   "choices": [
-    "After the code is cleaned up, as documentation",
-    "Before the behavior exists, so you watch it fail for the reason you think",
-    "Only when a bug has already escaped",
-    "Never, if you can read the code"
+    "The test must create it with os.mkdir before using it",
+    "It is a global variable that every test shares",
+    "It is the current directory",
+    "pytest sees the parameter's name, makes a fresh empty directory, and passes it in"
+  ],
+  "answer": 3,
+  "hint": "In pytest, a test asks for what it needs by naming it.",
+  "context": "Every fixture works that way: capsys, tmp_path, monkeypatch, and the ones you write yourself with @pytest.fixture. Each test gets its own fresh copy, so one test cannot leave a mess for the next."
+}
+@
+
+% ===================================================================
+\section{Testing C}
+\label{sec:tdd-c}
+% ===================================================================
+
+C has no pytest built in, but it has the same idea in a header.
+\texttt{assert.h} defines \texttt{assert(expr)}: if \texttt{expr} is
+false, the program prints the file, the line, the function, and the
+expression, and stops. Here is a C function that counts how many times
+a word appears in a text, without overlaps, which is how many
+replacements \texttt{shazam} would make for a plain word:
+
+<<cfrag:tdd-count.c>>=
+#include <string.h>
+#include "count.h"
+
+/* How many times does word appear in text?
+   Matches do not overlap, the way shazam's do not. */
+int count_word(const char *text, const char *word)
+{
+    size_t len = strlen(word);
+    int count = 0;
+    if (len == 0)
+        return 0;
+    const char *p = strstr(text, word);
+    while (p != NULL) {
+        count++;
+        p = strstr(p + len, word);
+    }
+    return count;
+}
+@
+
+\texttt{strstr(text, word)} returns a pointer to the first place
+\texttt{word} appears in \texttt{text}, or \texttt{NULL} if it does
+not. After each match the search starts again just past it, at
+\texttt{p + len}. An empty word would match everywhere, forever, so it
+counts as zero. The header, \texttt{count.h}, declares the function so
+that the tests can call it. These are the tests, with
+\texttt{assert}:
+
+<<cfrag:tdd-test-assert.c>>=
+#include <assert.h>
+#include <stdio.h>
+#include "count.h"
+
+int main(void)
+{
+    assert(count_word("a colour, two colours",
+                      "colour") == 2);
+    assert(count_word("aaaa", "aa") == 2);
+    assert(count_word("abc", "") == 0);
+    puts("all asserts held");
+    return 0;
+}
+@
+
+Suppose you had written \texttt{p + 1} where it says
+\texttt{p + len}. Then the search would also find the overlapping
+\texttt{"aa"} in the middle of \texttt{"aaaa"}, and count three:
+
+<<text:tdd-assert-fail>>=
+$ gcc -g -o test_assert test_assert.c count.c
+$ ./test_assert
+test_assert: test_assert.c:9: main: Assertion `count_word("aaaa", "aa") == 2' failed.
+Aborted
+$ echo $?
+134
+@
+
+\texttt{Aborted} is your shell reporting that the program was killed
+by the abort signal; some shells add \texttt{(core dumped)}. The exit
+status, 134, is 128 plus the signal's number, 6. With the fix in
+place, the program prints \texttt{all asserts held}.
+
+\texttt{assert} has two limits as a test tool. It stops at the
+\emph{first} failure, so one bug hides every check after it. And it
+vanishes when the program is compiled with \texttt{-DNDEBUG}, a flag
+many release builds use: compiled that way, the buggy version above
+prints \texttt{all asserts held}. So keep \texttt{assert} for checks
+inside a program, and give a test suite a tiny runner of its own. It
+is one macro:
+
+<<cfrag:tdd-test-count.c>>=
+#include <stdio.h>
+#include "count.h"
+
+static int failures = 0;
+
+/* CHECK reports a false expression and keeps going. */
+#define CHECK(expr)                            \
+    do {                                       \
+        if (!(expr)) {                         \
+            printf("%s:%d: FAILED: %s\n",      \
+                   __FILE__, __LINE__, #expr); \
+            failures++;                        \
+        }                                      \
+    } while (0)
+
+static void test_two_matches(void)
+{
+    CHECK(count_word("a colour, two colours",
+                     "colour") == 2);
+}
+
+static void test_no_match(void)
+{
+    CHECK(count_word("a colour", "purple") == 0);
+}
+
+static void test_no_overlap(void)
+{
+    CHECK(count_word("aaaa", "aa") == 2);
+}
+
+static void test_empty_word(void)
+{
+    CHECK(count_word("abc", "") == 0);
+}
+
+int main(void)
+{
+    test_two_matches();
+    test_no_match();
+    test_no_overlap();
+    test_empty_word();
+    if (failures > 0) {
+        printf("%d check(s) failed\n", failures);
+        return 1;
+    }
+    puts("all checks passed");
+    return 0;
+}
+@
+
+\texttt{\#expr} turns the macro's argument into a string, so a
+failure prints the expression as you wrote it, and
+\texttt{\_\_FILE\_\_} and \texttt{\_\_LINE\_\_} say where it is. The
+\texttt{do \{ \ldots\ \} while (0)} wrapper is the standard trick that
+makes a macro of several lines behave like one statement. The program
+counts failures instead of stopping, and its exit status says whether
+everything passed.
+
+\subsection{make test}
+
+The last step is to make the tests part of the build, so that running
+them is one command and a failing test fails the build. To a
+\texttt{Makefile} like the ones in Chapter~\ref{ch:build}, add a
+\texttt{test} target:
+
+<<make:tdd-Makefile>>=
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra -g
+
+test_count: test_count.c count.c count.h
+	$(CC) $(CFLAGS) -o test_count test_count.c count.c
+
+.PHONY: test clean
+test: test_count
+	./test_count
+
+clean:
+	rm -f test_count
+@
+
+\texttt{test} is \texttt{.PHONY}, a name rather than a file, so
+\texttt{make test} runs its recipe every time. It depends on
+\texttt{test\_count}, so the test program is rebuilt first whenever a
+source file has changed. \texttt{make} stops with an error whenever a
+command in a recipe exits with a status other than 0, and the test
+program exits with 1 when a check fails. With the \texttt{p + 1} bug:
+
+<<text:tdd-make-fail>>=
+$ make test
+gcc -std=c11 -Wall -Wextra -g -o test_count test_count.c count.c
+./test_count
+test_count.c:29: FAILED: count_word("aaaa", "aa") == 2
+1 check(s) failed
+make: *** [Makefile:9: test] Error 1
+$ echo $?
+2
+@
+
+\texttt{make} itself then exits with status 2, so a script, a Git
+hook, or the \texttt{git bisect run} of Chapter~\ref{ch:debug} can
+tell that the build failed. With the bug fixed:
+
+<<text:tdd-make-pass>>=
+$ make test
+gcc -std=c11 -Wall -Wextra -g -o test_count test_count.c count.c
+./test_count
+all checks passed
+@
+
+<<quiz:tdd-ndebug>>=
+{
+  "question": "A C test file uses assert, and a teammate builds it with -O2 -DNDEBUG. Every test passes, even one you know is broken. Why?",
+  "choices": [
+    "-O2 optimizes failing asserts into passing ones",
+    "NDEBUG turns every assert into nothing, so no check runs",
+    "assert only works inside main",
+    "The tests were cached from an earlier build"
   ],
   "answer": 1,
-  "hint": "A test that has never failed has not shown that it can.",
-  "context": "Beck's Extreme Programming books made the order famous. The useful part, outside any brand of process, is that a failing test is a reproducible bug report you wrote yourself."
+  "hint": "Look up what assert.h does when NDEBUG is defined.",
+  "context": "That is the C standard's design: assert is for checks you can switch off in a release build. A test suite should not depend on a switch like that, which is why the chapter's runner uses its own CHECK macro."
+}
+@
+
+% ===================================================================
+\section{Coverage}
+\label{sec:tdd-coverage}
+% ===================================================================
+
+Your tests pass. Which lines of \texttt{shazam.py} did they actually
+run? \emph{Coverage} answers that: a coverage tool watches the program
+while the tests run and records every line that executed. For Python
+the tool is \texttt{coverage}.
+
+<<package:coverage>>=
+{
+  "name": "coverage",
+  "install": "sudo apt install python3-coverage",
+  "fedora": "sudo dnf install python3-coverage",
+  "home": "https://coverage.readthedocs.io/",
+  "docs": "https://coverage.readthedocs.io/en/latest/cmd.html",
+  "tour": "https://coverage.readthedocs.io/en/latest/#quick-start",
+  "note": "Debian names the command python3-coverage; Fedora and a venv name it coverage. python3 -m coverage works in all three, which is why the book uses it. In a venv, pip install coverage."
+}
+@
+
+It runs in two steps. \texttt{coverage run} runs a program, here
+pytest, and saves what it saw in a file named \texttt{.coverage}.
+\texttt{coverage report} prints a summary, and \texttt{-m} adds the
+numbers of the lines that never ran. \texttt{--source=.} limits the
+measurement to the files in the current directory; without it,
+Debian's coverage also reports on every file of pytest itself, a few
+hundred lines of noise.
+
+<<text:tdd-coverage>>=
+$ python3 -m coverage run --source=. -m pytest -q
+............                                    [100%]
+12 passed in 0.26s
+$ python3 -m coverage report -m
+Name             Stmts   Miss  Cover   Missing
+----------------------------------------------
+shazam.py           33      6    82%   43-44, 49-52, 57
+test_shazam.py      49      0   100%
+----------------------------------------------
+TOTAL               82      6    93%
+@
+
+\texttt{Stmts} is the number of statements in each file,
+\texttt{Miss} the number that never ran, and \texttt{Missing} their
+line numbers. Each of the missing lines in \texttt{shazam.py} is
+worth a look:
+
+\begin{itemize}
+\item Lines 43--44 read standard input and write the result: the
+  filter itself. They \emph{did} run, in \texttt{test\_command\_line},
+  but in a separate process started by \texttt{subprocess}, and
+  coverage measures only the process it started. (It can follow child
+  processes, with some setup; see its documentation.)
+\item Line 57 is \texttt{sys.exit(main())}, which runs only
+  when the file is run as a program, never when a test imports it.
+  Same story.
+\item Lines 49--52 handle a bad pattern on the command line.
+  No test gives \texttt{main} a bad pattern, so nobody has ever seen
+  that message. That is a real hole, and coverage just found it.
+\end{itemize}
+
+So coverage is good at one thing: it tells you what your tests did
+\emph{not} run. It cannot tell you that the lines they ran are right.
+The function \texttt{replace} is 100\% covered. Now use it to change a
+version number:
+
+<<py:tdd-dot>>=
+import re
+
+print(re.sub("1.5", "2.0", "release 1.5, build 105"))
+@
+
+It prints \texttt{release 2.0, build 2.0}. In a regular expression a
+dot means ``any character,'' so \texttt{1.5} also matches
+\texttt{105}. Full coverage, and the program did something you did
+not mean. A high percentage is not a goal to chase; it is a map of
+where you have not looked.
+
+\maxim{Coverage shows what your tests never ran; it cannot show that what they ran is right.}
+
+<<quiz:tdd-coverage>>=
+{
+  "question": "coverage report shows 100% for a file. What do you know?",
+  "choices": [
+    "The file has no bugs",
+    "Every possible input has been tried",
+    "Every line in the file ran at least once during the tests",
+    "The tests check every return value"
+  ],
+  "answer": 2,
+  "hint": "Coverage watches which lines run. It does not read your asserts.",
+  "context": "A test with no assert at all still covers every line it calls. Coverage finds the code your tests ignore; what the tests check is still up to you."
+}
+@
+
+% ===================================================================
+\section{What to test, and what to leave alone}
+\label{sec:tdd-what}
+% ===================================================================
+
+\subsection{What not to test}
+
+Not everything deserves a test of its own.
+
+\begin{itemize}
+\item \textbf{Other people's code.} Do not test that \texttt{re.sub}
+  replaces things or that \texttt{argparse} parses arguments; their
+  authors did that. Test \emph{your} use of them: that you passed the
+  arguments in the right order, that your pattern means what you
+  think.
+\item \textbf{The inside of your own code.} As in
+  Section~\ref{sec:tdd-intro}: test what a function returns or
+  prints, not which helper it called or what a private variable holds.
+\item \textbf{Wording that is not a promise.} \texttt{argparse}'s help
+  text can change between Python versions. The missing-file message is
+  part of \texttt{shazam}'s interface, so it is tested; the help text
+  is not.
+\item \textbf{Anything the test does not control,} such as today's
+  date, the network, or how fast the machine is. A test that depends
+  on them fails on some days and not others. Such a test is called
+  \emph{flaky}, and flaky tests teach people to rerun until green.
+\end{itemize}
+
+\subsection{Tests are documentation}
+
+A test file is a list of examples that are checked every time you run
+it, so unlike a comment it cannot quietly go out of date. Someone who
+wants to know whether \texttt{shazam} keeps a backup, or what it does
+with empty input, can read \texttt{test\_shazam.py} and know that the
+answer is true today. That makes it worth writing a test for a
+surprise you decided to keep. \texttt{shazam} treats \texttt{A} as a
+regular expression on purpose, as the alias did: the author found
+that \texttt{A} was plain text nine times in ten, and plain text is a
+regular expression as long as it holds no special characters. The dot
+in the last section is the tenth time. So say so, in a test:
+
+<<pyfrag:tdd-test-docs>>=
+def test_dot_matches_any_character():
+    # A is a regular expression, as in the alias.
+    # Escape the dot to mean only a dot: 1\.5
+    assert replace("1.5", "2.0", "v105") == "v2.0"
+    assert replace(r"1\.5", "2.0", "v105") == "v105"
+@
+
+Good names help too. When \texttt{test\_in\_place\_keeps\_backup}
+fails, its name alone tells you what broke.
+
+\subsection{A regression test for every bug}
+
+A \emph{regression} is a bug that comes back: fixed once, then
+brought back by a later change. The defense is simple. When you fix a
+bug, first write a test that fails because of it, then fix the bug and
+watch the test pass. Now the bug cannot return without a red test.
+
+This is the debugging method of Chapter~\ref{ch:debug} with one more
+step. There, you made the bug fail, then made it fail fast, and then
+found it. The small, fast reproduction you built on the way is most of
+a test already; keep it. The off-by-one in \texttt{sum\_through}
+becomes one line in a C test file,
+\texttt{CHECK(sum\_through(5) == 15);}, and the script you gave
+\texttt{git bisect run} was a test too: a program that exits 0 when
+things are right and something else when they are not.
+
+\maxim{Every bug you fix gets a test that fails without the fix.}
+
+<<quiz:tdd-regression>>=
+{
+  "question": "You have just found and fixed a bug. What should exist when you commit the fix?",
+  "choices": [
+    "A test that failed before the fix and passes after it",
+    "A comment above the fixed line explaining the bug",
+    "A new branch named after the bug",
+    "Nothing more; the fix is enough"
+  ],
+  "answer": 0,
+  "hint": "What stops the same bug from coming back next month?",
+  "context": "The test is the reproduction from your debugging session, kept. Write it before the fix and you also prove that it can see the bug, which a test written afterwards never quite proves."
 }
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:tdd-lab}
 % ===================================================================
 
-\notebooklink{ch26-tdd}{Make the stack tests pass, and leave the tests as they are written.}
+\notebooklink{ch26-tdd}{Make every test in test\_shazam.py pass by writing shazam's in-place editing with a backup.}
 
-The started stack raises \texttt{NotImplementedError}. The tests are
-already written. Make the tests pass. Do not edit the tests to match
-a weaker stack.
+The lab is \texttt{shazam.py} and the whole \texttt{test\_shazam.py}
+from this chapter: twelve tests. In \texttt{projects/started},
+\texttt{replace} and \texttt{main} are written, and
+\texttt{replace\_in\_place} only raises \texttt{NotImplementedError},
+so four tests fail. With \texttt{--tb=no}, pytest leaves out the
+tracebacks and prints just the results:
+
+<<text:tdd-lab-started>>=
+$ python3 -m pytest --tb=no
+================= test session starts =================
+platform linux -- Python 3.13.5, pytest-8.3.5, pluggy-1.5.0
+rootdir: /home/student/started
+collected 12 items
+
+test_shazam.py .......FFFF.                     [100%]
+
+=============== short test summary info ===============
+FAILED test_shazam.py::test_in_place_keeps_backup - ...
+FAILED test_shazam.py::test_missing_file - NotImplem...
+FAILED test_shazam.py::test_in_place_prints_nothing
+FAILED test_shazam.py::test_missing_file_message - N...
+============= 4 failed, 8 passed in 0.23s =============
+@
+
+Your job is \texttt{replace\_in\_place}: read the file, keep a copy as
+\texttt{FILE.bak} (\texttt{shutil.copy2} copies a file and keeps its
+permissions and times), and write the replaced text back. A missing
+file must raise \texttt{FileNotFoundError} before anything is written.
+Run the tests after each change. Success is \texttt{12 passed}. Do not
+edit the tests to suit a weaker program.
+
+Then run \texttt{make test} for the C tests, which should print
+\texttt{all checks passed}, and run \texttt{coverage} as in
+Section~\ref{sec:tdd-coverage}. Write the missing test: give
+\texttt{main} a bad pattern, and check its exit status and its message
+with \texttt{capsys}. Watch it fail first; for instance, expect status
+3 and see what pytest tells you.
 
 <<project:labs/ch26-tdd/README.md>>=
-# Lab: a stack, tests first
+# Lab: shazam, test first
 
-    python3 -m pip install pytest
-    python3 -m pytest labs/ch26-tdd/projects/started
+`shazam.py A B` replaces every match of the regular
+expression A with B on standard input.
+`shazam.py A B --in-place FILE` edits FILE and keeps the
+original as FILE.bak. It is the book's reconstruction of
+the author's `shazam` and `shazamf` aliases.
 
-The tests fail. Implement `Stack` in `projects/started/stack.py`
-until they pass. The complete directory is a finished version.
-Do not change `test_stack.py`.
+You need pytest, and coverage for the last step:
+
+    sudo apt install python3-pytest python3-coverage   # Debian
+    sudo dnf install python3-pytest python3-coverage   # Fedora
+
+or, inside a virtual environment, `pip install pytest
+coverage`. Do not run pip outside a venv.
+
+From the top of the repository, after `make labs`:
+
+    cd labs/ch26-tdd/projects/started
+    python3 -m pytest
+
+Four tests fail. Write `replace_in_place` in `shazam.py`
+until `python3 -m pytest` prints `12 passed`. Do not
+change the tests that are there.
+
+Then:
+
+    make test        # the C tests: all checks passed
+    python3 -m coverage run --source=. -m pytest
+    python3 -m coverage report -m
+
+and add a test for the bad-pattern branch of `main`, which
+coverage reports as never run.
+
+`projects/complete` is a finished version.
 
 Notebook: `notebooks/ch26-tdd.ipynb`.
 @
 
-<<project:labs/ch26-tdd/projects/complete/stack.py>>=
-class Stack:
-    def __init__(self):
-        self._items = []
+<<project:labs/ch26-tdd/projects/complete/shazam.py>>=
+"""shazam: replace every match of a regular expression.
 
-    def push(self, item):
-        self._items.append(item)
+    python3 shazam.py A B < old.txt > new.txt
+    python3 shazam.py A B --in-place notes.txt
 
-    def pop(self):
-        if not self._items:
-            raise IndexError("empty")
-        return self._items.pop()
+The second form edits notes.txt and keeps the
+original as notes.txt.bak.
+"""
+import argparse
+import re
+import shutil
+import sys
 
-    def __len__(self):
-        return len(self._items)
+
+def replace(pattern, replacement, text):
+    """Replace every match of pattern in text."""
+    return re.sub(pattern, replacement, text)
+
+
+def replace_in_place(pattern, replacement, path):
+    """Edit the file at path; keep the old one."""
+    with open(path) as f:
+        text = f.read()
+    shutil.copy2(path, f"{path}.bak")
+    with open(path, "w") as f:
+        f.write(replace(pattern, replacement, text))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Replace every match of A with B.")
+    parser.add_argument("A", help="a regex")
+    parser.add_argument("B", help="its replacement")
+    parser.add_argument(
+        "--in-place", metavar="FILE",
+        help="edit FILE, keeping FILE.bak")
+    args = parser.parse_args(argv)
+    a, b, path = args.A, args.B, args.in_place
+    try:
+        if path:
+            replace_in_place(a, b, path)
+        else:
+            text = sys.stdin.read()
+            sys.stdout.write(replace(a, b, text))
+    except FileNotFoundError:
+        print(f"shazam: no such file: {path}",
+              file=sys.stderr)
+        return 1
+    except re.error as err:
+        print(f"shazam: bad pattern: {err}",
+              file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 @
 
-<<project:labs/ch26-tdd/projects/complete/test_stack.py>>=
-<<pyfrag:test-stack>>
+<<project:labs/ch26-tdd/projects/started/shazam.py>>=
+"""shazam: replace every match of a regular expression.
+
+    python3 shazam.py A B < old.txt > new.txt
+    python3 shazam.py A B --in-place notes.txt
+
+The second form edits notes.txt and keeps the
+original as notes.txt.bak.
+"""
+import argparse
+import re
+import sys
+
+
+def replace(pattern, replacement, text):
+    """Replace every match of pattern in text."""
+    return re.sub(pattern, replacement, text)
+
+
+def replace_in_place(pattern, replacement, path):
+    """Edit the file at path; keep the old one."""
+    # TODO: read the file, copy it to f"{path}.bak"
+    # (path may be a str or a pathlib.Path), then
+    # write the replaced text back to path. A missing
+    # file must raise FileNotFoundError before anything
+    # is written. Make test_shazam.py pass.
+    raise NotImplementedError("replace_in_place")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Replace every match of A with B.")
+    parser.add_argument("A", help="a regex")
+    parser.add_argument("B", help="its replacement")
+    parser.add_argument(
+        "--in-place", metavar="FILE",
+        help="edit FILE, keeping FILE.bak")
+    args = parser.parse_args(argv)
+    a, b, path = args.A, args.B, args.in_place
+    try:
+        if path:
+            replace_in_place(a, b, path)
+        else:
+            text = sys.stdin.read()
+            sys.stdout.write(replace(a, b, text))
+    except FileNotFoundError:
+        print(f"shazam: no such file: {path}",
+              file=sys.stderr)
+        return 1
+    except re.error as err:
+        print(f"shazam: bad pattern: {err}",
+              file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 @
 
-<<project:labs/ch26-tdd/projects/started/stack.py>>=
-class Stack:
-    def __init__(self):
-        self._items = []
+<<project:labs/ch26-tdd/projects/complete/test_shazam.py>>=
+<<pyfrag:tdd-test-header>>
 
-    def push(self, item):
-        """TODO: store item so that pop returns the most recent first."""
-        raise NotImplementedError
+<<pyfrag:tdd-run-shazam>>
 
-    def pop(self):
-        """TODO: return the most recent item, or raise IndexError if empty."""
-        raise NotImplementedError
 
-    def __len__(self):
-        return 0
+<<pyfrag:tdd-test-replace>>
+
+
+<<pyfrag:tdd-test-raises>>
+
+
+<<pyfrag:tdd-test-in-place>>
+
+
+<<pyfrag:tdd-test-capsys>>
+
+
+<<pyfrag:tdd-test-docs>>
 @
 
-<<project:labs/ch26-tdd/projects/started/test_stack.py>>=
-<<pyfrag:test-stack>>
+<<project:labs/ch26-tdd/projects/started/test_shazam.py>>=
+<<pyfrag:tdd-test-header>>
+
+<<pyfrag:tdd-run-shazam>>
+
+
+<<pyfrag:tdd-test-replace>>
+
+
+<<pyfrag:tdd-test-raises>>
+
+
+<<pyfrag:tdd-test-in-place>>
+
+
+<<pyfrag:tdd-test-capsys>>
+
+
+<<pyfrag:tdd-test-docs>>
+@
+
+<<project:labs/ch26-tdd/projects/complete/count.h>>=
+#ifndef COUNT_H
+#define COUNT_H
+int count_word(const char *text, const char *word);
+#endif
+@
+
+<<project:labs/ch26-tdd/projects/started/count.h>>=
+#ifndef COUNT_H
+#define COUNT_H
+int count_word(const char *text, const char *word);
+#endif
+@
+
+<<project:labs/ch26-tdd/projects/complete/count.c>>=
+<<cfrag:tdd-count.c>>
+@
+
+<<project:labs/ch26-tdd/projects/started/count.c>>=
+<<cfrag:tdd-count.c>>
+@
+
+<<project:labs/ch26-tdd/projects/complete/test_count.c>>=
+<<cfrag:tdd-test-count.c>>
+@
+
+<<project:labs/ch26-tdd/projects/started/test_count.c>>=
+<<cfrag:tdd-test-count.c>>
+@
+
+<<project:labs/ch26-tdd/projects/complete/test_assert.c>>=
+<<cfrag:tdd-test-assert.c>>
+@
+
+<<project:labs/ch26-tdd/projects/started/test_assert.c>>=
+<<cfrag:tdd-test-assert.c>>
+@
+
+<<project:labs/ch26-tdd/projects/complete/Makefile>>=
+<<make:tdd-Makefile>>
+@
+
+<<project:labs/ch26-tdd/projects/started/Makefile>>=
+<<make:tdd-Makefile>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch20-private>>=
+<<quiz:tdd-ch-private>>=
 {
-  "question": "Why should the test avoid reading stack._items?",
+  "question": "Why should a test of shazam.py not check that replace calls re.sub?",
   "choices": [
-    "Private names are a syntax error in a test",
-    "The test would then fail when the storage changes even if the behavior did not",
-    "pytest cannot see attributes",
-    "The list is always empty"
+    "pytest cannot see which functions were called",
+    "re.sub is too slow to call in a test",
+    "A test may only call functions defined in the test file",
+    "It would fail if replace stopped using re.sub, even with the same output"
   ],
-  "answer": 1,
-  "hint": "A test is a specification of behavior. An attribute is an implementation.",
-  "context": "This is the difference between a regression test and a snapshot of the source. Both are useful. Only one of them survives a cleanup."
+  "answer": 3,
+  "hint": "A test is a specification of behavior. Which function does the work is an implementation.",
+  "context": "Tests that pin down the inside of a function make every cleanup look like a breakage. The refactor step only works if the tests watch what the program does from outside."
 }
 @
 
-<<quiz:ch20-empty>>=
+<<quiz:tdd-ch-least>>=
 {
-  "question": "pop on an empty stack raises IndexError. Where is that decision recorded?",
-  "choices": [
-    "Only in a comment",
-    "In the test that expects the exception, and in the code that raises it",
-    "In a Qt signal",
-    "It is not allowed; pop should return None"
-  ],
-  "answer": 1,
-  "hint": "If the code returned None, which test would fail?",
-  "context": "Choosing an exception rather than a sentinel is an interface decision. The test makes the decision executable. The software engineering chapter is about writing that decision down before there is a pile of callers."
-}
-@
-
-<<quiz:ch20-least>>=
-{
-  "question": "The 'least code that passes' is not the final code because:",
+  "question": "The least code that makes a test pass is not the final code because:",
   "choices": [
     "Tests cannot be trusted",
-    "The third step is to clean the design without changing the observed behavior",
-    "pytest only runs one assertion",
-    "A stack must use a linked list"
+    "The third step is to clean up the design without changing what the tests observe",
+    "pytest runs only one assertion per test",
+    "The least code always has a bug in it"
   ],
   "answer": 1,
-  "hint": "Red, green, then refactor. The tests are what make the third step non-scary.",
-  "context": "The method is a brake on speculative design and a brake on messy design. You need both brakes. A stack of three methods does not need a plugin system, and it also does not need a function named do_it."
+  "hint": "Red, green, then refactor. The tests are what make the third step safe.",
+  "context": "The two-line shazam.py passed its test and was still a poor program: no usage message, and nothing a test could import. The refactor fixed that, with the test watching."
+}
+@
+
+<<quiz:tdd-ch-pep668>>=
+{
+  "question": "On Debian 13, python3 -m pip install pytest stops with error: externally-managed-environment. What is the right fix?",
+  "choices": [
+    "Run the same command again with sudo",
+    "Add --break-system-packages to the pip command",
+    "Install python3-pytest with apt, or use pip inside a virtual environment",
+    "Delete the EXTERNALLY-MANAGED file"
+  ],
+  "answer": 2,
+  "hint": "Who owns the system's Python?",
+  "context": "PEP 668 lets a distribution mark its Python as managed by the package manager. The other three choices all make pip write into files apt is responsible for, which is how a later system update breaks."
+}
+@
+
+<<quiz:tdd-ch-parametrize>>=
+{
+  "question": "test_replace is decorated with @pytest.mark.parametrize and a list of five cases. How many tests does pytest report for it?",
+  "choices": [
+    "Five, one per case, each with its own id",
+    "One, which passes only if all five cases pass",
+    "Five, but pytest stops at the first one that fails",
+    "It depends on how many asserts the function has"
+  ],
+  "answer": 0,
+  "hint": "Look at the -v output: test_replace[literal], test_replace[groups], and so on.",
+  "context": "Each case is its own test, so one failing case does not hide the others, and -k groups runs just that one."
+}
+@
+
+<<quiz:tdd-ch-make>>=
+{
+  "question": "make test runs ./test_count, which prints 1 check(s) failed and exits with status 1. What does make do?",
+  "choices": [
+    "Prints a warning and carries on with the next target",
+    "Rebuilds test_count and tries again",
+    "Nothing; make ignores what programs print",
+    "Stops, reports an error for the test target, and exits with a nonzero status itself"
+  ],
+  "answer": 3,
+  "hint": "make looks at the exit status of every command in a recipe.",
+  "context": "That is the whole contract between a test program and the tools around it: exit 0 for success, anything else for failure. make, Git hooks, git bisect run, and continuous integration servers all read it."
+}
+@
+
+<<quiz:tdd-ch-subprocess>>=
+{
+  "question": "coverage says the stdin branch of main never ran, yet test_command_line feeds shazam.py text on standard input and passes. Why?",
+  "choices": [
+    "test_command_line is skipped under coverage",
+    "The stdin branch is dead code",
+    "That test runs shazam.py in a separate process, which coverage did not measure",
+    "coverage counts only functions, not the lines inside them"
+  ],
+  "answer": 2,
+  "hint": "Look at how run_shazam starts the program.",
+  "context": "coverage run measures the Python process it started, here pytest. A subprocess is another Python that nobody is watching unless you set coverage up to follow it. Know what a tool measures before you trust its numbers."
+}
+@
+
+<<quiz:tdd-ch-flaky>>=
+{
+  "question": "A test passes on most runs and fails on some, with no change to the code. What is the most likely cause?",
+  "choices": [
+    "pytest is unreliable",
+    "It depends on something it does not control, such as the clock or the network",
+    "The test file is too long for pytest to load the same way every time",
+    "The test has too many asserts"
+  ],
+  "answer": 1,
+  "hint": "If the code did not change, something else did.",
+  "context": "A flaky test is worse than none: people learn to rerun until green, and one day they rerun past a real failure. Fix it by giving the test control of what it depends on, the way tmp_path gives each test its own directory."
+}
+@
+
+<<quiz:tdd-ch-stderr>>=
+{
+  "question": "Why does shazam print its 'no such file' message on standard error rather than standard output?",
+  "choices": [
+    "So the message stays out of the replaced text when the output goes to a file",
+    "A nonzero exit status only counts if a message is on standard error",
+    "print cannot write to standard output inside an except block",
+    "Python requires error messages to go to standard error"
+  ],
+  "answer": 0,
+  "hint": "Think of python3 shazam.py a b < in.txt > out.txt.",
+  "context": "Standard output is the program's result; standard error is for the person watching. The capsys test checks both, so a later change cannot move the message by accident."
 }
 @
 
@@ -244,23 +1447,49 @@ class Stack:
 % ===================================================================
 
 Kent Beck's \emph{Test-Driven Development: By Example} is the short
-book the method comes from. pytest's getting-started page is the
-reference for the tool:
-\url{https://docs.pytest.org/en/stable/getting-started.html}.
+book the method comes from, and its first part is a worked example
+much like this chapter's, in smaller steps. pytest's documentation
+starts with a getting-started page and then has a how-to guide for
+each feature used here: assertions, parametrize, \texttt{raises},
+temporary directories, and capturing output. The coverage.py
+documentation explains what it measures, and how to measure branches
+and subprocesses. Michael Feathers's book is about the harder case:
+adding tests to a program that was written without them.
 
 \subsection{References}
 
 \begin{itemize}
-\item Kent Beck, \emph{Test-Driven Development: By Example}, 2002.
-\item pytest documentation. \url{https://docs.pytest.org/}
+\item Kent Beck, \emph{Test-Driven Development: By Example}.
+  Addison-Wesley, 2002.
+\item pytest documentation: getting started, and the how-to guides
+  on assertions, parametrizing tests, temporary directories and
+  files, and capturing output. \url{https://docs.pytest.org/}
+\item coverage.py documentation.
+  \url{https://coverage.readthedocs.io/}
+\item PEP 668, Marking Python base environments as externally
+  managed. \url{https://peps.python.org/pep-0668/}
+\item Python documentation: \texttt{re}, \texttt{argparse}, and
+  \texttt{subprocess}. \url{https://docs.python.org/3/library/}
+\item \texttt{man 3 assert}: the C library's \texttt{assert} and
+  \texttt{NDEBUG}.
+\item Michael Feathers, \emph{Working Effectively with Legacy Code}.
+  Prentice Hall, 2004.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Assertion.} A statement that fails the test when it is false.
-\paragraph{pytest.} The test runner this chapter uses.
-\paragraph{Red, green, refactor.} The order: a failing test, the least code that passes, then a cleanup that does not change the tests.
-\paragraph{TDD.} Test-driven development. The tests are written first.
+\paragraph{Assertion.} A statement that a condition is true, which stops the program or fails the test when it is false: \texttt{assert} in Python and in C.
+\paragraph{Coverage.} The share of a program's lines that ran during the tests, and the report of which lines did not.
+\paragraph{Fixture.} In pytest, something a test needs, such as a temporary directory, prepared before the test and cleaned up after it. The test asks for it by naming it as a parameter.
+\paragraph{Flaky test.} A test that passes on some runs and fails on others without any change to the code.
+\paragraph{Parametrize.} To run one test function once for each case in a list: \texttt{@pytest.mark.parametrize}.
+\paragraph{PEP 668.} The Python rule that lets a distribution mark its system Python as externally managed, so that pip refuses to install into it outside a virtual environment.
+\paragraph{pytest.} A Python test runner. It finds functions named \texttt{test\_*}, runs them, and reports the values behind each failure.
+\paragraph{Red, green, refactor.} The cycle of test-driven development: a failing test, the least code that passes, then a cleanup that keeps the tests passing.
+\paragraph{Refactor.} To change the structure of code without changing its behavior.
+\paragraph{Regression.} A bug that comes back after it was fixed. A regression test is written to catch it.
+\paragraph{TDD.} Test-driven development: writing each test before the code it tests.
+\paragraph{Test.} A small program that runs part of another program on a chosen input and fails if the result is not the expected one.
 
 <<beamer:ch26>>=
 \title{Chapter 26}
@@ -270,18 +1499,59 @@ reference for the tool:
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{The order}
+\begin{frame}{The task}
   \begin{itemize}
-    \item Write a test. Watch it fail.
-    \item Write the least code that passes.
-    \item Clean up while the tests stay green.
+    \item Rebuild the author's \texttt{shazam} aliases: replace every match of a regex.
+    \item \texttt{shazam.py A B} filters standard input.
+    \item \texttt{shazam.py A B --in-place FILE} edits FILE and keeps \texttt{FILE.bak}.
+    \item A tool that rewrites your files had better be tested.
   \end{itemize}
 \end{frame}
-\begin{frame}{What the test may know}
+\begin{frame}{Red, green, refactor}
   \begin{itemize}
-    \item Behavior: order, emptiness, errors.
-    \item Not the private container.
-    \item A test of an attribute will punish the next cleanup.
+    \item Red: write the test, run it, watch it fail for the reason you expect.
+    \item Green: the least code that passes (two lines around \texttt{re.sub}).
+    \item Refactor: \texttt{replace}, \texttt{main}, \texttt{argparse}; still green.
+    \item Test what the program does, not how it does it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{pytest}
+  \begin{itemize}
+    \item Install \texttt{python3-pytest}, or pip inside a venv (PEP 668).
+    \item \texttt{python3 -m pytest}: files \texttt{test\_*.py}, functions \texttt{test\_*}.
+    \item Plain \texttt{assert}; pytest shows both sides when it fails.
+    \item \texttt{@pytest.mark.parametrize}, \texttt{pytest.raises}, \texttt{tmp\_path}, \texttt{capsys}.
+    \item \texttt{-v}, \texttt{-k NAME}, \texttt{-x}, \texttt{--lf}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Testing C}
+  \begin{itemize}
+    \item \texttt{assert.h}: stops at the first failure, and vanishes under \texttt{-DNDEBUG}.
+    \item A \texttt{CHECK} macro counts failures and keeps going.
+    \item \texttt{make test}: build the tests and run them; a nonzero exit fails the build.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Coverage}
+  \begin{itemize}
+    \item \texttt{python3 -m coverage run --source=. -m pytest}
+    \item \texttt{python3 -m coverage report -m}: the lines that never ran.
+    \item It measures one process: tests that run a subprocess do not count.
+    \item 100\% covered is not correct: \texttt{1.5} also matches \texttt{105}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{What to test}
+  \begin{itemize}
+    \item Not other people's code, not your private details, not the clock.
+    \item Tests are documentation that cannot go out of date.
+    \item Every bug you fix gets a test that fails without the fix.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab: shazam, test first}
+  \begin{itemize}
+    \item \texttt{projects/started}: 4 of 12 tests fail.
+    \item Write \texttt{replace\_in\_place}: read, back up, rewrite; refuse a missing file.
+    \item Success: \texttt{12 passed}, and \texttt{make test} passes.
+    \item Then find the untested branch with coverage, and test it.
   \end{itemize}
 \end{frame}
 \end{document}
