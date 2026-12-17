@@ -4,102 +4,1691 @@
 \presentationlink{46}
 
 % ===================================================================
-\section{Four ways to be responsible for the same program}
+\section{Friday, four answers}
+\label{sec:roles-friday}
 % ===================================================================
 
-The shooter has a collision check, a loop, a deadline, and a sound
-effect. Four people can be responsible for those four things
-without any of them doing all of it. The job title is a
-description of which thing is yours.
+It is Friday afternoon, eight days before the robotics team's first
+scrimmage. The software subteam is three students: Maya writes the
+drive and arm code, Dev the camera code that finds the target, and
+Sam the \emph{autonomous routine}, the fifteen seconds at the start
+of a match when the robot drives itself. Ana is the software lead.
+Rosa, the team captain, keeps the whole team on schedule and
+reports every week to Ms.~Lin, the teacher who advises the team.
+(They are made up; the team is not.)
 
-An individual contributor owns a piece of the program. In the
-shooter, that is the collision code: it is correct, it is tested,
-and the person who wrote it can say why. A lead owns a decision the
-other contributors then live with. The loop stays single-threaded,
-because the lead looked at the work and decided the extra threads
-were not worth the bugs. A manager owns the question of whether the
-lab is done by Friday, which means they are talking to the people
-who would be blocked if it is not. A contractor owns a bounded
-piece and then leaves. The sound is replaced, the invoice is the
-end of the job, and the collision code is still someone else's.
+Ms.~Lin asks each of them the same question: how did the week go?
+She gets five answers. Maya tells her the arm now holds its
+position, and that it still takes too long to settle. Dev tells her
+the camera code works on saved pictures and that he cannot try it on
+the robot. Sam tells her about the turn that missed by ten
+centimeters and the fix. Ana says that vision has been stuck for
+three days and that two people are changing the same autonomous
+path. Rosa says, in four sentences, that the team is on track except
+for one thing, and what she needs from Ms.~Lin to fix it.
 
-None of these is a promotion of the previous one. A lead who stops
-writing code has changed jobs. A manager who still owns the
-collision check is doing two jobs, and one of them will be late.
+Nobody was wrong. Each of them answered with the facts that are
+\emph{theirs}, at the length their job needs. That is what a job
+title describes: what is yours. In a company the same split has
+names. An \emph{individual contributor}, or IC, owns a piece of
+the work: in the space shooter of Chapter~\ref{ch:shooter}, the
+collision check, its correctness, its tests, and the explanation of
+why it is written that way. A \emph{lead} owns decisions that the
+other contributors then live with, such as keeping the game loop on
+one thread. A \emph{manager} owns the people and the plan: who is
+working on what, who is blocked, and whether the work will be done
+by Friday. A \emph{contractor} owns a bounded piece, such as
+replacing the sound effects, and leaves when it is done.
 
-<<py:roles>>=
-CARDS = {
-    "ic": "Owns the collision code.",
-    "lead": "Decides the loop stays single-threaded.",
-    "manager": "Asks if the lab is done by Friday.",
-    "contractor": "Replaces the sound and leaves.",
+None of these is a reward for having held the one before it. They
+are different jobs. A lead who stops looking across the team has
+gone back to being an IC with a fancier title. A manager who still
+owns the collision check is doing two jobs, and one of them will be
+late.
+
+The author of this book spent his career as an individual
+contributor who became a lead, and chose, on purpose, not to become
+a manager. Here is his account of it, in his words. The chapter
+comes back to each part of it.
+
+<<workbench:ic-lead-manager>>=
+{
+  "title": "an individual contributor who became a lead",
+  "body": "I made it clear in my career that I didn't want to be a manager. I stayed an individual contributor who graduated to a lead role. Individual contributor is appealing when the work is interesting, which it was.\n\nI found transitioning to lead difficult at first, because I had spent so much time as an individual contributor, able to maintain a very narrow focus in the weeds. A lead needs to be looking across the team and far ahead, more concerned about heading off potential issues before they become problems, and focused more on tracking spreadsheets and schedules. When you are a lead, you have more responsibility than an individual contributor and none of the power of a manager. But it's a practical necessity in highly competitive organizations to grow along the tracks they provide you.\n\nThe most rewarding role I had as a lead was shepherding a project from research to production, because it was such a learning experience. I particularly enjoyed the job of mentoring interns as an individual contributor.\n\nIf I were entering the workforce today, I would be more open to managing than I was at the outset of my career. The rise of agentic AI has turned programmers into architects, leads into managers, and managers into directors. You need to be more flexible in such times."
 }
-
-def role_card(name):
-    return CARDS[name]
-
-print(role_card("ic"))
-print(role_card("contractor"))
 @
 
-Chapter~\ref{ch:shooter} is the program these sentences are about.
-Chapter~\ref{ch:eng} is the engineering practice that makes the
-contributor's piece reviewable. The title does not replace the
-practice.
+This chapter goes through those jobs one at a time, as weeks rather
+than as titles: what an individual contributor does at each level
+(Section~\ref{sec:roles-ic}), what a lead does
+(Section~\ref{sec:roles-lead}), and what managers and directors do
+(Section~\ref{sec:roles-manager}). Then the two ladders a company
+offers you to climb (Section~\ref{sec:roles-ladders}), the
+one-on-one meeting, from both sides of the table
+(Section~\ref{sec:roles-1on1}), the jobs nobody describes to students
+(Section~\ref{sec:roles-other}), contractors
+(Section~\ref{sec:roles-contract}), mentoring
+(Section~\ref{sec:roles-mentor}), taking a project from research to
+production (Section~\ref{sec:roles-r2p}), communication as the job
+(Section~\ref{sec:roles-status}), and what AI is doing to all of it
+(Section~\ref{sec:roles-ai}). The lab is \texttt{rollup.py}, a Python
+program that reads a week of Maya's, Dev's, and Sam's logs and
+writes the week three times: as each of them would report it, as
+Ana would, and as Rosa would.
+
+A warning about the words. Companies reuse titles freely. One
+company's ``senior engineer'' is another's ``staff engineer'', and
+``lead'' is a level at one company and a temporary assignment at the
+next. When you read a job posting, read the paragraph about what the
+person will do, not the title.
+
+% ===================================================================
+\section{Individual contributors}
+\label{sec:roles-ic}
+% ===================================================================
+
+An individual contributor is paid for their own work: code, tests,
+designs, measurements, bug fixes. Most engineers are ICs, many for
+their whole careers, and your first job will almost certainly be
+one. The levels inside the IC job differ in three ways: the
+\emph{scope} of what you own, how much \emph{ambiguity} you are
+expected to resolve before you can start, and your \emph{reach},
+how far your work and your judgment travel beyond your own code.
+
+\paragraph{Junior.} You own a task that someone else has already
+cut to size: fix this bug, add this option, write the tests for
+this function. The question is clear; the answer is yours. A week
+looks like this: you pick up a ticket from the tracker on Monday,
+read the code around it, ask your mentor two questions, write the
+change and its test, send it for review on Wednesday, fix what the
+reviewer found, and see it merged on Thursday. Then the next
+ticket. Success is that your changes work, your reviews get
+shorter, and you ask better questions. Your reach is your own
+change.
+
+\paragraph{Senior.} You own a feature or a component: the arm
+code, the save-game format, the module that talks to the payment
+service. The question is no longer cut to size for you. Someone
+says ``the arm is too slow'' and you find out why, decide what to
+change, split it into tasks, and do most of them. You review other
+people's code, and your reviews teach. You are the person the
+juniors ask. Your reach is your team.
+
+\paragraph{Staff and principal.} You own a problem that crosses
+teams, and often you are the one who noticed it was a problem. The
+build takes forty minutes for everybody; three teams each wrote
+their own way to talk to the same database; the design will not
+survive next year's traffic. Nobody hands you a ticket. You write
+the design document, persuade the teams to adopt it, and write the
+hardest part of the code yourself, or pair with the people who do.
+A staff engineer may write less code in a month than a senior one,
+and the code they write matters to more people. Your reach is the
+organization.
+
+Notice what the levels do \emph{not} change. Even a principal
+engineer is an individual contributor: nobody reports to them, and
+their influence comes from being right, being clear, and having
+been right before.
+
+The author's account names both sides of the IC job. It is
+appealing when the work is interesting, and his was. And it lets
+you keep a very narrow focus ``in the weeds'': the one function, the
+one measurement, the one bug, for as long as it takes. That focus is
+the IC's strength. It is also what the next job asks you to give up.
+
+<<quiz:roles-ic-level>>=
+{
+  "question": "Someone tells you only that the build is too slow for every team, and nobody has a ticket for it. Which IC level is that job usually written for?",
+  "choices": [
+    "Junior: the task is small",
+    "Senior: it is one component",
+    "Staff or principal: the problem crosses teams and nobody has defined it yet",
+    "None: only a manager can work on it"
+  ],
+  "answer": 2,
+  "hint": "Look at scope, ambiguity, and reach.",
+  "context": "A junior IC gets a task already cut to size. A senior IC gets a component and cuts it. A staff or principal IC finds and defines a problem that spans teams, and still does not manage anyone."
+}
+@
+
+% ===================================================================
+\section{The lead}
+\label{sec:roles-lead}
+% ===================================================================
+
+A \emph{tech lead} is an engineer responsible for how a team's work
+fits together and whether it will be ready. Usually the lead is
+still an IC on paper, often a senior one: nobody reports to them,
+and they write code. But their attention has moved.
+
+The author found the move hard at first, and said why: after years
+of narrow focus in the weeds, a lead has to look across the whole
+team and far ahead. The lead's question is not ``is my code right?''
+but ``what is going to go wrong, and how do we head it off before it
+becomes a problem?'' Much of the answer lives in unglamorous places:
+the spreadsheet of who is doing what, the schedule, the list of
+risks. A lead keeps those current because nobody else will, and
+because a schedule nobody updates is a guess.
+
+Here is Ana's week, as the lab will show it from the logs.
+
+\begin{description}
+\item[Monday.] She reads each person's status from last week and
+  updates the team's schedule: which tasks are on track for the
+  scrimmage, and which are not. She writes code for an hour.
+\item[Tuesday.] Dev's log says vision is blocked: the camera mount
+  has not been printed. That is not Dev's problem to solve alone;
+  the 3D printer belongs to the build subteam. Ana asks the build
+  lead when the mount will be printed, and writes the answer down.
+\item[Wednesday.] She notices that Dev has started shortening the
+  autonomous path by skipping its second turn, while Sam is fixing
+  that same turn. Two people's plans have collided.
+\item[Thursday.] She reviews Maya's arm code and Sam's gyro fix.
+\item[Friday.] She writes the team's status for Rosa, risks first.
+\end{description}
+
+What should a lead do about Wednesday? Not let them race and keep
+whichever finishes first: one of them wastes the week. Not pick the
+one she likes better, and not wait for next week's meeting. She gets
+Dev and Sam together that afternoon and lays out the facts: Dev's
+path saves a second and a half; Sam's routine scores a second game
+piece, and it needs the turn. The team's goal for the scrimmage
+decides between them. If the goal is clear, Ana decides and writes
+the decision where both can see it. If the choice changes what the
+team promised, or moves someone off their work for weeks, that is
+beyond a lead's authority, and she takes it to Rosa with a
+recommendation.
+
+That last step is what the author meant by having more
+responsibility than an IC and none of the power of a manager. A lead
+answers for whether the team's work comes together, but cannot hire
+anyone, cannot change anyone's job, and cannot decide anyone's
+raise. A lead works by persuasion, by being clear, and by being
+right often enough to be trusted. That is why the job is hard, and
+why it is good practice for anyone who might someday lead more.
+
+\maxim{A lead's job is to find the problem while it is still small.}
+
+<<quiz:roles-collide>>=
+{
+  "question": "Two people on your team have started incompatible changes to the same code. You are the lead. What is the best first move?",
+  "choices": [
+    "Let both finish and keep the better one",
+    "Wait for next week's team meeting",
+    "Get them together today, lay out both plans against the team's goal, decide or take it to the manager, and write the decision down",
+    "Quietly rewrite it yourself over the weekend"
+  ],
+  "answer": 2,
+  "hint": "The cost of a collision grows every day both keep working.",
+  "context": "Racing wastes one person's week, waiting wastes more, and rewriting it yourself is the player-coach trap. The lead brings the facts together early, decides when the decision is a lead's to make, and escalates with a recommendation when it is not."
+}
+@
+
+% ===================================================================
+\section{Managers and directors}
+\label{sec:roles-manager}
+% ===================================================================
+
+An \emph{engineering manager} is responsible for a team of people:
+who is on it, what it works on, and how each person is doing. People
+report to the manager, which means the manager writes their
+reviews, has a say in their pay and promotions, and can hire, and
+sometimes has to let people go. That is the power a lead does not
+have, and it comes with a different week.
+
+\begin{description}
+\item[Hiring.] Writing the description of the job, reading
+  applications, interviewing, deciding, and persuading the person
+  chosen to accept. A manager with an open position can spend a
+  third of the week on it.
+\item[One-on-ones.] A regular private meeting with each person on
+  the team, usually every week or two. A team of eight is eight
+  meetings, and the notes for each
+  (Section~\ref{sec:roles-1on1}).
+\item[Performance.] Noticing, early, who is doing well and who is
+  struggling, and saying so to them, plainly and with examples.
+  Writing the reviews. Making the case for a promotion.
+\item[Planning.] Deciding with the people above, and with the
+  product manager (Section~\ref{sec:roles-other}), what the team
+  will do next month and next quarter, and how many people it will
+  take.
+\item[Saying no.] Every team gets more requests than it can do. The
+  manager decides which ones the team will not do, tells the people
+  who asked, and takes the complaints, so that the team can finish
+  what it promised.
+\end{description}
+
+The manager's output is the team's output. A week in which the
+manager wrote no code at all and two engineers got unblocked, a good
+person was hired, and a bad plan was stopped is a good week.
+
+A \emph{director} manages managers: several teams, sometimes a few
+dozen people or more. The director's horizon is quarters and years.
+Their week is the budget, the shape of the organization (which
+teams exist and what each owns), hiring the managers, agreements
+with other directors about who depends on whom, and the strategy:
+what the organization will be good at in two years. Above directors
+come vice presidents and chief technology officers, with the same
+job at a larger scale.
+
+In the robotics team, Rosa is doing a manager's job. She does not
+write the arm code. She decides who works on what when two
+subteams both need people, tells Ms.~Lin what the team needs, and
+asks each person, every week, how it is going.
+
+% ===================================================================
+\section{Two ladders}
+\label{sec:roles-ladders}
+% ===================================================================
+
+Many technology companies have two \emph{career ladders}, side by
+side. One is for individual contributors: junior, senior, staff,
+principal, and sometimes distinguished engineer or fellow. The other
+is for managers: manager, senior manager, director, vice president.
+The rungs are matched, roughly, in pay and in how much the company
+expects of you: a staff engineer is often paid like a manager, and
+a principal like a director. The point of two ladders is that you
+can keep growing as an engineer without managing anyone. Leading,
+as Section~\ref{sec:roles-lead} described it, is usually a role an
+IC takes on, on the IC ladder.
+
+Growing on the IC ladder means growing scope, ambiguity, and reach:
+from tasks to components to problems that cross teams. Growing on
+the management ladder means growing the number of people whose work
+is, in the end, yours. In both, the work you are judged on moves
+away from what you can do with your own hands.
+
+What changes when you become a lead is that your output becomes the
+team's. A week in which you wrote brilliant code and the team missed
+its date was a bad week. What changes when you become a manager is
+that your tools change: hiring, one-on-ones, reviews, planning, and
+the word no.
+
+\subsection{The player-coach trap}
+
+A \emph{player-coach} is a lead or manager who keeps doing a full
+IC's work as well. It is tempting, because the IC work is the part
+you are good at and the part that feels like progress. The trap is
+that the team waits on you. Your code review sits for two days
+because you are deep in your own change; the blocked engineer stays
+blocked because you were heads-down; and the hardest piece of the
+project is on the desk of the person with the least time for it. One
+of your two jobs will be late, and it is usually the one only you
+were doing: the looking across and ahead.
+
+The way out is not to stop coding. It is to take the pieces that are
+not on the critical path: the tool that helps everyone, the bug
+nobody else has time for, the prototype of next month's idea. Leave
+the pieces the schedule depends on to people whose attention is not
+split.
+
+\subsection{Growing along the tracks you are given}
+
+The author made a point that is easy to miss as a student: in highly
+competitive organizations, growing along the tracks they provide you
+is a practical necessity. A company that publishes a ladder expects
+you to climb it. Some say outright that an engineer who joins at
+the first level is expected to reach a certain level within a few
+years; reviews ask whether you are working at the next level yet.
+Staying where you are, doing good work at the same scope, is not
+always an option there. That is part of why he, who did not want to
+manage, became a lead: it was the track that let him grow without
+leaving the work.
+
+Smaller companies, research groups, and some government and academic
+jobs are different, and an IC can do the same good work for a long
+time. Neither is wrong. Know which kind of place you are in.
+Chapter~\ref{ch:path} has the author's advice about where to start;
+Chapter~\ref{ch:firms} is about the kinds of companies.
+
+<<quiz:roles-player-coach>>=
+{
+  "question": "A new lead keeps the hardest feature for herself. Two weeks later, three code reviews are waiting on her and one engineer has been blocked since Tuesday. What is this called?",
+  "choices": [
+    "Leading by example",
+    "The player-coach trap",
+    "Saying no",
+    "The dual ladder"
+  ],
+  "answer": 1,
+  "hint": "She is doing two jobs.",
+  "context": "Doing a full IC's work while leading means the team waits on you. A lead or manager who still codes should take work off the critical path, so the schedule never depends on the person whose attention is split."
+}
+@
+
+% ===================================================================
+\section{One-on-ones, from both sides of the table}
+\label{sec:roles-1on1}
+% ===================================================================
+
+A \emph{one-on-one}, or 1:1, is a regular meeting between two people,
+usually an IC and their lead or manager, every week or every other
+week, for half an hour. It belongs to both people. Here is what the
+author thinks a good one looks like.
+
+<<workbench:one-on-one>>=
+{
+  "title": "what a good one-on-one looks like",
+  "body": "A good one-on-one should try to minimize surprise and astonishment on both sides of the table. The moment something seems like it might not go according to plan, that should be communicated ahead of the meeting and put on the agenda.\n\nA good one-on-one should address the measurable metrics (progress, quality of work), clear communication of motivations and questions of concern, and concern for health, well-being, and career development.\n\nPlenty of intellectual honesty without emotional intensity, especially from the top down."
+}
+@
+
+\paragraph{No surprises.} The worst thing a 1:1 can contain is
+news that should have arrived earlier. If on Tuesday you can see
+that Friday's work might slip, you do not wait for the meeting to
+mention it. You say so on Tuesday, and you put it on the agenda.
+Chapter~\ref{ch:notes} gave you the place for that: the running note
+for a recurring meeting, with its \emph{Next time} list. The early
+warning goes on that list the moment you think of it, so the meeting
+starts from it instead of discovering it. The same rule holds the
+other way: a manager who is about to move you to another project,
+or is worried about your work, should not let you learn it in the
+meeting.
+
+\paragraph{Three things to cover.} A good 1:1 covers three areas,
+and a meeting that covers only the first is a status meeting.
+\begin{itemize}
+\item The measurable things: progress against the plan, and the
+  quality of the work. Bring numbers: tasks done, tests passing,
+  the settle time of the arm.
+\item Motivations and concerns, said clearly. Why this work matters,
+  what is worrying either of you, the question you have not found a
+  good time to ask.
+\item Health, well-being, and career development. Whether you are
+  all right, whether the load is sustainable, and what you want to
+  be doing in a year, and what would get you there.
+\end{itemize}
+
+\paragraph{Honest, and calm.} Intellectual honesty means saying what
+is true, including ``I was wrong about the estimate'' and ``this is
+not good enough yet,'' and changing your mind when the facts change.
+Emotional intensity is raising your voice, sarcasm, and drama. The
+author asks for plenty of the first and none of the second,
+\emph{especially from the top down}: the person with more power has
+more effect on the other, so the manager has the larger duty to stay
+calm. Bad news said plainly and calmly can be acted on. Bad news
+shouted gets hidden next time, which brings back the surprises.
+
+\paragraph{If you are the IC.} Keep the running note. Add to
+\emph{Next time} between meetings. Bring your week, which the lab's
+\texttt{rollup.py} or Chapter~\ref{ch:notes}'s \texttt{daily.py done}
+gives you in a minute, so the meeting does not spend ten minutes
+reconstructing it. Say early what is slipping. Ask about the third
+area: it is your career, and your manager cannot read your mind.
+
+\paragraph{If you are the lead or manager.} Keep a running note for
+each person. Let them set most of the agenda; it is their meeting
+more than yours. Ask about all three areas, and listen more than you
+talk. Write down what you promised, and do it before the next
+meeting, because the open items come back.
+
+\maxim{A one-on-one is where you hear the bad news early, not where you hear it first.}
+
+<<quiz:roles-1on1>>=
+{
+  "question": "On Tuesday you see that the task due Friday will probably slip. Your 1:1 with your lead is Thursday. What do you do?",
+  "choices": [
+    "Mention it Thursday, at the end, if there is time",
+    "Wait until Friday, in case you catch up",
+    "Tell your lead now, and put it on the Next time list for Thursday",
+    "Work all night so nobody needs to know"
+  ],
+  "answer": 2,
+  "hint": "The goal is no surprise and no astonishment, on either side.",
+  "context": "The moment something might not go to plan, say so and put it on the agenda. Thursday's meeting can then be spent on what to do about it."
+}
+@
+
+% ===================================================================
+\section{Jobs nobody describes to students}
+\label{sec:roles-other}
+% ===================================================================
+
+``Software engineer'' is the job students hear about. A technology
+company has many other engineering jobs, most of them open to
+someone with a computer science or EECS degree, and some of them
+suit people better than writing product code does.
+
+\paragraph{Verification and validation.} Chapter~\ref{ch:eng}
+separated the two questions: verification asks whether the program
+matches its specification, and validation whether the specification
+was the right one. Verification engineers make that their job:
+they write test plans, build the programs that drive the tests,
+measure how much of the design the tests reached, and find the bugs
+before customers do. In chip design, where a bug can cost a new set
+of masks and months of delay, verification commonly takes as much
+of the effort as design does, or more. The job rewards the person
+who enjoys breaking things on purpose.
+
+\paragraph{DevOps and site reliability engineering.} Software that
+runs as a service has to be built, deployed, monitored, and fixed at
+three in the morning. \emph{DevOps} is the practice of having the
+people who write the software also own how it is built and run,
+with automated build and release pipelines (Chapter~\ref{ch:build}
+is the small version). \emph{Site reliability engineering}, or SRE,
+is the job Google named in the early 2000s for engineers who treat
+operations as a software problem: they measure how reliable a
+service is, agree on how reliable it must be, write the automation
+that keeps it there, and take turns being \emph{on call}, the person
+paged when it breaks.
+
+\paragraph{Architect.} An architect decides the structure of a large
+system: its parts, the interfaces between them, which technology
+each uses, and what must never change. In some companies this is a
+title; in others it is what staff and principal engineers do. The
+work is mostly design documents, reviews, and long conversations,
+with prototypes to settle arguments.
+
+\paragraph{Technical program manager.} A TPM runs a program that
+spans several teams: a product launch, a migration, a new chip. They
+track the dependencies between teams, the schedule, and the risks,
+and they run the meetings where teams agree on dates. It is the
+lead's spreadsheet-and-schedule work, made a full-time job at a
+larger scale. TPMs are usually engineers by training, because they
+have to understand why a date is slipping.
+
+\paragraph{Application and developer-support engineers.} When a
+company sells hardware, a library, or a platform, its customers'
+engineers need help using it. Application engineers, developer
+support engineers, and developer relations engineers write the
+samples, answer the hard questions, find the bugs customers hit,
+carry them back to the product teams, and sometimes sit with a
+customer's team for a week. The job suits someone who likes
+explaining, likes variety, and does not mind that every problem is
+someone else's.
+
+\paragraph{Product manager.} A product manager decides
+\emph{what} to build and \emph{why}: who the customers are, which of
+their problems matters most, and what ``done'' means to them. The
+engineering manager decides \emph{how} and \emph{who}. The product
+manager is usually not the engineers' boss; they are a partner, and
+the best teams argue with their product manager early and often.
+
+\paragraph{Contractor and consultant.} Some engineers do not work
+for one company at all. That is the next section.
+
+% ===================================================================
+\section{Contractors and consultants}
+\label{sec:roles-contract}
+% ===================================================================
+
+A \emph{contractor} is hired for a bounded piece of work, for a time
+or until the piece is done: port this program, build this website,
+add people to this team for six months. A \emph{consultant} is hired
+for expertise more than for hands: review this design, find out why
+this system is slow, tell us what to do. Both may work alone or for a
+firm that places them. Both are paid for time or for results rather
+than with a salary, and both leave.
+
+\paragraph{Scope.} The contract says what you will deliver. Work
+outside it is either unpaid or a new agreement, so a good contract
+says exactly what is in and what is out, and a good contractor says
+``that is outside our agreement; I can quote it separately''
+calmly and early, the same rule as the 1:1: no surprises.
+
+\paragraph{Rates.} A contractor's hourly rate looks high next to an
+employee's salary, and it has to be. Suppose a salary of \$100{,}000
+a year. A year has about 2{,}080 working hours, so that is about \$48
+an hour. The employee also gets paid holidays, health insurance,
+retirement contributions, and equipment, and is paid in the weeks
+between projects. A contractor gets none of those, spends unpaid time
+finding the next client and sending invoices, and may bill only
+1{,}500 of those 2{,}080 hours. To earn the same \$100{,}000 they
+must charge about \$67 an hour before paying for any of what the
+employee got for free. In the United States, a self-employed person
+also pays both halves of Social Security and Medicare tax, which an
+employer would otherwise split with them.
+
+\paragraph{Employee or contractor? (United States.)} In the United
+States an employee is paid on a W-2 form, with taxes withheld; an
+independent contractor is paid on a 1099 and pays their own taxes.
+Which one you are depends on the facts, chiefly on who controls how,
+when, and where you do the work, not on what the paperwork calls
+you. A company that controls your day like an employee's but calls
+you a contractor may be \emph{misclassifying} you; the Internal
+Revenue Service and the states each have tests. Many contractors
+work through a staffing firm instead, as that firm's W-2 employees.
+
+\paragraph{Who owns what you write (United States).} Under US
+copyright law, code an employee writes as part of the job is a
+``work made for hire,'' and the employer owns it. Code a contractor
+writes belongs to the contractor unless a signed agreement says
+otherwise, which is why nearly every contract has a clause
+assigning the work to the client. Read that clause. Consultants
+often keep their own tools and earlier code, and license them to the
+client rather than giving them away. Employees usually sign an
+\emph{invention assignment} agreement when they are hired, and it
+can reach further than you expect; California and a few other
+states limit it, for example for things made on your own time with
+your own equipment that have nothing to do with the employer's
+business. If you contribute to open source in your spare time, read
+your agreement first and ask. None of this is legal advice, and
+other countries have their own rules.
+
+The old version of this chapter had the contractor replace the sound
+effects in the shooter and leave: the invoice is the end of the job,
+and the collision code is still someone else's. That is still the
+shape of it. A contractor can choose the work, and sees many
+companies quickly; they give up the steady paycheck, the benefits,
+and usually the chance to grow along a company's ladder.
+
+<<quiz:roles-owns>>=
+{
+  "question": "In the United States, you write a program for a client as an independent contractor, and the contract says nothing about who owns it. Who owns the copyright?",
+  "choices": [
+    "The client, because they paid for it",
+    "You, because there is no written agreement assigning it",
+    "Nobody; contract code is public domain",
+    "The staffing firm, always"
+  ],
+  "answer": 1,
+  "hint": "Work made for hire is automatic for employees, not for contractors.",
+  "context": "An employee's code written for the job belongs to the employer. A contractor's belongs to the contractor unless a signed agreement assigns it, which is why real contracts nearly always include that clause. Not legal advice."
+}
+@
+
+% ===================================================================
+\section{Mentoring}
+\label{sec:roles-mentor}
+% ===================================================================
+
+The author particularly enjoyed mentoring interns while he was an
+individual contributor. That is worth noticing: you do not need a
+title to be responsible for someone else's success, and mentoring an
+intern is often the first time an IC finds out whether they like it.
+
+A good mentor does a few things, most of them before the intern
+arrives.
+
+\begin{itemize}
+\item Has the intern's account, machine, and build working on the
+  first day, or on the second at worst. A week spent waiting for
+  access teaches nothing.
+\item Picks a first task that is small and real: a bug that
+  matters, fixed and merged in the first week or two. Shipping
+  something early teaches the whole path, from checkout to review to
+  merge, and tells the intern they belong.
+\item Picks a summer project with a clear end that the intern can
+  finish and show, and keeps a smaller version of it in reserve in
+  case the big one runs long.
+\item Checks in every day for the first weeks, briefly, and then
+  less often, but never lets a blocker sit for a day.
+\item Reviews the intern's code quickly, and explains the reasons,
+  not just the changes.
+\item Introduces the intern to people, so they have someone else to
+  ask.
+\item Gives the intern a talk at the end, to the team, with the
+  rules of Chapter~\ref{ch:talks}, and writes down what they did for
+  the manager who will decide whether to invite them back.
+\end{itemize}
+
+Each of those is a lead's job in miniature: looking ahead, heading
+off problems, and making someone else's work come out right. That is
+why mentoring is good practice for leading.
+
+If you are the intern, the other side of the table is
+Chapter~\ref{ch:path}, which has the author's advice in detail. In
+one line: tell your mentor the moment you are blocked, ask before you
+act on a guess, and keep your page or your notes current, so your
+mentor can see the work without asking.
+
+% ===================================================================
+\section{From research to production}
+\label{sec:roles-r2p}
+% ===================================================================
+
+The author's most rewarding role as a lead was shepherding a project
+from research to production, and he says it was because it was such
+a learning experience. He has not told this book the details of that
+project, so this section describes the path in general: what any
+project goes through on the way from an idea that works in a lab to
+something a company ships to customers, and why leading it teaches
+so much.
+
+\begin{description}
+\item[Prototype.] Someone, often in a research group, shows that an
+  idea works at all. The code is written to answer one question
+  quickly, and it cuts every corner that does not affect the answer:
+  no error handling, one input file, a hard-coded path. That is
+  correct for a prototype.
+\item[Evaluation.] Does it work on real inputs, at real sizes,
+  against the thing it would replace? You agree on what to measure
+  before you measure it, and on what result would mean stop. Many
+  good ideas end here, and that is a success too: the evaluation was
+  cheaper than shipping a mistake.
+\item[Hardening.] The prototype's corners get filled in: errors,
+  edge cases, speed, memory, the inputs nobody tried, the team's
+  coding standards and reviews. Often the prototype is rewritten
+  rather than repaired, keeping its idea and its measurements.
+\item[Testing.] A test plan and a regression suite, as in
+  Chapters~\ref{ch:tdd} and~\ref{ch:eng}, so that the next change
+  cannot quietly undo this one. Verification asks whether it does
+  what the specification says; validation asks the customers'
+  question.
+\item[Handoff.] The people who will own it, support it, and be on
+  call for it learn it: documentation, training, a period when the
+  original team answers questions. The project is done when its new
+  owners no longer need you.
+\end{description}
+
+The lead stands between people who value different things.
+Researchers value the new idea and the measurement; product engineers
+value reliability and the schedule; customers value neither, only
+whether it works for them. The lead translates among them, decides
+what to cut, keeps the spreadsheet, and heads off the problems that
+appear at each handoff. Every stage teaches a different discipline,
+which is why one project of this kind can teach more than years of
+one kind of work.
+
+<<quiz:roles-r2p>>=
+{
+  "question": "A prototype works on one test file. What comes next on the path to production?",
+  "choices": [
+    "Ship it; it works",
+    "Evaluate it on real inputs against what it would replace, with the measure agreed in advance",
+    "Hand it to the support team",
+    "Delete it and start the production version without measuring"
+  ],
+  "answer": 1,
+  "hint": "Find out whether it is worth hardening before you harden it.",
+  "context": "Prototype, evaluation, hardening, testing, handoff. Evaluation decides whether the rest is worth doing; a project that stops there has saved everyone the cost of shipping a mistake."
+}
+@
+
+% ===================================================================
+\section{Communication is the job}
+\label{sec:roles-status}
+% ===================================================================
+
+Look back over the chapter. A lead's week is reading status, updating
+a schedule, asking a question, and writing a decision down. A
+manager's is one-on-ones, reviews, and plans. A TPM's is dependency
+meetings. Even a junior IC's week ends with a code review, which is a
+conversation in writing. The higher the job, the more of it is
+communication, and for most of the jobs here, it is most of the job.
+
+Status travels three ways.
+
+\begin{description}
+\item[Up,] to your lead, your manager, and the people they report
+  to. They need less detail and earlier warning than you think:
+  what is done, what is at risk, and what you need from them.
+\item[Down,] from a lead or manager to the team. They need the
+  decisions, the priorities, and the reasons, so that they can make
+  the next small decision themselves without asking.
+\item[Sideways,] to the teams you depend on and the teams that
+  depend on you. They need dates and interfaces, and to hear early
+  when either changes.
+\end{description}
+
+This book has already given you the tools, one chapter at a time.
+scrimshell (Chapter~\ref{ch:scrim}) stamps what you did at the
+command line into dated logs, and its author built it because of
+the time he spent, over decades, composing and communicating
+status. Your notes (Chapter~\ref{ch:notes}) keep what you finished,
+and a running note for each recurring meeting keeps the 1:1 agenda
+and its open items. A talk (Chapter~\ref{ch:talks}) is status for a
+room, and its rule 4 is the one this section is about: say a few
+messages, and put the details on backup slides.
+
+The same facts get shorter as they travel up. Maya's ten log lines
+become one line under Done and one under In progress; the team's
+thirty-four lines of logs and notes become a fourteen-line summary
+for Ana; Ana's summary becomes Rosa's three sentences. What must survive every step is the
+risk: the thing that might make the team late, with what is needed
+to fix it. Details can be looked up later. A risk that was left out
+at the second level never reaches the person who could have fixed
+it.
+
+\maxim{On the way up, the details compress and the risks survive.}
+
+The lab builds exactly that.
+
+% ===================================================================
+\section{AI, and the roles now}
+\label{sec:roles-ai}
+% ===================================================================
+
+The end of the author's account, in the first box of this chapter,
+is about now. In his view, the rise of agentic AI, the programs of
+Chapter~\ref{ch:agents} that write and run code from a description,
+``has turned programmers into architects, leads into managers, and
+managers into directors,'' and you need to be more flexible in such
+times. He also says that if he were entering the workforce today,
+he would be more open to managing than he was at the start of his
+career.
+
+Here is one way to read that, using this chapter's definitions.
+When an agent can write a function from a paragraph, the programmer's
+work moves toward what an architect does: deciding the structure,
+writing the paragraph precisely, and reviewing what came back, which
+you can only do if you could have written it yourself. A lead whose
+team includes agents spends more of the week assigning work,
+checking it, and unblocking it: a manager's week, without the
+hiring. A manager whose teams each do more spends more time on
+direction and less on any one task, which is a director's. Each
+job moved up a step in what it asks of you, even where the title
+did not change.
+
+You do not have to agree with him to take the practical advice.
+The skills that used to arrive with a promotion now arrive early:
+writing a clear specification, reviewing work you did not write,
+tracking many pieces at once, and saying plainly what is at risk.
+Every one of them is in this chapter. Being flexible means being
+willing to do whichever of these jobs the work needs, including the
+ones you once ruled out.
 
 % ===================================================================
 \section{Lab}
+\label{sec:roles-lab}
 % ===================================================================
 
-\notebooklink{ch46-roles}{Add the sentence for the contractor.}
+\notebooklink{ch46-roles}{Find the risks: blocked more than two days, or open more than two days with no ENDTASK.}
 
-The complete cards name all four roles. The started cards omit the
-contractor and return TODO for that name. Add the sentence.
+The lab is \texttt{rollup.py}, about two hundred lines of Python
+that roll one week of three people's status up three times:
+
+\begin{itemize}
+\item each IC's weekly status: done, in progress, blocked, and next;
+\item the lead's team summary: the risks first, then a schedule that
+  shows each task day by day;
+\item the manager's one paragraph up.
+\end{itemize}
+
+Its input is what Maya, Dev, and Sam already keep. Each has a
+scrimshell log (Chapter~\ref{ch:scrim}), lines of the form
+\begin{center}
+\texttt{YYYY-MM-DD HH:MM:SS -ZZZZ user TAG: "comment"}
+\end{center}
+and each has the output of \texttt{daily.py done}
+(Chapter~\ref{ch:notes}), a date and what was finished, followed by
+the unchecked to-dos from their note. The team agreed on two small
+conventions for the comment, so a program can read it: it starts
+with the task's short name and a colon, as in
+\texttt{"arm: holds, settles in 1.4 s"}; and when a task is stuck,
+its owner says so with \texttt{mutter} and words starting with
+\texttt{blocked}, and later \texttt{unblocked}. scrimshell needs no
+new tags for either.
+
+\subsection{The start, and a week of logs}
+
+The program starts with its imports and three patterns: a log line,
+a done line (a date, two spaces, and the item, exactly as
+\texttt{daily.py done} prints it), and an unchecked box.
+
+<<py:rollup-start>>=
+#!/usr/bin/env python3
+"""rollup.py: one week of status, rolled up three times.
+
+  rollup.py                the sample week in this file
+  rollup.py --dir DIR      DIR/NAME.log and DIR/NAME.md
+  rollup.py --save DIR     write the sample week to DIR
+  --level ic|lead|up       print only one level
+  --today YYYY-MM-DD       the day you write it (default:
+                           the last day in the logs)
+  --deadline YYYY-MM-DD    the next milestone's date
+"""
+import argparse
+import re
+import sys
+import textwrap
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+LINE = re.compile(r'^(\S+ \S+ [-+]\d{4}) (\S+) ([A-Z]+): "(.*)"$')
+DONE = re.compile(r"^(\d{4}-\d\d-\d\d)  (\S.*)$")
+OPEN = re.compile(r"^\s*[-*] \[ \]\s+(\S.*?)\s*$")
+@
+
+The sample week is in the program itself, so that it runs with no
+files at all. Read it the way Ana would. Maya found why the robot
+pulled left, using scrimshell's observation, theory, experiment,
+result, and conclusion, finished the drive checklist on Tuesday, and
+has been tuning the arm since Wednesday. Dev's vision code works on
+saved pictures, and has been blocked since Tuesday on a camera mount
+that has not been printed; on Wednesday he started shortening the
+autonomous path. Sam has been working on that path since Monday,
+fixed a turn that missed, and wrote it up for the engineering
+notebook on Friday.
+
+<<py:rollup-week>>=
+LOGS = {
+"maya": """\
+2026-12-07 15:42:10 -0800 maya BEGINTASK: "drive: run the checklist"
+2026-12-07 17:05:31 -0800 maya OBSERVATION: "drive: pulls left"
+2026-12-07 17:20:02 -0800 maya THEORY: "drive: left encoder is off"
+2026-12-08 15:51:44 -0800 maya EXPERIMENT: "drive: count ticks in 3 m"
+2026-12-08 16:30:09 -0800 maya RESULT: "drive: left reads 8% low"
+2026-12-08 16:41:27 -0800 maya CONCLUSION: "drive: wrong wheel size"
+2026-12-08 16:45:00 -0800 maya ENDTASK: "drive: checklist passes"
+2026-12-09 15:38:12 -0800 maya BEGINTASK: "arm: tune the arm control"
+2026-12-10 16:02:55 -0800 maya MUTTER: "arm: overshoot down to 2 deg"
+2026-12-11 15:47:30 -0800 maya MUTTER: "arm: holds, settles in 1.4 s"
+""",
+"dev": """\
+2026-12-07 15:35:02 -0800 dev BEGINTASK: "vision: find the target"
+2026-12-07 17:10:45 -0800 dev MUTTER: "vision: works on saved images"
+2026-12-08 15:44:19 -0800 dev MUTTER: "vision: blocked, no camera mount"
+2026-12-09 16:10:33 -0800 dev MUTTER: "vision: mount still in print queue"
+2026-12-09 16:20:08 -0800 dev BEGINTASK: "auto: shorten the auto path"
+2026-12-10 16:55:51 -0800 dev MUTTER: "auto: skip the 2nd turn, -1.5 s"
+2026-12-11 15:30:27 -0800 dev MUTTER: "auto: runs in the simulator"
+""",
+"sam": """\
+2026-12-07 15:50:14 -0800 sam BEGINTASK: "auto: two-piece auto routine"
+2026-12-08 17:30:40 -0800 sam MUTTER: "auto: first piece scores in sim"
+2026-12-09 15:40:05 -0800 sam OBSERVATION: "auto: 2nd turn misses by 10 cm"
+2026-12-09 16:05:12 -0800 sam THEORY: "auto: the gyro drifts in the turn"
+2026-12-10 15:55:37 -0800 sam EXPERIMENT: "auto: zero the gyro first"
+2026-12-10 16:40:22 -0800 sam RESULT: "auto: miss down to 2 cm"
+2026-12-11 16:15:48 -0800 sam BEGINTASK: "notebook: write up the gyro fix"
+2026-12-11 17:20:03 -0800 sam ENDTASK: "notebook: two pages, with numbers"
+""",
+}
+
+NOTES = {
+"maya": """\
+2026-12-09  Reviewed Sam's auto code
+2026-12-10  Updated the pit checklist
+- [ ] Get the arm to settle in under 1 s
+- [ ] Practice-drive with Sam on Monday
+""",
+"dev": """\
+2026-12-07  Saved 40 test images of the target
+2026-12-10  Asked Ms. Lin about the printer
+- [ ] Test vision on the robot
+""",
+"sam": """\
+2026-12-08  Merged Maya's wheel-size fix
+- [ ] Two pieces in auto, in 15 s
+""",
+}
+
+MILESTONE = "scrimmage"
+DEADLINE = date(2026, 12, 19)
+@
+
+\subsection{Reading the lines}
+
+\texttt{parse\_log} turns each log line into a tuple: when it
+happened, who, the tag, the task, and the rest of the words. The
+time is read with its offset from UTC, as scrimshell's own report
+does, so that a week that crosses a change of clocks still sorts
+correctly. \texttt{partition(": ")} splits the comment at the first
+colon and space into the task and the words; a comment without one
+becomes a task with no words. A line that does not match, such as a
+blank line, is skipped. \texttt{parse\_notes} returns the done items
+as (date, text) pairs and the open to-dos as a list.
+
+<<py:rollup-parse>>=
+def parse_log(text):
+    """Each log line as (when, who, tag, task, words)."""
+    events = []
+    for line in text.splitlines():
+        m = LINE.match(line)
+        if not m:
+            continue        # not a log line; skip it
+        when = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S %z")
+        task, _, words = m.group(4).partition(": ")
+        events.append((when, m.group(2), m.group(3), task, words))
+    return events
+
+def parse_notes(text):
+    """The done items, as (day, text), and the open to-dos."""
+    done, todo = [], []
+    for line in text.splitlines():
+        m = DONE.match(line)
+        if m:
+            done.append((date.fromisoformat(m.group(1)), m.group(2)))
+        m = OPEN.match(line)
+        if m:
+            todo.append(m.group(1))
+    return done, todo
+@
+
+Try them on Dev's third line and Sam's notes:
+
+<<py:rollup-try-parse>>=
+when, who, tag, task, words = parse_log(LOGS["dev"])[2]
+print(when, who, tag, task, words, sep=" | ")
+done, todo = parse_notes(NOTES["sam"])
+print(done)
+print(todo)
+@
+
+<<text:rollup-try-parse-out>>=
+2026-12-08 15:44:19-08:00 | dev | MUTTER | vision | blocked, no camera mount
+[(datetime.date(2026, 12, 8), "Merged Maya's wheel-size fix")]
+['Two pieces in auto, in 15 s']
+@
+
+\subsection{From lines to tasks}
+
+A log is a list of moments. A status is about tasks. \texttt{fold}
+walks one person's events in time order and keeps one \texttt{Task}
+for each task name: the day it was first mentioned, the day of its
+\texttt{ENDTASK} if there is one, the day it became blocked if it is
+blocked now and why, and the latest words about it. It also keeps a
+\emph{history}, whether the task was blocked after each line, so the
+lead's schedule can show the blocked days later. A
+\texttt{Person} is a name, that person's tasks, and their notes.
+Given a day \texttt{until}, it leaves out the log lines after that
+day, so you can see the week as it looked on Wednesday.
+
+<<py:rollup-fold>>=
+class Task:
+    """One person's task, as the log tells it."""
+    def __init__(self, who, name, day):
+        self.who, self.name = who, name
+        self.began = day      # the first day it is mentioned
+        self.ended = None     # the day of its ENDTASK
+        self.blocked = None   # the day it became blocked
+        self.why = ""         # what it is blocked on
+        self.last = ""        # the latest words about it
+        self.history = []     # (day, blocked?) after each line
+
+def fold(events):
+    """One person's events, folded into tasks."""
+    tasks = {}
+    for when, who, tag, name, words in sorted(events):
+        day = when.date()
+        t = tasks.get(name)
+        if t is None:
+            t = tasks[name] = Task(who, name, day)
+        if words:
+            t.last = words
+        if tag == "ENDTASK":
+            t.ended, t.blocked = day, None
+        elif tag == "MUTTER" and words.startswith("blocked"):
+            if t.blocked is None:
+                t.blocked = day
+            t.why = words[len("blocked"):].lstrip(" ,:")
+        elif tag == "MUTTER" and words.startswith("unblocked"):
+            t.blocked = None
+        t.history.append((day, t.blocked is not None))
+    return list(tasks.values())
+
+class Person:
+    def __init__(self, who, log, notes, until=None):
+        self.who = who
+        events = parse_log(log)
+        if until:           # leave out lines after that day
+            events = [e for e in events if e[0].date() <= until]
+        self.tasks = fold(events)
+        self.done, self.todo = parse_notes(notes)
+
+def team(logs, notes, until=None):
+    return [Person(w, logs[w], notes.get(w, ""), until)
+            for w in logs]
+
+def last_day(people):
+    days = [d for p in people for t in p.tasks
+            for d, _ in t.history]
+    return max(days)
+@
+
+\texttt{when.date()} is the day in the writer's own time zone,
+which is the day they would say it happened. A second
+\texttt{blocked} line would update the reason but keep the day the
+block began: that day is what makes a block old. Dev's Wednesday
+line, ``mount still in print queue,'' does not start with
+\texttt{blocked}, so it only becomes the task's latest words.
+
+\subsection{The IC's week}
+
+\texttt{ic\_status} writes the status an IC would bring to a 1:1 or
+post for the team. Done is every task with an \texttt{ENDTASK} and
+every done item from the notes, from the last seven days, in date
+order. In progress is every open task that is not blocked, with its
+latest words. Blocked says on what and since when. Next is the open
+to-dos. An empty section says \texttt{none}, because ``Blocked:
+none'' is news too.
+
+<<py:rollup-ic>>=
+def section(title, items):
+    return [title + ":"] + ["  " + i for i in items or ["none"]]
+
+def this_week(day, today):
+    return today - timedelta(days=7) < day <= today
+
+def ic_status(p, today):
+    """One person's week: done, in progress, blocked, next."""
+    done = [(t.ended, f"{t.name}: {t.last}")
+            for t in p.tasks if t.ended]
+    done += p.done
+    done = [f"{d:%a}  {what}" for d, what in sorted(done)
+            if this_week(d, today)]
+    working = [f"{t.name}: {t.last}" for t in p.tasks
+               if not t.ended and not t.blocked]
+    stuck = [f"{t.name}: {t.why} (since {t.blocked:%a})"
+             for t in p.tasks if t.blocked]
+    return ([f"{p.who}, week ending {today:%a %Y-%m-%d}"]
+            + section("Done", done)
+            + section("In progress", working)
+            + section("Blocked", stuck)
+            + section("Next", p.todo))
+@
+
+<<py:rollup-try-ic>>=
+people = team(LOGS, NOTES)
+today = last_day(people)
+print("\n".join(ic_status(people[0], today)))
+print()
+print("\n".join(ic_status(people[1], today)))
+@
+
+<<text:rollup-try-ic-out>>=
+maya, week ending Fri 2026-12-11
+Done:
+  Tue  drive: checklist passes
+  Wed  Reviewed Sam's auto code
+  Thu  Updated the pit checklist
+In progress:
+  arm: holds, settles in 1.4 s
+Blocked:
+  none
+Next:
+  Get the arm to settle in under 1 s
+  Practice-drive with Sam on Monday
+
+dev, week ending Fri 2026-12-11
+Done:
+  Mon  Saved 40 test images of the target
+  Thu  Asked Ms. Lin about the printer
+In progress:
+  auto: runs in the simulator
+Blocked:
+  vision: no camera mount (since Tue)
+Next:
+  Test vision on the robot
+@
+
+Maya's ten log lines became one done task; the five lines of
+detective work on the drive are in her log if anyone asks, and the
+status says only that the checklist passes. That is the first
+compression, and it is the right one: her status is for people who
+need the result, and the log is for the day someone needs the
+history.
+
+\subsection{The lead's risks}
+
+Now Ana's job: look across all three and find what might make the
+team late. \texttt{risks} looks for three things, worst first:
+
+\begin{itemize}
+\item a task \emph{blocked for more than two days}, because a block
+  that old is not going to fix itself and someone outside the IC's
+  reach is probably needed;
+\item a task that \emph{two people} have open at once, which is
+  either a collision or a handoff nobody wrote down;
+\item a task \emph{open for more than two days with no
+  \texttt{ENDTASK}}, which may be fine, and is worth one question.
+\end{itemize}
+
+\texttt{shared} does the second check. It collects the people
+working on each open task name and reports any name with more than
+one.
+
+<<py:rollup-shared>>=
+def shared(tasks):
+    """Open tasks with the same name in two people's logs."""
+    owners = {}
+    for t in tasks:
+        if not t.ended:
+            owners.setdefault(t.name, []).append(t.who)
+    return [f"{name}: {len(who)} people on it: {', '.join(who)}"
+            for name, who in owners.items() if len(who) > 1]
+@
+
+\texttt{risks} does the other two and puts the lists in order. A
+finished task is never a risk. A blocked task is counted from the
+day it became blocked; an open one from the day it began. ``More
+than two days'' is \texttt{> 2}: a task begun on Wednesday is not a
+risk on Friday, and one begun on Tuesday is.
+
+<<py:rollup-risks>>=
+def risks(tasks, today):
+    """What could make the team late, worst first."""
+    blocked, stale = [], []
+    for t in tasks:
+        if t.ended:
+            continue
+        if t.blocked:
+            n = (today - t.blocked).days
+            if n > 2:
+                blocked.append(
+                    f"{t.name} ({t.who}): blocked {n} days: {t.why}")
+        else:
+            n = (today - t.began).days
+            if n > 2:
+                stale.append(
+                    f"{t.name} ({t.who}): open {n} days, no ENDTASK")
+    return blocked + shared(tasks) + stale
+@
+
+<<py:rollup-try-risks>>=
+tasks = [t for p in people for t in p.tasks]
+for r in risks(tasks, today):
+    print(r)
+@
+
+<<text:rollup-try-risks-out>>=
+vision (dev): blocked 3 days: no camera mount
+auto: 2 people on it: dev, sam
+auto (sam): open 4 days, no ENDTASK
+@
+
+Maya's arm and Dev's half of \texttt{auto}, both begun on
+Wednesday, are not on the list: two days is not more than two. The
+program found the collision only because Dev and Sam both called
+their task \texttt{auto}. If Dev had named his \texttt{fast-path},
+no program would have noticed; Ana would, by reading the words
+``skip the 2nd turn'' next to ``2nd turn misses by 10 cm.'' A
+program can make the list. The lead still has to read the logs.
+
+\subsection{The lead's summary}
+
+\texttt{lead\_summary} puts the risks at the top, where they cannot
+be missed, and then a \emph{schedule view}: one row per task and
+one column per weekday, marked \texttt{=} for a day it was being
+worked on, \texttt{x} for a day it ended blocked, \texttt{*} for
+the day it finished, and \texttt{.} for a day it was not open.
+\texttt{mark} works out one cell from the task's dates and its
+history; a day after \texttt{today} is left blank, so a summary
+written on Wednesday does not pretend to know Thursday.
+
+<<py:rollup-lead>>=
+def mark(t, day, today):
+    """One cell of the schedule: = working, x blocked, * done."""
+    if day > today:
+        return " "
+    if day < t.began or (t.ended and day > t.ended):
+        return "."
+    if day == t.ended:
+        return "*"
+    stuck = False
+    for d, b in t.history:
+        if d <= day:
+            stuck = b
+    return "x" if stuck else "="
+
+def lead_summary(people, today, deadline, milestone):
+    tasks = [t for p in people for t in p.tasks]
+    left = (deadline - today).days
+    monday = today - timedelta(days=today.weekday())
+    week = [monday + timedelta(days=i) for i in range(5)]
+    lines = [f"Team, week ending {today:%a %Y-%m-%d}: "
+             f"{left} days to the {milestone}"]
+    lines += section("Risks", ["! " + r for r in risks(tasks, today)])
+    lines.append("Schedule:" + " " * 11
+                 + " ".join(f"{d:%a}"[0] for d in week))
+    for t in tasks:
+        cells = " ".join(mark(t, d, today) for d in week)
+        lines.append(f"  {t.name:<9} {t.who:<6}  {cells}".rstrip())
+    lines.append("  (= working, x blocked, * finished)")
+    ended = sum(1 for t in tasks if t.ended)
+    other = sum(len(p.done) for p in people)
+    todo = sum(len(p.todo) for p in people)
+    lines.append(f"Tasks finished: {ended}. Other items done: "
+                 f"{other}. To do: {todo}.")
+    return lines
+@
+
+<<py:rollup-try-lead>>=
+print("\n".join(lead_summary(people, today, DEADLINE, MILESTONE)))
+@
+
+<<text:rollup-try-lead-out>>=
+Team, week ending Fri 2026-12-11: 8 days to the scrimmage
+Risks:
+  ! vision (dev): blocked 3 days: no camera mount
+  ! auto: 2 people on it: dev, sam
+  ! auto (sam): open 4 days, no ENDTASK
+Schedule:           M T W T F
+  drive     maya    = * . . .
+  arm       maya    . . = = =
+  vision    dev     = x x x x
+  auto      dev     . . = = =
+  auto      sam     = = = = =
+  notebook  sam     . . . . *
+  (= working, x blocked, * finished)
+Tasks finished: 2. Other items done: 5. To do: 4.
+@
+
+The row of \texttt{x}s is the picture of Ana's week: vision has
+been stuck since Tuesday, and the scrimmage is eight days away. The
+two \texttt{auto} rows overlapping from Wednesday are the collision.
+This is the summary she brings to Rosa, and the schedule is the
+spreadsheet the author described, made from the logs instead of
+typed by hand.
+
+\subsection{The paragraph up}
+
+Rosa needs one paragraph: how much got done, how much is left, how
+long until the milestone, and the one thing most likely to go wrong.
+\texttt{manager\_up} counts the tasks, names the top risk in full,
+and only counts the rest; \texttt{textwrap.wrap} folds the paragraph
+into lines of at most sixty characters.
+
+<<py:rollup-up>>=
+def manager_up(people, today, deadline, milestone):
+    """One paragraph for the people the team reports to."""
+    tasks = [t for p in people for t in p.tasks]
+    ended = [t for t in tasks if t.ended]
+    stuck = [t for t in tasks if t.blocked]
+    working = len(tasks) - len(ended) - len(stuck)
+    found = risks(tasks, today)
+    text = (f"Software, week ending {today:%a %m/%d}, "
+            f"{len(tasks)} tasks: {len(ended)} finished, "
+            f"{working} in progress, {len(stuck)} blocked; "
+            f"{(deadline - today).days} days to the {milestone}.")
+    if found:
+        text += f" Top risk: {found[0]}."
+        if len(found) > 1:
+            text += f" The lead is watching {len(found) - 1} more."
+    else:
+        text += " No risks on the lead's list."
+    return textwrap.wrap(text, 60)
+@
+
+<<py:rollup-try-up>>=
+print("\n".join(manager_up(people, today, DEADLINE, MILESTONE)))
+@
+
+<<text:rollup-try-up-out>>=
+Software, week ending Fri 12/11, 6 tasks: 2 finished, 3 in
+progress, 1 blocked; 8 days to the scrimmage. Top risk:
+vision (dev): blocked 3 days: no camera mount. The lead is
+watching 2 more.
+@
+
+That paragraph is a draft. A program can count; it cannot ask.
+Before Rosa sends it, she adds the sentence only a person can write:
+what she needs. ``Can we get the camera mount to the front of the
+print queue by Monday?'' is the line Ms.~Lin will act on.
+
+\subsection{How much each level keeps}
+
+Count the words at each level. A ``word'' here is anything between
+spaces, so the dates and the schedule's marks count too.
+
+<<py:rollup-compress>>=
+def words(lines):
+    return len(" ".join(lines).split())
+
+raw = sum(len(t.split()) for t in [*LOGS.values(), *NOTES.values()])
+ics = sum(words(ic_status(p, today)) for p in people)
+lead = words(lead_summary(people, today, DEADLINE, MILESTONE))
+up = words(manager_up(people, today, DEADLINE, MILESTONE))
+print(f"logs and notes: {raw:4} words")
+print(f"three statuses: {ics:4} words")
+print(f"lead's summary: {lead:4} words")
+print(f"paragraph up:   {up:4} words")
+@
+
+<<text:rollup-compress-out>>=
+logs and notes:  323 words
+three statuses:  121 words
+lead's summary:  100 words
+paragraph up:     35 words
+@
+
+About 320 words of logs and notes became 121 in the three statuses,
+100 in the lead's summary, and 35 in the paragraph up: about a
+tenth of what went in. The lead's summary is hardly shorter than the
+three statuses together, because it adds what none of them had: the
+risks across people, and the schedule. And one fact is in all four
+levels: the camera mount. That is the maxim of
+Section~\ref{sec:roles-status}, as arithmetic.
+
+\subsection{The command line}
+
+\texttt{main} reads the options. With no \texttt{--dir}, it rolls up
+the sample week; with \texttt{--dir DIR}, it reads each
+\texttt{NAME.log} in \texttt{DIR}, and \texttt{NAME.md} beside it if
+there is one, so a team can put this week's logs in a shared folder.
+\texttt{--save DIR} writes the sample week to a folder, so you can
+change it and roll it up again. \texttt{--today} defaults to the
+last day anyone logged; an earlier day leaves out the lines after
+it. \texttt{--level} prints one level instead of all three.
+
+<<pyfrag:rollup-main>>=
+def load(folder):
+    """NAME.log, and NAME.md if there is one, for each person."""
+    logs, notes = {}, {}
+    for path in sorted(Path(folder).glob("*.log")):
+        logs[path.stem] = path.read_text()
+        md = path.with_suffix(".md")
+        notes[path.stem] = md.read_text() if md.exists() else ""
+    return logs, notes
+
+def save(folder):
+    """Write the sample week to a folder, to edit and reread."""
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    for who in LOGS:
+        (Path(folder) / f"{who}.log").write_text(LOGS[who])
+        (Path(folder) / f"{who}.md").write_text(NOTES[who])
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Roll up a week.")
+    ap.add_argument("--dir", help="read NAME.log and NAME.md here")
+    ap.add_argument("--save", help="write the sample week here")
+    ap.add_argument("--level", choices=["ic", "lead", "up", "all"],
+                    default="all")
+    ap.add_argument("--today", type=date.fromisoformat)
+    ap.add_argument("--deadline", type=date.fromisoformat,
+                    default=DEADLINE)
+    ap.add_argument("--milestone", default=MILESTONE)
+    args = ap.parse_args(argv)
+    if args.save:
+        save(args.save)
+        print(f"wrote {len(LOGS)} logs and notes to {args.save}")
+        return 0
+    logs, notes = load(args.dir) if args.dir else (LOGS, NOTES)
+    if not logs:
+        ap.error(f"no .log files in {args.dir}")
+    people = team(logs, notes, args.today)
+    today = args.today or last_day(people)
+    out = []
+    if args.level in ("ic", "all"):
+        for p in people:
+            out += ic_status(p, today) + [""]
+    if args.level in ("lead", "all"):
+        out += lead_summary(people, today, args.deadline,
+                            args.milestone) + [""]
+    if args.level in ("up", "all"):
+        out += manager_up(people, today, args.deadline,
+                          args.milestone) + [""]
+    print("\n".join(out).rstrip())
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
+@
+
+\subsection{Run it}
+
+Run the complete program on the sample week, and then change the
+week. The block on vision ends on Friday afternoon: the mount is
+printed, and Dev says so in his log.
+
+<<cookbook:rollup-try>>=
+{
+  "title": "Roll up a week, then change it",
+  "steps": [
+    "cd labs/ch46-roles/projects/complete",
+    "python3 rollup.py --level up",
+    "python3 rollup.py --save /tmp/week",
+    "echo '2026-12-11 16:30:00 -0800 dev MUTTER: \"vision: unblocked, mount printed\"' >> /tmp/week/dev.log",
+    "python3 rollup.py --dir /tmp/week --level lead"
+  ],
+  "note": "The first command prints the paragraph up for the sample week. --save writes the week as maya.log, maya.md, dev.log, and so on. After the echo, the lead's summary should no longer say vision is blocked; it should say vision has been open four days with no ENDTASK, which is true. When you are finished, rm -r /tmp/week."
+}
+@
+
+The last command prints:
+
+<<text:rollup-unblocked-out>>=
+Team, week ending Fri 2026-12-11: 8 days to the scrimmage
+Risks:
+  ! auto: 2 people on it: dev, sam
+  ! vision (dev): open 4 days, no ENDTASK
+  ! auto (sam): open 4 days, no ENDTASK
+Schedule:           M T W T F
+  vision    dev     = x x x =
+  auto      dev     . . = = =
+  drive     maya    = * . . .
+  arm       maya    . . = = =
+  auto      sam     = = = = =
+  notebook  sam     . . . . *
+  (= working, x blocked, * finished)
+Tasks finished: 2. Other items done: 5. To do: 4.
+@
+
+The people come out in the order of their file names now, so Dev is
+first. The block is gone from the risks, and Friday's cell in the
+vision row is \texttt{=}. Vision is still a risk, a smaller one: it
+has been open since Monday, and nobody has tried it on the robot
+yet. Run \texttt{--level up} on the same folder, and the paragraph
+says 0 blocked and leads with the collision on \texttt{auto}, which
+is what Rosa should hear about next.
+
+\subsection{Your turn}
+
+The started copy, \texttt{projects/started/rollup.py}, is the same
+program with the time-based risks left out: \texttt{risks} returns
+only what \texttt{shared} finds, with a TODO where the rest belongs.
+Everything else runs. Run it one level at a time, and look at what
+it says:
+
+<<text:rollup-started-out>>=
+$ python3 rollup.py --level lead
+Team, week ending Fri 2026-12-11: 8 days to the scrimmage
+Risks:
+  ! auto: 2 people on it: dev, sam
+Schedule:           M T W T F
+  drive     maya    = * . . .
+  arm       maya    . . = = =
+  vision    dev     = x x x x
+  auto      dev     . . = = =
+  auto      sam     = = = = =
+  notebook  sam     . . . . *
+  (= working, x blocked, * finished)
+Tasks finished: 2. Other items done: 5. To do: 4.
+$ python3 rollup.py --level up
+Software, week ending Fri 12/11, 6 tasks: 2 finished, 3 in
+progress, 1 blocked; 8 days to the scrimmage. Top risk:
+auto: 2 people on it: dev, sam.
+@
+
+The row of \texttt{x}s is still in the schedule, and the paragraph
+still says 1 blocked, but the camera mount has vanished from the
+risks, and Rosa's top risk is now the collision. That is the most
+dangerous kind of wrong status: no one line of it is false, and it
+leaves out the thing that will make the team late. Write the rest of \texttt{risks} until the lead's summary
+lists vision as blocked three days and Sam's \texttt{auto} as open
+four days, in that order, before and after the shared task. Then
+check the edges with \texttt{--today}: with \texttt{--today
+2026-12-10}, vision is blocked two days and is not yet a risk, and
+with \texttt{--today 2026-12-14}, a Monday, every open task is.
+
+If you want more, two extensions are worth an evening each. Give
+\texttt{rollup.py} a fourth input, each person's 1:1 running note
+from Chapter~\ref{ch:notes}, and flag any task that became blocked
+without appearing on that person's \emph{Next time} list: the
+surprise the author's 1:1 rule is meant to prevent. Or read the
+logs straight out of \texttt{\textasciitilde/Status}, as scrimshell's
+\texttt{report} does, so that the task's name comes from its
+directory instead of from a convention in the comment.
 
 <<project:labs/ch46-roles/README.md>>=
-# Lab: a role card
+# Lab: rollup.py, a week of status at three levels
 
-    python3 labs/ch46-roles/projects/complete/cards.py
+    cd labs/ch46-roles/projects/complete
+    python3 rollup.py                 # all three levels
+    python3 rollup.py --level lead    # just the lead's summary
+    python3 rollup.py --save /tmp/week
+    echo '2026-12-11 16:30:00 -0800 dev MUTTER: "vision: unblocked, mount printed"' >> /tmp/week/dev.log
+    python3 rollup.py --dir /tmp/week --level lead
 
-Finish the contractor entry in projects/started/cards.py.
+Input: for each person, NAME.log (scrimshell lines,
+`YYYY-MM-DD HH:MM:SS -ZZZZ user TAG: "task: words"`) and NAME.md
+(`daily.py done` lines, `YYYY-MM-DD  item`, and `- [ ]` to-dos).
+A task is blocked from a MUTTER whose words start with `blocked`
+until one that starts with `unblocked`.
+
+Output: each person's week (done, in progress, blocked, next); the
+lead's summary (risks first, then a day-by-day schedule); and one
+paragraph up.
+
+The started copy, `projects/started/rollup.py`, finds only tasks
+that two people share. Finish `risks` (look for TODO): a task
+blocked more than two days, and a task open more than two days with
+no ENDTASK.
 
 Notebook: `notebooks/ch46-roles.ipynb`.
 @
 
-<<project:labs/ch46-roles/projects/complete/cards.py>>=
-<<py:roles>>
+<<project:labs/ch46-roles/projects/complete/rollup.py>>=
+<<py:rollup-start>>
+
+<<py:rollup-week>>
+
+<<py:rollup-parse>>
+
+<<py:rollup-fold>>
+
+<<py:rollup-ic>>
+
+<<py:rollup-shared>>
+
+<<py:rollup-risks>>
+
+<<py:rollup-lead>>
+
+<<py:rollup-up>>
+
+<<pyfrag:rollup-main>>
 @
 
-<<project:labs/ch46-roles/projects/started/cards.py>>=
-CARDS = {
-    "ic": "Owns the collision code.",
-    "lead": "Decides the loop stays single-threaded.",
-    "manager": "Asks if the lab is done by Friday.",
-}
+<<project:labs/ch46-roles/projects/started/rollup.py>>=
+<<py:rollup-start>>
 
-def role_card(name):
-    # TODO: add the contractor, who replaces the sound and leaves.
-    return CARDS.get(name, "TODO")
+<<py:rollup-week>>
 
-print(role_card("contractor"))
+<<py:rollup-parse>>
+
+<<py:rollup-fold>>
+
+<<py:rollup-ic>>
+
+<<py:rollup-shared>>
+
+def risks(tasks, today):
+    """What could make the team late, worst first."""
+    # TODO: the lead's two time-based risks. For each task that
+    # is not ended (t.ended is None):
+    #   - if t.blocked is a date more than 2 days before today,
+    #     add "NAME (WHO): blocked N days: WHY";
+    #   - if it is not blocked and t.began is more than 2 days
+    #     before today, add "NAME (WHO): open N days, no ENDTASK".
+    # (today - day).days is the number of days between them.
+    # Return the blocked ones, then shared(tasks), then the rest.
+    return shared(tasks)
+
+<<py:rollup-lead>>
+
+<<py:rollup-up>>
+
+<<pyfrag:rollup-main>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch41-lead>>=
+<<quiz:ch46-lead-power>>=
 {
-  "question": "The lead decides the game loop stays single-threaded. What kind of work is that?",
+  "question": "Which of these can a tech lead usually NOT do?",
   "choices": [
-    "The same work as writing the collision check",
-    "A decision the other contributors then live with",
-    "A contract that ends when the sound is replaced",
-    "The question of whether the lab is done by Friday"
+    "Decide how two pieces of the team's code fit together",
+    "Notice a risk and raise it before it becomes a problem",
+    "Give an engineer a raise or hire a new one",
+    "Keep the team's schedule up to date"
+  ],
+  "answer": 2,
+  "hint": "The author: more responsibility than an IC, and none of the power of a manager.",
+  "context": "Hiring, pay, reviews, and changing someone's job belong to the manager. A lead works by persuasion, clarity, and a record of being right."
+}
+@
+
+<<quiz:ch46-collide>>=
+{
+  "question": "Dev is removing the turn that Sam is fixing in the same autonomous path. The scrimmage is in eight days. What should Ana, the lead, do?",
+  "choices": [
+    "Let them both finish and keep whichever is faster",
+    "Meet with both today, decide against the team's goal, and write it down",
+    "Take the path herself and redo it over the weekend",
+    "Wait for next week's meeting and let the team vote"
   ],
   "answer": 1,
-  "hint": "The contributor owns the code. The lead owns the decision. The manager owns the deadline. The contractor owns a bounded piece.",
-  "context": "All four sentences are about the shooter. None of the titles is a reward for having held the previous title. A person doing two of them is doing two jobs."
+  "hint": "Every day both keep going, one of them wastes more work.",
+  "context": "A collision is cheapest the day you find it. The lead decides what is a lead's to decide, takes the rest to Rosa with a recommendation (for example, if it changes what the team promised), and writes it down so the decision outlives the conversation."
+}
+@
+
+<<quiz:ch46-ladder>>=
+{
+  "question": "At a company with two career ladders, what does a principal engineer usually have that a junior engineer does not?",
+  "choices": [
+    "People who report to them",
+    "Larger scope, more ambiguity to resolve, and reach across the organization, while still an individual contributor",
+    "No code to write, ever",
+    "The power to approve the budget"
+  ],
+  "answer": 1,
+  "hint": "The IC ladder grows scope, ambiguity, and reach, not reports.",
+  "context": "A principal engineer is matched roughly with a director in pay and expectations, but manages nobody. People reporting to you is the other ladder."
+}
+@
+
+<<quiz:ch46-1on1-areas>>=
+{
+  "question": "Which agenda covers all three areas a good one-on-one should?",
+  "choices": [
+    "Tasks done; tasks due next week; tasks that are late",
+    "Progress and quality; motivations and concerns; well-being and career",
+    "Only what the manager needs to report up",
+    "News about other teams"
+  ],
+  "answer": 1,
+  "hint": "Measurable metrics are one of three.",
+  "context": "The author's three: measurable metrics such as progress and quality; clear communication of motivations and concerns; and health, well-being, and career development. A meeting with only the first is a status meeting."
+}
+@
+
+<<quiz:ch46-rate>>=
+{
+  "question": "Why must a contractor's hourly rate be well above an employee's salary divided by 2,080 hours?",
+  "choices": [
+    "Contractors work faster",
+    "They pay their own benefits and taxes, and are not paid between clients",
+    "It is required by law",
+    "It need not; the rates are usually the same"
+  ],
+  "answer": 1,
+  "hint": "What does the employee get that is not in the salary?",
+  "context": "A contractor who bills 1,500 hours a year must charge about $67 an hour to gross what a $100,000 salary pays, before paying for the benefits an employer would have provided, and in the US, both halves of Social Security and Medicare tax."
+}
+@
+
+<<quiz:ch46-r2p>>=
+{
+  "question": "In taking a project from research to production, at which step are the prototype's cut corners usually filled in, often by rewriting it?",
+  "choices": [
+    "Prototype",
+    "Evaluation",
+    "Hardening",
+    "Handoff"
+  ],
+  "answer": 2,
+  "hint": "The prototype answered one question; production has to handle every input.",
+  "context": "Prototype shows the idea works; evaluation decides whether it is worth continuing; hardening adds errors, edge cases, speed, and the team's standards; testing keeps it working; handoff makes others its owners."
+}
+@
+
+<<quiz:ch46-up>>=
+{
+  "question": "Your lead's summary has fourteen lines, including three risks. You write the one paragraph for the director. What must it keep?",
+  "choices": [
+    "Every task's name",
+    "The schedule grid",
+    "The top risk, what is needed to fix it, and the time left before the milestone",
+    "Only good news, to keep morale up"
+  ],
+  "answer": 2,
+  "hint": "On the way up, the details compress and the risks survive.",
+  "context": "The details stay in the logs and the lead's summary, where they can be looked up. A risk left out at one level never reaches the person who could fix it."
 }
 @
 
@@ -107,37 +1696,176 @@ print(role_card("contractor"))
 \section{For more information}
 % ===================================================================
 
-The engineering chapter is the practice. The next chapter is the
-kind of company those jobs sit inside. A job posting is a better
-source than this chapter for the title a particular company uses,
-because companies reuse the words.
+The best way to learn what these jobs are like is to ask people who
+do them. Most engineers will happily tell a student what their week
+looks like, if you ask a specific question: what did you do on
+Tuesday? Ask an IC, a lead, and a manager at the same company, and
+compare. An internship (Chapter~\ref{ch:path}) is the same question
+asked for a whole summer.
+
+Camille Fournier's \emph{The Manager's Path} follows one career up
+the management ladder, from being mentored to running an
+organization, and is a clear description of what changes at each
+step. Tanya Reilly's \emph{The Staff Engineer's Path} and Will
+Larson's \emph{Staff Engineer} do the same for the IC ladder past
+senior. Andrew Grove's \emph{High Output Management} is older and
+written for managers; its idea that a manager's output is the output
+of the team is where this chapter's version comes from. Google's
+\emph{Site Reliability Engineering} is free to read online. For the
+contractor questions, the IRS and the US Copyright Office explain
+the rules for the United States in plain language.
 
 \subsection{References}
 
 \begin{itemize}
-\item Chapter~\ref{ch:shooter} and Chapter~\ref{ch:eng}.
+\item Camille Fournier, \emph{The Manager's Path: A Guide for Tech
+  Leaders Navigating Growth and Change}. O'Reilly, 2017.
+\item Tanya Reilly, \emph{The Staff Engineer's Path}. O'Reilly, 2022.
+\item Will Larson, \emph{Staff Engineer: Leadership Beyond the
+  Management Track}. 2021.
+\item Andrew S.~Grove, \emph{High Output Management}. Random House,
+  1983.
+\item Betsy Beyer, Chris Jones, Jennifer Petoff, and Niall Richard
+  Murphy, eds., \emph{Site Reliability Engineering: How Google Runs
+  Production Systems}. O'Reilly, 2016.
+  \url{https://sre.google/books/}
+\item Internal Revenue Service, ``Independent contractor
+  (self-employed) or employee?''
+  \url{https://www.irs.gov/businesses/small-businesses-self-employed/independent-contractor-self-employed-or-employee}
+\item US Copyright Office, Circular 30, \emph{Works Made for Hire}.
+  \url{https://www.copyright.gov/circs/circ30.pdf}
+\item US Bureau of Labor Statistics, \emph{Occupational Outlook
+  Handbook}: software developers, quality assurance analysts, and
+  testers.
+  \url{https://www.bls.gov/ooh/computer-and-information-technology/software-developers.htm}
+\item Chapter~\ref{ch:scrim}, Chapter~\ref{ch:notes},
+  Chapter~\ref{ch:talks}, Chapter~\ref{ch:eng},
+  Chapter~\ref{ch:firms}, and Chapter~\ref{ch:path}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Contractor.} A person hired for a bounded piece of work. When the piece is done, the job is done.
-\paragraph{Individual contributor.} A person who owns a piece of the program: its correctness, its tests, and the explanation of why it is written that way.
-\paragraph{Lead.} A person who owns a technical decision that other contributors then follow.
-\paragraph{Manager.} A person who owns the schedule and the question of who is blocked. The collision code is not automatically theirs.
+\paragraph{Architect.} An engineer who decides the structure of a large system: its parts, their interfaces, and what must not change.
+\paragraph{Career ladder.} A company's list of levels for a job, with what each level is expected to do. Many companies have one ladder for individual contributors and one for managers.
+\paragraph{Consultant.} A person hired for expertise, such as a design review or a diagnosis, rather than for a share of the team's work.
+\paragraph{Contractor.} A person hired for a bounded piece of work, paid for time or results rather than a salary. When the piece is done, the job is done.
+\paragraph{Director.} A manager of managers, responsible for several teams, their budget and structure, and strategy over quarters and years.
+\paragraph{Engineering manager.} The person responsible for a team of people: hiring, one-on-ones, performance, planning, and saying no. People report to them.
+\paragraph{Individual contributor (IC).} An engineer paid for their own work. Levels such as junior, senior, staff, and principal differ in scope, ambiguity, and reach, not in having people report to them.
+\paragraph{Invention assignment.} An agreement, usually signed when you are hired, that gives the employer ownership of what you invent or write. Some US states limit how far it can reach.
+\paragraph{On call.} Being the person who is paged when a running service breaks, usually in a rotation.
+\paragraph{One-on-one (1:1).} A regular meeting between two people, usually an IC and their lead or manager, covering progress and quality, motivations and concerns, and well-being and career.
+\paragraph{Player-coach.} A lead or manager who also does a full individual contributor's work, so that the team waits on them.
+\paragraph{Product manager.} The person who decides what to build and why, as a partner to the engineering manager, who decides how and who.
+\paragraph{Site reliability engineering (SRE).} Running services as a software problem: measuring and agreeing on reliability, and automating the work that keeps it.
+\paragraph{Tech lead.} An engineer, usually still an individual contributor, responsible for how a team's work fits together and whether it will be ready, without a manager's power over people.
+\paragraph{Technical program manager (TPM).} The person who tracks a program across several teams: dependencies, schedule, and risks.
+\paragraph{Verification engineer.} An engineer whose job is showing that a design matches its specification: test plans, test programs, and coverage.
+\paragraph{Work made for hire.} In US copyright law, work an employee creates as part of the job, which the employer owns from the start.
 
 <<beamer:ch46>>=
 \title{On the job}
-\subtitle{Four kinds of responsibility}
+\subtitle{Individual contributors, leads, managers, and contractors}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
+  \note{Same facts, different jobs: each role answers with what is
+    its own.}
 \end{frame}
-\begin{frame}{The shooter, four ways}
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item Friday, four answers
+    \item ICs, leads, managers, directors
+    \item Two ladders; the player-coach trap
+    \item One-on-ones
+    \item Other jobs; contractors
+    \item Mentoring; research to production
+    \item Status up, down, sideways; AI
+    \item Questions; next time, the lab: \texttt{rollup.py}
+  \end{enumerate}
+\end{frame}
+\begin{frame}{What is yours}
   \begin{itemize}
-    \item The contributor owns the collision code.
-    \item The lead keeps the loop single-threaded. The manager asks about Friday.
-    \item The contractor replaces the sound and leaves.
+    \item IC: a piece of the work, its tests, and why.
+    \item Lead: how the team's work fits, and whether it will be ready.
+    \item Manager: the people and the plan.
+    \item Contractor: a bounded piece, and then they leave.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Individual contributors}
+  \begin{itemize}
+    \item Junior: a task cut to size. Reach: your change.
+    \item Senior: a component; you cut the tasks. Reach: the team.
+    \item Staff, principal: a problem across teams. Reach: the org.
+    \item Still nobody reports to you.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The lead}
+  \begin{itemize}
+    \item Look across the team and far ahead.
+    \item Head off issues before they become problems.
+    \item Spreadsheets and schedules.
+    \item More responsibility than an IC, none of a manager's power.
+  \end{itemize}
+  \note{The author's description of the job. Collisions: get both
+    people together today, decide or escalate, write it down.}
+\end{frame}
+\begin{frame}{Managers and directors}
+  \begin{itemize}
+    \item Hiring, one-on-ones, performance, planning, saying no.
+    \item The manager's output is the team's output.
+    \item Directors manage managers: budget, structure, strategy.
+    \item The player-coach trap: the team waits on you.
+  \end{itemize}
+\end{frame}
+\begin{frame}{A good one-on-one}
+  \begin{itemize}
+    \item No surprises: raise a slipping plan before the meeting.
+    \item Progress and quality; motivations and concerns.
+    \item Health, well-being, career.
+    \item Honest, and calm, especially from the top down.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Other jobs}
+  \begin{itemize}
+    \item Verification, DevOps and SRE, architect, TPM.
+    \item Application and developer-support engineers.
+    \item Product manager: what and why.
+    \item Contractor: scope, rates, who owns the code (US).
+  \end{itemize}
+\end{frame}
+\begin{frame}{Research to production}
+  \begin{enumerate}
+    \item Prototype
+    \item Evaluation
+    \item Hardening
+    \item Testing
+    \item Handoff
+  \end{enumerate}
+\end{frame}
+\begin{frame}[fragile]{Status, compressed}
+\footnotesize
+\begin{verbatim}
+Team, week ending Fri 2026-12-11: 8 days to the scrimmage
+Risks:
+  ! vision (dev): blocked 3 days: no camera mount
+  ! auto: 2 people on it: dev, sam
+  ! auto (sam): open 4 days, no ENDTASK
+\end{verbatim}
+  \note{On the way up, the details compress and the risks survive.}
+\end{frame}
+\begin{frame}{AI, and the roles now}
+  \begin{itemize}
+    \item The author: programmers become architects, leads become
+      managers, managers become directors.
+    \item Specify, review, track, and say what is at risk, early.
+    \item Be flexible.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Questions}
+  \begin{itemize}
+    \item Next time: the lab, \texttt{rollup.py}.
   \end{itemize}
 \end{frame}
 \end{document}
