@@ -128,6 +128,9 @@ The author: the data science chapter "should probably cover pandas and
 SciPy (at least in labs) and at least gesture at math and statistics
 prerequisites."
 
+Also: data science "might benefit from a real 'moneyball' analysis of
+real data from the Oakland A's."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
