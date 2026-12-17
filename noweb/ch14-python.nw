@@ -1,0 +1,732 @@
+@ \chapter{Python 3}
+\label{ch:python}
+
+\presentationlink{14}
+
+% ===================================================================
+\section{A roll sheet grew a structure}
+% ===================================================================
+
+The shell pipeline in Chapter~\ref{ch:text} counts identical lines. That is
+enough for a file of repeated sentences. It gets awkward the moment
+the line has fields you care about separately: a date, a name, and
+whether your friend made it to robotics. Python is the language
+this book uses when the program should be obvious to the next
+reader and the runtime cost does not matter yet.
+
+<<py:count-levels>>=
+text = """2026-04-02 present Mia
+2026-04-02 absent Sam
+2026-04-03 present Mia
+2026-04-03 present Sam
+# coach was late
+"""
+counts = {}
+for line in text.splitlines():
+    parts = line.split()
+    if len(parts) < 2 or not parts[0][:4].isdigit():
+        continue
+    status = parts[1]
+    counts[status] = counts.get(status, 0) + 1
+for status, n in sorted(counts.items()):
+    print(f"{n:4d}  {status}")
+@
+
+\marginphoto{guido.jpg}{Guido van Rossum, who started Python in 1989 and released it in 1991.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+A dictionary is the count you previously built with
+\texttt{sort | uniq -c}. You gave up the constant memory of the
+pipeline and gained the ability to look at a column. A comment line
+and a blank line fall out because they do not start with a year.
+That is a parser, a small one, and it is already more than
+\texttt{grep} wants to be.
+
+% ===================================================================
+\section{The language, briefly and honestly}
+% ===================================================================
+
+Python is indentation-sensitive because Guido van Rossum was tired of
+languages that made block structure a matter of braces the eye could
+miss. The block under \texttt{if}, \texttt{for}, \texttt{while}, and
+\texttt{def} is the indented suite that follows the colon. Tabs and
+spaces must not mix. Configure your editor to insert spaces.
+
+Names point at objects. Assignment does not copy. \texttt{a = b}
+makes two names for one object, which matters the first time you
+mutate a list you thought you had duplicated. \texttt{b.copy()} or
+\texttt{b[:]} is the shallow copy. Integers and strings are
+immutable, so the surprise usually arrives as a list or a dictionary.
+
+Python 3, which is the only Python this book uses, made \texttt{print}
+a function and made text Unicode. A \texttt{str} is text. A
+\texttt{bytes} is bytes. The boundary is \texttt{encode} and
+\texttt{decode}, and the usual codec on Linux is UTF-8. If you open a
+file in text mode, Python decodes it for you. If a log is not UTF-8,
+say so: \texttt{Path.read\_text(encoding="latin-1")} or, better, find
+out why the log is lying.
+
+Functions are values. A \texttt{def} binds a name. The standard
+library is large and dull on purpose: \texttt{json}, \texttt{csv},
+\texttt{sqlite3}, \texttt{subprocess}, \texttt{argparse}. Prefer it
+to a third-party package until the standard library is actually the
+thing in your way. Chapter~\ref{ch:data} uses \texttt{csv} and \texttt{statistics}
+for that reason. The next section is what you do on the day the
+standard library is the thing in your way.
+
+<<py:alias>>=
+left = ["a"]
+right = left
+right.append("b")
+print("same object:", left)
+copied = left.copy()
+copied.append("c")
+print("left unchanged by the copy:", left)
+print("copied:", copied)
+@
+
+<<quiz:bytes>>=
+{
+  "question": "What does a Python 3 str store?",
+  "choices": [
+    "Bytes in whatever encoding the file happened to use",
+    "Unicode text. Bytes are a separate type, and UTF-8 is a codec.",
+    "Always Latin-1",
+    "A C array of char that you free by hand"
+  ],
+  "answer": 1,
+  "hint": "The language distinguishes text from the encoding of text.",
+  "context": "The Python 2 confusion between byte strings and text was one of the reasons Python 3 existed. The cost was a long migration. The benefit is that you now have to say, out loud, when you are crossing the boundary."
+}
+@
+
+% ===================================================================
+\section{pip, venv, and requirements.txt}
+% ===================================================================
+
+The roll-sheet program imports nothing but the standard library.
+NumPy, Jupyter, and the quiz widgets are libraries someone else
+published, and Python has to be able to find them in a directory.
+The directory that belongs to Debian's Python is the wrong one.
+That interpreter is shared by the system. Two projects that share
+one copy of a library discover the problem on the day one of them
+needs a newer version, and a tool you did not know was written in
+Python can discover it with them. Debian marks the system
+interpreter externally managed, which is PEP~668, and pip refuses
+to write there. The refusal is the habit you want.
+
+A virtual environment is a directory that holds a Python and a
+private library folder for one project.
+\texttt{python3 -m venv .venv} creates it. The name \texttt{.venv}
+is the usual one, a hidden directory next to the program.
+\texttt{bin/python3} inside it is an interpreter whose search for
+libraries starts in this directory. \texttt{bin/pip} installs into
+this directory. The command \texttt{. .venv/bin/activate} puts that
+\texttt{bin} first on your \texttt{PATH} for the current shell, so
+a bare \texttt{python3} and a bare \texttt{pip} are the project's.
+The prompt grows a \texttt{(.venv)} so you can see it.
+\texttt{deactivate} puts the old \texttt{PATH} back. Closing the
+terminal does too. The directory stays. A new shell does not see
+it until you activate again.
+
+This repository already lists \texttt{.venv/} in
+\texttt{.gitignore}. The environment is rebuilt from the list of
+libraries. It is a build product, the way a compiled program is.
+On Debian, \texttt{python3 -m venv} needs the \texttt{python3-venv}
+package. Without it, Python tells you that \texttt{ensurepip} is
+missing. \texttt{python3-pip} is the installer. Both are in the
+sidebar below.
+
+pip downloads from PyPI, the Python Package Index, into whichever
+environment is active.
+
+\begin{quote}
+\texttt{python3 -m pip install numpy}
+\end{quote}
+
+Naming the interpreter matters. \texttt{python3 -m pip} runs the
+installer that belongs to that \texttt{python3}. After you
+activate, that is the one in \texttt{.venv}. A pin asks for one
+version: \texttt{python3 -m pip install 'numpy==2.2.0'}. The quotes
+keep the shell from eating the equals signs.
+\texttt{python3 -m pip show numpy} prints the version and the
+directory it landed in. \texttt{python3 -m pip uninstall numpy}
+removes it from this environment.
+
+\texttt{requirements.txt} is the list you can hand to someone
+else, and to yourself in six months. One package name per line. A
+pin is optional. \texttt{python3 -m pip install -r requirements.txt}
+reads the file and installs every line into the active environment.
+This book's file lives at the repository root. It names what the
+notebooks import.
+
+<<py:requirements>>=
+import sys
+from pathlib import Path
+
+print(sys.prefix)
+req = Path("requirements.txt")
+if req.is_file():
+    print(req.read_text().rstrip())
+else:
+    print("requirements.txt is at the repository root.")
+@
+
+\texttt{sys.prefix} is the directory of the interpreter that is
+running. Started from the activated environment, it ends in
+\texttt{.venv}, and a pip install in that same shell lands beside
+it. Started from Debian's Python, it is a path under \texttt{/usr}.
+The four names in the file are the quiz widgets, Jupyter, NumPy,
+and SymPy. Nothing is pinned. A pin is the right line when a
+program has been tested against one version and a newer one would
+change an answer. An unpinned name is the right line when you want
+a current release that still imports the way the chapter imports it.
+
+\texttt{python3 -m pip freeze} writes every installed distribution
+and the exact version, including libraries you never named because
+NumPy needed them. That text is a requirements file of a different
+kind. It recreates one machine. It is a noisy file to edit by
+hand. The file in this repository is the short list, the one a
+person can read.
+
+\texttt{sudo apt install python3-numpy}, or
+\texttt{sudo dnf install python3-numpy} on Fedora, is the other
+way to get NumPy. It puts the distribution's copy where every
+program on the machine can import it. Use the package manager when
+you want that version and you are not inside a project environment.
+Use pip inside the virtual environment when the project carries its
+own list, which is what the notebooks in this book do.
+
+<<cookbook:venv>>=
+{
+  "title": "A project-local Python",
+  "steps": [
+    "python3 -m venv .venv",
+    ". .venv/bin/activate",
+    "python3 -m pip install -r requirements.txt"
+  ],
+  "note": "Run these from the repository root. Activate in the shell you are working in. The prompt should show (.venv). requirements.txt at the root of this book lists what the notebooks need. deactivate leaves the directory in place and restores the old PATH."
+}
+@
+
+% ===================================================================
+\section{csv, json, regular expressions, and NumPy}
+% ===================================================================
+
+The roll sheet was lucky: the fields were separated by spaces and
+there were no spaces inside a field. Real tables are not lucky.
+The standard library has three tools you should pick up now, and
+one library worth installing.
+
+\texttt{csv} reads a table whose fields may be quoted.
+\texttt{json} reads the save file a game would write, which is a
+dictionary written so another program can load it.
+\texttt{re} is regular expressions, the same idea as \texttt{grep},
+available on a string you already have in memory. NumPy is arrays
+of numbers and the operations you want to do to a whole column at
+once. It is not in the standard library. The sidebar is the install.
+
+<<py:scores>>=
+import csv
+import io
+import json
+import re
+
+table = """name,score
+Mia,8
+Sam,10
+"Ada Lovelace",9
+"""
+rows = list(csv.DictReader(io.StringIO(table)))
+print([row["name"] for row in rows])
+
+save = {"level": 3, "lives": 2, "names": [row["name"] for row in rows]}
+print(json.dumps(save))
+restored = json.loads(json.dumps(save))
+print("lives", restored["lives"])
+
+blob = "Mia scored 8, Sam scored 10."
+print(re.findall(r"[A-Z][a-z]+", blob))
+print(re.findall(r"\d+", blob))
+@
+
+\texttt{DictReader} uses the first line as the keys, so
+\texttt{row["name"]} does not depend on counting commas yourself.
+The quotes around Ada Lovelace are why you do not
+\texttt{split(",")} a CSV by hand. \texttt{json.dumps} and
+\texttt{json.loads} are a pair: one writes, one reads, and the
+value that comes back is a dictionary and a list, not a string.
+\texttt{re.findall} returns every match. The pattern
+\texttt{[A-Z][a-z]+} is ``a capital, then lowercase letters,''
+which is a rough way to find names and a bad way to find them in
+every language. It is here so you can see the tool, not so you
+trust it with real names.
+
+<<py:numpy-mean>>=
+try:
+    import numpy as np
+except ImportError:
+    print("NumPy is not installed. sudo apt install python3-numpy  # or: sudo dnf install python3-numpy")
+else:
+    scores = np.array([8, 10, 9], dtype=float)
+    print("mean", scores.mean(), "max", scores.max())
+@
+
+Three scores are enough to call a mean. Chapter~\ref{ch:math}
+gives the array a shape, and it treats a symbolic expression as a
+different object from a list of samples.
+
+<<package:python3>>=
+{
+  "name": "Python 3",
+  "install": "sudo apt install python3 python3-venv python3-pip",
+  "home": "https://www.python.org/",
+  "docs": "https://docs.python.org/3/",
+  "tour": "https://docs.python.org/3/tutorial/",
+  "note": "The tutorial is the right next thing after this chapter. venv keeps a project's libraries out of the system Python.",
+  "fedora": "sudo dnf install python3 python3-pip"
+}
+@
+
+<<package:numpy>>=
+{
+  "name": "NumPy",
+  "install": "sudo apt install python3-numpy",
+  "home": "https://numpy.org/",
+  "docs": "https://numpy.org/doc/stable/",
+  "tour": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+  "note": "If you would rather install it inside the virtual environment from the cookbook above, pip install numpy does the same job for that environment only.",
+  "fedora": "sudo dnf install python3-numpy"
+}
+@
+
+% ===================================================================
+\section{Jupyter}
+% ===================================================================
+
+The programs in this chapter are files, and a file is what you ship.
+While you are still finding out whether a line works, saving a file
+and running it from the top is a slow way to try one expression.
+Jupyter is the other way.
+
+A notebook is a document made of cells. Some cells are prose. Some
+cells are code. When you run a code cell, the text is sent to a
+kernel, which is an ordinary Python process that stays alive after
+the cell finishes. Names you defined are still there for the next
+cell. That memory is the reason a notebook is a good place to
+explore, and it is also the way a notebook lies to you.
+
+The lie is about order. Opening a notebook does not run it from the
+top. It runs the cell you asked for, against whatever the kernel
+currently remembers. Edit the first cell, then run the third, and
+the third still sees the old first cell, because you never ran the
+new one. When the page and the process disagree, use the menu
+command that restarts the kernel and runs every cell. That throws
+the process away and starts again from the top, which is the only
+order a reader can be expected to follow.
+
+The file you save ends in \texttt{.ipynb}. It is JSON. It stores the
+cells and, unless you clear them, the printed output of those cells.
+Treat the output as a cache. The cells are the program. Do not edit
+the JSON by hand. When the experiment becomes something another
+person should run from the shell, keep that program as a
+\texttt{.py} file, the way the lab does. The notebook is where you
+explore. The module is what you ship. The function later in this
+chapter is written so that both can call it.
+
+Jupyter grew out of IPython. Fernando P\'erez started that project
+so a scientific session could keep the commentary next to the
+commands that produced it. The Jupyter name is Julia, Python, and R,
+the three languages the first kernels spoke. You only need the
+Python kernel here.
+
+This book already has a notebook for every chapter, including this
+one. They are not a second copy someone retyped. A script reads the
+same noweb file that becomes the PDF and builds the notebook, which
+is why a quiz in the margin here is a widget there.
+Chapter~\ref{ch:noweb} explains that build. Beside each lab, the
+margin shows the Lab window, one sentence about that lab, and a
+link to its notebook. The picture is the same window. The link
+is that lab's file. It opens in the browser when the launch
+script below is running on this machine. This chapter's file, if
+you open it from the disk instead, is \notebookhref{ch14-python}.
+
+Jupyter's window is a page from a web server on your own machine.
+The kernel, the Python that runs the cells, is a process next to
+that server. The browser only draws the page. The launch script
+is \texttt{tools/jupyter-lab.sh}. It starts in the repository
+root, on \texttt{127.0.0.1} port \texttt{8888}, which is this
+computer and no other. It sets no token, so the link in the
+margin can open the notebook without a password you would have
+to copy. Leave the script listening only on that address. From
+the root, with the virtual environment from the pip section
+active and \texttt{requirements.txt} installed:
+
+\begin{quote}
+\texttt{tools/jupyter-lab.sh}
+\end{quote}
+
+The page lists the directory the script started in, which is why
+the root of the repository is the right place: \texttt{notebooks/}
+and \texttt{labs/} are both on the page. A cell that reads a lab
+file can find it, because the server and the kernel are standing
+in that directory. The same program, started by hand as
+\texttt{jupyter lab}, prints an address and a token. That token
+changes every launch, so the printed link in the margin will not
+match it. Use the script when you want the margin links to open.
+
+The script does not open a browser. It prints the address and
+waits. Open \texttt{http://127.0.0.1:8888/lab}, or use the link in
+the margin of the chapter you are reading. That link names one
+notebook, and the page still has the rest of the tree. Leave the
+terminal running. Closing the tab leaves the server up. Press
+Control-C in that terminal and confirm the shutdown when it asks.
+
+The Debian package in the sidebar is the system-wide copy, for a
+machine where you are not using the virtual environment. Its
+command is \texttt{jupyter notebook}, the same server with the
+older page. The install from \texttt{requirements.txt} also gives
+you \texttt{jupyter lab}. Either one, started in the repository
+root, can see the labs. That file also installs the widget library
+the quizzes use.
+
+<<py:notebook-mean>>=
+# One cell. A later cell can see scores only after this cell has run.
+scores = [8, 10, 9]
+print(sum(scores) / len(scores))
+@
+
+<<cookbook:open-the-notebook>>=
+{
+  "title": "Open this chapter's notebook",
+  "steps": [
+    ". .venv/bin/activate",
+    "tools/jupyter-lab.sh"
+  ],
+  "note": "Both commands from the repository root, after pip install -r requirements.txt inside the virtual environment. The script serves http://127.0.0.1:8888 and the margin link of each chapter opens that chapter's notebook. Control-C stops the server. jupyter lab by itself adds a token, and the margin link will not match that token. The Debian package's command is jupyter notebook. Restart the kernel and run all cells when you are no longer sure which cells have run."
+}
+@
+
+<<package:jupyter>>=
+{
+  "name": "Jupyter",
+  "install": "sudo apt install jupyter-notebook",
+  "home": "https://jupyter.org/",
+  "docs": "https://docs.jupyter.org/",
+  "tour": "https://docs.jupyter.org/en/latest/start/index.html",
+  "note": "This is the system-wide notebook server. Its command is jupyter notebook. For this book, prefer the virtual environment: pip install -r requirements.txt, then jupyter lab from the repository root. That install includes the quiz widgets, and the page lists notebooks/ and labs/.",
+  "fedora": "sudo dnf install python3-notebook"
+}
+@
+
+% ===================================================================
+\section{Worked example: who showed up}
+% ===================================================================
+
+The script reads a roll sheet from the command line, skips lines
+that do not start with a date, and prints a count by status. It
+uses only the standard library, so the lab does not need a virtual
+environment. NumPy can wait until the numbers are actually numbers.
+
+<<py:level-counts>>=
+def level_counts(text):
+    """Count a status word. A line must start with a date, then a word."""
+    counts = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or len(parts[0]) < 10:
+            continue
+        if not parts[0][0].isdigit():
+            continue
+        status = parts[1]
+        counts[status] = counts.get(status, 0) + 1
+    return counts
+@
+
+The notebook can call that function on the sample roll sheet. The
+program you ship is the function plus a \texttt{main} that
+understands a path.
+
+<<py:level-demo>>=
+from pathlib import Path
+sample = Path("labs/ch14-python/projects/complete/roll.txt")
+if sample.exists():
+    for status, n in sorted(level_counts(sample.read_text()).items()):
+        print(f"{n:4d}  {status}")
+else:
+    print("run make labs, and start Jupyter from the repository root")
+@
+
+The function \texttt{level\_counts} does not know about files. The
+function \texttt{main} does not know about splitting. That split is
+what makes the function testable in Chapter~\ref{ch:tdd} without creating a
+file. \texttt{raise SystemExit} is how a Python program returns a
+status code the shell can see.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch14-python}{Make the level counts match the finished program on the roll sheet.}
+
+The started module defines \texttt{level\_counts} and returns an empty
+dictionary. Make it match the complete program on the roll sheet.
+
+<<project:labs/ch14-python/projects/complete/roll.txt>>=
+2026-04-02 present Mia
+2026-04-02 absent Sam
+2026-04-03 present Mia
+2026-04-03 present Sam
+# coach was late
+2026-04-04 present Mia
+@
+
+<<project:labs/ch14-python/README.md>>=
+# Lab: who showed up
+
+    python3 labs/ch14-python/projects/complete/parse_log.py \
+        labs/ch14-python/projects/complete/roll.txt
+
+Finish `level_counts` in `projects/started/parse_log.py`.
+Keep `main` as it is. Run the started program on the same roll
+sheet and compare.
+
+Notebook: `notebooks/ch14-python.ipynb`.
+@
+
+<<project:labs/ch14-python/projects/complete/parse_log.py>>=
+import sys
+from pathlib import Path
+
+<<py:level-counts>>
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: parse_log.py roll.txt", file=sys.stderr)
+        return 2
+    text = Path(argv[1]).read_text(encoding="utf-8")
+    for level, n in sorted(level_counts(text).items()):
+        print(f"{n:4d}  {level}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+<<project:labs/ch14-python/projects/started/parse_log.py>>=
+import sys
+from pathlib import Path
+
+def level_counts(text):
+    """Return a dict mapping status word to a count.
+
+    A usable line starts with a date and then a status word.
+    TODO: implement this. Return {} until you do.
+    """
+    return {}
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: parse_log.py roll.txt", file=sys.stderr)
+        return 2
+    text = Path(argv[1]).read_text(encoding="utf-8")
+    for level, n in sorted(level_counts(text).items()):
+        print(f"{n:4d}  {level}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch05-assign>>=
+{
+  "question": "After b = a, you append to b, and a is a list. What happens to a?",
+  "choices": [
+    "Nothing. Assignment copied the list.",
+    "a sees the new element, because a and b name the same list.",
+    "Python raises an error, because two names cannot share an object.",
+    "a becomes a tuple."
+  ],
+  "answer": 1,
+  "hint": "Assignment binds a name. It does not clone the object.",
+  "context": "This is the usual first bug in Python, and it is the same fact as aliasing in every language with references. The language is not hiding a copy from you. It is refusing to do an expensive one without being asked."
+}
+@
+
+<<quiz:ch05-exit>>=
+{
+  "question": "Why does the parser raise SystemExit(main(...)) instead of calling sys.exit in the middle of the file?",
+  "choices": [
+    "SystemExit is the only way to print",
+    "main stays a function that returns a status, and the bottom of the file is the only place that turns that status into a process exit",
+    "sys.exit is removed in Python 3",
+    "The shell cannot see sys.exit"
+  ],
+  "answer": 1,
+  "hint": "Tests want to call main and look at the number. They do not want the test runner to exit.",
+  "context": "The if __name__ == '__main__' guard is what lets a file be both a program and a module another file can import. The test-driven development chapter depends on it."
+}
+@
+
+<<quiz:ch05-stdlib>>=
+{
+  "question": "The chapter's parser imports only pathlib and sys. Why avoid a third-party library here?",
+  "choices": [
+    "Third-party libraries are forbidden on Linux",
+    "The standard library already reads text and splits lines, and a dependency is a thing you then have to install, version, and explain",
+    "pathlib cannot open files",
+    "pip does not work in a virtual environment"
+  ],
+  "answer": 1,
+  "hint": "Add a dependency when it buys a real capability, not when it replaces two lines.",
+  "context": "Python's packaging story is better than it was and still worth respecting. A virtual environment per project is the habit. Installing into the system interpreter is how you discover, months later, that two projects needed two versions of the same library."
+}
+@
+
+<<quiz:ch05-activate>>=
+{
+  "question": "What does activating a virtual environment change?",
+  "choices": [
+    "It copies the program into a container and isolates the network",
+    "It puts that environment's bin directory first on PATH, so python3 and pip are the ones inside .venv",
+    "It installs every package on PyPI",
+    "It replaces apt"
+  ],
+  "answer": 1,
+  "hint": "The prompt grows a (.venv). The directory was already there. Activation only changes where the shell finds python3.",
+  "context": "python3 -m venv .venv builds the directory. The dot-space activate line is for the current shell. A new terminal does not inherit it. deactivate, or closing the terminal, puts the old PATH back and leaves the directory on disk."
+}
+@
+
+<<quiz:ch05-requirements>>=
+{
+  "question": "What is requirements.txt for?",
+  "choices": [
+    "The source of the program",
+    "A list of packages. pip install -r reads it and installs those packages into the active environment",
+    "A Debian package that apt installs for every user",
+    "The printed output of the last run"
+  ],
+  "answer": 1,
+  "hint": "One name per line. This book's file names ipywidgets, jupyter, numpy, and sympy.",
+  "context": "pip freeze writes a longer list, every distribution and its exact version, including libraries you did not ask for by name. The file you keep in the repository is the short one, the libraries the project actually imports."
+}
+@
+
+<<quiz:ch05-jupyter>>=
+{
+  "question": "You edit the first cell of a notebook, then run the third cell. What does the third cell see?",
+  "choices": [
+    "The new first cell, because a notebook always runs from the top before it runs anything else",
+    "Whatever cells have actually been run, in the order you ran them. The edited first cell is invisible until you run it",
+    "Nothing. Each cell has a private Python, and names do not cross cells",
+    "The file on disk, ignoring the kernel"
+  ],
+  "answer": 1,
+  "hint": "The kernel is a process. It remembers work you sent it. Saving the page does not send the work.",
+  "context": "This is the ordinary Jupyter bug. The page shows one story and the process holds another. Restart the kernel and run every cell when you want the page to be the story."
+}
+@
+
+<<quiz:ch05-server>>=
+{
+  "question": "You want the chapter notebooks and the labs in one browser page. Where do you start jupyter lab?",
+  "choices": [
+    "In any directory. Jupyter searches the disk for notebooks",
+    "In the repository root, so the server lists notebooks/ and labs/",
+    "In notebooks/, so the lab programs stay off the page",
+    "On a public address, so the class shares one kernel"
+  ],
+  "answer": 1,
+  "hint": "The server lists the directory you started it in. 127.0.0.1 is your own machine.",
+  "context": "jupyter lab starts a web server on this computer and opens a browser onto it. Started at the repository root, that page can open a chapter notebook and still see the lab files the cells read."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Python tutorial is the next thing to read, and it is short:
+\url{https://docs.python.org/3/tutorial/}.
+Allen Downey's \emph{Think Python} is a free book aimed at someone
+new to programming:
+\url{https://greenteapress.com/wp/think-python-3rd-edition/}.
+NumPy's absolute beginner's guide is the one linked in the sidebar.
+The Jupyter start page linked in its sidebar is the short tour of
+cells and kernels. Read it once while a notebook is open, and the
+menu names will match the page. The packaging tutorial is the
+longer version of the pip section:
+\url{https://packaging.python.org/en/latest/tutorials/installing-packages/}.
+Chapter~\ref{ch:office} opens a spreadsheet from Python. On Windows,
+with Excel installed, that conversation is COM. On Debian it is the
+file: CSV from the standard library, and XLSX through a file-format
+library.
+
+\subsection{References}
+
+\begin{itemize}
+\item Python Software Foundation, \emph{The Python Tutorial}. \url{https://docs.python.org/3/tutorial/}
+\item Allen B. Downey, \emph{Think Python}, 3rd edition.
+\item The Python standard library pages for \texttt{csv}, \texttt{json}, \texttt{re}, and \texttt{pathlib}.
+\item Project Jupyter, \emph{Jupyter documentation}. \url{https://docs.jupyter.org/}
+\item Python Packaging Authority, \emph{Installing Packages}. \url{https://packaging.python.org/tutorials/installing-packages/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{csv.} Comma-separated values, and the standard-library module that reads them without you splitting on commas yourself.
+\paragraph{json.} JavaScript Object Notation. A text format for dictionaries, lists, numbers, and strings. The \texttt{json} module reads and writes it.
+\paragraph{Jupyter.} A program that shows a document of cells. A code cell runs in a kernel, a live Python process that remembers the cells you have actually run, in the order you ran them. \texttt{jupyter lab}, started in the repository root, is a web server on this computer at \texttt{127.0.0.1}. Its page lists \texttt{notebooks/} and \texttt{labs/}. This book's notebooks are generated from the same noweb files as the chapters.
+\paragraph{NumPy.} A library of numerical arrays. \texttt{sudo apt install python3-numpy}, or \texttt{sudo dnf install python3-numpy} on Fedora.
+\paragraph{pathlib.} The standard-library module for filesystem paths.
+\paragraph{pip.} The installer. \texttt{python3 -m pip install} writes a library into the active environment, downloading it from PyPI.
+\paragraph{PyPI.} The Python Package Index. The server pip downloads libraries from, unless you tell it otherwise.
+\paragraph{re.} The standard-library regular-expression module.
+\paragraph{requirements.txt.} A text file of package names, one per line. \texttt{pip install -r} installs that list into the active environment. This book's file is at the repository root.
+\paragraph{venv.} A virtual environment: a directory holding a Python interpreter and a private library folder for one project. Activating it puts that interpreter first on \texttt{PATH}.
+
+<<beamer:ch14>>=
+\title{Chapter 14}
+\subtitle{Python 3}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Text and names}
+  \begin{itemize}
+    \item A \texttt{str} is Unicode text. A \texttt{bytes} is bytes.
+    \item Assignment binds another name. It does not copy.
+    \item Indentation is the block structure. Do not mix tabs and spaces.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Programs}
+  \begin{itemize}
+    \item \texttt{pathlib} for files. The standard library first.
+    \item \texttt{main} returns a status. \texttt{SystemExit} reports it.
+    \item A venv keeps a project's libraries off the system interpreter.
+  \end{itemize}
+\end{frame}
+\begin{frame}{pip and venv}
+  \begin{itemize}
+    \item A venv is a directory with its own interpreter and libraries.
+    \item \texttt{activate} puts that interpreter first on \texttt{PATH}.
+    \item \texttt{requirements.txt} is the list. \texttt{pip install -r} reads it.
+    \item The system interpreter belongs to apt.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Jupyter}
+  \begin{itemize}
+    \item A notebook is cells of prose and code.
+    \item The kernel remembers cells you have run, in that order.
+    \item Restart and run all when the page and the process disagree.
+    \item \texttt{jupyter lab}, in the repository root, serves the notebooks and the labs at \texttt{127.0.0.1}.
+    \item The notebook is for exploring. The \texttt{.py} file is what you ship.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

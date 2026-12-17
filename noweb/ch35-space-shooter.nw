@@ -1,0 +1,438 @@
+@ \chapter{Project: a space shooter}
+\label{ch:shooter}
+
+\presentationlink{35}
+
+% ===================================================================
+\section{Play it before you read it}
+% ===================================================================
+
+Build the complete program and play for a minute. Left and right move
+the ship. Space fires. Escape quits. The window title is the score.
+You are not looking for a finished arcade game. You are looking for a
+loop you can explain: input, motion, collision, draw.
+
+<<cookbook:play>>=
+{
+  "title": "Build and play",
+  "steps": [
+    "make -C labs/ch35-space-shooter/projects/complete",
+    "labs/ch35-space-shooter/projects/complete/shooter"
+  ],
+  "note": "The SDL2 development package from the previous chapter is required. If shots pass through the invaders, you are running the started program."
+}
+@
+
+\marginphoto{blue-marble.jpg}{The Earth, photographed from Apollo 17. The shooter is a toy. The habit of a frame loop is not.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+The state is three arrays and a score. The ship is one rectangle.
+Bullets are a fixed array of eight. Invaders are a fixed array of
+six. Nothing is allocated with \texttt{malloc}. When a bullet leaves
+the top of the window it is marked dead and its slot may be reused.
+When an invader leaves the bottom, or is hit, it respawns above the
+window. A fixed table with a dead flag is the same idea as the word
+table in Chapter~\ref{ch:cpp}: a bound you can see.
+
+% ===================================================================
+\section{Collision is a predicate}
+% ===================================================================
+
+Two rectangles overlap when each overlaps the other on both axes.
+The test rejects the cases that are clearly apart, and what remains
+is a hit. Write it as a function that returns 0 or 1 and does nothing
+else. The frame loop should not contain the geometry.
+
+<<cfrag:shooter-overlap>>=
+static int overlap(SDL_Rect a, SDL_Rect b) {
+    if (a.x > b.x + b.w || b.x > a.x + a.w) {
+        return 0;
+    }
+    if (a.y > b.y + b.h || b.y > a.y + a.h) {
+        return 0;
+    }
+    return 1;
+}
+
+static SDL_Rect box_of(float x, float y, float w, float h) {
+    SDL_Rect r;
+    r.x = (int)x;
+    r.y = (int)y;
+    r.w = (int)w;
+    r.h = (int)h;
+    return r;
+}
+@
+
+<<quiz:overlap>>=
+{
+  "question": "Two rectangles touch only at an edge. What should overlap return, in this game?",
+  "choices": [
+    "0, because a shared edge is not a hit in this test",
+    "1, because the tests use strict inequality and a shared edge fails every rejection",
+    "SDL's job, not ours",
+    "The score, incremented"
+  ],
+  "answer": 1,
+  "hint": "Walk a shared edge through the four comparisons. Which one fires?",
+  "context": "The difference between > and >= is a one-pixel argument you will have again in the ray tracer, where the epsilon that rejects a self-intersection is the same kind of decision."
+}
+@
+
+% ===================================================================
+\section{The frame}
+% ===================================================================
+
+<<cfrag:shooter-game>>=
+enum { W = 640, H = 480, MAX_B = 8, MAX_E = 6 };
+
+typedef struct {
+    float x, y, w, h, vx, vy;
+    int alive;
+} Ent;
+
+static Ent bullets[MAX_B];
+static Ent enemies[MAX_E];
+static int score;
+
+static void spawn_enemy(Ent *e) {
+    e->w = 28;
+    e->h = 16;
+    e->x = (float)(rand() % (W - 28));
+    e->y = (float)(-(rand() % 180) - 20);
+    e->vx = 0;
+    e->vy = 1.2f + (float)(rand() % 3);
+    e->alive = 1;
+}
+
+static void fire(float x, float y) {
+    int i;
+    for (i = 0; i < MAX_B; i++) {
+        if (!bullets[i].alive) {
+            bullets[i].x = x;
+            bullets[i].y = y;
+            bullets[i].w = 4;
+            bullets[i].h = 10;
+            bullets[i].vy = -6;
+            bullets[i].alive = 1;
+            return;
+        }
+    }
+}
+
+static void update(float *px) {
+    const Uint8 *keys = SDL_GetKeyboardState(NULL);
+    int i, j;
+    if (keys[SDL_SCANCODE_LEFT]) {
+        *px -= 5;
+    }
+    if (keys[SDL_SCANCODE_RIGHT]) {
+        *px += 5;
+    }
+    if (*px < 0) {
+        *px = 0;
+    }
+    if (*px > W - 32) {
+        *px = W - 32;
+    }
+    for (i = 0; i < MAX_B; i++) {
+        if (!bullets[i].alive) {
+            continue;
+        }
+        bullets[i].y += bullets[i].vy;
+        if (bullets[i].y + bullets[i].h < 0) {
+            bullets[i].alive = 0;
+        }
+    }
+    for (i = 0; i < MAX_E; i++) {
+        enemies[i].y += enemies[i].vy;
+        if (enemies[i].y > H) {
+            spawn_enemy(&enemies[i]);
+        }
+    }
+    for (i = 0; i < MAX_B; i++) {
+        SDL_Rect b;
+        if (!bullets[i].alive) {
+            continue;
+        }
+        b = box_of(bullets[i].x, bullets[i].y,
+                   bullets[i].w, bullets[i].h);
+        for (j = 0; j < MAX_E; j++) {
+            SDL_Rect e = box_of(enemies[j].x, enemies[j].y,
+                                enemies[j].w, enemies[j].h);
+            if (overlap(b, e)) {
+                bullets[i].alive = 0;
+                score++;
+                spawn_enemy(&enemies[j]);
+                break;
+            }
+        }
+    }
+}
+
+static void draw(SDL_Renderer *renderer, float px) {
+    SDL_Rect ship = box_of(px, H - 40, 32, 16);
+    int i;
+    SDL_SetRenderDrawColor(renderer, 12, 14, 24, 255);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderDrawColor(renderer, 220, 220, 230, 255);
+    SDL_RenderFillRect(renderer, &ship);
+    SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+    for (i = 0; i < MAX_B; i++) {
+        SDL_Rect r;
+        if (!bullets[i].alive) {
+            continue;
+        }
+        r = box_of(bullets[i].x, bullets[i].y,
+                   bullets[i].w, bullets[i].h);
+        SDL_RenderFillRect(renderer, &r);
+    }
+    SDL_SetRenderDrawColor(renderer, 180, 70, 70, 255);
+    for (i = 0; i < MAX_E; i++) {
+        SDL_Rect r = box_of(enemies[i].x, enemies[i].y,
+                            enemies[i].w, enemies[i].h);
+        SDL_RenderFillRect(renderer, &r);
+    }
+    SDL_RenderPresent(renderer);
+}
+
+int main(void) {
+    float px = W / 2.0f - 16;
+    int cooldown = 0;
+    int i;
+    char title[64];
+    SDL_Window *window;
+    SDL_Renderer *renderer;
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        return 1;
+    }
+    window = SDL_CreateWindow("shooter",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H, 0);
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+    if (window == NULL || renderer == NULL) {
+        return 1;
+    }
+    srand(1);
+    for (i = 0; i < MAX_E; i++) {
+        spawn_enemy(&enemies[i]);
+    }
+    for (;;) {
+        SDL_Event event;
+        const Uint8 *keys;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                goto done;
+            }
+            if (event.type == SDL_KEYDOWN &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                goto done;
+            }
+        }
+        keys = SDL_GetKeyboardState(NULL);
+        if (cooldown > 0) {
+            cooldown--;
+        }
+        if (keys[SDL_SCANCODE_SPACE] && cooldown == 0) {
+            fire(px + 14, H - 50);
+            cooldown = 12;
+        }
+        update(&px);
+        draw(renderer, px);
+        snprintf(title, sizeof title, "score %d", score);
+        SDL_SetWindowTitle(window, title);
+        SDL_Delay(16);
+    }
+done:
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+@
+
+\texttt{goto done} is the cleanup path. There is one exit, so the
+renderer and the window are destroyed on the way out. A \texttt{break}
+from inside the event loop would only leave the event loop. The flag
+you used in the bounce program is the other honest shape. Both are
+better than returning from the middle of \texttt{main} without
+destroying the window.
+
+The cooldown is there because a key that is held would otherwise fire
+every frame, and eight bullets would be gone before you saw them.
+Twelve frames is a fifth of a second at this delay. It is a game
+design choice, and it is in the code rather than in a comment because
+the comment would lie the moment someone changed the number.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch35-space-shooter}{Replace the collision test that always misses, so a shot can hit an invader.}
+
+The started program is the same game with a collision test that
+always returns 0. Shots pass through invaders and the score stays 0.
+Replace the test. Do not change the spawn rate in order to hide a
+broken test.
+
+<<project:labs/ch35-space-shooter/README.md>>=
+# Lab: space shooter
+
+    make -C labs/ch35-space-shooter/projects/complete
+    labs/ch35-space-shooter/projects/complete/shooter
+
+In the started copy, shots do not hit. Fix `overlap` in
+`projects/started/shooter.c` so a bullet that meets an invader
+scores and respawns the invader.
+
+Notebook: `notebooks/ch35-space-shooter.ipynb`.
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/shooter.c>>=
+#include <SDL.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+<<cfrag:shooter-overlap>>
+<<cfrag:shooter-game>>
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+
+shooter: shooter.c
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o shooter shooter.c $(SDL_LIBS)
+@
+
+<<project:labs/ch35-space-shooter/projects/started/shooter.c>>=
+#include <SDL.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static int overlap(SDL_Rect a, SDL_Rect b) {
+    /* TODO: return 1 when the rectangles overlap. */
+    (void)a;
+    (void)b;
+    return 0;
+}
+
+static SDL_Rect box_of(float x, float y, float w, float h) {
+    SDL_Rect r;
+    r.x = (int)x;
+    r.y = (int)y;
+    r.w = (int)w;
+    r.h = (int)h;
+    return r;
+}
+
+<<cfrag:shooter-game>>
+@
+
+<<project:labs/ch35-space-shooter/projects/started/Makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+
+shooter: shooter.c
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o shooter shooter.c $(SDL_LIBS)
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch13-fixed>>=
+{
+  "question": "Why is the bullet list a fixed array with an alive flag, instead of a linked list that grows?",
+  "choices": [
+    "SDL cannot draw more than eight rectangles",
+    "The bound is visible, there is no allocation in the frame loop, and a dead slot is reusable",
+    "C forbids malloc in a game",
+    "The score is stored in the unused slots"
+  ],
+  "answer": 1,
+  "hint": "What would an unbounded fire button do to a list that only grows?",
+  "context": "Arcade games were written this way because the machine had a known amount of memory and a known number of sprites. The reason to keep the pattern is that a frame loop with allocation is a frame loop with a surprise pause."
+}
+@
+
+<<quiz:ch13-order>>=
+{
+  "question": "The loop polls events, then updates, then draws. Why is drawing last?",
+  "choices": [
+    "SDL requires present to be the first call",
+    "The picture should show the state after this frame's input and motion, not the state from last time",
+    "Drawing first is faster",
+    "Events are produced by drawing"
+  ],
+  "answer": 1,
+  "hint": "A frame is a function from the previous state and the new input to a picture.",
+  "context": "Swapping the order is how you get a game that feels late by one frame, which is minor here and miserable in anything that aims. The order is part of the design, like the cooldown."
+}
+@
+
+<<quiz:ch13-goto>>=
+{
+  "question": "What is the goto in main for?",
+  "choices": [
+    "Restarting the level",
+    "Jumping to the single cleanup path that destroys the window and the renderer",
+    "Leaving the overlap test",
+    "Handling SIGKILL"
+  ],
+  "answer": 1,
+  "hint": "Count the ways the loop can end. How many of them free the SDL objects?",
+  "context": "A goto used as a cleanup label is ordinary C. A goto used as a loop is a for loop you have not written yet. The debugger from the debugging chapter will land on this label if you set a breakpoint there. That is a feature."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Lazy Foo's SDL2 game tutorials are the natural next week of work:
+\url{https://lazyfoo.net/tutorials/SDL2/}.
+The collision test in this chapter is the axis-aligned box test.
+When the sprites stop being rectangles, you will outgrow it, and
+you will know why, because you wrote the rectangle version.
+
+\subsection{References}
+
+\begin{itemize}
+\item SDL2 wiki, \texttt{SDL\_Rect}. \url{https://wiki.libsdl.org/SDL2/SDL_Rect}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{AABB.} Axis-aligned bounding box. A rectangle whose edges are parallel to the screen, which is the collision test in this game.
+\paragraph{Frame.} One trip around the game loop: read input, move, draw.
+\paragraph{SDL2.} The version of SDL this game is written against.
+
+<<beamer:ch35>>=
+\title{Chapter 35}
+\subtitle{Space shooter}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{State}
+  \begin{itemize}
+    \item One ship, eight bullet slots, six invaders, a score.
+    \item Dead slots are reused. Nothing is allocated per frame.
+    \item Collision is a pure test on two rectangles.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Frame}
+  \begin{itemize}
+    \item Poll, update, draw, delay.
+    \item A cooldown keeps a held key from emptying the bullet list.
+    \item One cleanup path destroys the window.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

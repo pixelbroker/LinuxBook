@@ -1,0 +1,846 @@
+@ \chapter{ANSI C and C++20}
+\label{ch:cpp}
+
+\presentationlink{13}
+
+% ===================================================================
+\section{Count the words, and mean it}
+% ===================================================================
+
+The shell pipeline in Chapter~\ref{ch:text} counted identical lines
+by trusting \texttt{sort} and \texttt{uniq}. C makes you say where
+the characters live. That is not a moral position. It is the right
+next language once a program is small enough to understand and
+explicit enough that you want to see every byte. Chapter~\ref{ch:python}
+goes the other way: a dictionary, and trust in the runtime.
+
+This program reads words from standard input, stores them in a fixed
+table, and prints counts. It is ANSI C, the language of the 1989
+standard: no \texttt{//comments} required, no variable-length tricks
+you have to explain. (The source uses \texttt{//} anyway, which C99
+made legal and which every compiler you will meet accepts. The
+library use is the C89 subset.)
+
+<<c:wordcount>>=
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+#define MAXW 1024
+#define MAXL 64
+
+typedef struct {
+    char word[MAXL];
+    int n;
+} Entry;
+
+static Entry table[MAXW];
+static int ntable;
+
+static void add_word(const char *word) {
+    int i;
+    for (i = 0; i < ntable; i++) {
+        if (strcmp(table[i].word, word) == 0) {
+            table[i].n++;
+            return;
+        }
+    }
+    if (ntable >= MAXW) {
+        return;
+    }
+    snprintf(table[ntable].word, MAXL, "%s", word);
+    table[ntable].n = 1;
+    ntable++;
+}
+
+int main(void) {
+    char word[MAXL];
+    int c, len = 0;
+    int i;
+    while ((c = getchar()) != EOF) {
+        if (isalpha((unsigned char)c)) {
+            if (len < MAXL - 1) {
+                word[len++] = (char)tolower((unsigned char)c);
+            }
+        } else if (len > 0) {
+            word[len] = '\0';
+            add_word(word);
+            len = 0;
+        }
+    }
+    if (len > 0) {
+        word[len] = '\0';
+        add_word(word);
+    }
+    for (i = 0; i < ntable; i++) {
+        printf("%7d  %s\n", table[i].n, table[i].word);
+    }
+    return 0;
+}
+@
+
+\marginphoto{kernighan.jpg}{Brian Kernighan. The C he and Dennis Ritchie described is still the language of the kernel and of this chapter's first program.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Feed it a sentence. The table is a linear search, which is the honest
+data structure when you have not yet earned a hash table.
+\texttt{isalpha((unsigned char)c)} is the cast that keeps a negative
+byte from being an index into the ctype tables. \texttt{snprintf}
+is how you copy a string without writing past the end of the array.
+A C string is a pointer to a char whose last meaningful neighbor is a
+zero byte. There is no length stored beside it. Every bug in this
+chapter is some version of forgetting that.
+
+<<cookbook:compile-c>>=
+{
+  "title": "Compile a single file",
+  "steps": [
+    "gcc -std=c11 -Wall -Wextra -o wordcount wordcount.c",
+    "./wordcount < notes.txt"
+  ],
+  "note": "Wall and Wextra are not pedantry. They are the compiler reading the program a second time. -std=c11 asks for a dialect this century. The redirect attaches the file to standard input, which is the interface the program actually has."
+}
+@
+
+% ===================================================================
+\section{Unix and C are one conversation}
+% ===================================================================
+
+C is the language Unix was rewritten in. Ken Thompson and Dennis
+Ritchie had a system, then a language that could express that system,
+and then the system again, written in the language. The words match
+because they were chosen together. A process, a file descriptor, a
+fork, an exec, a pipe, a signal: Chapter~\ref{ch:files} is the
+shell's view of those objects, and a C program is the same objects
+with the names written out.
+
+\texttt{open}, \texttt{read}, \texttt{write}, and \texttt{close} are
+not library fiction. On a Unix machine they are how a process asks
+the kernel for a file. \texttt{printf} is a library that eventually
+calls \texttt{write} on descriptor 1. The word counter in this
+chapter reads descriptor 0. The shell's \texttt{< notes.txt} is what
+points that descriptor at a file before \texttt{main} starts. The
+program does not open the notes itself. The conversation has already
+happened.
+
+The other direction matters too. C looks the way it does because the
+machine Unix was willing to expose looks that way: addresses,
+buffers, and a length you have to remember yourself. A string is a
+pointer and a zero byte because that is a cheap thing for a kernel
+and a compiler to share. POSIX is the later written contract, so the
+same calls mean the same thing on systems that are not the original
+Unix. When this book says ANSI C, it means the language. When a
+program calls \texttt{fork}, it means the Unix contract. You will
+use both in one file, and it helps to know which sentence is which.
+
+% ===================================================================
+\section{Pointers, arrays, and the stack}
+% ===================================================================
+
+An array of \texttt{Entry} is a block of those structs laid out one
+after another. The name \texttt{table} in an expression decays to a
+pointer to the first element. \texttt{table[i]} is
+\texttt{*(table + i)}, with the addition scaled by the size of
+\texttt{Entry}. A pointer is an address. It is not a length, not a
+owner, and not a string. The three things you must keep in separate
+columns of your head are the address, the number of elements you are
+allowed to touch, and the lifetime of the memory.
+
+\texttt{table} and \texttt{word} in the program above live for the
+whole run or for the call, respectively. \texttt{table} is static:
+one copy, alive for the process. \texttt{word} is an automatic
+variable: it lives in \texttt{main}'s stack frame and dies when
+\texttt{main} returns. Returning the address of \texttt{word} would
+be a bug the compiler sometimes warns about and the language does not
+stop. Chapter~\ref{ch:arch} comes back to why the stack works this way. For now,
+do not return pointers to local arrays, and do not write past
+\texttt{MAXL}.
+
+\marginphoto{stroustrup.jpg}{Bjarne Stroustrup, who began C++ in 1979 as a way to add types and abstraction to C without giving up the machine.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+% ===================================================================
+\section{The same program in C++20}
+% ===================================================================
+
+C++20 can say the same thing with a string and a hash map, and it can
+say it without making you manage the zero byte. The cost is that you
+must know which types own their memory. \texttt{std::string} owns a
+buffer. \texttt{std::unordered\_map} owns its nodes.
+\texttt{std::string\_view} owns nothing: it is a pointer and a
+length into somebody else's characters, and it is exactly as dangerous
+as a C pointer if the somebody else goes away.
+
+<<cpp:wordcount>>=
+#include <cstdio>
+#include <cctype>
+#include <string>
+#include <unordered_map>
+
+int main() {
+    std::unordered_map<std::string, int> counts;
+    std::string word;
+    int c;
+    while ((c = std::getchar()) != EOF) {
+        unsigned char uc = static_cast<unsigned char>(c);
+        if (std::isalpha(uc)) {
+            word.push_back(static_cast<char>(std::tolower(uc)));
+        } else if (!word.empty()) {
+            counts[word] += 1;
+            word.clear();
+        }
+    }
+    if (!word.empty()) {
+        counts[word] += 1;
+    }
+    for (const auto& item : counts) {
+        std::printf("%7d  %s\n", item.second, item.first.c_str());
+    }
+    return 0;
+}
+@
+
+The range-based \texttt{for} walks every pair in the map. The order
+is not alphabetical. If you need the order you had in the C program,
+you are looking at a different type, or at a sort of the keys after
+the fact. Say which one you want.
+
+% ===================================================================
+\section{Streams, and the rest of the library}
+% ===================================================================
+
+\texttt{std::printf} is a C function that C++ still lets you call.
+The C++ way to write a sentence is a stream. \texttt{std::cout} is
+standard output. \texttt{std::cerr} is standard error.
+\texttt{std::ifstream} and \texttt{std::ofstream} are files. The
+insertion operator sends a value to the stream, and it is overloaded
+so an \texttt{int} and a \texttt{std::string} both know how to print
+themselves. You do not write a format string. You also do not get
+the column control that \texttt{printf} gives you. Use the stream
+when you are writing a program. Use \texttt{printf} when the columns
+are the point.
+
+The standard library, usually called the STL for its container and
+algorithm half, is the other thing C++ has that C makes you build.
+The pieces you will actually use:
+
+\begin{itemize}
+\item \texttt{std::string}, text that owns its buffer.
+\item \texttt{std::vector}, a growable array. This is your default
+      list. Reach for it before you reach for \texttt{new}.
+\item \texttt{std::map} and \texttt{std::unordered\_map}. The map
+      keeps keys in order. The unordered map is the hash table from
+      the word counter.
+\item \texttt{std::sort}, in \texttt{<algorithm>}, which sorts a
+      range. You pass the beginning and the end, not the container.
+\item \texttt{std::unique\_ptr}, which owns one object and deletes
+      it for you. The ray tracer uses it so a scene can hold shapes
+      of different classes.
+\end{itemize}
+
+Chapter~\ref{ch:dsa} builds a list, a tree, and a hash table without
+these types, so you can see the knots, and then comes back to the
+templates that replace them. The next three sections are the ideas
+those types are made from: classes, templates, and the way the
+language itself is allowed to grow.
+
+Here is the word list again, small enough to read in one sitting,
+written the way the later chapters write C++. Feed it a few names,
+one per line, and end the input with Control-D.
+
+<<cpp:names>>=
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::string> names;
+    std::string name;
+    while (std::cin >> name) {
+        names.push_back(name);
+    }
+    std::sort(names.begin(), names.end());
+    for (const auto& item : names) {
+        std::cout @<< item @<< "\n";
+    }
+    return 0;
+}
+@
+
+% ===================================================================
+\section{Classes}
+% ===================================================================
+
+A class is a type you define. It holds data, and it holds the
+functions that are allowed to see that data. The point of making the
+data private is an invariant: a rule you want to stay true, such as
+``this radius is never negative,'' or ``this pointer is either null
+or a live node.'' If any function in the program can assign to the
+field, the rule is a comment. If only the class's own functions can
+reach the field, the rule can live in those functions.
+
+A constructor runs when the object is born. It is the place the
+invariant is established. After that, other functions may change the
+fields, and they are responsible for leaving the invariant true.
+When the object dies, the destructor runs. If the class owns memory,
+the destructor is where that memory is released. If a member already
+owns the memory, a \texttt{string} or a \texttt{unique\_ptr} or a
+\texttt{vector}, the member's destructor does the release and yours
+can stay empty. That is the usual design. A class with a raw
+\texttt{new} in the constructor and no thought about the destructor
+is the design the later chapters are trying to keep you out of.
+
+Inheritance means a new type is a kind of an old type.
+\texttt{Circle} is a \texttt{Shape}. It has its own data and its
+own \texttt{area}, and a pointer of type \texttt{Shape*} may point
+at a circle. A function marked \texttt{virtual} is the one that
+follows the real object. The call \texttt{shapes[i]->area()} runs
+\texttt{Circle::area} or \texttt{Rect::area} according to what was
+actually stored, not according to the spelling of the pointer. The
+destructor of a base you will delete through, or that exists so
+others can derive from it, is virtual too, so the derived destructor
+runs. The ray tracer's shapes are this pattern: one base, several
+real objects, one loop that does not mention every class by name.
+
+Inheritance is for a behavior that varies. When a class needs a
+string, it holds a string. Sharing a few lines is a reason to call
+a function, or to keep a member, and a poor reason to derive.
+
+<<cpp:shapes>>=
+#include <cstdio>
+
+struct Shape {
+    virtual double area() const = 0;
+    virtual ~Shape() = default;
+};
+
+struct Circle : Shape {
+    explicit Circle(double r) : radius(r) {}
+    double area() const override {
+        return 3.141592653589793 * radius * radius;
+    }
+private:
+    double radius;
+};
+
+struct Rect : Shape {
+    Rect(double width, double height) : w(width), h(height) {}
+    double area() const override { return w * h; }
+private:
+    double w, h;
+};
+
+int main() {
+    Circle circle(2);
+    Rect rect(3, 4);
+    Shape* shapes[2] = {&circle, &rect};
+    for (int i = 0; i < 2; i++) {
+        std::printf("%.2f\n", shapes[i]->area());
+    }
+    return 0;
+}
+@
+
+The numbers are the area of a circle of radius 2, and of a 3 by 4
+rectangle. \texttt{main} cannot assign to \texttt{radius}. The
+constructor can, because it is a member. \texttt{override} asks the
+compiler to check that \texttt{area} really is the base function you
+meant to replace. A misspelled name without \texttt{override} would
+be a new function that the loop never calls.
+
+% ===================================================================
+\section{Templates}
+% ===================================================================
+
+A template is a pattern. You write it once, with a type left blank.
+When you use it, the compiler fills in the type and compiles that
+version. \texttt{vector<int>} and \texttt{vector<string>} are two
+classes made from one pattern. \texttt{sort} is one algorithm made
+into a function for whatever element type you hand it, provided the
+type can be compared and moved. The standard library is, in large
+part, a shelf of templates. That is why it is called the standard
+template library.
+
+The blank has a cost. The compiler only notices a mistake when it
+tries to fill the pattern in, and the error is often a page long,
+because the mistake is deep inside a header you did not write.
+C++20 added concepts so you can say, in the template itself, what
+the type must be able to do. \texttt{std::totally\_ordered} means
+the type has a sane less-than. A type that does not is rejected at
+your function, in a shorter message.
+
+<<cpp:larger>>=
+#include <concepts>
+#include <cstdio>
+
+template <std::totally_ordered T>
+T larger(T a, T b) {
+    return b < a ? a : b;
+}
+
+int main() {
+    std::printf("%d\n", larger(3, 9));
+    std::printf("%g\n", larger(3.5, 1.25));
+    return 0;
+}
+@
+
+Nothing here is a container. The pattern is the whole lesson.
+\texttt{larger(3, 9)} makes an \texttt{int} function.
+\texttt{larger(3.5, 1.25)} makes a \texttt{double} function. You
+did not copy the body. Chapter~\ref{ch:dsa} writes the patterns for a
+list, a tree, and a hash table, which is the same idea aimed at
+data rather than at \texttt{max}.
+
+% ===================================================================
+\section{How C++ changes}
+% ===================================================================
+
+C++ does not get replaced. It gets larger. Bjarne Stroustrup began
+it in 1979 at Bell Labs as C with classes, because he wanted
+abstraction without giving up the machine. The language acquired its
+name in 1983. The first ISO standard was C++98. A small repair,
+C++03, followed. Then the committee settled into a rhythm of about
+three years: C++11, C++14, C++17, C++20, C++23, and the revision
+after that. C++11 was the large turn: \texttt{auto}, lambdas, move
+semantics, \texttt{unique\_ptr}, and threads. Later standards mostly
+make those ideas smoother, and sometimes add a new kind of
+abstraction: concepts, ranges, and coroutines in C++20;
+\texttt{std::expected} and more ranges in C++23.
+
+The standing bet is called the zero-overhead principle, and it is
+Stroustrup's formulation: what you do not use, you do not pay for.
+What you do use, you could not have written by hand any faster. A
+\texttt{vector} of \texttt{int} is allowed to be as fast as the
+array you would have allocated yourself, or it has failed. Old
+programs keep compiling. The committee almost never takes a feature
+out. It adds a safer way to say the thing people were already doing
+with pointers, and it waits for the safer way to become the ordinary
+way. \texttt{unique\_ptr} did not make \texttt{new} illegal.
+\texttt{string\_view} did not make \texttt{char*} illegal. You are
+expected to prefer the newer tool when it says what you mean, and
+to be able to read the older tool in code you did not write.
+
+That is also why a brand-new standard is a poor thing to compile
+your real programs as, the month it is published. The document
+exists before every compiler implements all of it, and before the
+libraries, the books, and your classmates agree on the spelling.
+Pay attention to the latest standard. Read the notes. Learn the
+names. Try a feature in a scratch file when your compiler actually
+has it. Write the programs you mean to keep in the standard that is
+about four years older, which is long enough for Debian's compiler,
+cppreference, and the answers you will search for to describe the
+same language.
+
+\begin{quote}
+Pay attention to the latest standard. Write your programs in the
+standard that is about four years older.
+\end{quote}
+
+This book follows that rule. C++23 is published, and the revision
+after it is what you read so you are not surprised. The programs in
+this book are compiled with \texttt{-std=c++20}. When four years
+have made the next standard the boring one, you move the flag, and
+you start reading the standard after that. The word counter stays
+a word counter.
+
+<<package:gcc>>=
+{
+  "name": "GCC, including g++",
+  "install": "sudo apt install build-essential",
+  "home": "https://gcc.gnu.org/",
+  "docs": "https://gcc.gnu.org/onlinedocs/",
+  "tour": "https://gcc.gnu.org/onlinedocs/gcc/Invoking-G_002b_002b.html",
+  "note": "build-essential is the Debian metapackage: gcc, g++, make, and the headers. The library reference you will live in is not GNU's. It is cppreference.com.",
+  "fedora": "sudo dnf group install 'Development Tools'"
+}
+@
+
+<<quiz:string>>=
+{
+  "question": "A C string's length is stored where?",
+  "choices": [
+    "In a header word just before the characters",
+    "It is not stored. The length is the distance to the first zero byte.",
+    "In the pointer, which knows how long its target is",
+    "In the type char, which is always one character"
+  ],
+  "answer": 1,
+  "hint": "strlen walks until it sees a zero. That is the definition, not an implementation detail.",
+  "context": "Pascal strings stored a length. C, following BCPL and B, stored a terminator. The choice makes concatenation and slicing easy to get wrong, and it is the choice the Unix kernel is built on."
+}
+@
+
+% ===================================================================
+\section{C++ in the browser}
+% ===================================================================
+
+A browser runs JavaScript. WebAssembly is the other kind of program
+it can run: a compiled module, with a linear memory and a list of
+functions the page can call. You do not write the module by hand.
+Emscripten is the compiler that turns a C or C++ program into that
+module, and into the JavaScript that loads it. The language in the
+rest of this chapter stays the language. The machine at the end of
+the compile is a page.
+
+Emscripten began at Mozilla, in the work of Alon Zakai, as a way to
+compile games to the web. It first compiled to JavaScript, then to
+the asm.js subset that browsers could run quickly. WebAssembly
+replaced that target. The format was announced in 2015, the browsers shipped
+it in 2017, and it became a W3C recommendation in 2019. The file
+starts with four bytes, a zero and then the letters \texttt{asm},
+and then a version number. Version 1 is the version this chapter
+means. The cell checks those bytes. It does not compile anything.
+
+<<py:wasm-header>>=
+def wasm_header(blob):
+    magic = blob[:4] == bytes([0x00, 0x61, 0x73, 0x6d])
+    version = int.from_bytes(blob[4:8], "little")
+    return magic and version == 1
+
+header = bytes([
+    0x00, 0x61, 0x73, 0x6d,
+    0x01, 0x00, 0x00, 0x00,
+])
+print(header[1:4].decode("ascii"))
+print(wasm_header(header))
+@
+
+\texttt{emcc} is the command, a clang with a different backend.
+The flag for the language is the same one this book already uses.
+
+<<package:emscripten>>=
+{
+  "name": "Emscripten",
+  "install": "sudo apt install emscripten",
+  "home": "https://emscripten.org/",
+  "docs": "https://emscripten.org/docs/",
+  "tour": "https://emscripten.org/",
+  "note": "emcc is the compiler. The Debian package can lag the upstream SDK. The flags in this chapter have been stable for years. The cell checks a file header and does not run emcc.",
+  "fedora": "sudo dnf install emscripten"
+}
+@
+
+A small program is enough to see the shape. \texttt{main} prints,
+the way every other program in this chapter prints. The binding
+publishes \texttt{add} under that plain name, so the page can call
+a C++ function without learning the compiler's decorated spelling.
+\texttt{--bind} is the switch that makes this registration real.
+It is called embind.
+
+<<cppfrag:em-add>>=
+#include <emscripten/bind.h>
+#include <iostream>
+
+int add(int a, int b) {
+    return a + b;
+}
+
+EMSCRIPTEN_BINDINGS(book) {
+    emscripten::function("add", &add);
+}
+
+int main() {
+    std::cout << "hello from C++\n";
+    return 0;
+}
+@
+
+<<bashfrag:emcc-html>>=
+emcc hello.cpp -std=c++20 --bind -o hello.html
+@
+
+That one command writes three files. \texttt{hello.wasm} is the
+compiled program. \texttt{hello.js} is the loader: it creates the
+module's memory, supplies \texttt{printf} and the other calls the
+C++ runtime expects, and registers \texttt{add}. \texttt{hello.html}
+is a page that loads the loader. The \texttt{.js} file is larger
+than the program. It is the runtime, not a sign that the compile
+failed.
+
+The module cannot see your files, your network, or the page's
+document on its own. It sees a memory, grown in pages of 64
+kilobytes, and the functions the loader imported. A pointer in the
+C++ is an offset into that memory. A JavaScript string is not a
+\texttt{char*}. embind copies a string into the module before a
+C++ function sees it. The two integers in \texttt{add} cross as
+arguments, and the \texttt{int} that comes back is the sum. When
+\texttt{main} writes to \texttt{std::cout}, the loader receives
+the characters and the generated page shows them.
+An \texttt{std::ofstream} writes into that same memory, a virtual
+filesystem Emscripten calls MEMFS. The bytes are not in your home
+directory until the page takes them out and offers them as a
+download.
+
+Open the page through a small server, the habit
+Chapter~\ref{ch:html} uses for every page. The HTML file fetches \texttt{hello.wasm},
+and a page opened as a file is often forbidden from fetching its
+neighbor.
+
+<<cookbook:serve-wasm>>=
+{
+  "title": "Compile a page and serve it",
+  "steps": [
+    "emcc hello.cpp -std=c++20 --bind -o hello.html",
+    "python3 -m http.server 8000"
+  ],
+  "note": "Open http://localhost:8000/hello.html. The text box on that page shows the line from cout. In the browser console, after the module has started, Module.add(2, 3) is 5."
+}
+@
+
+<<jsfrag:em-call>>=
+Module.add(2, 3)
+@
+
+The first build is one thread. Threads are a further flag, and the
+browser then wants extra headers on the page. Leave that until the
+single-threaded page works. Exceptions are off unless you pass
+\texttt{-fexceptions}. The programs in this chapter do not need
+either switch.
+
+The same compiler is how a larger C++ program reaches a page. An
+SDL program from Chapter~\ref{ch:graphics} can be built with
+\texttt{-sUSE\_SDL=2}, and the window becomes a canvas. A Qt
+application from Chapter~\ref{ch:toolkits} can be built for the browser
+on this toolchain. The drawing code stays C++. The page around it
+is the HTML and JavaScript of Chapter~\ref{ch:html}.
+
+<<quiz:ch06-wasm>>=
+{
+  "question": "emcc -o hello.html writes three files. Where is the compiled C++?",
+  "choices": [
+    "hello.html, which the browser runs as a script",
+    "hello.wasm. hello.js loads that module, and hello.html is the page that loads the script",
+    "hello.js, because a browser can only run JavaScript",
+    "a.out, the same file gcc would have written"
+  ],
+  "answer": 1,
+  "hint": "The wasm file is the program. The JavaScript is the loader and the runtime. The HTML is a page.",
+  "context": "The module's memory is its own. A pointer is an offset into that memory. cout reaches the page because the loader provided a function to print. Serve the directory with python3 -m http.server so the page is allowed to fetch the wasm file."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch13-c-cpp}{Compile the C word count, then finish the C++ map so the counts match.}
+
+Compile the C program and run it on a sentence. The started C++ file
+compiles, prints \texttt{TODO}, and leaves the map for you. Match the
+counts, not the order, unless you sort both.
+
+<<project:labs/ch13-c-cpp/README.md>>=
+# Lab: words in C and C++20
+
+    gcc -std=c11 -Wall -Wextra -o /tmp/wc \
+        labs/ch13-c-cpp/projects/complete/wordcount.c
+    printf 'One one two.\n' | /tmp/wc
+
+Finish `projects/started/wordcount.cpp` so it counts words.
+A finished version is in `projects/complete/wordcount.cpp`.
+
+    g++ -std=c++20 -Wall -Wextra -o /tmp/wcpp \
+        labs/ch13-c-cpp/projects/started/wordcount.cpp
+
+Notebook: `notebooks/ch13-c-cpp.ipynb`.
+@
+
+<<project:labs/ch13-c-cpp/projects/complete/wordcount.c>>=
+<<c:wordcount>>
+@
+
+<<project:labs/ch13-c-cpp/projects/complete/wordcount.cpp>>=
+<<cpp:wordcount>>
+@
+
+<<project:labs/ch13-c-cpp/projects/started/wordcount.cpp>>=
+#include <cstdio>
+#include <string>
+
+int main() {
+    std::string word;
+    int c;
+    /* TODO: count words the way the C program does, using
+       std::unordered_map<std::string, int>, and print the counts.
+       Keep reading with getchar so the interface stays the same. */
+    while ((c = std::getchar()) != EOF) {
+        (void)c;
+        break;
+    }
+    std::puts("TODO");
+    (void)word;
+    return 0;
+}
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch06-ctype>>=
+{
+  "question": "Why does the C program pass (unsigned char)c to isalpha?",
+  "choices": [
+    "isalpha only accepts unsigned types in the prototype, so the cast is a style choice",
+    "A char may be signed, and a negative value must not be used as an index into the ctype tables",
+    "ASCII is unsigned by definition",
+    "getchar returns unsigned char"
+  ],
+  "answer": 1,
+  "hint": "getchar returns an int, because it must be able to return EOF. A byte with the high bit set becomes negative if char is signed.",
+  "context": "This is the sort of bug that hides on machines where char is unsigned and appears the day the program moves. The cast is the portable habit."
+}
+@
+
+<<quiz:ch06-view>>=
+{
+  "question": "What does std::string_view own?",
+  "choices": [
+    "A copy of the characters",
+    "Nothing. It refers to characters owned by someone else.",
+    "A reference-counted buffer",
+    "The map that contains the string"
+  ],
+  "answer": 1,
+  "hint": "The type is a pointer and a length. Lifetime is your problem.",
+  "context": "C++20's view types are the library admitting the C fact in a checked vocabulary: looking at memory is not the same as owning it. string_view is wonderful in an interface and dangerous as a member of a long-lived object."
+}
+@
+
+<<quiz:ch06-virtual>>=
+{
+  "question": "Circle and Rect are both Shapes, and the loop calls area() through a Shape pointer. Which area() runs?",
+  "choices": [
+    "Always Shape::area, which is why the function is virtual",
+    "The area() of the real object, Circle or Rect, because area() is virtual",
+    "Whichever function was compiled first",
+    "Neither. A pointer cannot call a method"
+  ],
+  "answer": 1,
+  "hint": "virtual means the call follows the object, not the spelling of the pointer.",
+  "context": "A non-virtual function would ignore the real type and call the base. The ray tracer depends on the virtual form: one loop, many shapes."
+}
+@
+
+<<quiz:ch06-template>>=
+{
+  "question": "What is a C++ template?",
+  "choices": [
+    "A string you copy and paste for each type",
+    "A pattern the compiler fills in for each type you use it with, which is how vector of int and vector of string share one definition",
+    "A virtual function",
+    "A header that only C can include"
+  ],
+  "answer": 1,
+  "hint": "larger(3, 9) and larger(3.5, 1.25) are two functions made from one body.",
+  "context": "The standard library is mostly templates. The long error messages come from the compiler filling the pattern in, not from the pattern being a different language."
+}
+@
+
+<<quiz:ch06-standard>>=
+{
+  "question": "The book says to pay attention to the latest C++ standard but to write programs in an older one. How much older?",
+  "choices": [
+    "About four years, so compilers, Debian, and the books have caught up",
+    "Twenty years, so the code looks like C",
+    "One week, the time it takes a compiler to ship",
+    "Never write the older standard. Only the newest flag compiles"
+  ],
+  "answer": 0,
+  "hint": "This book reads about C++23 and compiles with -std=c++20.",
+  "context": "A standard is a document. A compiler implements it later, and the libraries and the answers you search for later still. Four years is long enough for the spelling to be boring. Then you move the flag."
+}
+@
+
+<<quiz:ch06-table>>=
+{
+  "question": "The C word counter stops recording new words after MAXW of them. What does the program do then?",
+  "choices": [
+    "It reallocates the table",
+    "It returns from add_word without recording the new word",
+    "It aborts",
+    "It writes past the end of the array"
+  ],
+  "answer": 1,
+  "hint": "Look at the guard before snprintf.",
+  "context": "A fixed table that refuses extra input is a policy you can explain. A fixed table that writes past its end is a vulnerability. The debugging chapter is what you do when the policy was wrong and the program misbehaves anyway."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+\emph{Learn C++} at \url{https://www.learncpp.com/} is a long, careful
+tutorial and it matches the standard this chapter is aiming at.
+cppreference is the page you keep open while you write:
+\url{https://en.cppreference.com/}.
+Kernighan and Ritchie's \emph{The C Programming Language} is still
+the book for the C half, even though the language has grown since
+the second edition.
+
+\subsection{References}
+
+\begin{itemize}
+\item Brian Kernighan and Dennis Ritchie, \emph{The C Programming Language}, 2nd edition, 1988.
+\item Bjarne Stroustrup, \emph{A Tour of C++}, for the C++ half after this chapter.
+\item Bjarne Stroustrup, \emph{The Design and Evolution of C++}, for how the language grew and why.
+\item \url{https://en.cppreference.com/}
+\item \url{https://isocpp.org/std/status}
+\item \url{https://emscripten.org/}
+\item \url{https://webassembly.org/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{ANSI C.} The C standardized by ANSI, the language the Unix kernel and this chapter's first program are written in. The modern name of that lineage is ISO C.
+\paragraph{C++20.} The 2020 revision of C++. This book compiles with \texttt{-std=c++20}, which is the standard about four years older than the newest one.
+\paragraph{Class.} A type you define, with data and the functions allowed to see that data. A constructor establishes the invariant. A destructor releases what the object owns.
+\paragraph{Emscripten.} The compiler, \texttt{emcc}, that turns C or C++ into a WebAssembly module and the JavaScript that loads it. \texttt{--bind} publishes a C++ function to the page under the name you wrote.
+\paragraph{embind.} The Emscripten binding layer. It copies arguments into the module's memory and registers a plain name for a C++ function.
+\paragraph{Inheritance.} A new type is a kind of an old type. A virtual function follows the real object, not the spelling of the pointer.
+\paragraph{iostream.} The C++ stream library. \texttt{std::cout} is its standard output.
+\paragraph{Pointer.} A value that holds the address of another value.
+\paragraph{STL.} The standard template library: the containers, iterators, and algorithms in the C++ standard library. \texttt{vector}, \texttt{string}, \texttt{map}, and \texttt{sort} are the part you will use.
+\paragraph{Template.} A pattern the compiler fills in for each type you use it with. \texttt{vector<int>} is one filling-in of the vector pattern.
+\paragraph{vector.} A growable array. Prefer it to allocating with \texttt{new}.
+\paragraph{WebAssembly.} A compiled module a browser runs beside JavaScript. The file begins with the bytes for a zero and the letters asm. The module has a linear memory and the functions the page imports and exports. Emscripten is how a C++ program becomes one.
+
+<<beamer:ch13>>=
+\title{Chapter 13}
+\subtitle{C and C++20}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{C}
+  \begin{itemize}
+    \item A string is a pointer to characters ending in a zero byte.
+    \item An array decays to a pointer. The length is a separate fact.
+    \item \texttt{snprintf} and the \texttt{unsigned char} cast are habits, not decorations.
+  \end{itemize}
+\end{frame}
+\begin{frame}{C++20}
+  \begin{itemize}
+    \item \texttt{std::string} and \texttt{unordered\_map} own their memory.
+    \item \texttt{string\_view} does not.
+    \item Say which order you need. A hash map does not promise one.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Classes, templates, and the standard}
+  \begin{itemize}
+    \item A class keeps the invariant in its own functions. \texttt{virtual} follows the real object.
+    \item A template is one pattern, filled in per type. Concepts say what the type must do.
+    \item Read the newest standard. Write the one about four years older.
+  \end{itemize}
+\end{frame}
+\begin{frame}{C++ in the browser}
+  \begin{itemize}
+    \item WebAssembly is a compiled module. JavaScript loads it.
+    \item \texttt{emcc hello.cpp -std=c++20 --bind -o hello.html}
+    \item Serve the directory. The page has to fetch \texttt{hello.wasm}.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

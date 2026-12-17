@@ -1,0 +1,346 @@
+@ \chapter{Databases}
+\label{ch:db}
+
+\presentationlink{18}
+
+% ===================================================================
+\section{The file of notes is now a table}
+% ===================================================================
+
+A text file was enough while the questions were ``what lines mention
+disk.'' The questions become ``which notes did Ada write in January,
+and which tags do they share with Grace's notes.'' That is a relation.
+SQLite is a database in a file, with no server, and it is the one you
+should learn first because the SQL is real and the operations are
+local. The notes in the example are yours: who wrote them, and which
+tags they share. A server log is a worse first table, because you
+did not create it and you cannot tell when it is wrong.
+
+<<package:sqlite>>=
+{
+  "name": "SQLite",
+  "install": "sudo apt install sqlite3",
+  "home": "https://www.sqlite.org/",
+  "docs": "https://www.sqlite.org/docs.html",
+  "tour": "https://www.sqlite.org/quickstart.html",
+  "note": "There is no server to start. The sqlite3 command opens a file, or :memory: if you want a database that disappears when you quit.",
+  "fedora": "sudo dnf install sqlite"
+}
+@
+
+<<package:mariadb>>=
+{
+  "name": "MariaDB",
+  "install": "sudo apt install mariadb-client",
+  "home": "https://mariadb.org/",
+  "docs": "https://mariadb.org/documentation/",
+  "tour": "https://mariadb.com/kb/en/a-mariadb-primer/",
+  "note": "Debian's mysql command is usually MariaDB. The client is enough to talk to a server. Installing the server, mariadb-server, is a separate decision and it asks you for a root password.",
+  "fedora": "sudo dnf install mariadb"
+}
+@
+
+<<package:postgresql>>=
+{
+  "name": "PostgreSQL",
+  "install": "sudo apt install postgresql",
+  "home": "https://www.postgresql.org/",
+  "docs": "https://www.postgresql.org/docs/",
+  "tour": "https://www.postgresql.org/docs/current/tutorial.html",
+  "note": "The Debian package starts a server. The tour's first commands use psql. You do not need this for the lab. SQLite covers the SQL.",
+  "fedora": "sudo dnf install postgresql"
+}
+@
+
+<<package:couchdb>>=
+{
+  "name": "Apache CouchDB",
+  "install": "sudo apt install couchdb",
+  "home": "https://couchdb.apache.org/",
+  "docs": "https://docs.couchdb.org/",
+  "tour": "https://docs.couchdb.org/en/stable/intro/tour.html",
+  "note": "CouchDB speaks HTTP and stores JSON documents. The tour is short. Skip the install until you want a server. The chapter shows the idea with a curl command.",
+  "fedora": "sudo dnf install couchdb"
+}
+@
+
+<<sql:notes>>=
+CREATE TABLE note (
+  id INTEGER PRIMARY KEY,
+  author TEXT NOT NULL,
+  written TEXT NOT NULL,
+  body TEXT NOT NULL
+);
+INSERT INTO note (author, written, body) VALUES
+  ('Ada', '2024-01-02', 'pipes connect processes'),
+  ('Ada', '2024-01-05', 'a commit is a snapshot'),
+  ('Grace', '2024-01-03', 'a compiler is a program');
+SELECT author, count(*) AS n
+  FROM note
+  GROUP BY author
+  ORDER BY author;
+@
+
+\marginphoto{library.jpg}{A card catalog. An index is the same idea: a structure you maintain so a question does not have to read every card.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+\texttt{CREATE TABLE} names the columns and the constraints.
+\texttt{INSERT} adds rows. \texttt{SELECT} does not change them.
+\texttt{GROUP BY} is the dictionary you built by hand in Python,
+declared as a query. SQLite will create the file when you give it a
+path instead of \texttt{:memory:}.
+
+<<cookbook:sqlite-cli>>=
+{
+  "title": "A database in a file",
+  "steps": [
+    "sqlite3 labs/notes.db",
+    ".tables",
+    ".schema note",
+    ".quit"
+  ],
+  "note": "The shell is not SQL. Commands that start with a dot are the CLI. SQL statements end with a semicolon. .schema shows the CREATE statement SQLite stored, which may not be byte-for-byte what you typed."
+}
+@
+
+% ===================================================================
+\section{Four systems, one idea}
+% ===================================================================
+
+Edgar Codd, at IBM in 1970, described data as relations and queries
+as operations on relations, so that programs would stop depending on
+the physical order of records. SQL is the language that industry made
+out of that idea. It is not identical to the relational algebra, and
+the differences (NULL, in particular) are where bugs live. A NULL is
+not an empty string. A comparison with NULL is not true and not
+false. Avoid NULL in columns that are really required, by declaring
+\texttt{NOT NULL}, until you have a reason.
+
+SQLite, written by D. Richard Hipp, stores the database in one file
+and is the right default for a tool, a lab, and an application that
+runs on one machine. MySQL and PostgreSQL are servers. A client
+connects over the network, authenticates, and then speaks SQL.
+PostgreSQL is stricter about types and closer to the standard. MySQL
+is what a great many existing applications already speak. The SQL in
+this chapter runs on all three, with one difference you will hit
+immediately: SQLite uses \texttt{INTEGER PRIMARY KEY} as a row id,
+while the others often want \texttt{GENERATED} identity columns. Learn
+the query on SQLite. Port the dialect when you have a server.
+
+CouchDB is not a SQL database. A record is a JSON document, the
+query model is a view (a function that emits keys), and replication
+is the feature people adopt it for. Use it when your data is
+documents that travel, not when your data is a set of notes you want
+to join. A one-line picture of its interface:
+
+<<text:couch>>=
+curl -X PUT http://127.0.0.1:5984/notes
+curl -H 'Content-Type: application/json' \
+  -d '{"author":"Ada","body":"pipes"}' \
+  http://127.0.0.1:5984/notes
+@
+
+That server is not part of the lab. The picture is here so you can
+recognize the idea: HTTP, JSON, and a database that does not have
+tables. Do not start a project there because the name appeared in a
+list.
+
+<<quiz:null>>=
+{
+  "question": "In SQL, what is NULL = NULL?",
+  "choices": [
+    "True",
+    "False",
+    "Unknown. NULL is the absence of a value, and the comparison does not yield true.",
+    "A syntax error"
+  ],
+  "answer": 2,
+  "hint": "NOT NULL exists so you can refuse to enter this state.",
+  "context": "Codd's model was cleaner than SQL's three-valued logic. The practical rule is to use NULL rarely, and never as a stand-in for an empty string or for zero."
+}
+@
+
+% ===================================================================
+\section{Worked example: tags}
+% ===================================================================
+
+A note has many tags and a tag labels many notes. That is a third
+table, not a comma-separated column. The query that answers ``notes
+tagged shell'' is a join.
+
+<<sql:tags>>=
+CREATE TABLE note (
+  id INTEGER PRIMARY KEY,
+  author TEXT NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE TABLE tag (
+  note_id INTEGER NOT NULL REFERENCES note(id),
+  label TEXT NOT NULL,
+  PRIMARY KEY (note_id, label)
+);
+INSERT INTO note (id, author, body) VALUES
+  (1, 'Ada', 'pipes connect processes'),
+  (2, 'Grace', 'a compiler is a program');
+INSERT INTO tag (note_id, label) VALUES
+  (1, 'shell'),
+  (1, 'unix'),
+  (2, 'compiler');
+SELECT note.author, note.body
+  FROM note
+  JOIN tag ON tag.note_id = note.id
+  WHERE tag.label = 'shell';
+@
+
+The primary key of \texttt{tag} is the pair, so the same label cannot
+be attached twice to the same note. The foreign key says a tag must
+name a note that exists. SQLite enforces foreign keys only after
+\texttt{PRAGMA foreign\_keys = ON}, which is the sort of fact you
+learn when a bad insert succeeds. Turn the pragma on.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch18-databases}{Insert the tags and run the join the finished program already prints.}
+
+The complete program creates a database file, loads the notes, and
+prints the join. The started program creates the tables and does not
+yet insert the tags or run the join.
+
+<<project:labs/ch18-databases/README.md>>=
+# Lab: notes and tags
+
+    sqlite3 labs/ch18-databases/projects/complete/build.sql \
+      < labs/ch18-databases/projects/complete/build.sql
+
+Easier:
+
+    sqlite3 /tmp/notes.db < labs/ch18-databases/projects/complete/build.sql
+
+Finish `projects/started/build.sql` so the shell-tagged note is
+selected. The started file creates empty tables.
+
+Notebook: `notebooks/ch18-databases.ipynb`.
+@
+
+<<project:labs/ch18-databases/projects/complete/build.sql>>=
+PRAGMA foreign_keys = ON;
+<<sql:tags>>
+@
+
+<<project:labs/ch18-databases/projects/started/build.sql>>=
+PRAGMA foreign_keys = ON;
+CREATE TABLE note (
+  id INTEGER PRIMARY KEY,
+  author TEXT NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE TABLE tag (
+  note_id INTEGER NOT NULL REFERENCES note(id),
+  label TEXT NOT NULL,
+  PRIMARY KEY (note_id, label)
+);
+-- TODO: insert the two notes and the three tags from the chapter,
+-- then select the author and body of notes tagged shell.
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch09-sqlite>>=
+{
+  "question": "Why does the book start with SQLite rather than PostgreSQL?",
+  "choices": [
+    "PostgreSQL does not speak SQL",
+    "SQLite is a file. You can learn the queries without operating a server.",
+    "SQLite is the only database that supports joins",
+    "PostgreSQL cannot run on Linux"
+  ],
+  "answer": 1,
+  "hint": "The language is the lesson. The server is a later operational problem.",
+  "context": "Hipp's SQLite is embedded in browsers, phones, and a large fraction of application software. It is not a toy dialect. It is the database most programs already use."
+}
+@
+
+<<quiz:ch09-join>>=
+{
+  "question": "Why is a tag stored as a row in another table, instead of a comma-separated column?",
+  "choices": [
+    "SQLite cannot store commas",
+    "A row can be constrained and joined. A comma-separated cell has to be parsed by every query.",
+    "Foreign keys require commas",
+    "GROUP BY only works on the first column"
+  ],
+  "answer": 1,
+  "hint": "The question 'which notes have this tag' should be a query, not a string search that breaks on spacing.",
+  "context": "This is Codd's argument in practical clothing. The structure you refuse to model becomes a parser you will write, badly, in every program that touches the file."
+}
+@
+
+<<quiz:ch09-couch>>=
+{
+  "question": "CouchDB differs from the other three systems in this chapter because:",
+  "choices": [
+    "It stores JSON documents and queries them with views, not with SQL tables",
+    "It cannot replicate",
+    "It is a fork of SQLite",
+    "It only runs in the browser"
+  ],
+  "answer": 0,
+  "hint": "One of the four is not relational.",
+  "context": "Document databases earned their place where the unit of data is a document you replicate. They are a poor fit for the join in this chapter. Choosing one because it is new is how a notes app grows a second, secret relational database inside the application code."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+SQLite's own documentation is unusually readable. Start at the
+quickstart in the sidebar, then ``SQL As Understood By SQLite'':
+\url{https://www.sqlite.org/lang.html}.
+The PostgreSQL tutorial is the right next server, when a file is
+no longer enough.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://www.sqlite.org/docs.html}
+\item E. F. Codd, ``A Relational Model of Data for Large Shared Data Banks,'' \emph{Communications of the ACM}, 1970.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{CouchDB.} A database that stores JSON documents and is reached over HTTP.
+\paragraph{Join.} A query that matches rows of one table to rows of another.
+\paragraph{MariaDB.} The database Debian provides where older instructions say MySQL.
+\paragraph{NULL.} A missing value. It is not zero and it is not an empty string. Comparisons with it do not behave like comparisons with either.
+\paragraph{PostgreSQL.} A relational database server. The Debian package starts it for you.
+\paragraph{SQL.} The language of relational queries.
+\paragraph{SQLite.} A relational database stored in one file, with no server.
+
+<<beamer:ch18>>=
+\title{Chapter 18}
+\subtitle{Databases}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{SQL}
+  \begin{itemize}
+    \item Tables, rows, and queries. \texttt{SELECT} does not modify.
+    \item \texttt{NULL} is not an empty string. Comparisons with it are unknown.
+    \item A many-to-many relationship is a table of pairs.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Which system}
+  \begin{itemize}
+    \item SQLite is a file. Start there.
+    \item MySQL and PostgreSQL are servers. PostgreSQL is stricter.
+    \item CouchDB stores JSON documents and replicates them.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

@@ -1,0 +1,520 @@
+@ \chapter{Floating-point numbers}
+\label{ch:float}
+
+\presentationlink{42}
+
+% ===================================================================
+\section{Add a dime and two dimes}
+% ===================================================================
+
+Ask Python for \(0.1 + 0.2\), and whether that is \(0.3\). Each
+comment shows what the line prints.
+
+<<py:float-dime>>=
+from decimal import Decimal
+
+print(0.1 + 0.2)          # 0.30000000000000004
+print(0.1 + 0.2 == 0.3)   # False
+print(Decimal(0.1))
+@
+
+Python is not broken. The number \texttt{0.1} was never stored.
+Write \(1/3\) as a decimal and the threes never stop, so with room
+for ten digits you keep ten threes and accept a small miss. A
+computer works in base 2, and in base 2 the number \(1/10\) is
+\(0.0001100110011\ldots\), with \texttt{0011} repeating forever. The
+machine keeps as many bits as it has room for and stores the
+closest number it can. The last line prints that stored number
+exactly: \(0.1000000000000000055511\ldots\), 55 digits long. The
+\texttt{0.2} misses too, the misses add up, and the sum lands on a
+different stored number than \texttt{0.3} does.
+
+That is the whole subject. Most numbers you type cannot be stored,
+so the machine picks a neighbor. The rest of this chapter is what
+the neighbors look like, how far apart they are, and what to do
+about it.
+
+<<quiz:ch24-tenth>>=
+{
+  "question": "Why is 0.1 + 0.2 == 0.3 False in Python?",
+  "choices": [
+    "Python rounds every answer to 16 digits",
+    "Each is stored as a nearby binary number, and the neighbors differ",
+    "The processor's adder has a bug",
+    "== does not work on floats"
+  ],
+  "answer": 1,
+  "hint": "Write 1/3 as a decimal. Now write 1/10 in base 2.",
+  "context": "Decimal(0.1) prints the number Python really stored. It is a little more than one tenth."
+}
+@
+
+% ===================================================================
+\section{Scientific notation in base 2}
+% ===================================================================
+
+Scientific notation writes the mass of an electron as
+\(9.109 \times 10^{-31}\) kilograms: a sign, some significant
+digits, and a power of ten that says where the point floats to. A
+Python \texttt{float}, which is a C \texttt{double}, is the same
+idea in base 2, in 64 bits.
+
+\begin{itemize}
+\item The \emph{sign} is 1 bit: 0 for positive, 1 for negative.
+\item The \emph{exponent} is 11 bits holding the power of two. It
+      is stored with 1023 added, the \emph{bias}, so it never needs
+      a sign: stored 1023 means \(2^{0}\), stored 1019 means
+      \(2^{-4}\).
+\item The \emph{fraction} is 52 bits of significant digits. A
+      binary number in scientific notation always starts with
+      \texttt{1.}, so that 1 is not stored. The fraction is the
+      bits after the point. The 1 and the fraction together are
+      the \emph{mantissa}, which the standard calls the
+      significand.
+\end{itemize}
+
+So \(-6.5\), which is \(-110.1\) in binary, or
+\(-1.101 \times 2^{2}\), has sign 1, stored exponent
+\(2 + 1023 = 1025\), and fraction \texttt{101} followed by 49 zeros.
+The \texttt{struct} module turns a float into its 8 bytes, and a
+few shifts pull the fields apart. The method \texttt{float.hex}
+prints base-2 scientific notation, with the digits in hexadecimal
+and the power after a \texttt{p}.
+
+<<py:float-fields>>=
+import struct
+
+def fields(x):
+    word = struct.unpack(">Q", struct.pack(">d", x))[0]
+    sign = word >> 63
+    exponent = (word >> 52) & 0x7FF
+    fraction = word & (2**52 - 1)
+    return sign, exponent, fraction
+
+for x in [-6.5, 0.1]:
+    sign, exponent, fraction = fields(x)
+    print(x, sign, exponent, x.hex())
+    print(f"  {fraction:052b}")
+@
+
+For \texttt{-6.5} it prints sign 1, exponent 1025, and
+\texttt{1010000\ldots}. For \texttt{0.1} it prints exponent 1019,
+which is power \(-4\), and the fraction
+\texttt{100110011001\ldots10011010}: the repeating pattern, cut off
+after 52 bits, with the last group rounded up from \texttt{1001} to
+\texttt{1010}.
+
+The hardware that adds two floats is the integer adder of
+Chapter~\ref{ch:logic}. It shifts the smaller mantissa right until
+the exponents match, adds the mantissas as integers, and rounds the
+sum back into 52 fraction bits. Everything surprising below happens
+in that rounding.
+
+% ===================================================================
+\section{The gaps between floats}
+% ===================================================================
+
+Between 1 and 2 the power stays at 0, so the \(2^{52}\) possible
+fractions give \(2^{52}\) evenly spaced floats, \(2^{-52}\) apart.
+Between 2 and 4 the same number of floats cover twice the distance.
+Each time the power goes up by one, the step doubles. That step is
+an \emph{ulp}, a unit in the last place: the distance from a float
+to the next larger one.
+
+<<py:float-ulp>>=
+import math
+
+print(math.ulp(1.0))      # 2.220446049250313e-16
+print(math.ulp(1e16))     # 2.0
+print(float(2**53 + 1))   # 9007199254740992.0
+print(1e16 + 1 == 1e16)   # True
+@
+
+Near \(10^{16}\) the gap is 2, and odd numbers do not exist. Every
+integer below \(2^{53}\) fits in 53 bits, the hidden 1 and the 52
+of the fraction, so it is a float. The integer \(2^{53} + 1\) needs
+54 bits and becomes the float below it. Adding 1 to \(10^{16}\)
+changes nothing: 1 is half the gap, and the sum rounds back. A
+float is precise to about 16 leading digits, not to a fixed number
+of places after the point.
+
+% ===================================================================
+\section{Rounding}
+% ===================================================================
+
+An exact answer between two floats is stored as the closer one. An
+answer exactly halfway, as \(2^{53} + 1\) was, follows round half to
+even: pick the neighbor whose last digit is even. Python's
+\texttt{round} uses the same rule in decimal.
+
+<<py:float-round>>=
+from decimal import Decimal
+
+print(round(0.5), round(1.5), round(2.5))   # 0 2 2
+print(round(2.675, 2))                      # 2.67
+print(Decimal(2.675))
+@
+
+Half the ties go up and half go down, so a long column of rounded
+numbers does not drift upward. The \texttt{2.67} is not a tie,
+though. The last line shows that typing \texttt{2.675} stored
+\(2.67499999999999982\ldots\), just below halfway, so it rounds
+down. Again, the decimal you type is usually not the number the
+machine holds.
+
+% ===================================================================
+\section{Order and cancellation}
+% ===================================================================
+
+On paper, \((a + b) + c = a + (b + c)\). With floats, every \(+\)
+rounds, so moving the parentheses moves the roundings.
+
+<<py:float-order>>=
+import math
+
+print((0.1 + 0.2) + 0.3)    # 0.6000000000000001
+print(0.1 + (0.2 + 0.3))    # 0.6
+
+total = 1e16
+for _ in range(1000):
+    total += 1.0
+print(total - 1e16)         # 0.0
+
+numbers = [1e16] + [1.0] * 1000
+print(math.fsum(numbers) - 1e16)   # 1000.0
+@
+
+The loop adds 1 to \(10^{16}\) a thousand times. Each 1 is half a
+gap and rounds away, so all thousand vanish. Added to each other
+first, they would have reached 1000 before meeting the big number,
+and survived. Add small numbers first when you can. When you
+cannot, \texttt{math.fsum} does the careful version for you: it
+keeps the bits each addition drops and puts them back at the end.
+(Python 3.12 and later do some of that inside \texttt{sum}. A
+\texttt{+=} loop never does.)
+
+Subtraction has its own trap. Take a tiny number, add 1, and take
+the 1 away again.
+
+<<py:float-cancel>>=
+x = 1e-15
+print((1 + x) - 1)   # 1.1102230246251565e-15
+@
+
+You should get \(10^{-15}\) back, and you get an answer 11 percent
+too big. The sum \(1 + x\) was rounded to a float near 1, where the
+gap is \(2.2 \times 10^{-16}\), and the part of \(x\) that fell
+between two floats was lost. Subtracting 1 removed the leading
+digits, which were right, and left the trailing ones, which were
+not. That is \emph{cancellation}: subtract two nearly equal numbers,
+and the old rounding error becomes most of the answer. When a
+formula does that, look for algebra that avoids the subtraction.
+
+% ===================================================================
+\section{Infinity and NaN}
+% ===================================================================
+
+An exponent of all ones marks a special value. With a zero fraction
+it is infinity, positive or negative by the sign. With any other
+fraction it is NaN, ``not a number.'' Overflow gives infinity. An
+operation with no sensible answer gives NaN.
+
+<<py:float-special>>=
+import math
+
+print(1e308 * 10)              # inf
+nan = math.inf - math.inf
+print(nan, nan == nan)         # nan False
+print(math.isnan(nan))         # True
+try:
+    1.0 / 0.0
+except ZeroDivisionError as error:
+    print(error)               # division by zero
+@
+
+A NaN is not equal to anything, not even itself, so test with
+\texttt{math.isnan}. Any arithmetic with a NaN in it gives NaN, so
+one bad value spreads. Python raises an error when you divide by
+zero. C follows the floating-point standard and returns a special
+value.
+
+<<c:float-divide>>=
+#include <math.h>
+#include <stdio.h>
+
+int main(void) {
+    double zero = 0.0;
+    double nothing = zero / zero;
+    printf("%f %f\n", 1.0 / zero, -1.0 / zero);
+    printf("%f %d\n", nothing, isnan(nothing) != 0);
+    return 0;
+}
+@
+
+It prints \texttt{inf -inf}, then a NaN and 1. Many Linux machines
+print that NaN as \texttt{-nan}, because \(0/0\) on an x86
+processor sets the sign bit. The sign of a NaN means nothing.
+
+An exponent of all zeros marks zero and the \emph{subnormal}
+numbers, values below about \(2.2 \times 10^{-308}\) whose hidden 1
+becomes a 0. The smallest is \texttt{5e-324}.
+
+% ===================================================================
+\section{Single and double precision}
+% ===================================================================
+
+The 64-bit float is \emph{double precision}. C's 32-bit
+\texttt{float} is \emph{single precision}: 1 sign bit, 8 exponent
+bits with bias 127, 23 fraction bits. Python can squeeze a number
+through 32 bits with \texttt{struct}.
+
+<<py:float-single>>=
+import struct
+
+def single(x):
+    return struct.unpack(">f", struct.pack(">f", x))[0]
+
+print(f"{single(0.1):.20f}")   # 0.10000000149011611938
+print(single(123456789.0))     # 123456792.0
+@
+
+The single-precision tenth is wrong in the 9th digit. Single
+precision runs out of exact integers at \(2^{24}\), so 123456789
+comes back as 123456792. Single holds about 7 significant digits,
+double about 16. Half the bits is half the memory, and seven
+digits is plenty for a ship on a screen, so the space shooter of
+Chapter~\ref{ch:shooter} keeps positions in C \texttt{float}s, and
+graphics cards, Section~\ref{ch:gpuarch}, do most of their work in
+single precision.
+
+% ===================================================================
+\section{Rules you can use}
+% ===================================================================
+
+<<py:float-rules>>=
+import math
+from decimal import Decimal
+from fractions import Fraction
+
+print(math.isclose(0.1 + 0.2, 0.3))     # True
+print(math.isclose(1e-20, 0.0))         # False
+print(math.isclose(1e-20, 0.0, abs_tol=1e-12))   # True
+
+dollars, cents = 0.0, 0
+for _ in range(10):
+    dollars += 0.10
+    cents += 10
+print(dollars, cents)          # 0.9999999999999999 100
+
+print(Decimal("0.10") * 10)    # 1.00
+print(Fraction(1, 3) * 3)      # 1
+@
+
+Compare floats with \texttt{math.isclose}, not \texttt{==}. It asks
+whether two numbers agree to about nine significant digits. Nothing
+is close to zero in that sense, so when one side may be zero, add
+\texttt{abs\_tol}.
+
+Keep money in whole cents. Ten dimes as floats are
+\texttt{0.9999999999999999}. Ten dimes as cents are exactly 100,
+because Python integers are always exact. The stock game in
+Chapter~\ref{ch:webapps} keeps every price and balance in cents for
+this reason.
+
+When decimals must come out exactly, use \texttt{decimal}, and build
+each \texttt{Decimal} from a string, since \texttt{Decimal(0.1)}
+keeps the float's error. When you need \(1/3\) exactly, use
+\texttt{fractions}. Both are slower than floats, and exact.
+
+Expect small misses in geometry. The ray tracer in
+Chapter~\ref{ch:trace} starts each shadow ray a small step off the
+surface, because the hit point it computed is a float near the
+surface, not on it.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch42-float}{Finish the classifier so the program names zero, subnormal, normal, infinity, and NaN.}
+
+Finish \texttt{kind} so that it reads the fields and returns
+\texttt{zero}, \texttt{subnormal}, \texttt{normal},
+\texttt{infinity}, or \texttt{nan}. The six samples should come out
+normal, subnormal, zero, infinity, nan, zero. The last is
+\texttt{-0.0}: sign bit 1, every other bit 0, and still zero.
+
+<<project:labs/ch42-float/README.md>>=
+# Lab: name a float from its fields
+
+    python3 labs/ch42-float/projects/complete/classify.py
+
+Finish `kind` in `projects/started/classify.py`.
+An all-zero exponent and a zero fraction is zero.
+An all-zero exponent and any other fraction is subnormal.
+An all-ones exponent (2047) and a zero fraction is infinity.
+An all-ones exponent and any other fraction is nan.
+Anything else is normal.
+
+Notebook: `notebooks/ch42-float.ipynb`.
+@
+
+<<project:labs/ch42-float/projects/complete/classify.py>>=
+<<py:float-fields>>
+<<py:float-kind>>
+@
+
+<<py:float-kind>>=
+import math
+
+def kind(x):
+    sign, exponent, fraction = fields(x)
+    if exponent == 0:
+        return "zero" if fraction == 0 else "subnormal"
+    if exponent == 0x7FF:
+        return "infinity" if fraction == 0 else "nan"
+    return "normal"
+
+samples = [1.5, 5e-324, 0.0, math.inf]
+samples += [math.inf - math.inf, -0.0]
+for value in samples:
+    print(value, kind(value))
+@
+
+<<project:labs/ch42-float/projects/started/classify.py>>=
+<<py:float-fields>>
+
+import math
+
+def kind(x):
+    sign, exponent, fraction = fields(x)
+    # TODO: use exponent and fraction to return
+    # zero, subnormal, normal, infinity, or nan.
+    return "TODO"
+
+samples = [1.5, 5e-324, 0.0, math.inf]
+samples += [math.inf - math.inf, -0.0]
+for value in samples:
+    print(value, kind(value))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch24-fields>>=
+{
+  "question": "A double holds 1.0. Its stored exponent field is 1023. What is the power of two, and what is in the fraction?",
+  "choices": [
+    "Power 1023; the fraction is 1",
+    "Power 0, after the bias; the fraction is 52 zeros",
+    "Power -1023; the fraction is all ones",
+    "Power 0, and the number is subnormal"
+  ],
+  "answer": 1,
+  "hint": "Subtract the bias. Then remember which digit the format leaves out.",
+  "context": "1.0 is 1.0 times 2 to the 0. The 1 before the point is always 1 for an ordinary float, so it is not stored, and the 52 bits after it are zeros."
+}
+@
+
+<<quiz:ch24-round>>=
+{
+  "question": "round(2.5) is 2, and round(2.675, 2) is 2.67. Which explanation is right?",
+  "choices": [
+    "Both are the round-half-to-even rule",
+    "2.5 is a tie, so it goes to even; the stored 2.675 is below halfway",
+    "Python always rounds down",
+    "Both are bugs fixed in newer versions of Python"
+  ],
+  "answer": 1,
+  "hint": "Print Decimal(2.5) and Decimal(2.675).",
+  "context": "2.5 is exactly representable in binary, so it really is halfway, and the tie goes to the even neighbor. 2.675 is stored as 2.67499999999999982..., which is not a tie and rounds down."
+}
+@
+
+<<quiz:ch24-nan>>=
+{
+  "question": "Which operation yields a NaN, and which yields an infinity?",
+  "choices": [
+    "Overflow: NaN. Infinity minus infinity: infinity.",
+    "Overflow: infinity. Infinity minus infinity: NaN.",
+    "Both yield zero",
+    "Both yield the smallest subnormal number"
+  ],
+  "answer": 1,
+  "hint": "1e308 * 10 is too big. inf - inf has no sensible answer.",
+  "context": "In C, 1.0/0.0 is an infinity and 0.0/0.0 is a NaN. Python raises ZeroDivisionError instead. A NaN is not equal to itself, so math.isnan is the test."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Start with the floating-point guide, then the Python tutorial.
+Chapter~\ref{ch:logic} is the integer adder and multiplier a float
+is built on, and Chapter~\ref{ch:hw} writes those circuits in a
+language a tool can turn into gates.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://floating-point-gui.de/}, the friendly longer version of this chapter.
+\item \url{https://docs.python.org/3/tutorial/floatingpoint.html}, the same examples in the Python tutorial.
+\item David Goldberg, ``What Every Computer Scientist Should Know About Floating-Point Arithmetic,'' \emph{ACM Computing Surveys}, 1991. The reference when those are not enough.
+\item IEEE 754, the standard that fixes the fields, the special values, and round half to even.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Bias.} The constant added to a floating-point exponent so it can be stored unsigned: 1023 for a double, 127 for a single.
+\paragraph{Cancellation.} The loss of correct digits when two nearly equal floating-point numbers are subtracted. The old rounding error becomes most of the answer.
+\paragraph{Double precision.} The 64-bit floating-point format: 1 sign bit, 11 exponent bits, 52 fraction bits, about 16 significant digits. A Python \texttt{float} and a C \texttt{double}.
+\paragraph{Exponent.} The power of two in a floating-point number, stored as an unsigned field plus a bias.
+\paragraph{Fraction.} The stored bits after the binary point of a float. The leading 1 before the point is not stored.
+\paragraph{Infinity.} A float with an all-ones exponent and a zero fraction. Overflow produces one.
+\paragraph{Mantissa.} The hidden leading 1 of a float followed by its fraction. The standard calls it the significand.
+\paragraph{NaN.} Not a number. An all-ones exponent and a nonzero fraction, produced by operations such as infinity minus infinity. A NaN is not equal to itself.
+\paragraph{Round half to even.} The default rounding rule: pick the closer neighbor, and on an exact tie the one whose last digit is even.
+\paragraph{Single precision.} The 32-bit floating-point format: 1 sign bit, 8 exponent bits, 23 fraction bits, about 7 significant digits. A C \texttt{float}.
+\paragraph{Subnormal number.} A nonzero float with an all-zero exponent field and no hidden leading 1, smaller than any ordinary float. Also called denormalized.
+\paragraph{ulp.} A unit in the last place: the gap between a float and the next larger one. It doubles each time the exponent goes up by one.
+
+<<beamer:ch42>>=
+\title{Floating-point numbers}
+\subtitle{Scientific notation in base 2}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Why 0.1 + 0.2 is not 0.3}
+  \begin{itemize}
+    \item One tenth repeats forever in binary, like one third in decimal.
+    \item A float is a sign, an exponent, and a fraction: scientific notation in base 2.
+    \item The machine stores the nearest float. Most decimals you type are not one.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Gaps and rounding}
+  \begin{itemize}
+    \item The gap between floats, the ulp, doubles with each power of two.
+    \item Near 1e16 the gap is 2, so 1e16 + 1 == 1e16.
+    \item Ties round to even: round(2.5) is 2.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Where the error shows}
+  \begin{itemize}
+    \item Order matters: a big number can swallow many small ones. Use math.fsum.
+    \item Subtracting nearly equal numbers leaves mostly error.
+    \item inf, -inf, and NaN. NaN is not equal to itself: use math.isnan.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Rules}
+  \begin{itemize}
+    \item Compare with math.isclose, not ==.
+    \item Keep money in integer cents.
+    \item Use decimal or fractions when the answer must be exact.
+    \item Single precision: 7 digits, half the memory. Double: 16 digits.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

@@ -278,7 +278,7 @@ on disk.
 \section{The map}
 % ===================================================================
 
-The printed book is five volumes of chapters and a sixth volume of appendices. Each file on disk carries its chapter's number, so Chapter~\ref{ch:cpp} is \texttt{noweb/ch12-c-cpp.nw} and its notebook is \texttt{notebooks/ch12-c-cpp.ipynb}.
+The printed book is five volumes of chapters and a sixth volume of appendices. Each file on disk carries its chapter's number, so Chapter~\ref{ch:cpp} is \texttt{noweb/ch13-c-cpp.nw} and its notebook is \texttt{notebooks/ch13-c-cpp.ipynb}.
 
 \subsection{Volume I. Getting around and running things}
 

@@ -1,0 +1,1537 @@
+@ \chapter{Data structures and algorithms}
+\label{ch:dsa}
+
+\presentationlink{28}
+
+% ===================================================================
+\section{Shapes for data}
+% ===================================================================
+
+The word counter in Chapter~\ref{ch:cpp} walked an array until it
+found the word or the end of the table. That walk is a fine design
+for a short roster. It is a miserable design for a question you ask
+on every keystroke, or for a club that contains committees that
+contain people. The shape of the data decides the cost of the
+question. This chapter builds six shapes in C++20, with \texttt{new}
+and \texttt{delete} and no standard containers: a linked list, a
+binary tree, an n-ary tree, a hash table, and the set and the map
+that the hash table becomes. Then it names the library types, in
+C++, Python, and JavaScript, that are those shapes already written.
+The algorithms half asks how the cost grows, which problems stay
+easy as they grow, and which problems are NP-complete. The lab draws
+the easy question, sorting, as a hundred thousand points and as
+three curves.
+
+\marginphoto{knuth.jpg}{Donald Knuth. \emph{The Art of Computer Programming} is the long version of the sorting and searching in this chapter.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+The programs are the C++20 of Chapter~\ref{ch:cpp}. The clock comes
+from the library, because timing a sort by counting wall ticks
+yourself is a different subject. The list, the tree, and the table
+do not. A template is the pattern from Chapter~\ref{ch:cpp}: one
+body, filled in for the element type. Copying is deleted on each
+container. A copied head pointer would make two destructors free the
+same nodes.
+
+% ===================================================================
+\section{A linked list}
+% ===================================================================
+
+An array stores elements next to each other. The next element is the
+next address, which is why a walk is fast and an insert in the
+middle has to slide everyone over. A linked list stores each element
+in a node, and the node stores the address of the next node. The
+nodes sit wherever \texttt{new} put them. Putting a node at the
+front is one assignment. Reaching the tenth node is ten assignments,
+followed. There is no arithmetic that jumps to the middle.
+
+<<cppfrag:list>>=
+#include "sorts.hpp"
+
+#include <cstdio>
+
+// A singly linked list. push_front is constant time. Finding a value
+// walks the nodes, which is linear in the length.
+
+template <typename T>
+struct List {
+    struct Node {
+        T value;
+        Node* next;
+    };
+    Node* head = nullptr;
+
+    void push_front(const T& value) { head = new Node{value, head}; }
+
+    bool contains(const T& value) const {
+        for (Node* n = head; n; n = n->next) {
+            if (n->value == value) return true;
+        }
+        return false;
+    }
+
+    int length() const {
+        int k = 0;
+        for (Node* n = head; n; n = n->next) k++;
+        return k;
+    }
+
+    ~List() {
+        while (head) {
+            Node* next = head->next;
+            delete head;
+            head = next;
+        }
+    }
+
+    List() = default;
+    List(const List&) = delete;
+    List& operator=(const List&) = delete;
+};
+
+@
+
+\texttt{push\_front} stays cheap as the list gets long.
+\texttt{contains} walks every node until it finds the value or falls
+off the end. The destructor walks too, and it deletes. The nodes are
+yours because you called \texttt{new}. Nothing else is going to free
+them. In the checker, the pushes are 3, then 2, then 1, so the head
+is 1. Each new node becomes the front.
+
+% ===================================================================
+\section{A binary tree}
+% ===================================================================
+
+A binary search tree is a node with two children. A key smaller than
+the node's key goes left. A larger key goes right. A lookup follows
+one child at each step. When the keys arrive in a mixed order, the
+tree is short and wide, and a lookup is a handful of steps even if
+the tree holds thousands of names. When the keys arrive already
+sorted, every insert goes the same direction, the tree is a linked
+list drawn down the page, and the lookup walks all of it.
+
+Keeping the tree short after every insert is a balanced tree, the
+red-black tree inside \texttt{std::map}, or an AVL tree. This
+chapter's tree does not balance. The bad case should be visible
+before a library is allowed to hide it. An inorder walk visits the
+left subtree, then the node, then the right subtree, and the keys
+come out sorted. That walk is the reason to keep a tree when the
+order is part of the answer, and a hash table is the reason to
+refuse the tree when the order is not.
+
+<<cppfrag:tree>>=
+// A binary search tree. Smaller values go left. The tree is a line,
+// and every operation is linear, when the keys arrive already sorted.
+
+template <typename T>
+struct BinaryTree {
+    struct Node {
+        T value;
+        Node* left;
+        Node* right;
+    };
+    Node* root = nullptr;
+
+    void insert(const T& value) { root = insert_at(root, value); }
+
+    static Node* insert_at(Node* n, const T& value) {
+        if (!n) return new Node{value, nullptr, nullptr};
+        if (value < n->value) n->left = insert_at(n->left, value);
+        else n->right = insert_at(n->right, value);
+        return n;
+    }
+
+    bool contains(const T& value) const {
+        for (Node* n = root; n; ) {
+            if (value == n->value) return true;
+            n = value < n->value ? n->left : n->right;
+        }
+        return false;
+    }
+
+    template <typename F>
+    void inorder(F visit) const { walk(root, visit); }
+
+    template <typename F>
+    static void walk(Node* n, F visit) {
+        if (!n) return;
+        walk(n->left, visit);
+        visit(n->value);
+        walk(n->right, visit);
+    }
+
+    ~BinaryTree() { destroy(root); }
+
+    static void destroy(Node* n) {
+        if (!n) return;
+        destroy(n->left);
+        destroy(n->right);
+        delete n;
+    }
+
+    BinaryTree() = default;
+    BinaryTree(const BinaryTree&) = delete;
+    BinaryTree& operator=(const BinaryTree&) = delete;
+};
+
+@
+
+% ===================================================================
+\section{A tree with more than two children}
+% ===================================================================
+
+A club has officers, and an officer has members, and a member is not
+a left child or a right child. An n-ary tree is a node with as many
+children as the data has. One way to store that, without an array of
+child pointers, is first-child, next-sibling. The node points at its
+first child, and at the next node that shares its parent. The
+children of one parent are a linked list. The list hangs off
+\texttt{child} and is linked by \texttt{sibling}.
+
+<<cppfrag:nary>>=
+// An n-ary tree stored as first-child / next-sibling. A node points
+// at its first child and at its next sibling, so a club can have as
+// many members as it needs without a child array.
+
+template <typename T>
+struct NaryTree {
+    struct Node {
+        T value;
+        Node* child;
+        Node* sibling;
+    };
+    Node* root = nullptr;
+
+    Node* add(Node* parent, const T& value) {
+        Node* n = new Node{value, nullptr, nullptr};
+        if (!parent) {
+            root = n;
+            return n;
+        }
+        Node** slot = &parent->child;
+        while (*slot) slot = &(*slot)->sibling;
+        *slot = n;
+        return n;
+    }
+
+    template <typename F>
+    void preorder(F visit) const { walk(root, visit); }
+
+    template <typename F>
+    static void walk(Node* n, F visit) {
+        if (!n) return;
+        visit(n->value);
+        walk(n->child, visit);
+        walk(n->sibling, visit);
+    }
+
+    ~NaryTree() { destroy(root); }
+
+    static void destroy(Node* n) {
+        if (!n) return;
+        destroy(n->child);
+        destroy(n->sibling);
+        delete n;
+    }
+
+    NaryTree() = default;
+    NaryTree(const NaryTree&) = delete;
+    NaryTree& operator=(const NaryTree&) = delete;
+};
+
+@
+
+\texttt{add} walks the sibling list and attaches the new node at the
+end, so children stay in the order you added them. The walk visits a
+node, then that node's child, and the child's own walk continues
+into the child's sibling. Started at the root, the walk visits the
+whole tree. The checker builds a root 1, a child 2, a child 4 under
+2, and a child 3 under the root. The visit order is 1, 2, 4, 3.
+
+% ===================================================================
+\section{Hashing, sets, and maps}
+% ===================================================================
+
+A set answers ``is this here?'' A map answers ``what is stored under
+this key?'' Either question can be a tree. The hash table is the
+shape that usually answers in one step.
+
+Mix the key into an unsigned number, take that number modulo the
+number of buckets, and look in that bucket. The mix here is a
+multiplication by an odd constant, which scatters nearby integers
+into different buckets better than using the key raw. Two keys that
+land in the same bucket are a collision. This table chains: the
+bucket is a linked list of the entries that hashed there. If the mix
+is poor, or you are unlucky, every key lands in one bucket and the
+table has become the list from the first section. If the mix
+spreads, each chain stays short. Eighty keys and sixty-four buckets
+force a few collisions, which is why the checker inserts eighty keys
+and then looks up every one of them.
+
+A set stores the key. A map stores the key and a value. \texttt{put}
+of a key that is already present replaces the value. Adding a
+student and changing a student's score are different operations, and
+the map is what makes the second one an assignment instead of a
+second node.
+
+H.~P. Luhn wrote a version of this down at IBM in 1953, for finding
+information on punched cards. The table below is that idea with
+nodes.
+
+<<cppfrag:hash>>=
+// Chained hash table. The hash picks a bucket. The bucket is a list
+// of the keys that landed there. A set stores keys. A map stores a
+// value beside each key.
+
+inline unsigned mix(int key) {
+    unsigned x = static_cast<unsigned>(key);
+    x *= 2654435761u;
+    return x;
+}
+
+template <typename T>
+struct HashSet {
+    struct Entry {
+        T key;
+        Entry* next;
+    };
+    static constexpr int BUCKETS = 64;
+    Entry* buckets[BUCKETS];
+
+    HashSet() {
+        for (int i = 0; i < BUCKETS; i++) buckets[i] = nullptr;
+    }
+
+    void add(const T& key) {
+        unsigned i = mix(key) % BUCKETS;
+        for (Entry* e = buckets[i]; e; e = e->next) {
+            if (e->key == key) return;
+        }
+        buckets[i] = new Entry{key, buckets[i]};
+    }
+
+    bool contains(const T& key) const {
+        unsigned i = mix(key) % BUCKETS;
+        for (Entry* e = buckets[i]; e; e = e->next) {
+            if (e->key == key) return true;
+        }
+        return false;
+    }
+
+    ~HashSet() {
+        for (int i = 0; i < BUCKETS; i++) {
+            while (buckets[i]) {
+                Entry* next = buckets[i]->next;
+                delete buckets[i];
+                buckets[i] = next;
+            }
+        }
+    }
+
+    HashSet(const HashSet&) = delete;
+    HashSet& operator=(const HashSet&) = delete;
+};
+
+template <typename V>
+struct HashMap {
+    struct Entry {
+        int key;
+        V value;
+        Entry* next;
+    };
+    static constexpr int BUCKETS = 64;
+    Entry* buckets[BUCKETS];
+
+    HashMap() {
+        for (int i = 0; i < BUCKETS; i++) buckets[i] = nullptr;
+    }
+
+    void put(int key, const V& value) {
+        unsigned i = mix(key) % BUCKETS;
+        for (Entry* e = buckets[i]; e; e = e->next) {
+            if (e->key == key) {
+                e->value = value;
+                return;
+            }
+        }
+        buckets[i] = new Entry{key, value, buckets[i]};
+    }
+
+    bool get(int key, V* out) const {
+        unsigned i = mix(key) % BUCKETS;
+        for (Entry* e = buckets[i]; e; e = e->next) {
+            if (e->key == key) {
+                *out = e->value;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    ~HashMap() {
+        for (int i = 0; i < BUCKETS; i++) {
+            while (buckets[i]) {
+                Entry* next = buckets[i]->next;
+                delete buckets[i];
+                buckets[i] = next;
+            }
+        }
+    }
+
+    HashMap(const HashMap&) = delete;
+    HashMap& operator=(const HashMap&) = delete;
+};
+
+@
+
+The set's template parameter is the key type, and \texttt{mix} is
+written for an \texttt{int}. A string key would mix the characters
+of the string. The map fixes the key as \texttt{int} and leaves the
+value open, which is the shape of the word counter: a word goes in,
+a count comes out. \texttt{std::unordered\_map}, in
+Chapter~\ref{ch:cpp}, is this table after a library has added
+growing, iterators, and a hash for more types than \texttt{int}.
+
+% ===================================================================
+\section{The same shapes, already written}
+% ===================================================================
+
+Building the nodes is how you find out what a pointer costs. It is a
+poor way to spend next week's program. The standard containers are
+these shapes, with the balancing, the growing, and the destructors
+already debated by a committee.
+
+\begin{itemize}
+\item \texttt{std::vector} is a contiguous array that grows. It is
+      the default sequence. Indexing is arithmetic. Inserting in the
+      middle slides elements.
+\item \texttt{std::list} is a doubly linked list. Splicing a node is
+      pointer work. Reaching the tenth element is a walk.
+\item \texttt{std::set} and \texttt{std::map} are ordered trees. The
+      library keeps them balanced, so a lookup is logarithmic, and a
+      walk of the container produces the keys in order.
+\item \texttt{std::unordered\_set} and \texttt{std::unordered\_map}
+      are hash tables. A lookup is usually constant time. The order
+      of a walk is not an order you may rely on.
+\item The standard library has no n-ary tree. Nested vectors are the
+      contiguous version of ``a node with several children.'' The
+      first-child, next-sibling version is the struct above, when
+      that wording matches the data.
+\end{itemize}
+
+Use the unordered containers when the question is membership or
+lookup. Use \texttt{set} and \texttt{map} when the sorted order is
+part of the answer. Use \texttt{vector} unless you have measured a
+reason to use the list.
+
+A Python list is a contiguous array that grows, the same arrangement
+as \texttt{vector}. The name is older than the arrangement's
+reputation. A chain of nodes is a structure you build, or
+\texttt{collections.deque} when you want cheap adds at both ends.
+A \texttt{dict} is a hash map. A \texttt{set} is a hash set. Python
+does not ship a balanced search tree in the core language.
+\texttt{heapq} is a heap, the shape you want for ``the smallest one
+so far,'' which is neither a search tree nor a hash table.
+
+<<py:py-containers>>=
+scores = {"ada": 1, "mia": 2}
+print(scores["mia"])
+seen = {1, 2, 2, 3}
+print(sorted(seen))
+roster = [4, 1, 3]
+roster.append(8)
+print(roster)
+@
+
+JavaScript's \texttt{Array} is a contiguous sequence that grows.
+\texttt{Map} and \texttt{Set} are hash tables in the language. A
+linked list or a tree is objects and references you wire yourself.
+There is no standard tree to import.
+
+<<js:js-containers>>=
+const scores = new Map([["ada", 1], ["mia", 2]]);
+console.log(scores.get("mia"));
+const seen = new Set([1, 2, 2, 3]);
+console.log(Array.from(seen).sort());
+const roster = [4, 1, 3];
+roster.push(8);
+console.log(roster);
+@
+
+% ===================================================================
+\section{Big-O}
+% ===================================================================
+
+Big-O is a way to talk about the cost as the input grows, with the
+constant factors and the lower terms set down. $O(n)$ means: there
+is some constant $c$ such that, for large $n$, the cost is at most
+$c$ times $n$. Doubling the input doubles the cost, once $n$ is
+large enough that the constant setup no longer matters. $O(1)$ stays
+put as $n$ grows. $O(\log n)$ grows by a constant when $n$ doubles,
+which is what a balanced tree lookup does, and what binary search
+does. $O(n \log n)$ is the cost of a good sort. $O(n^2)$ is a loop
+over the input inside a loop over the input: doubling $n$ multiplies
+the cost by about four. $O(2^n)$ doubles when $n$ grows by one,
+which is a different kind of bad.
+
+The base of the logarithm is a constant factor, and big-O absorbs
+constant factors, so you can say $\log$ and mean whatever base the
+machine used. Knuth is the person who made this notation the
+ordinary language of programming. The $O$ itself is older, from
+number theory, Bachmann and Landau. In this book it is a promise
+about growth, not a measurement of Tuesday's milliseconds. The lab
+prints the milliseconds. The $O$ tells you what those milliseconds
+will do when the roster gets ten times longer.
+
+Applied to the shapes above: \texttt{contains} on the list is
+$O(n)$. A hash lookup is $O(1)$ when the chains are short, and
+$O(n)$ when every key fell in one bucket. A balanced tree lookup is
+$O(\log n)$. This chapter's tree is $O(\log n)$ on mixed keys and
+$O(n)$ on sorted keys, because nobody rebalanced it. Those are the
+sentences the library containers are compressing into a type name.
+
+% ===================================================================
+\section{P, NP, NP-hard, NP-complete}
+% ===================================================================
+
+Some costs are a matter of choosing a better shape. Some costs are a
+property of the question. The names for that second fact are P, NP,
+NP-hard, and NP-complete, and they apply to decision problems:
+questions whose answer is yes or no.
+
+Polynomial time means $O(n^k)$ for some fixed $k$ that does not grow
+with the input. Linear, $n \log n$, $n^2$, and $n^3$ are polynomial.
+$n \log n$ counts because $\log n$ grows slower than any positive
+power of $n$, so a good sort is bounded by $n^2$ for large $n$.
+$2^n$ and $n!$ are not polynomial. A problem is in P when a computer
+can decide it in polynomial time. ``Is this array sorted?'' is in P.
+``Is the gym reachable from the dorm in this map of hallways?'' is
+in P. ``Is this name in a balanced tree?'' is in P.
+
+NP is the class of decision problems whose yes answers can be
+checked in polynomial time, given a certificate: a proposed solution
+someone hands you. A filled Sudoku grid is a certificate. Checking
+the rows, the columns, and the boxes is polynomial. A route through
+every town is a certificate for ``is there a tour of length at most
+$K$?'' You add the miles. Finding the route was the hard part.
+Checking it is arithmetic. Every problem in P is also in NP. If you
+can solve the problem quickly, you can check a yes answer by solving
+the problem. The certificate can sit unused.
+
+NP-complete problems are the hardest problems in NP. A polynomial
+algorithm for any one of them would give a polynomial algorithm for
+every problem in NP, because every problem in NP can be translated
+into any NP-complete problem in polynomial time. Stephen Cook, in
+1971, showed that Boolean satisfiability is NP-complete. Leonid Levin
+showed the same thing independently in the Soviet Union. Richard
+Karp, in 1972, showed a long list of other problems are NP-complete
+by translating SAT into them and them into each other. SAT asks: given
+a formula in Boolean variables, is there a setting of the variables
+that makes the formula true?
+
+The translations are why a schedule, a suitcase, and a road trip can
+be the same problem in different clothes.
+
+\begin{itemize}
+\item Coloring a graph with three colors, so that no edge joins two
+      vertices of the same color, is NP-complete. A week of classes
+      where some pairs share a student, and you have three rooms in
+      a given period, is that problem. A finished schedule is easy
+      to check. Searching for one is NP-complete.
+\item The knapsack decision problem is NP-complete. You have items
+      with weights and values, a capacity, and a target $K$. Is
+      there a subset that fits and is worth at least $K$? The
+      certificate is the subset. The search is the problem.
+\item The decision version of the traveling salesperson problem is
+      NP-complete. Is there a tour that visits each town and returns,
+      of total length at most $K$? Hamiltonian cycle, visiting each
+      town exactly once and returning, is the special case people
+      name in a theory course, and it is NP-complete too.
+\item Sudoku, on an $n$ by $n$ grid rather than the newspaper's
+      nine by nine, is NP-complete. The puzzle in the paper is a
+      small instance. Small instances of hard problems get solved
+      every morning. The name NP-complete is about how the cost
+      grows with $n$, not about today's grid.
+\end{itemize}
+
+Knapsack has a dynamic-programming solution whose time tracks the
+capacity, not only the number of items. When those numbers are
+small, the solution is practical. When the capacity is enormous, the
+time is not polynomial in the number of bits it took to write the
+capacity down. A fast special case leaves the problem NP-complete.
+The name is about the general input, measured by how long it takes
+to write the input down.
+
+
+
+NP-hard means at least as hard as the NP-complete problems: every
+problem in NP can be translated into it. An NP-hard problem is not
+required to sit inside NP. The optimization form of the salesperson
+problem, ``how long is the shortest tour?'', is NP-hard. It asks for
+a number, not a yes or a no, so the NP certificate story does not
+apply directly. The decision form, the one with the bound $K$, is
+the NP-complete one. The halting problem is NP-hard and it is not in
+NP. It asks whether a program ever stops. There is no certificate of
+``it runs forever'' that a polynomial checker can trust, and in fact
+there is no algorithm at all, polynomial or otherwise, that answers
+halting for every program. NP-complete problems are not in that
+worse category. They have algorithms. Trying every possible
+certificate works. What nobody has is an algorithm that works in
+polynomial time.
+
+Nobody knows whether P and NP are the same set. A polynomial
+algorithm for SAT, or for the three-room schedule, or for the tour
+of length at most $K$, would prove that they are. The people who
+work on this mostly expect that they are different. An expectation
+is not a proof. Until there is a proof, you treat an NP-complete
+problem as a problem you will not solve exactly once $n$ is large.
+You solve the small instance, you accept an answer that is close to
+the best, or you notice that your real input has extra structure
+that puts it back in P. A roster of thirty students can be scheduled
+by trying things. A constraint problem the size of a whole school,
+or a whole shipping network, will not yield to the same patience.
+Sorting, next, is not one of these problems. Putting the roster in
+order is in P. The interesting question is which polynomial you are
+paying.
+
+% ===================================================================
+\section{Sorting}
+% ===================================================================
+
+Three sorts follow. All of them rearrange an array of \texttt{int}.
+None of them is \texttt{std::sort}. The header is included by the
+checker and by the OpenGL lab, so the algorithm you read is the
+algorithm the picture times.
+
+Insertion sort walks the array, and for each new element walks
+backward until it finds the hole, shifting larger elements one slot
+to the right. The test is strict greater-than, so an equal element
+stops the walk and stays behind the ones that were already there.
+The sort is stable: equal keys keep the order they arrived in. The
+cost is $O(n^2)$ on average and in the worst case. It is the right
+tool for a dozen elements, and for an array that is already nearly
+sorted, where each element moves a step or two. It is the wrong tool
+for a hundred thousand random points. The lab never times it on
+those. This is the sort you already know from a hand of cards.
+
+Mergesort splits the array in half, sorts the halves, and merges
+them by always taking the smaller front element into a scratch
+array. The \texttt{<=} in the merge makes it stable. There are
+$\log n$ levels of splitting, and each level moves $n$ elements, so
+the cost is $O(n \log n)$ every time, including the worst time. The
+price is the scratch array, allocated once at the top and passed
+down. John von Neumann described mergesort in 1945.
+
+Quicksort picks a pivot, partitions so smaller elements are on the
+left and larger elements are on the right, and recurses on the two
+sides. This program takes the middle element as the pivot, swaps it
+to the end, and partitions. The average cost is $O(n \log n)$. The
+worst cost is $O(n^2)$, which is what you get when every partition
+peels off a single element. Always using the last element as the
+pivot, on an array that is already sorted, is the famous way to hit
+that case. The middle element is kinder to sorted input. It is not
+armor against every input: a long run of equal keys still
+partitions badly in this version, which is why the checker sorts an
+array of twenty equal numbers and expects to come back. Tony Hoare
+published quicksort in 1962.
+
+\texttt{std::sort} is introsort. It quicksorts, and it switches to
+heapsort, which is $O(n \log n)$ in the worst case, when the
+recursion gets deep, and it uses insertion sort on tiny ranges. That
+is why the library sort does not inherit this program's worst case.
+\texttt{std::stable\_sort} is a mergesort. Reach for those in a
+program whose subject is not sorting. The subject here is sorting,
+so the loops are on the page.
+
+<<cppfrag:sorts>>=
+#pragma once
+
+// Three sorts on an array of int. No standard-library containers.
+// insertion_sort is quadratic and stable. merge_sort is n log n and
+// stable, and it needs a scratch array. quicksort is n log n on
+// average and quadratic in the worst case. The pivot is the middle
+// element, which is kinder to already-sorted input than always using
+// the last element.
+
+inline void insertion_sort(int* a, int n) {
+    for (int i = 1; i < n; i++) {
+        int key = a[i];
+        int j = i - 1;
+        while (j >= 0 && a[j] > key) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = key;
+    }
+}
+
+inline void merge_rec(int* a, int* buf, int lo, int hi) {
+    if (hi - lo < 2) return;
+    int mid = lo + (hi - lo) / 2;
+    merge_rec(a, buf, lo, mid);
+    merge_rec(a, buf, mid, hi);
+    int i = lo, j = mid, k = lo;
+    while (i < mid && j < hi) {
+        if (a[i] <= a[j]) buf[k++] = a[i++];
+        else buf[k++] = a[j++];
+    }
+    while (i < mid) buf[k++] = a[i++];
+    while (j < hi) buf[k++] = a[j++];
+    for (int t = lo; t < hi; t++) a[t] = buf[t];
+}
+
+inline void merge_sort(int* a, int n) {
+    if (n < 2) return;
+    int* buf = new int[n];
+    merge_rec(a, buf, 0, n);
+    delete[] buf;
+}
+
+inline void quick_rec(int* a, int lo, int hi) {
+    if (lo >= hi) return;
+    int mid = lo + (hi - lo) / 2;
+    int pivot = a[mid];
+    int tmp = a[mid];
+    a[mid] = a[hi];
+    a[hi] = tmp;
+    int store = lo;
+    for (int i = lo; i < hi; i++) {
+        if (a[i] < pivot) {
+            tmp = a[store];
+            a[store] = a[i];
+            a[i] = tmp;
+            store++;
+        }
+    }
+    tmp = a[store];
+    a[store] = a[hi];
+    a[hi] = tmp;
+    quick_rec(a, lo, store - 1);
+    quick_rec(a, store + 1, hi);
+}
+
+inline void quicksort(int* a, int n) {
+    if (n < 2) return;
+    quick_rec(a, 0, n - 1);
+}
+@
+
+The checker builds one of each structure, then sorts a short array
+three ways. Read it as the specification. \texttt{ok list} through
+\texttt{ok merge equals} is the program agreeing with this chapter.
+A \texttt{FAIL} line is a structure that does not match the walk you
+were promised.
+
+<<cppfrag:ds-main>>=
+static int g_fail = 0;
+
+static void expect(bool ok, const char* what) {
+    if (ok) {
+        std::printf("ok %s\n", what);
+    } else {
+        std::printf("FAIL %s\n", what);
+        g_fail = 1;
+    }
+}
+
+static bool sorted(const int* a, int n) {
+    for (int i = 1; i < n; i++) {
+        if (a[i] < a[i - 1]) return false;
+    }
+    return true;
+}
+
+static void check_sort(void (*sort)(int*, int), const int* src, int n, const char* name) {
+    int* a = new int[n];
+    for (int i = 0; i < n; i++) a[i] = src[i];
+    sort(a, n);
+    expect(sorted(a, n), name);
+    delete[] a;
+}
+
+int main() {
+    List<int> names;
+    names.push_front(3);
+    names.push_front(2);
+    names.push_front(1);
+    expect(names.length() == 3 && names.contains(2) && !names.contains(9), "list");
+
+    BinaryTree<int> tree;
+    int keys[] = {4, 2, 6, 1, 3};
+    for (int k : keys) tree.insert(k);
+    int got[8];
+    int ng = 0;
+    tree.inorder([&](int v) { got[ng++] = v; });
+    expect(ng == 5 && got[0] == 1 && got[1] == 2 && got[2] == 3 && got[3] == 4 && got[4] == 6,
+           "tree");
+    expect(tree.contains(3) && !tree.contains(9), "tree lookup");
+
+    NaryTree<int> club;
+    NaryTree<int>::Node* root = club.add(nullptr, 1);
+    NaryTree<int>::Node* left = club.add(root, 2);
+    club.add(left, 4);
+    club.add(root, 3);
+    int walk[8];
+    int nw = 0;
+    club.preorder([&](int v) { walk[nw++] = v; });
+    expect(nw == 4 && walk[0] == 1 && walk[1] == 2 && walk[2] == 4 && walk[3] == 3, "n-ary");
+
+    HashSet<int> seen;
+    for (int i = 0; i < 80; i++) seen.add(i * 3);
+    seen.add(9);
+    bool set_ok = seen.contains(9) && !seen.contains(1);
+    for (int i = 0; i < 80; i++) {
+        if (!seen.contains(i * 3)) set_ok = false;
+    }
+    expect(set_ok, "set");
+
+    HashMap<int> scores;
+    for (int i = 0; i < 80; i++) scores.put(i * 3, i * 10);
+    scores.put(9, 999);
+    int value = 0;
+    bool map_ok = scores.get(9, &value) && value == 999;
+    for (int i = 0; i < 80; i++) {
+        int v = 0;
+        if (i == 3) continue;
+        if (!scores.get(i * 3, &v) || v != i * 10) map_ok = false;
+    }
+    expect(map_ok, "map");
+
+    int sample[] = {4, 1, 3, 2, 2, 8, 5};
+    int equals[20];
+    for (int i = 0; i < 20; i++) equals[i] = 7;
+    check_sort(insertion_sort, sample, 7, "insertion");
+    check_sort(merge_sort, sample, 7, "merge");
+    check_sort(quicksort, sample, 7, "quick");
+    check_sort(quicksort, equals, 20, "quick equals");
+    check_sort(merge_sort, equals, 20, "merge equals");
+
+    return g_fail;
+}
+@
+
+% ===================================================================
+\section{Lab: a picture of the cost}
+% ===================================================================
+
+\notebooklink{ch28-algorithms}{Watch a hundred thousand integers sort, as points, in an OpenGL window.}
+
+Numbers in a column are true and hard to feel. The lab draws two
+things in one OpenGL window. On the left, one hundred thousand
+random integers as points: across the top, the array in the order
+chance produced it, a filled band because every index has a value
+somewhere in the range; across the bottom, the same values after
+mergesort, a straight ramp. On the right, time against length. The
+horizontal axis is logarithmic in the length, so a jump from a
+thousand elements to a hundred thousand is a stretch of the axis
+rather than a point crammed against the origin. The vertical axis is
+each sample's time divided by the slowest sample on the chart, so
+the curves share a frame. The terminal prints the milliseconds.
+Trust the terminal for the numbers and the picture for the shape.
+
+Red is insertion sort, timed at 500, 1000, 2000, 4000, and 8000
+elements, three trials each, keeping the best trial. From a couple
+of thousand elements on, doubling the length multiplies the time by
+about four, which is what $n^2$ looks like. Green is mergesort and
+blue is quicksort, timed from 2000 elements out to 200000. They rise
+together, much more slowly, and they keep going across lengths where
+insertion is no longer invited. On the machine this chapter was
+timed on, insertion of 8000 elements took about as long as mergesort
+of 100000. Your milliseconds will differ. The gap in the exponents
+will not.
+
+The window is SDL2, and the context is a compatibility profile, the
+same arrangement the modeler in Chapter~\ref{ch:modeler} uses, so
+\texttt{glBegin} and \texttt{glVertex} are the drawing commands. The
+graphics chapter, Chapter~\ref{ch:graphics}, is where SDL2 itself is
+introduced. \texttt{--snapshot} draws one frame, reads the pixels
+back, and writes \texttt{sort\_plot.ppm}. The notebook turns that
+PPM into a PNG with the standard library, because the notebook's
+image display wants a PNG. Escape quits the window when you run it
+without the flag.
+
+The started program draws the clouds and the red curve. The green
+and blue series are the TODO. Time \texttt{merge\_sort} and
+\texttt{quicksort} on \texttt{fast\_sizes}, into \texttt{merging}
+and \texttt{quick}, the way insertion is already timed. The drawing
+code paints any series whose count is nonzero, and it paints a
+swatch for that series. Leave insertion on the small sizes. Pointing
+\texttt{insertion\_sort} at 200000 elements will sit there long
+enough that the program looks dead.
+
+<<cppfrag:view-front>>=
+#include "sorts.hpp"
+
+#include <SDL.h>
+#include <SDL_opengl.h>
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+// One frame: a cloud of unsorted points, the same points after
+// mergesort, and timing curves. Red is insertion sort, green is
+// mergesort, blue is quicksort. Escape quits. --snapshot writes
+// sort_plot.ppm and exits.
+
+constexpr int W = 960;
+constexpr int H = 540;
+constexpr int NPOINTS = 100000;
+constexpr int POOL = 200000;
+
+struct Sample {
+    int n;
+    double ms;
+};
+
+struct Series {
+    Sample samples[8];
+    int count;
+    float r, g, b;
+    const char* name;
+};
+
+struct Rng {
+    unsigned state;
+    int next() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<int>(state >> 1);
+    }
+};
+
+void fill_random(int* a, int n, unsigned seed) {
+    Rng rng{seed};
+    for (int i = 0; i < n; i++) a[i] = rng.next();
+}
+
+double best_ms(void (*sort)(int*, int), const int* src, int n) {
+    double best = 1e300;
+    for (int trial = 0; trial < 3; trial++) {
+        int* a = new int[n];
+        for (int i = 0; i < n; i++) a[i] = src[i];
+        auto t0 = std::chrono::steady_clock::now();
+        sort(a, n);
+        auto t1 = std::chrono::steady_clock::now();
+        delete[] a;
+        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        if (ms < best) best = ms;
+    }
+    return best;
+}
+
+void time_series(void (*sort)(int*, int), const int* src,
+                 const int* sizes, int nsizes, Series* out) {
+    out->count = nsizes;
+    for (int i = 0; i < nsizes; i++) {
+        out->samples[i].n = sizes[i];
+        out->samples[i].ms = best_ms(sort, src, sizes[i]);
+        std::printf("%s n=%d %.2f ms\n", out->name, sizes[i], out->samples[i].ms);
+    }
+}
+
+void draw_cloud(const int* a, int n, int lo, int hi,
+                float x0, float x1, float y0, float y1,
+                float r, float g, float b) {
+    float span = float(hi - lo);
+    if (span < 1.f) span = 1.f;
+    glColor3f(r, g, b);
+    glBegin(GL_POINTS);
+    for (int i = 0; i < n; i++) {
+        float x = x0 + (x1 - x0) * (float(i) / float(n - 1));
+        float y = y0 + (y1 - y0) * (float(a[i] - lo) / span);
+        glVertex2f(x, y);
+    }
+    glEnd();
+}
+
+void frame(float x0, float x1, float y0, float y1) {
+    glColor3f(0.45f, 0.48f, 0.55f);
+    glBegin(GL_LINE_LOOP);
+    glVertex2f(x0, y0);
+    glVertex2f(x1, y0);
+    glVertex2f(x1, y1);
+    glVertex2f(x0, y1);
+    glEnd();
+}
+
+void draw_series(const Series& s, float x0, float x1, float y0, float y1,
+                 float log_min, float log_max, double max_ms) {
+    if (s.count < 1 || max_ms <= 0) return;
+    glColor3f(s.r, s.g, s.b);
+    glBegin(GL_LINE_STRIP);
+    for (int i = 0; i < s.count; i++) {
+        float u = (std::log(float(s.samples[i].n)) - log_min) / (log_max - log_min);
+        float v = float(s.samples[i].ms / max_ms);
+        glVertex2f(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v);
+    }
+    glEnd();
+    glPointSize(7.f);
+    glBegin(GL_POINTS);
+    for (int i = 0; i < s.count; i++) {
+        float u = (std::log(float(s.samples[i].n)) - log_min) / (log_max - log_min);
+        float v = float(s.samples[i].ms / max_ms);
+        glVertex2f(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v);
+    }
+    glEnd();
+    glPointSize(1.f);
+}
+
+void save_ppm(const char* path) {
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    unsigned char* px = new unsigned char[W * H * 3];
+    glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px);
+    FILE* f = std::fopen(path, "wb");
+    if (!f) {
+        std::fprintf(stderr, "could not write %s\n", path);
+        delete[] px;
+        return;
+    }
+    std::fprintf(f, "P6\n%d %d\n255\n", W, H);
+    for (int y = H - 1; y >= 0; y--) {
+        std::fwrite(px + y * W * 3, 1, W * 3, f);
+    }
+    std::fclose(f);
+    delete[] px;
+    std::printf("wrote %s\n", path);
+}
+
+void legend_swatch(float x, float y, float r, float g, float b) {
+    glColor3f(r, g, b);
+    glBegin(GL_QUADS);
+    glVertex2f(x, y);
+    glVertex2f(x + 18, y);
+    glVertex2f(x + 18, y + 18);
+    glVertex2f(x, y + 18);
+    glEnd();
+}
+
+int main(int argc, char** argv) {
+    bool snapshot = false;
+    for (int i = 1; i < argc; i++) {
+        if (std::strcmp(argv[i], "--snapshot") == 0) snapshot = true;
+    }
+
+    int* pool = new int[POOL];
+    fill_random(pool, POOL, 1u);
+
+    const int insert_sizes[] = {500, 1000, 2000, 4000, 8000};
+    const int fast_sizes[] = {2000, 5000, 10000, 20000, 50000, 100000, 200000};
+
+    Series insertion{};
+    insertion.r = 0.95f;
+    insertion.g = 0.28f;
+    insertion.b = 0.22f;
+    insertion.name = "insertion";
+    Series merging{};
+    merging.r = 0.25f;
+    merging.g = 0.82f;
+    merging.b = 0.38f;
+    merging.name = "merge";
+    Series quick{};
+    quick.r = 0.30f;
+    quick.g = 0.55f;
+    quick.b = 0.95f;
+    quick.name = "quick";
+
+@
+
+<<cppfrag:view-series>>=
+    time_series(insertion_sort, pool, insert_sizes, 5, &insertion);
+    time_series(merge_sort, pool, fast_sizes, 7, &merging);
+    time_series(quicksort, pool, fast_sizes, 7, &quick);
+@
+
+<<cppfrag:view-back>>=
+
+    int* cloud = new int[NPOINTS];
+    int* sorted_cloud = new int[NPOINTS];
+    for (int i = 0; i < NPOINTS; i++) cloud[i] = pool[i];
+    for (int i = 0; i < NPOINTS; i++) sorted_cloud[i] = cloud[i];
+    merge_sort(sorted_cloud, NPOINTS);
+    int lo = cloud[0], hi = cloud[0];
+    for (int i = 1; i < NPOINTS; i++) {
+        if (cloud[i] < lo) lo = cloud[i];
+        if (cloud[i] > hi) hi = cloud[i];
+    }
+
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        std::fprintf(stderr, "%s\n", SDL_GetError());
+        delete[] sorted_cloud;
+        delete[] cloud;
+        delete[] pool;
+        return 1;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    Uint32 flags = SDL_WINDOW_OPENGL;
+    if (snapshot) flags |= SDL_WINDOW_HIDDEN;
+    SDL_Window* window = SDL_CreateWindow(
+        "Sorts", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H, flags);
+    if (!window && snapshot) {
+        window = SDL_CreateWindow(
+            "Sorts", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H, SDL_WINDOW_OPENGL);
+    }
+    if (!window) {
+        std::fprintf(stderr, "%s\n", SDL_GetError());
+        SDL_Quit();
+        delete[] sorted_cloud;
+        delete[] cloud;
+        delete[] pool;
+        return 1;
+    }
+    SDL_GLContext gl = SDL_GL_CreateContext(window);
+    if (!gl) {
+        std::fprintf(stderr, "%s\n", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        delete[] sorted_cloud;
+        delete[] cloud;
+        delete[] pool;
+        return 1;
+    }
+
+    bool running = true;
+    while (running) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) running = false;
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) running = false;
+        }
+
+        glViewport(0, 0, W, H);
+        glClearColor(0.08f, 0.09f, 0.12f, 1.f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDisable(GL_DEPTH_TEST);
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0, W, 0, H, -1, 1);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+
+        frame(36, 460, 292, 500);
+        frame(36, 460, 48, 256);
+        frame(520, 930, 48, 500);
+        draw_cloud(cloud, NPOINTS, lo, hi, 36, 460, 292, 500, 0.95f, 0.55f, 0.25f);
+        draw_cloud(sorted_cloud, NPOINTS, lo, hi, 36, 460, 48, 256, 0.95f, 0.9f, 0.55f);
+
+        float log_min = std::log(500.f);
+        float log_max = std::log(500.f);
+        double max_ms = 0;
+        Series* all[] = {&insertion, &merging, &quick};
+        for (Series* s : all) {
+            for (int i = 0; i < s->count; i++) {
+                float L = std::log(float(s->samples[i].n));
+                if (L < log_min) log_min = L;
+                if (L > log_max) log_max = L;
+                if (s->samples[i].ms > max_ms) max_ms = s->samples[i].ms;
+            }
+        }
+        if (log_max <= log_min) log_max = log_min + 1.f;
+        for (Series* s : all) {
+            draw_series(*s, 520, 930, 48, 500, log_min, log_max, max_ms);
+        }
+        if (insertion.count) legend_swatch(520, 512, insertion.r, insertion.g, insertion.b);
+        if (merging.count) legend_swatch(548, 512, merging.r, merging.g, merging.b);
+        if (quick.count) legend_swatch(576, 512, quick.r, quick.g, quick.b);
+
+        if (snapshot) {
+            save_ppm("sort_plot.ppm");
+            running = false;
+        }
+        SDL_GL_SwapWindow(window);
+    }
+
+    SDL_GL_DeleteContext(gl);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    delete[] sorted_cloud;
+    delete[] cloud;
+    delete[] pool;
+    return 0;
+}
+@
+
+<<cppfrag:view-series-started>>=
+    time_series(insertion_sort, pool, insert_sizes, 5, &insertion);
+    (void)fast_sizes;
+    // TODO: time merge_sort on fast_sizes into merging, and quicksort
+    // on fast_sizes into quick, the same way insertion was timed.
+    // Green is merge. Blue is quick. The drawing code paints any
+    // series whose count is nonzero. Leave insertion on insert_sizes.
+    // insertion_sort on fast_sizes is quadratic in a length this
+    // program uses for the n log n sorts, and it will look hung.
+@
+
+Open the notebook from the repository root, after the virtual
+environment from Chapter~\ref{ch:python} has \texttt{requirements.txt} installed.
+The cell compiles the checker, runs it, builds the snapshot, and
+displays the PNG.
+
+<<py:sort-picture>>=
+import pathlib
+import struct
+import subprocess
+import zlib
+
+root = pathlib.Path("labs/ch28-algorithms/projects/complete")
+subprocess.check_call(
+    ["g++", "-std=c++20", "-Wall", "-Wextra", "-O2", "-o", "ds_demo", "ds_demo.cpp"],
+    cwd=root,
+)
+subprocess.check_call(["./ds_demo"], cwd=root)
+subprocess.check_call(["make", "snapshot"], cwd=root)
+
+ppm = (root / "sort_plot.ppm").read_bytes()
+header, sep, rgb = ppm.partition(b"255\n")
+if not sep or not header.startswith(b"P6"):
+    raise SystemExit("sort_plot.ppm is not a P6 image")
+width_height = header.split()[1:]
+w, h = int(width_height[0]), int(width_height[1])
+if len(rgb) != w * h * 3:
+    raise SystemExit("ppm length does not match the header")
+
+def png_chunk(tag, data):
+    crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+rows = b"".join(b"\x00" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
+ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+png = (
+    b"\x89PNG\r\n\x1a\n"
+    + png_chunk(b"IHDR", ihdr)
+    + png_chunk(b"IDAT", zlib.compress(rows, 6))
+    + png_chunk(b"IEND", b"")
+)
+(root / "sort_plot.png").write_bytes(png)
+print("wrote", root / "sort_plot.png")
+try:
+    from IPython.display import Image, display
+    display(Image(data=png))
+except ImportError:
+    print("open the png; this interpreter has no IPython display")
+@
+
+<<cookbook:sort-picture>>=
+{
+  "title": "Build the sort picture",
+  "steps": [
+    "sudo apt install g++ make libsdl2-dev libgl1-mesa-dev",
+    "sudo dnf install gcc-c++ make SDL2-devel mesa-libGL-devel",
+    "make -C labs/ch28-algorithms/projects/complete snapshot",
+    "labs/ch28-algorithms/projects/complete/ds_demo"
+  ],
+  "note": "Use the apt line on Debian or Ubuntu, or the dnf line on Fedora or RHEL. The Makefile calls sdl2-config and, on Linux, links with -lGL. On a Mac the same file links with the OpenGL framework. snapshot writes sort_plot.ppm beside the binary. ds_demo prints ok for each structure and each sort. The started window draws insertion only until the TODO is done. -O2 is on because the curves are measurements."
+}
+@
+
+<<package:sdl-gl>>=
+{
+  "name": "SDL2 and OpenGL",
+  "install": "sudo apt install libsdl2-dev libgl1-mesa-dev",
+  "home": "https://www.libsdl.org/",
+  "docs": "https://wiki.libsdl.org/SDL2/FrontPage",
+  "tour": "https://www.khronos.org/opengl/wiki/Getting_Started",
+  "note": "SDL2 opens the window and the context. libgl1-mesa-dev provides libGL on Debian. The graphics chapter uses SDL2 for its bounce program too. This lab links OpenGL as well. The programs are C++20, so g++ comes from build-essential, as in the C and C++ chapter.",
+  "fedora": "sudo dnf install SDL2-devel mesa-libGL-devel"
+}
+@
+
+<<project:labs/ch28-algorithms/README.md>>=
+# Lab: lists, trees, hashes, and a picture of sorting
+
+    g++ -std=c++20 -Wall -Wextra -O2 -o ds_demo ds_demo.cpp
+    ./ds_demo
+
+From `projects/complete` or `projects/started`. The checker is the
+same in both. `ok` on every line means the list, both trees, the set,
+the map, and the three sorts match the chapter.
+
+The picture needs SDL2 and OpenGL:
+
+    make -C labs/ch28-algorithms/projects/complete snapshot
+
+That writes `sort_plot.ppm`. Without `--snapshot`, `./sort_view`
+opens a window. Escape quits. The started `sort_view.cpp` draws the
+point clouds and the insertion curve. Time mergesort and quicksort
+on the large sizes, and leave insertion on the small ones.
+
+Notebook: `notebooks/ch28-algorithms.ipynb`, started from the
+repository root.
+@
+
+<<project:labs/ch28-algorithms/projects/complete/sorts.hpp>>=
+<<cppfrag:sorts>>
+@
+
+<<project:labs/ch28-algorithms/projects/started/sorts.hpp>>=
+<<cppfrag:sorts>>
+@
+
+<<project:labs/ch28-algorithms/projects/complete/ds_demo.cpp>>=
+<<cppfrag:list>>
+<<cppfrag:tree>>
+<<cppfrag:nary>>
+<<cppfrag:hash>>
+<<cppfrag:ds-main>>
+@
+
+<<project:labs/ch28-algorithms/projects/started/ds_demo.cpp>>=
+<<cppfrag:list>>
+<<cppfrag:tree>>
+<<cppfrag:nary>>
+<<cppfrag:hash>>
+<<cppfrag:ds-main>>
+@
+
+<<project:labs/ch28-algorithms/projects/complete/sort_view.cpp>>=
+<<cppfrag:view-front>>
+<<cppfrag:view-series>>
+<<cppfrag:view-back>>
+@
+
+<<project:labs/ch28-algorithms/projects/started/sort_view.cpp>>=
+<<cppfrag:view-front>>
+<<cppfrag:view-series-started>>
+<<cppfrag:view-back>>
+@
+
+<<project:labs/ch28-algorithms/projects/complete/Makefile>>=
+CXX := g++
+CXXFLAGS := -std=c++20 -Wall -Wextra -O2
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  GL_LIBS := -framework OpenGL
+else
+  GL_LIBS := -lGL
+endif
+
+.PHONY: all snapshot clean
+all: sort_view ds_demo
+
+ds_demo: ds_demo.cpp sorts.hpp
+	$(CXX) $(CXXFLAGS) -o ds_demo ds_demo.cpp
+
+sort_view: sort_view.cpp sorts.hpp
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CXX) $(CXXFLAGS) $(SDL_CFLAGS) -o sort_view sort_view.cpp $(SDL_LIBS) $(GL_LIBS)
+
+snapshot: sort_view
+	./sort_view --snapshot
+
+clean:
+	rm -f sort_view ds_demo sort_plot.ppm sort_plot.png
+@
+
+<<project:labs/ch28-algorithms/projects/started/Makefile>>=
+CXX := g++
+CXXFLAGS := -std=c++20 -Wall -Wextra -O2
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  GL_LIBS := -framework OpenGL
+else
+  GL_LIBS := -lGL
+endif
+
+.PHONY: all snapshot clean
+all: sort_view ds_demo
+
+ds_demo: ds_demo.cpp sorts.hpp
+	$(CXX) $(CXXFLAGS) -o ds_demo ds_demo.cpp
+
+sort_view: sort_view.cpp sorts.hpp
+	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
+	$(CXX) $(CXXFLAGS) $(SDL_CFLAGS) -o sort_view sort_view.cpp $(SDL_LIBS) $(GL_LIBS)
+
+snapshot: sort_view
+	./sort_view --snapshot
+
+clean:
+	rm -f sort_view ds_demo sort_plot.ppm sort_plot.png
+@
+
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch29-list>>=
+{
+  "question": "Finding a value in this chapter's linked list takes time proportional to what?",
+  "choices": [
+    "The length of the list, because the search follows every node until it hits the value or the end",
+    "A constant, because the head pointer knows the whole list",
+    "The logarithm of the length, because each step throws away half the nodes",
+    "The square of the length, because each node stores the address of every other node"
+  ],
+  "answer": 0,
+  "hint": "push_front is one assignment. contains is a walk.",
+  "context": "The array jumps by arithmetic. The list pays a pointer follow per element. That is the whole difference, and it is why a list is the wrong default for lookup."
+}
+@
+
+<<quiz:ch29-hash>>=
+{
+  "question": "When is a lookup in this chapter's hash table as slow as a list walk?",
+  "choices": [
+    "When every key lands in one bucket and the chain holds the whole table",
+    "Whenever the table has more than 64 keys, because 64 is the bucket count",
+    "Only when the key is a string",
+    "Never. A hash table is constant time on every input"
+  ],
+  "answer": 0,
+  "hint": "The bucket is a linked list of collisions.",
+  "context": "Average constant time is a statement about the mix and the load, not a law. One chain of every key is the list you thought you had escaped."
+}
+@
+
+<<quiz:ch29-python>>=
+{
+  "question": "What arrangement is a Python list?",
+  "choices": [
+    "A contiguous array that grows, the same idea as std::vector",
+    "A chain of nodes, the same idea as the linked list in this chapter",
+    "A balanced search tree",
+    "A hash table of indexes"
+  ],
+  "answer": 0,
+  "hint": "The name list is older than the reputation of the array.",
+  "context": "dict and set are the hash tables. A chain of nodes is something you build, or collections.deque when both ends need to be cheap."
+}
+@
+
+<<quiz:ch29-sort>>=
+{
+  "question": "Which of these sorts is n log n on every input, including the worst one?",
+  "choices": [
+    "Mergesort, which splits log n levels deep and moves n elements at each level",
+    "Insertion sort, once the array is random",
+    "This chapter's quicksort, because the pivot is the middle element",
+    "All three. Sorting is always n log n"
+  ],
+  "answer": 0,
+  "hint": "Quicksort's middle pivot is kinder to sorted input. It does not change the worst-case bound.",
+  "context": "std::sort closes that worst case by switching to heapsort when quicksort gets deep. The mergesort on the page already had the bound."
+}
+@
+
+<<quiz:ch29-np>>=
+{
+  "question": "What does it mean that a problem is NP-complete?",
+  "choices": [
+    "It is in NP, and a polynomial algorithm for it would give a polynomial algorithm for every problem in NP",
+    "It has no algorithm at all, like the halting problem",
+    "It can be solved in polynomial time, and the N stands for numeric",
+    "It is hard only because the programmer chose a linked list"
+  ],
+  "answer": 0,
+  "hint": "SAT is the first one Cook proved. The schedule, the knapsack decision, and the tour of length at most K are in the same set.",
+  "context": "NP-complete problems have algorithms. Exhaustive search over the certificates works. What is open is whether any of them have a polynomial algorithm. NP-hard problems can sit outside NP. The halting problem is NP-hard, and it is undecidable, which is a stronger fact."
+}
+@
+
+<<quiz:ch29-map>>=
+{
+  "question": "You need the students' scores back in alphabetical order of name. Which C++ container matches that requirement?",
+  "choices": [
+    "std::map, an ordered tree, whose walk produces sorted keys",
+    "std::unordered_map, a hash table, whose walk produces sorted keys",
+    "std::vector, which sorts itself whenever you insert",
+    "std::list, which is always alphabetical"
+  ],
+  "answer": 0,
+  "hint": "The unordered containers make lookup usually constant and make no promise about order.",
+  "context": "Use the hash table when order is not part of the answer. Use the tree when it is. The hand-built tree in this chapter only stays logarithmic if you do not feed it sorted keys."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Visualgo draws the sorts and the trees one step at a time, which is
+worth ten minutes before you trust your own picture:
+\url{https://visualgo.net/en/sorting}.
+cppreference is the page for the library containers once you are
+done building nodes:
+\url{https://en.cppreference.com/w/cpp/container}.
+\emph{Introduction to Algorithms} by Cormen, Leiserson, Rivest, and
+Stein is the book a university course means by ``CLRS.'' Knuth's
+\emph{The Art of Computer Programming}, Volume 3, is sorting and
+searching at the depth the margin photo is pointing at. Garey and
+Johnson, \emph{Computers and Intractability}, is the catalog of
+NP-complete problems. Sipser's \emph{Introduction to the Theory of
+Computation} is the theory course's treatment of P and NP, when you
+want the proofs this chapter only named.
+
+\subsection{References}
+
+\begin{itemize}
+\item Donald Knuth, \emph{The Art of Computer Programming}, Volume 3: Sorting and Searching.
+\item Thomas Cormen, Charles Leiserson, Ronald Rivest, and Clifford Stein, \emph{Introduction to Algorithms}.
+\item Michael Garey and David Johnson, \emph{Computers and Intractability: A Guide to the Theory of NP-Completeness}, 1979.
+\item Michael Sipser, \emph{Introduction to the Theory of Computation}.
+\item Stephen Cook, ``The Complexity of Theorem-Proving Procedures,'' 1971.
+\item Richard Karp, ``Reducibility Among Combinatorial Problems,'' 1972.
+\item C. A. R. Hoare, ``Quicksort,'' \emph{The Computer Journal}, 1962.
+\item \url{https://en.cppreference.com/w/cpp/container}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Big-O.} A bound on how a cost grows with the size of the input, with constant factors set aside. $O(n^2)$ means doubling the input multiplies the cost by about four, for large $n$.
+\paragraph{Binary search tree.} A node with a left child and a right child. Smaller keys go left, larger keys go right. Sorted insertions with no rebalancing turn it into a list.
+\paragraph{Hash table.} An array of buckets indexed by a mix of the key. Collisions in this chapter chain into a list. Lookup is usually constant time, and linear when one chain holds every key.
+\paragraph{Linked list.} Nodes that store an element and the address of the next node. Inserting at the front is constant time. Finding an element is a walk.
+\paragraph{Map.} Keys with values. \texttt{std::map} keeps the keys ordered in a tree. \texttt{std::unordered\_map} is a hash table. A Python dict and a JavaScript \texttt{Map} are hash tables.
+\paragraph{N-ary tree.} A tree whose nodes have as many children as the data needs. This chapter stores it as first-child, next-sibling.
+\paragraph{NP.} Decision problems whose yes answers have a certificate that can be checked in polynomial time. Every problem in P is in NP.
+\paragraph{NP-complete.} A problem in NP that is as hard as any problem in NP. A polynomial algorithm for one NP-complete problem would put every NP problem in P. SAT, 3-coloring, the knapsack decision problem, and the decision form of the traveling salesperson problem are NP-complete.
+\paragraph{NP-hard.} At least as hard as the NP-complete problems, and not necessarily in NP. The optimization form of the salesperson problem is NP-hard. The halting problem is NP-hard and undecidable.
+\paragraph{P.} Decision problems a computer can solve in polynomial time.
+\paragraph{Set.} A collection that answers whether a key is present. \texttt{std::set} is an ordered tree. \texttt{std::unordered\_set}, a Python set, and a JavaScript \texttt{Set} are hash tables.
+\paragraph{Stable sort.} A sort that keeps equal keys in the order they arrived. Insertion sort and this chapter's mergesort are stable. This chapter's quicksort is not.
+
+<<beamer:ch28>>=
+\title{Chapter 28}
+\subtitle{Data structures and algorithms}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Shapes}
+  \begin{itemize}
+    \item A list walks. A balanced tree halves. A hash table usually takes one step.
+    \item An n-ary tree can be first-child, next-sibling: the children are a list.
+    \item Sorted keys, and no rebalancing, turn a binary tree back into a list.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The same shapes, named}
+  \begin{itemize}
+    \item \texttt{vector}, Python's list, and JavaScript's Array are growable arrays.
+    \item \texttt{map} is an ordered tree. \texttt{unordered\_map}, dict, and Map are hashes.
+    \item Build the nodes to see them. Then use the library.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Sorting}
+  \begin{itemize}
+    \item Insertion is $n^2$. Fine for a dozen elements. Miserable for a hundred thousand.
+    \item Mergesort is $n \log n$ every time, and it needs a scratch array.
+    \item Quicksort is $n \log n$ on average and $n^2$ when every partition peels off one element.
+  \end{itemize}
+\end{frame}
+\begin{frame}{NP-complete}
+  \begin{itemize}
+    \item P: decidable in polynomial time. NP: a yes answer can be checked that fast.
+    \item NP-complete: hardest in NP. SAT, 3-coloring, knapsack, the tour of length at most $K$.
+    \item A polynomial algorithm for any one of them would collapse P and NP. Nobody has one.
+  \end{itemize}
+\end{frame}
+\end{document}
+@
+

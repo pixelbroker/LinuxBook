@@ -114,7 +114,7 @@ reads it and checks the day's log.
 - `plan N`: write a summary of the last N days or weeks to `~/.plan`,
   the file `finger` shows to other users.
 
-## Decisions made while building (Chapter 11)
+## Decisions made while building (Chapter 12)
 
 Where the spec was silent, the first implementation chose the
 following, and the author approved them. Change any of them here

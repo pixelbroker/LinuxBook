@@ -1,0 +1,1017 @@
+@ \chapter{Mathematics}
+\label{ch:math}
+
+\presentationlink{22}
+
+% ===================================================================
+\section{A jump you can already compute}
+% ===================================================================
+
+The class game has a jump. Someone wrote the height on the board,
+in meters, with \(t\) in seconds and a gravity that was chosen
+because the arithmetic is friendly:
+
+\[
+y(t) = -5t^{2} + 20t.
+\]
+
+Before any computer-algebra system, type the whole seconds and read
+the column. The top of this particular jump sits on one of those
+seconds. Later samples will miss it, and that miss is the reason
+the rest of the chapter exists.
+
+<<py:jump-table>>=
+def height(t):
+    """Meters above the floor. t is seconds. The gravity is made up."""
+    return -5 * t**2 + 20 * t
+
+for t in (0, 1, 2, 3, 4):
+    print(t, height(t))
+@
+
+<<cookbook:jump-by-hand>>=
+{
+  "title": "Read the jump before you install anything",
+  "steps": [
+    "python3 labs/ch22-math/projects/complete/jump_table.py"
+  ],
+  "note": "You should see heights 0, 15, 20, 15, 0. The 20 is the top, and it showed up because 2 was one of the times you asked for."
+}
+@
+
+At \(t = 2\) the height is 20. A tenth of a second earlier or later
+it is lower. A list of times cannot tell you that unless the right
+time is already on the list. A symbolic calculation can. It keeps
+\(y\) as an expression, differentiates it, and solves for the time
+when the velocity is zero. NumPy does the other job: it evaluates
+\(y\) at a lot of numeric times, quickly, because the numbers live
+in one block of memory. Manim draws the curve and walks a point
+along it. Those are three different answers to ``what is this
+function doing?''
+
+The integral from 0 to 2 is the area under the rising half of the
+jump. You will not need it for the game. It is here so the algebra
+systems get to do more than one trick:
+
+\[
+\int_{0}^{2} y(t)\,dt = \frac{80}{3}.
+\]
+
+% ===================================================================
+\section{What symbolic computation is}
+% ===================================================================
+
+The table above evaluated \(y\) at five times. Each line kept a
+number and discarded the expression that produced it. A symbolic
+program keeps the expression. \(y\) is a small tree: a minus, a
+power, a product. Differentiating walks that tree. The rule for
+\(t^{2}\) replaces the power with \(2t\), and the rule for a sum
+visits both children. When the rewrites stop, the velocity is still
+an expression, \(-10t + 20\). Solving \(-10t + 20 = 0\) is another
+rewrite, and the 2 it produces is exact. Nothing in that
+calculation tried a list of times and kept the tallest height.
+
+A symbolic computation is a sequence of rewrites. The result is
+another expression. A number appears when you ask for one, and it
+can be an exact ratio. The area \(\frac{80}{3}\) is that kind of
+number. The digits \(26.6667\) are a rounded decimal sitting near
+it.
+
+NumPy, later in this chapter, answers a different question: the
+value of an expression at a thousand times, packed into one block
+of floating-point numbers. That block is the right material for a
+table or a graph of samples. The entry it stores for the area is a
+float near \(\frac{80}{3}\).
+
+Common Lisp is the language this kind of program grew up in. John
+McCarthy's Lisp, around 1960, stored a program and a piece of data
+as the same kind of list. An algebraic expression is a list. A
+rewrite rule is a function from lists to lists. Macsyma, the system
+Maxima descends from, was written in Lisp for that reason. Common
+Lisp, standardized in the 1980s, is the dialect that wrote down the
+arithmetic Macsyma was already using, and Maxima today is that code
+running on a Common Lisp.
+
+A Lisp integer has no fixed width. A small one sits in a machine
+word. When a product no longer fits, the implementation allocates
+more digits and carries on. That grown integer is a bignum. Beside
+it, Common Lisp has a rational: a ratio of two integers, reduced to
+lowest terms, and either integer may be a bignum. People call that
+pair a rational bignum when the integers have grown past a word.
+The literal \texttt{3/5} is a rational. Three copies of
+\texttt{1/3} add up to \texttt{1}, because the value was never
+turned into a binary fraction with a limited number of places.
+When Maxima prints \texttt{80/3}, the 80 and the 3 are those Lisp
+integers.
+
+A circle shows the difference, because you can run the calculation
+forward and then backward and see whether you are standing where
+you started. The point \(\left(\frac{3}{5}, \frac{4}{5}\right)\)
+lies on the unit circle, since \(3^{2} + 4^{2} = 5^{2}\). The map
+that sends \((1, 0)\) there is a rotation, and the inverse is exact
+in rational arithmetic:
+
+\[
+x' = \frac{3}{5}x - \frac{4}{5}y, \qquad
+y' = \frac{4}{5}x + \frac{3}{5}y,
+\]
+\[
+x' = \frac{3}{5}x + \frac{4}{5}y, \qquad
+y' = -\frac{4}{5}x + \frac{3}{5}y.
+\]
+
+Start at \((1, 0)\). Apply the first pair eight times, then the
+second pair eight times. With rational bignums the point is home,
+and every intermediate point satisfies \(x^{2} + y^{2} = 1\) with
+nothing left over. Eight steps out, the point is
+\[
+\left(\frac{164833}{390625}, \frac{354144}{390625}\right).
+\]
+The denominator is \(5^{8}\). Twenty-eight steps replace it with
+\(5^{28}\), an integer 66 bits wide, wider than a 64-bit register.
+A bignum is the storage for that integer. The walk still lands on
+\((1, 0)\).
+
+A step of one degree is a different computation. The cosine of one
+degree is not a ratio of integers, so a rational cannot store that
+step exactly, and that walk cannot close for a different reason.
+The 3-4-5 step is a ratio. The walk that uses it can close.
+
+Here is the walk in Common Lisp. \texttt{first} and \texttt{second}
+take the coordinates out of a list. \texttt{3/5} is a rational the
+whole way around.
+
+<<text:circle-lisp>>=
+(defun rot (p)
+  (let ((x (first p))
+        (y (second p)))
+    (list (- (* 3/5 x) (* 4/5 y))
+          (+ (* 4/5 x) (* 3/5 y)))))
+
+(defun back (p)
+  (let ((x (first p))
+        (y (second p)))
+    (list (+ (* 3/5 x) (* 4/5 y))
+          (+ (* -4/5 x) (* 3/5 y)))))
+
+(let ((p (list 1 0)))
+  (loop repeat 8 do (setf p (rot p)))
+  (format t "far ~A~%" p)
+  (let ((x (first p))
+        (y (second p)))
+    (format t "radius squared ~A~%"
+            (+ (* x x) (* y y))))
+  (loop repeat 8 do (setf p (back p)))
+  (format t "home ~A~%" p))
+@
+
+<<package:sbcl>>=
+{
+  "name": "Steel Bank Common Lisp",
+  "install": "sudo apt install sbcl",
+  "home": "https://www.sbcl.org/",
+  "docs": "https://www.sbcl.org/manual/",
+  "tour": "https://gigamonkeys.com/book/numbers-characters-and-strings.html",
+  "note": "sbcl --script walk.lisp runs a file. A ratio such as 3/5 is exact. An integer that outgrows a machine word becomes a bignum without a change to the program.",
+  "fedora": "sudo dnf install sbcl"
+}
+@
+
+<<cookbook:run-lisp>>=
+{
+  "title": "Run the circle walk in Common Lisp",
+  "steps": [
+    "cd labs/ch22-math/projects/complete",
+    "sbcl --script walk.lisp"
+  ],
+  "note": "far prints the fraction 164833/390625 next to 354144/390625. radius squared prints 1. home prints (1 0)."
+}
+@
+
+The next section runs the same walk in Maxima, which is this
+arithmetic with a calculus vocabulary, and in C++ with
+\texttt{double}. The rational programs finish on \((1, 0)\). The
+\texttt{double} program finishes nearby, because a double stores a
+nearby value of \(3/5\). Chapter~\ref{ch:float} is that format.
+
+% ===================================================================
+\section{Maxima}
+% ===================================================================
+
+Maxima is a computer-algebra system. It is the descendant of
+Macsyma, written at MIT's Project MAC from the late 1960s by Joel
+Moses and colleagues, in Lisp. Macsyma manipulated expressions.
+William Schelter kept a branch of that code alive and released it
+under the GPL at the end of the 1990s. That release is Maxima.
+Maple and Mathematica are the commercial systems people mean when
+they say ``a computer-algebra system'' in a catalog. Maxima is the
+one Debian installs with one package, and it is old in the good
+way: the manual is the language.
+
+You can talk to it at a prompt named \texttt{maxima}. The file is
+the version you can keep. Assignment uses a colon. A single equals
+sign builds an equation and stores nothing. A semicolon asks Maxima
+to print the result of a line. A dollar sign asks it to stay quiet,
+which is what you want when \texttt{print} is already saying the
+sentence.
+
+<<text:jump-mac>>=
+y: -5*t^2 + 20*t$
+print("velocity", diff(y, t))$
+print("apex", solve(diff(y, t) = 0, t))$
+print("height", subst(t = 2, y))$
+print("area", integrate(y, t, 0, 2))$
+@
+
+\(t\) does not have to be declared. An unknown name is a symbol.
+\texttt{diff} differentiates. \texttt{solve} expects an equation,
+which is why the velocity is set equal to zero with \texttt{=}, the
+same character that would have assigned in Python. \texttt{subst}
+replaces \(t\) with 2 inside \(y\). \texttt{integrate} with four
+arguments is a definite integral.
+
+<<cookbook:run-maxima>>=
+{
+  "title": "Run the Maxima file",
+  "steps": [
+    "cd labs/ch22-math/projects/complete",
+    "maxima --very-quiet --batch=jump.mac"
+  ],
+  "note": "The velocity is linear in t and zero at t = 2. The height is 20 and the area is 80/3. wxmaxima is a window onto the same engine if you would rather type into cells than into a batch file."
+}
+@
+
+<<package:maxima>>=
+{
+  "name": "Maxima",
+  "install": "sudo apt install maxima",
+  "home": "https://maxima.sourceforge.io/",
+  "docs": "https://maxima.sourceforge.io/docs/manual/maxima_singlepage.html",
+  "tour": "https://maxima.sourceforge.io/docs/tutorial/en/gaertner-tutorial-revision/Contents.htm",
+  "note": "The batch flag runs a file of commands. The same calculus works in the maxima prompt. sudo apt install wxmaxima adds a notebook-style window. wxMaxima still saves text that Maxima can read.",
+  "fedora": "sudo dnf install maxima"
+}
+@
+
+The circle walk is the same rational arithmetic, written with
+Maxima's function syntax. \texttt{:=} defines a function. Lists are
+one-indexed, so \texttt{p[1]} is \(x\). \texttt{ratsimp} reduces a
+ratio.
+
+<<text:circle-mac>>=
+rot(p) := [3/5*p[1] - 4/5*p[2], 4/5*p[1] + 3/5*p[2]]$
+back(p) := [3/5*p[1] + 4/5*p[2], -4/5*p[1] + 3/5*p[2]]$
+p: [1, 0]$
+for i thru 8 do p: rot(p)$
+print("far", p)$
+print("radius squared", ratsimp(p[1]^2 + p[2]^2))$
+for i thru 8 do p: back(p)$
+print("home", p)$
+@
+
+<<cookbook:run-circle>>=
+{
+  "title": "Run the circle walk in Maxima",
+  "steps": [
+    "cd labs/ch22-math/projects/complete",
+    "maxima --very-quiet --batch=circle.mac"
+  ],
+  "note": "far is the big ratio from the previous section. radius squared is 1. home is the list [1, 0]."
+}
+@
+
+The C++ program stores \(\frac{3}{5}\) and \(\frac{4}{5}\) as
+\texttt{double} and takes the same eight steps out and eight steps
+back. The notebook compiles it and runs it.
+
+<<cpp:circle>>=
+#include <cstdio>
+
+int main() {
+    const int n = 8;
+    double c = 3.0 / 5.0;
+    double s = 4.0 / 5.0;
+    double x = 1.0;
+    double y = 0.0;
+    for (int i = 0; i < n; ++i) {
+        double nx = c * x - s * y;
+        double ny = s * x + c * y;
+        x = nx;
+        y = ny;
+    }
+    std::printf("far  %.17g %.17g\n", x, y);
+    std::printf("r2   %.17g\n", x * x + y * y);
+    for (int i = 0; i < n; ++i) {
+        double nx = c * x + s * y;
+        double ny = -s * x + c * y;
+        x = nx;
+        y = ny;
+    }
+    std::printf("home %.17g %.17g\n", x, y);
+    return 0;
+}
+@
+
+Three fifths is a repeating fraction in binary, so a
+\texttt{double} stores a nearby value. Eight compositions of that
+nearby rotation miss the circle by a little and miss home by a
+little. One compilation of this program, with the compiler allowed
+to contract a multiply and an add into one step, printed a far
+radius squared of \texttt{1.0000000000000002}. The home coordinates
+were \texttt{1.0000000000000002} and
+\texttt{2.8421709430404008e-16}.
+Compiling with contraction turned off changes those last digits.
+They stay nonzero. The Maxima file and the Lisp file print a radius
+squared of 1 and a home of \((1, 0)\) on every implementation,
+because \(\frac{3}{5}\) never became a binary approximation.
+
+% ===================================================================
+\section{Sage}
+% ===================================================================
+
+SageMath, which the command line calls \texttt{sage}, was started
+by William Stein in 2005. The aim was one free system, with a
+Python surface, in front of a lot of existing mathematics code.
+Maxima is one of the programs Sage is willing to call. You write
+something that looks like Python. Sage rewrites the file, then
+Python runs it. A caret means a power in a \texttt{.sage} file,
+because of that rewrite. This chapter spells powers with
+\texttt{**}, which both Sage and Python accept, so a line can move
+from one to the other without changing the operator.
+
+\texttt{var} builds a symbol. Until you call it, the name \texttt{t}
+is an ordinary missing Python name. \texttt{solve} here wants
+\texttt{==}, because this surface is Python and \texttt{==} is how
+you spell an equation.
+
+<<text:jump-sage>>=
+t = var("t")
+y = -5 * t**2 + 20 * t
+print("velocity", diff(y, t))
+print("apex", solve(diff(y, t) == 0, t))
+print("height", y.subs(t == 2))
+print("area", integrate(y, t, 0, 2))
+@
+
+Run it with \texttt{sage}, from the directory that contains the
+file. \texttt{python3 jump.sage} will fail on \texttt{var}, because
+the rewriting step never happened. The Debian package is large.
+SymPy, in the next section, answers these four questions in a small
+library. Install Sage when you want the wide system and you have
+the disk for it.
+
+<<package:sagemath>>=
+{
+  "name": "SageMath",
+  "install": "sudo apt install sagemath",
+  "home": "https://www.sagemath.org/",
+  "docs": "https://doc.sagemath.org/html/en/reference/index.html",
+  "tour": "https://doc.sagemath.org/html/en/tutorial/index.html",
+  "note": "The package is a large download. The command is sage, and a .sage file is rewritten before it runs. The SymPy section computes the same jump if you want to postpone this install.",
+  "fedora": "sudo dnf install sagemath"
+}
+@
+
+% ===================================================================
+\section{SymPy}
+% ===================================================================
+
+SymPy is a Python library for the same kind of work. Ond\v{r}ej
+\v{C}ert\'{\i}k started it in 2006 so a physicist could manipulate
+expressions without leaving Python. It is pure Python, which means
+it is easy to install and it is slower than Maxima on a huge
+expression. A jump is not a huge expression.
+
+Symbols are explicit. \texttt{sp.symbols("t")} is the \(t\) in the
+formula. \texttt{diff}, \texttt{solve}, \texttt{subs}, and
+\texttt{integrate} are functions in the module. \texttt{solve}
+returns a list, because an equation can have several roots. The
+velocity is linear, so the list has one element, and the apex is
+that element. The height is \(y\) after substitution. The area uses
+the apex as the upper limit, so it stays tied to the critical point
+instead of a 2 that you typed because you already knew the answer.
+
+<<py:jump-apex>>=
+try:
+    import sympy as sp
+except ImportError:
+    print("sudo apt install python3-sympy  # or: sudo dnf install python3-sympy")
+else:
+    def jump_apex():
+        t = sp.symbols("t")
+        y = -5 * t**2 + 20 * t
+        velocity = sp.diff(y, t)
+        apex = sp.solve(velocity, t)[0]
+        height = y.subs(t, apex)
+        area = sp.integrate(y, (t, 0, apex))
+        return velocity, apex, height, area
+
+    velocity, apex, height, area = jump_apex()
+    print(velocity)
+    print(apex)
+    print(height)
+    print(area)
+@
+
+The printed velocity is the expression \texttt{20 - 10*t}. SymPy
+is free to order the terms the other way; this polynomial happens
+to come out with the constant first. The apex is the integer 2. The height
+is the integer 20. The area is the rational \(80/3\), kept as a
+fraction. That fraction is the point of a symbolic library. A
+decimal is a later choice, made with \texttt{float} or with
+\texttt{evalf}, when you actually need a decimal.
+
+<<package:sympy>>=
+{
+  "name": "SymPy",
+  "install": "sudo apt install python3-sympy",
+  "home": "https://www.sympy.org/",
+  "docs": "https://docs.sympy.org/latest/index.html",
+  "tour": "https://docs.sympy.org/latest/tutorials/intro-tutorial/index.html",
+  "note": "Inside the virtual environment from the Python chapter, pip install sympy is the matching install, and requirements.txt already lists it. isympy3 is a small prompt if you want one expression at a time. The file in the lab is the version to keep.",
+  "fedora": "sudo dnf install python3-sympy"
+}
+@
+
+% ===================================================================
+\section{NumPy in more detail}
+% ===================================================================
+
+Chapter~\ref{ch:python} asked NumPy for the mean of three scores. That uses an
+array as a bag of numbers. An array is more specific than that, and
+the specificity is the whole design.
+
+A Python list of numbers is a row of Python objects. Each object
+carries its own type. A NumPy \texttt{ndarray} is one header plus
+one contiguous block: a single dtype, then the values packed
+together. \texttt{float64} means eight-byte floating-point values,
+the usual double. \texttt{np.linspace(0, 4, 5)} builds five of
+those, evenly spaced, including both ends, and the dtype of the
+result is \texttt{float64}. \texttt{np.array([1, 2, 3])} is an
+integer dtype. Division promotes: \texttt{counts / 2} is a new
+floating-point array. The dtype is part of the value, and an
+operation is allowed to change it.
+
+The expression \texttt{-5 * t**2 + 20 * t} does not walk \texttt{t}
+in the Python interpreter. NumPy runs that arithmetic in a compiled
+loop over the block. For five times, you will not feel it. For a
+picture, or for a simulation with millions of samples, the
+Python-level loop was the slow part, and the array is how you stop
+writing that loop.
+
+Shapes line up from the right when you combine two arrays. A
+dimension of length 1 stretches to match the other array. A missing
+dimension on the left stretches the same way. Two jumps, stored as
+a column of accelerations with shape \texttt{(2, 1)}, and five
+times, stored as shape \texttt{(5,)}, become an array of shape
+\texttt{(2, 5)}. Two jumps, five times. If a pair of dimensions
+disagrees and neither length is 1, NumPy raises \texttt{ValueError}.
+That refusal is useful. It means the shapes do not tell a coherent
+story.
+
+A slice is a window onto that same block. Assigning into the window
+assigns into the array. \texttt{.copy()} allocates a separate
+block. This is the array form of the aliasing bug from the Python
+chapter: two names, one object.
+
+<<py:sample-jump>>=
+try:
+    import numpy as np
+except ImportError:
+    print("sudo apt install python3-numpy  # or: sudo dnf install python3-numpy")
+else:
+    t = np.linspace(0, 4, 5)
+    y = -5 * t**2 + 20 * t
+    print("dtype", y.dtype, "shape", y.shape)
+    print("on the whole seconds", y)
+
+    coarse = np.linspace(0, 4, 4)
+    coarse_y = -5 * coarse**2 + 20 * coarse
+    print("four samples, max", coarse_y.max(), "at t", coarse[coarse_y.argmax()])
+
+    fine = np.linspace(0, 4, 400)
+    fine_y = -5 * fine**2 + 20 * fine
+    print(
+        "400 samples, max",
+        round(float(fine_y.max()), 5),
+        "at t",
+        round(float(fine[fine_y.argmax()]), 5),
+    )
+
+    accel = np.array([-5.0, -4.0])[:, None]
+    speed0 = np.array([20.0, 16.0])[:, None]
+    both = accel * t**2 + speed0 * t
+    print("two jumps, shape", both.shape)
+
+    try:
+        np.array([1.0, 2.0, 3.0]) + np.array([10.0, 20.0])
+    except ValueError as exc:
+        print("shapes refused:", exc)
+
+    window = y[:2].copy()
+    window[0] = 7
+    print("original y[0] after editing a copy", y[0])
+@
+
+The five whole seconds include the apex, so the maximum is 20. The
+four-point grid is \(0\), \(4/3\), \(8/3\), and \(4\). Its highest
+sample is \(160/9\), about 17.8, and neither of the middle times is
+2. A grid of 400 points gets close to 20. Its tallest sample is
+still not exactly at \(t = 2\), because 2 is not one of those
+nodes. The symbolic height does not depend on the nodes. Use the
+array when you need many numbers. Use SymPy, Maxima, or Sage when
+you need the time at which the derivative is zero.
+
+The two-jump array is broadcasting. The first row is the original
+jump. The second is a slightly softer one, acceleration \(-4\) and
+initial speed 16. One expression produced both rows.
+
+The last lines edit a copy. If the \texttt{.copy()} were left off,
+setting \texttt{window[0] = 7} would also set \texttt{y[0]}, and
+the height at time 0 would quietly become 7. That bug survives code
+review because the assignment looks local.
+
+The Python chapter used NumPy for a mean. This chapter uses shape,
+dtype, views, and a grid. After NumPy's tour, the page on
+broadcasting is the one to read:
+\url{https://numpy.org/doc/stable/user/basics.broadcasting.html}.
+
+% ===================================================================
+\section{Manim and ManimGL}
+% ===================================================================
+
+Grant Sanderson wrote Manim to animate the videos on the channel
+3Blue1Brown. The pictures are a Python program: axes, a curve, a
+dot, and a play command that interpolates from one state to the
+next. In 2020 a group of developers forked the project into the
+community edition, with tests and a slower, more public design.
+Sanderson's line continued as ManimGL. Debian's package is the
+community edition. Its import is \texttt{manim} and its command is
+\texttt{manim}. ManimGL's import is \texttt{manimlib} and its
+command is \texttt{manimgl}. A scene written for one does not run
+in the other. The names in the two files below are the difference
+to memorize: \texttt{axes.plot} on one side, \texttt{axes.get\_graph}
+on the other.
+
+Both of them sample the function to draw it. A coarse sample looks
+faceted, for the same reason the four-point NumPy grid missed the
+top. The \texttt{x\_range} step in the community scene, and the
+third entry of \texttt{x\_range} in the ManimGL scene, is that
+sample spacing. The community documentation says this plainly: the
+plot is an interpolation through samples, and a smaller step is how
+you ask for a smoother curve.
+
+The community scene is the one to render first. \texttt{-ql} means
+low quality, which is the right setting while you are still moving
+the camera around in your head. The program writes a video under a
+\texttt{media} directory next to the script. That directory is
+generated. The script is the source.
+
+<<pyfrag:jump-scene>>=
+from manim import *
+
+class Jump(Scene):
+    def construct(self):
+        axes = Axes(
+            x_range=[0, 4, 1],
+            y_range=[0, 22, 5],
+            x_length=8,
+            y_length=4.5,
+            tips=False,
+        )
+        labels = axes.get_axis_labels(x_label="t", y_label="y")
+        graph = axes.plot(
+            lambda t: -5 * t**2 + 20 * t,
+            x_range=[0, 4, 0.05],
+            color=BLUE,
+        )
+        dot = Dot(axes.i2gp(0, graph), color=YELLOW)
+        self.add(axes, labels, graph, dot)
+        self.play(
+            MoveAlongPath(dot, graph),
+            run_time=3,
+            rate_func=linear,
+        )
+@
+
+<<pyfrag:jump-gl>>=
+from manimlib import *
+
+class JumpGL(Scene):
+    def construct(self):
+        axes = Axes((0, 4), (0, 22), height=4.5, width=8)
+        graph = axes.get_graph(
+            lambda t: -5 * t**2 + 20 * t,
+            x_range=[0, 4, 0.05],
+            color=BLUE,
+        )
+        dot = Dot(color=YELLOW)
+        dot.move_to(axes.i2gp(0, graph))
+        self.add(axes, graph, dot)
+        self.play(MoveAlongPath(dot, graph), run_time=3)
+@
+
+The star import is the style both projects use in their own
+examples, because a scene names dozens of classes. In a library
+you ship to someone else, import the names you use. A scene file
+is a script, and the examples are scripts.
+
+<<cookbook:animate-the-jump>>=
+{
+  "title": "Render the jump",
+  "steps": [
+    "cd labs/ch22-math/projects/complete",
+    "manim -ql jump_scene.py Jump"
+  ],
+  "note": "This is the community edition. For ManimGL, from the same directory: manimgl jump_gl.py JumpGL -w . The -w flag writes a file. The two commands are not interchangeable, and neither scene imports the other library."
+}
+@
+
+<<package:manim>>=
+{
+  "name": "Manim (community edition)",
+  "install": "sudo apt install python3-manim ffmpeg",
+  "home": "https://www.manim.community/",
+  "docs": "https://docs.manim.community/en/stable/",
+  "tour": "https://docs.manim.community/en/stable/tutorials/quickstart.html",
+  "note": "The command is manim and the import is manim. On a Debian release that does not yet ship python3-manim, install it inside the virtual environment with python3 -m pip install manim. ffmpeg encodes the video. A scene also looks better if LaTeX is installed, which this book already asked for.",
+  "fedora": "sudo dnf install python3-manim ffmpeg"
+}
+@
+
+<<package:manimgl>>=
+{
+  "name": "ManimGL",
+  "install": "python3 -m pip install manimgl",
+  "home": "https://github.com/3b1b/manim",
+  "docs": "https://3b1b.github.io/manim/",
+  "tour": "https://3b1b.github.io/manim/getting_started/example_scenes.html",
+  "note": "Debian does not package ManimGL. Install it inside the virtual environment, after ffmpeg and the usual build libraries (libpango1.0-dev is the one the project names for Linux). The command is manimgl and the import is manimlib. Do not point this command at jump_scene.py.",
+  "fedora": "python3 -m pip install manimgl"
+}
+@
+
+% ===================================================================
+\section{Worked example: the peak the samples missed}
+% ===================================================================
+
+Put the two computations in one place. SymPy reports the apex it
+solved. NumPy reports the best of four samples. The gap is the
+lesson. Nothing in the arithmetic is contradictory. The grid never
+asked about \(t = 2\).
+
+<<py:compare-jump>>=
+try:
+    import numpy as np
+    import sympy as sp
+except ImportError:
+    print("sudo apt install python3-numpy python3-sympy  # or: sudo dnf install python3-numpy python3-sympy")
+else:
+    t = sp.symbols("t")
+    y = -5 * t**2 + 20 * t
+    apex = sp.solve(sp.diff(y, t), t)[0]
+    height = y.subs(t, apex)
+    coarse = np.linspace(0, 4, 4)
+    sampled = -5 * coarse**2 + 20 * coarse
+    print("symbolic apex", apex, "height", height)
+    print("sample max", sampled.max())
+    print("gap", float(height) - float(sampled.max()))
+@
+
+The animation is the same fact with a moving dot. The dot does
+reach the top, because the plot samples the curve finely enough
+that the missing peak is no longer missing to the eye. If you
+widen the plot step until the curve looks like a few straight
+cuts, you have rebuilt the four-point grid on the screen.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch22-math}{Fill in the derivative, the apex, the height, and the area under the jump.}
+
+The complete SymPy script prints the velocity, the apex, the
+height, and the area. The started function returns four empty
+values. Fill in the derivative, the root of the derivative, the
+height at that root, and the integral from 0 up to the apex.
+
+The complete sampler prints the five-point column, the four-point
+maximum, and the 400-point maximum. The started sampler stops after
+the four-point maximum. Add the finer grid, and print how far that
+maximum sits from 20.
+
+The started Manim scene draws the axes and the curve and then
+stops. Add the \texttt{MoveAlongPath} play from the complete scene.
+Render it when the community package is installed. Maxima, Sage,
+and ManimGL are in the complete directory as files you run, once
+those programs are installed. They are the same mathematics with
+the other spellings. \texttt{circle.mac}, \texttt{walk.lisp}, and
+\texttt{circle.cpp} are the circle walk from the symbolic section:
+Maxima and Common Lisp finish on \((1, 0)\), and the C++ program
+finishes a hair away.
+
+<<project:labs/ch22-math/README.md>>=
+# Lab: the top of the jump
+
+    python3 labs/ch22-math/projects/complete/jump_table.py
+    python3 labs/ch22-math/projects/complete/jump_sympy.py
+    python3 labs/ch22-math/projects/complete/sample_jump.py
+    python3 labs/ch22-math/projects/complete/compare_jump.py
+
+Finish `projects/started/jump_sympy.py` so it prints the same four
+lines as the complete script.
+
+Finish `projects/started/sample_jump.py` so it also prints a
+400-point maximum and the distance of that maximum from 20.
+
+In `projects/started/jump_scene.py`, add the `MoveAlongPath` play
+from the complete scene.
+
+From `projects/complete/`, once the packages are installed:
+
+    maxima --very-quiet --batch=jump.mac
+    maxima --very-quiet --batch=circle.mac
+    sbcl --script walk.lisp
+    g++ -std=c++20 -o circle circle.cpp && ./circle
+    sage jump.sage
+    manim -ql jump_scene.py Jump
+    manimgl jump_gl.py JumpGL -w
+
+Notebook: `notebooks/ch22-math.ipynb`.
+@
+
+<<project:labs/ch22-math/projects/complete/jump_table.py>>=
+<<py:jump-table>>
+@
+
+<<project:labs/ch22-math/projects/started/jump_table.py>>=
+<<py:jump-table>>
+@
+
+<<project:labs/ch22-math/projects/complete/jump_sympy.py>>=
+<<py:jump-apex>>
+@
+
+<<project:labs/ch22-math/projects/complete/sample_jump.py>>=
+<<py:sample-jump>>
+@
+
+<<project:labs/ch22-math/projects/complete/compare_jump.py>>=
+<<py:compare-jump>>
+@
+
+<<project:labs/ch22-math/projects/complete/jump.mac>>=
+<<text:jump-mac>>
+@
+
+<<project:labs/ch22-math/projects/complete/circle.mac>>=
+<<text:circle-mac>>
+@
+
+<<project:labs/ch22-math/projects/complete/walk.lisp>>=
+<<text:circle-lisp>>
+@
+
+<<project:labs/ch22-math/projects/complete/circle.cpp>>=
+<<cpp:circle>>
+@
+
+<<project:labs/ch22-math/projects/complete/jump.sage>>=
+<<text:jump-sage>>
+@
+
+<<project:labs/ch22-math/projects/complete/jump_scene.py>>=
+<<pyfrag:jump-scene>>
+@
+
+<<project:labs/ch22-math/projects/complete/jump_gl.py>>=
+<<pyfrag:jump-gl>>
+@
+
+<<project:labs/ch22-math/projects/started/jump_sympy.py>>=
+try:
+    import sympy as sp
+except ImportError:
+    print("sudo apt install python3-sympy  # or: sudo dnf install python3-sympy")
+else:
+    def jump_apex():
+        t = sp.symbols("t")
+        y = -5 * t**2 + 20 * t
+        # TODO: velocity is the derivative of y with respect to t.
+        # TODO: apex is the t that makes the velocity zero.
+        # TODO: height is y at that apex.
+        # TODO: area is the integral of y from 0 to the apex.
+        velocity = None
+        apex = None
+        height = None
+        area = None
+        return velocity, apex, height, area
+
+    velocity, apex, height, area = jump_apex()
+    print(velocity)
+    print(apex)
+    print(height)
+    print(area)
+@
+
+<<project:labs/ch22-math/projects/started/sample_jump.py>>=
+try:
+    import numpy as np
+except ImportError:
+    print("sudo apt install python3-numpy  # or: sudo dnf install python3-numpy")
+else:
+    coarse = np.linspace(0, 4, 4)
+    coarse_y = -5 * coarse**2 + 20 * coarse
+    print("four samples, max", coarse_y.max(), "at t", coarse[coarse_y.argmax()])
+    # TODO: build a 400-point grid on [0, 4], print its maximum,
+    # and print how far that maximum is from the symbolic height 20.
+@
+
+<<project:labs/ch22-math/projects/started/jump_scene.py>>=
+from manim import *
+
+class Jump(Scene):
+    def construct(self):
+        axes = Axes(
+            x_range=[0, 4, 1],
+            y_range=[0, 22, 5],
+            x_length=8,
+            y_length=4.5,
+            tips=False,
+        )
+        labels = axes.get_axis_labels(x_label="t", y_label="y")
+        graph = axes.plot(
+            lambda t: -5 * t**2 + 20 * t,
+            x_range=[0, 4, 0.05],
+            color=BLUE,
+        )
+        dot = Dot(axes.i2gp(0, graph), color=YELLOW)
+        self.add(axes, labels, graph, dot)
+        # TODO: play MoveAlongPath so the dot follows graph,
+        # as in projects/complete/jump_scene.py.
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch27-maxima-colon>>=
+{
+  "question": "In a Maxima file, the line y: t^2 uses a colon, and solve(diff(y, t) = 0, t) uses a single equals sign. What is the colon doing?",
+  "choices": [
+    "Starting a comment",
+    "Assigning an expression to y. The equals sign builds an equation and does not store it",
+    "The same job as Python's ==" ,
+    "Asking Maxima to plot y"
+  ],
+  "answer": 1,
+  "hint": "Maxima inherited a Lisp dialect's habit of spelling assignment and equations differently.",
+  "context": "Python uses = to assign and == to compare. Maxima uses : to assign and = to build an equation that solve can look at. Mixing them up is the usual first batch-file error, and the message is not always kind."
+}
+@
+
+<<quiz:ch27-view>>=
+{
+  "question": "You take a slice of a NumPy array and assign a new value to the first element of the slice. The slice was built without .copy(). What happens to the original array?",
+  "choices": [
+    "It is unchanged. A slice allocates a new block",
+    "That element changes in the original too. The slice is a window onto the same memory",
+    "NumPy rejects the assignment. Slices are read-only",
+    "Only the dtype of the original changes"
+  ],
+  "answer": 1,
+  "hint": "The header of the slice points at the same block the array already owns.",
+  "context": "This is aliasing again. Two names, one block of numbers. .copy() is the explicit request for a second block. Forgetting it is how a debugging print that 'just looks at the first few rows' rewrites the data."
+}
+@
+
+<<quiz:ch27-sample>>=
+{
+  "question": "SymPy reports that the jump peaks at height 20. A four-point NumPy grid on the same interval peaks near 17.8. What is going on?",
+  "choices": [
+    "NumPy cannot evaluate a parabola",
+    "The grid's maximum is the largest sample. None of the four times is the apex SymPy solved for",
+    "SymPy rounded 17.8 up to 20",
+    "The area under the curve is required before either number is defined"
+  ],
+  "answer": 1,
+  "hint": "linspace chooses the times before it evaluates the function.",
+  "context": "Both answers are correct reports of different questions. The symbolic question was: where is the derivative zero, and what is the height there? The numeric question was: among these four times, which height is largest? A finer grid asks the numeric question more often. It still does not solve the derivative."
+}
+@
+
+<<quiz:ch27-manim>>=
+{
+  "question": "A scene begins with from manim import * and draws a curve with axes.plot. manimgl refuses it. Why?",
+  "choices": [
+    "ManimGL cannot draw a parabola",
+    "Manim and ManimGL are different programs. ManimGL imports manimlib and draws with get_graph",
+    "The video encoder rewrites the import",
+    "Sage has to simplify the parabola before either program can draw it"
+  ],
+  "answer": 1,
+  "hint": "The package you installed selects the command and the import. They come as a pair.",
+  "context": "The community edition is the Debian package python3-manim. ManimGL is the line Grant Sanderson still uses for 3Blue1Brown, installed as the Python package manimgl. Keeping the command next to the import, manim with manim and manimgl with manimlib, saves an afternoon."
+}
+@
+
+<<quiz:ch27-circle>>=
+{
+  "question": "You rotate (1, 0) eight times by the 3-4-5 step, then apply the inverse eight times. Which walk is sitting on (1, 0)?",
+  "choices": [
+    "The C++ double walk, because a double holds more information than a fraction",
+    "The Maxima walk, because 3/5 and 4/5 stay exact ratios the whole way",
+    "Both, because the step is a rotation and every rotation closes",
+    "Neither, because no point of the unit circle has rational coordinates"
+  ],
+  "answer": 1,
+  "hint": "3 squared plus 4 squared is 5 squared, so the rational step is an exact rotation. A double stores a nearby value of 3/5.",
+  "context": "Eight steps out, Maxima is at 164833/390625 and 354144/390625, and the squares still sum to 1. The inverse walk returns to the list [1, 0]. The double walk returns to a point a few units in the last place away from home."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The tours in the sidebars are the right next hour for each tool.
+NumPy's broadcasting page, linked from the NumPy sidebar, is short
+and it is the page that explains the shape error you will actually
+see. The SymPy tutorial walks the same four operations, derivative,
+substitution, solve, and integral, on expressions you invent. For
+the history of the algebra system under Maxima, Joel Moses wrote
+``Macsyma: A personal history'' in the \emph{Journal of Symbolic
+Computation} in 2012. Practical Common Lisp has a chapter on
+numbers that shows ratios and bignums with the same literals the
+circle walk uses.
+
+\subsection{References}
+
+\begin{itemize}
+\item The Maxima manual. \url{https://maxima.sourceforge.io/docs/manual/maxima_singlepage.html}
+\item SageMath developers, \emph{Sage Tutorial}. \url{https://doc.sagemath.org/html/en/tutorial/index.html}
+\item Aaron Meurer and others, ``SymPy: symbolic computing in Python,'' \emph{PeerJ Computer Science}, 2017. \url{https://doi.org/10.7717/peerj-cs.103}
+\item Charles R. Harris and others, ``Array programming with NumPy,'' \emph{Nature} 585 (2020). \url{https://doi.org/10.1038/s41586-020-2649-2}
+\item Joel Moses, ``Macsyma: A personal history,'' \emph{Journal of Symbolic Computation} 47 (2012).
+\item Peter Seibel, \emph{Practical Common Lisp}, chapter 10. \url{https://gigamonkeys.com/book/numbers-characters-and-strings.html}
+\item Manim Community, \emph{Manim documentation}. \url{https://docs.manim.community/en/stable/}
+\item 3Blue1Brown, \emph{ManimGL documentation}. \url{https://3b1b.github.io/manim/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Bignum.} An integer whose storage grows with the number of digits, past the width of a machine word. Common Lisp allocates that storage when a product no longer fits.
+\paragraph{Broadcasting.} NumPy's rule for combining arrays whose shapes differ. Shapes line up on the right. A length of 1 stretches. Any other disagreement is an error.
+\paragraph{dtype.} The single numeric type stored in a NumPy array, such as a 64-bit float or a 64-bit integer.
+\paragraph{Manim.} The community edition of the animation engine, imported as \texttt{manim} and run with the \texttt{manim} command. Debian packages it as \texttt{python3-manim}.
+\paragraph{ManimGL.} Grant Sanderson's edition of that engine, imported as \texttt{manimlib} and run with \texttt{manimgl}. The scene files are different.
+\paragraph{Maxima.} A computer-algebra system descended from Macsyma. Assignment is a colon. An equation uses a single equals sign.
+\paragraph{ndarray.} NumPy's array: a header (shape, dtype) and one contiguous block of values.
+\paragraph{Rational.} A ratio of two integers, kept in lowest terms. In Common Lisp the literal \texttt{3/5} is a rational, and three copies of \texttt{1/3} sum to \texttt{1}. A rational bignum is that ratio once the integers have grown past a machine word.
+\paragraph{SageMath.} A large free mathematics system with a Python surface. The \texttt{sage} command rewrites a \texttt{.sage} file, then runs it. The Debian package is \texttt{sagemath}.
+\paragraph{Symbolic computation.} A calculation that rewrites expressions. The derivative of an expression is another expression. The numbers inside it can be exact ratios.
+\paragraph{SymPy.} A pure-Python library for symbolic expressions: derivatives, integrals, equations, and exact rationals.
+\paragraph{View.} A NumPy slice that shares memory with the array it was taken from. \texttt{.copy()} is how you leave that sharing.
+
+<<beamer:ch22>>=
+\title{Chapter 22}
+\subtitle{Symbols, arrays, and a moving point}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Symbols}
+  \begin{itemize}
+    \item A symbolic step rewrites an expression and keeps an expression.
+    \item Maxima assigns with a colon and builds equations with \texttt{=}.
+    \item Sage looks like Python. The \texttt{sage} command rewrites the file.
+    \item SymPy keeps an exact fraction. \texttt{solve} returns a list.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The circle walk}
+  \begin{itemize}
+    \item Common Lisp ratios and bignums are exact.
+    \item The 3-4-5 step is a rotation, because \(3^{2}+4^{2}=5^{2}\).
+    \item Eight steps out and eight back land on \((1,0)\) in Maxima.
+    \item The same walk in \texttt{double} finishes a hair away.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Arrays}
+  \begin{itemize}
+    \item An \texttt{ndarray} is one dtype and one block of memory.
+    \item Broadcasting stretches a dimension of length 1.
+    \item A slice is a view. \texttt{.copy()} makes a new block.
+    \item A sample maximum is the tallest sample.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Animation}
+  \begin{itemize}
+    \item Manim and ManimGL are two programs.
+    \item \texttt{manim} goes with \texttt{axes.plot}.
+    \item \texttt{manimgl} goes with \texttt{get\_graph}.
+    \item The curve on screen is a fine sample of the function.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

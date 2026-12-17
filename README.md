@@ -16,8 +16,8 @@ applications, programming, inside the machine, careers in computing,
 and appendices.
 Each chapter file is named for its chapter number, `noweb/chNN-slug.nw`,
 and its notebook and lab use the same name: Chapter 12 is
-`noweb/ch12-c-cpp.nw`, `notebooks/ch12-c-cpp.ipynb`, and
-`labs/ch12-c-cpp/`. The overview is `ch00-overview.nw`, and Chapter 1
+`noweb/ch13-c-cpp.nw`, `notebooks/ch13-c-cpp.ipynb`, and
+`labs/ch13-c-cpp/`. The overview is `ch00-overview.nw`, and Chapter 1
 installs Linux. The appendices, `appendix-slug.nw`, cover boot
 managers, accounts, packages, containers and Flatpak, configuration,
 backups, and a glossary gathered from the chapters. An index at the back lists the headings and those terms. Each chapter opens

@@ -1,0 +1,406 @@
+@ \chapter{Build tools}
+\label{ch:build}
+
+\presentationlink{23}
+
+% ===================================================================
+\section{Four files, and you are already typing too much}
+% ===================================================================
+
+<<package:make>>=
+{
+  "name": "GNU Make",
+  "install": "sudo apt install make",
+  "home": "https://www.gnu.org/software/make/",
+  "docs": "https://www.gnu.org/software/make/manual/",
+  "tour": "https://www.gnu.org/software/make/manual/html_node/Introduction.html",
+  "note": "make is also pulled in by build-essential. The thing people get wrong is the recipe tab. It has to be a tab, not spaces.",
+  "fedora": "sudo dnf install make"
+}
+@
+
+<<package:cmake>>=
+{
+  "name": "CMake",
+  "install": "sudo apt install cmake",
+  "home": "https://cmake.org/",
+  "docs": "https://cmake.org/cmake/help/latest/",
+  "tour": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
+  "note": "CMake writes the files that a lower-level tool, often make or Ninja, actually runs.",
+  "fedora": "sudo dnf install cmake"
+}
+@
+
+<<package:ninja>>=
+{
+  "name": "Ninja",
+  "install": "sudo apt install ninja-build",
+  "home": "https://ninja-build.org/",
+  "docs": "https://ninja-build.org/manual.html",
+  "tour": "https://ninja-build.org/manual.html#_writing_your_own_ninja_files",
+  "note": "The Debian package name has a suffix because ninja was already taken. The command you run is still ninja.",
+  "fedora": "sudo dnf install ninja-build"
+}
+@
+
+A single \texttt{gcc file.c} stops being a build the day there are
+two files and a header. You will forget a flag. You will forget to
+recompile the file that includes the header you just edited. A build
+tool is a script whose inputs and outputs are declared, so the tool
+can do less work than a person would, and can refuse to do the wrong
+work.
+
+The lab program is two C files and a header. Build it by hand once,
+so the Makefile has something to replace:
+
+<<bash:build-by-hand>>=
+#!/bin/sh
+set -eu
+root=$(pwd)
+while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
+  root=$(dirname "$root")
+done
+cd "$root/labs/ch23-build/projects/complete"
+gcc -std=c11 -Wall -Wextra -c main.c
+gcc -std=c11 -Wall -Wextra -c greet.c
+gcc -std=c11 -Wall -Wextra -o hello main.o greet.o
+./hello
+@
+
+\marginphoto{workbench.jpg}{A bench of hand tools. Make is the same idea: name the tool, name the material, do not redo work that is already done.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Stuart Feldman wrote \texttt{make} at Bell Labs in 1975. A Makefile is
+a list of rules. A rule is a target, its prerequisites, and a recipe.
+Make rebuilds a target when it is missing or older than a
+prerequisite. The recipe must begin with a tab. That constraint is a
+famous accident, and it is still the language.
+
+<<make:hello>>=
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra
+
+hello: main.o greet.o
+	$(CC) $(CFLAGS) -o hello main.o greet.o
+
+main.o: main.c greet.h
+	$(CC) $(CFLAGS) -c main.c
+
+greet.o: greet.c greet.h
+	$(CC) $(CFLAGS) -c greet.c
+
+.PHONY: clean
+clean:
+	rm -f hello main.o greet.o
+@
+
+<<cookbook:make>>=
+{
+  "title": "See the rebuild",
+  "steps": [
+    "make",
+    "touch greet.h",
+    "make"
+  ],
+  "note": "The second make recompiles every object that lists greet.h as a prerequisite, then relinks. If a header is missing from the rule, touch does nothing and you run the old program. make -n prints the commands without running them. make -d is louder than you want, until you want it."
+}
+@
+
+% ===================================================================
+\section{CMake, Autotools, and Ninja}
+% ===================================================================
+
+Make is a language you can outgrow in two directions. The first is
+portability: which compiler, which flags, does this system have this
+header. The second is speed and correctness on very large graphs.
+
+CMake is a generator. You write \texttt{CMakeLists.txt}, and CMake
+writes a Makefile, a Ninja file, or a project for an IDE. You do not
+run the compiler yourself. You run \texttt{cmake} once, then the
+generated tool.
+
+<<text:cmake>>=
+cmake_minimum_required(VERSION 3.16)
+project(hello C)
+add_executable(hello main.c greet.c)
+@
+
+<<bash:cmake-build>>=
+#!/bin/sh
+set -eu
+root=$(pwd)
+while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
+  root=$(dirname "$root")
+done
+src="$root/labs/ch23-build/projects/complete"
+mkdir -p /tmp/linuxbook-cmake
+cmake -S "$src" -B /tmp/linuxbook-cmake
+cmake --build /tmp/linuxbook-cmake
+/tmp/linuxbook-cmake/hello
+@
+
+Autotools is the older portable generator. \texttt{configure.ac}
+describes tests (``does this system have \texttt{strerror}?'').
+\texttt{Makefile.am} describes the program in a calmer syntax than a
+Makefile. \texttt{autoreconf -fi} produces a \texttt{configure}
+script, which the person building the software runs, which produces a
+Makefile, which they run. It is a lot of machinery. It exists because
+Unix was not one system in 1992, and because a released tarball was
+supposed to build on a machine that did not have automake installed.
+You should be able to read a \texttt{configure.ac}. You should not
+reach for Autotools on a new lab.
+
+<<text:autotools>>=
+# configure.ac
+AC_INIT([hello], [1.0])
+AM_INIT_AUTOMAKE([foreign])
+AC_PROG_CC
+AC_CONFIG_FILES([Makefile])
+AC_OUTPUT
+
+# Makefile.am
+bin_PROGRAMS = hello
+hello_SOURCES = main.c greet.c greet.h
+@
+
+Ninja is a build executor, not a language you want to write by hand
+for long. It runs a graph very quickly and leaves the cleverness to
+the generator. CMake can emit Ninja (\texttt{cmake -G Ninja}). A
+hand-written file is short enough to read once:
+
+<<text:ninja>>=
+rule cc
+  command = gcc -std=c11 -Wall -Wextra -c $in -o $out
+rule link
+  command = gcc -std=c11 -Wall -Wextra -o $out $in
+
+build greet.o: cc greet.c
+build main.o: cc main.c
+build hello: link main.o greet.o
+@
+
+This Ninja file does not know about \texttt{greet.h}. A production
+file adds a \texttt{depfile} produced by \texttt{gcc -MD}, so the
+compiler, which actually parsed the \texttt{\#include} lines, tells
+the build tool what the dependencies were. Make can do the same with
+\texttt{-MD -MF}. Hand-written header lists are how the lab teaches
+the idea. Depfiles are how you stop maintaining the lists.
+
+<<quiz:tab>>=
+{
+  "question": "A Makefile recipe fails with a mysterious 'missing separator' error. What is the usual cause?",
+  "choices": [
+    "The compiler is not installed",
+    "The recipe line begins with spaces instead of a tab",
+    "The target is newer than its prerequisites",
+    "Ninja is consuming the file"
+  ],
+  "answer": 1,
+  "hint": "Make's grammar treats the indent character as significant, and it is a specific character.",
+  "context": "Feldman has said the tab was a temporary choice that shipped. It is the most expensive temporary choice in the chapter. Editors that insert spaces will trigger it. Make the editor show the difference."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch23-build}{Name the header as a dependency so a change to it rebuilds the program.}
+
+The started Makefile builds the program and does not list
+\texttt{greet.h} as a prerequisite of the objects. Demonstrate the
+bug with \texttt{touch}, then add the prerequisites so a header
+change rebuilds both objects.
+
+<<project:labs/ch23-build/README.md>>=
+# Lab: a header has to be a prerequisite
+
+    make -C labs/ch23-build/projects/complete
+    labs/ch23-build/projects/complete/hello
+
+In `projects/started`, run `make`, then `touch greet.h`, then `make`
+again. Nothing should rebuild. Fix the Makefile so both objects
+rebuild. Compare with the complete Makefile.
+
+If CMake is installed, the complete directory also contains a
+CMakeLists.txt.
+
+Notebook: `notebooks/ch23-build.ipynb`.
+@
+
+<<project:labs/ch23-build/projects/complete/greet.h>>=
+#ifndef GREET_H
+#define GREET_H
+void greet(const char *name);
+#endif
+@
+
+<<project:labs/ch23-build/projects/complete/greet.c>>=
+#include <stdio.h>
+#include "greet.h"
+
+void greet(const char *name) {
+    printf("hello %s\n", name);
+}
+@
+
+<<project:labs/ch23-build/projects/complete/main.c>>=
+#include "greet.h"
+
+int main(void) {
+    greet("linux");
+    return 0;
+}
+@
+
+<<project:labs/ch23-build/projects/complete/Makefile>>=
+<<make:hello>>
+@
+
+<<project:labs/ch23-build/projects/complete/CMakeLists.txt>>=
+cmake_minimum_required(VERSION 3.16)
+project(hello C)
+add_executable(hello main.c greet.c)
+@
+
+<<project:labs/ch23-build/projects/started/greet.h>>=
+#ifndef GREET_H
+#define GREET_H
+void greet(const char *name);
+#endif
+@
+
+<<project:labs/ch23-build/projects/started/greet.c>>=
+#include <stdio.h>
+#include "greet.h"
+
+void greet(const char *name) {
+    printf("hello %s\n", name);
+}
+@
+
+<<project:labs/ch23-build/projects/started/main.c>>=
+#include "greet.h"
+
+int main(void) {
+    greet("linux");
+    return 0;
+}
+@
+
+<<project:labs/ch23-build/projects/started/Makefile>>=
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra
+
+hello: main.o greet.o
+	$(CC) $(CFLAGS) -o hello main.o greet.o
+
+# TODO: main.o and greet.o must be rebuilt when greet.h changes.
+main.o: main.c
+	$(CC) $(CFLAGS) -c main.c
+
+greet.o: greet.c
+	$(CC) $(CFLAGS) -c greet.c
+
+.PHONY: clean
+clean:
+	rm -f hello main.o greet.o
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch10-time>>=
+{
+  "question": "Make rebuilds a target when:",
+  "choices": [
+    "The target is missing, or any prerequisite is newer than the target",
+    "Any file in the directory changed, whether or not it is listed",
+    "The recipe contains gcc",
+    "The file was edited by git"
+  ],
+  "answer": 0,
+  "hint": "Make compares timestamps. It does not watch the editor.",
+  "context": "Timestamp comparison is wrong when a clock jumps, and it is still the model. Content hashes, which Ninja and Bazel and Git use in their own ways, are the repair. The idea of a declared graph is the part worth keeping."
+}
+@
+
+<<quiz:ch10-cmake>>=
+{
+  "question": "What does CMake produce when you run it?",
+  "choices": [
+    "The hello binary, directly",
+    "A build graph for another tool: Make, Ninja, or an IDE project",
+    "A configure.ac",
+    "A Debian package"
+  ],
+  "answer": 1,
+  "hint": "CMake is a generator. The next command is the one that compiles.",
+  "context": "The split is why cmake -S and cmake --build are two steps. The first chooses a system. The second runs the tool that system actually uses."
+}
+@
+
+<<quiz:ch10-auto>>=
+{
+  "question": "Why does a released Autotools tarball contain a configure script?",
+  "choices": [
+    "So the person building it does not need autoconf or automake installed",
+    "Because Make cannot run gcc",
+    "Because Ninja refuses shell scripts",
+    "So the tarball can edit the kernel"
+  ],
+  "answer": 0,
+  "hint": "The heavy tools run on the maintainer's machine. The user runs a shell script.",
+  "context": "That split made sense for Unix in the 1990s and it is why Autotools projects feel haunted: you are looking at generated files checked into a release, and sometimes, wrongly, into a git repository."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Make manual's introduction is short and it is the one to read:
+\url{https://www.gnu.org/software/make/manual/html_node/Introduction.html}.
+CMake's tutorial is a sequence of small projects:
+\url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}.
+
+\subsection{References}
+
+\begin{itemize}
+\item GNU Make manual. \url{https://www.gnu.org/software/make/manual/}
+\item CMake tutorial. \url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}
+\item Ninja manual. \url{https://ninja-build.org/manual.html}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Autotools.} autoconf and automake, which generate a \texttt{configure} script and a makefile from templates. This chapter shows the shape and does not ask you to write one.
+\paragraph{CMake.} A tool that writes build files for Make or Ninja from a \texttt{CMakeLists.txt}.
+\paragraph{Make.} A program that rebuilds files whose sources are newer than they are. Recipes must be indented with a tab.
+\paragraph{Ninja.} A small, fast build program. CMake often generates its files. The Debian package is \texttt{ninja-build}.
+
+<<beamer:ch23>>=
+\title{Chapter 23}
+\subtitle{Build tools}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Make}
+  \begin{itemize}
+    \item A rule is a target, prerequisites, and a recipe.
+    \item The recipe starts with a tab.
+    \item Rebuild when the target is missing or older than an input.
+    \item A header you forget to list will not trigger a rebuild.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The others}
+  \begin{itemize}
+    \item CMake generates a build. It does not replace the compiler.
+    \item Autotools generates a portable \texttt{configure} for the tarball.
+    \item Ninja executes a graph. Let a generator write the file, and let the compiler emit header dependencies.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

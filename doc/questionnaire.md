@@ -114,76 +114,81 @@ Part A collects design decisions still open. Part B is per chapter.
 ### Ch11. Shell scripting
 - **Ch11.1** The first script you wrote that saved real time.
 - **Ch11.2** A script that did damage, and what you changed after.
-- **Ch11.3** Where scrimshell came from: what problem made you write it.
 
-### Ch12. ANSI C and C++20
-- **Ch12.1** The first C program you remember writing, and on what.
-- **Ch12.2** The worst memory bug you have chased.
-- **Ch12.3** Which parts of modern C++ you actually use, and which you
+### Ch12. Project: scrimshell
+- **Ch12.1** Where scrimshell came from: what problem made you write it.
+  (Partly answered: decades of composing and communicating status.)
+- **Ch12.2** What a typical day's log looked like, and which command you
+  typed most.
+
+### Ch13. ANSI C and C++20
+- **Ch13.1** The first C program you remember writing, and on what.
+- **Ch13.2** The worst memory bug you have chased.
+- **Ch13.3** Which parts of modern C++ you actually use, and which you
   avoid.
 
-### Ch13–Ch14. Python, Python and Excel
-- **Ch13.1** When Python became your go-to, and for what.
-- **Ch14.1** A time a spreadsheet had to be generated or read by a
+### Ch14–Ch15. Python, Python and Excel
+- **Ch14.1** When Python became your go-to, and for what.
+- **Ch15.1** A time a spreadsheet had to be generated or read by a
   program.
 
-### Ch15–Ch16. HTML and JavaScript, other languages
-- **Ch15.1** Your first web page.
-- **Ch16.1** The most unusual language you have used for real work, and
+### Ch16–Ch17. HTML and JavaScript, other languages
+- **Ch16.1** Your first web page.
+- **Ch17.1** The most unusual language you have used for real work, and
   why it was the right one.
 
-### Ch17–Ch21. Databases, data science, notes, web apps, mathematics
-- **Ch17.1** A database you designed, and the mistake you would not make
+### Ch18–Ch22. Databases, data science, notes, web apps, mathematics
+- **Ch18.1** A database you designed, and the mistake you would not make
   again.
-- **Ch18.1** A number in a report that turned out to be wrong, and how
+- **Ch19.1** A number in a report that turned out to be wrong, and how
   you caught it.
-- **Ch19.1** How you keep notes, and what you have stopped doing.
-- **Ch20.1** A web application you built or ran.
-- **Ch21.1** A time the mathematics made the program simple.
+- **Ch20.1** How you keep notes, and what you have stopped doing.
+- **Ch21.1** A web application you built or ran.
+- **Ch22.1** A time the mathematics made the program simple.
 
-### Ch22–Ch27. Build tools, IDEs, debugging, testing, literate programming, algorithms
-- **Ch22.1** A build that took too long, and what fixed it.
-- **Ch23.1** Your editor setup today.
-- **Ch24.1** The hardest bug you have found; how long; what found it.
-- **Ch24.2** How `theory`, `observation`, and `conclusion` fit into
+### Ch23–Ch28. Build tools, IDEs, debugging, testing, literate programming, algorithms
+- **Ch23.1** A build that took too long, and what fixed it.
+- **Ch24.1** Your editor setup today.
+- **Ch25.1** The hardest bug you have found; how long; what found it.
+- **Ch25.2** How `theory`, `observation`, and `conclusion` fit into
   your debugging.
-- **Ch25.1** A test that caught something important, or a missing test
+- **Ch26.1** A test that caught something important, or a missing test
   that cost you.
-- **Ch26.1** How you came to literate programming, and what it has done
+- **Ch27.1** How you came to literate programming, and what it has done
   for your work.
-- **Ch27.1** A time choosing the right data structure was the whole
+- **Ch28.1** A time choosing the right data structure was the whole
   answer.
 
-### Ch28–Ch29. GUI toolkits, desktops
-- **Ch28.1** A GUI you built, and in what toolkit.
-- **Ch29.1** GNOME, KDE, or something else, and why.
+### Ch29–Ch30. GUI toolkits, desktops
+- **Ch29.1** A GUI you built, and in what toolkit.
+- **Ch30.1** GNOME, KDE, or something else, and why.
 
-### Ch30–Ch38. Projects, graphics, agents
-- **Ch33.1** The first time you put a pixel on a screen from your own
+### Ch31–Ch39. Projects, graphics, agents
+- **Ch34.1** The first time you put a pixel on a screen from your own
   code.
-- **Ch34.1** A game you wrote, or one you wish you had.
-- **Ch36.1** Ray tracing, rasterizing, and the GPU work you did: what a
+- **Ch35.1** A game you wrote, or one you wish you had.
+- **Ch37.1** Ray tracing, rasterizing, and the GPU work you did: what a
   student should understand early.
-- **Ch37.1** How you use AI assistants in your own work now, and where
+- **Ch38.1** How you use AI assistants in your own work now, and where
   you do not trust them.
-- **Ch37.2** A time an assistant was confidently wrong.
+- **Ch38.2** A time an assistant was confidently wrong.
 
-### Ch39–Ch42. Inside the machine
-- **Ch39.1** What working on processors and GPUs taught you that
+### Ch40–Ch43. Inside the machine
+- **Ch40.1** What working on processors and GPUs taught you that
   programmers usually do not know.
-- **Ch41.1** A floating-point bug you have seen in real code.
-- **Ch42.1** Your experience with hardware description languages or
+- **Ch42.1** A floating-point bug you have seen in real code.
+- **Ch43.1** Your experience with hardware description languages or
   hardware teams.
 
-### Ch43–Ch47. Careers
-- **Ch43.1** A code review that changed how you work.
-- **Ch44.1** What you studied, and what you would study now at 15.
-- **Ch45.1** Individual contributor, lead, manager: which you have been,
+### Ch44–Ch48. Careers
+- **Ch44.1** A code review that changed how you work.
+- **Ch45.1** What you studied, and what you would study now at 15.
+- **Ch46.1** Individual contributor, lead, manager: which you have been,
   and what surprised you about each.
-- **Ch46.1** Large company or startup: what you learned from each.
-- **Ch47.1** The best advice you got early, and the advice you would
+- **Ch47.1** Large company or startup: what you learned from each.
+- **Ch48.1** The best advice you got early, and the advice you would
   give.
-- **Ch47.2** A first job or internship story.
+- **Ch48.2** A first job or internship story.
 
 ### Appendices
 - **App.1** Your backup routine, and a restore that worked or did not.

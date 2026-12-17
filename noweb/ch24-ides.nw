@@ -1,0 +1,183 @@
+@ \chapter{Integrated development environments}
+\label{ch:ide}
+
+\presentationlink{24}
+
+% ===================================================================
+\section{The editor is part of the toolchain}
+% ===================================================================
+
+An integrated environment is an editor that also knows how to build,
+jump to an error, and start the debugger. Emacs and vi have been
+that place for decades, even when the build command is a key that
+runs make. Visual Studio Code and Cursor are the same idea in a
+newer window. This book is being written in Cursor. The files are
+still the files from the shell chapter. The editor does not replace
+them.
+
+% ===================================================================
+\section{Emacs and vi}
+% ===================================================================
+
+Emacs is the editor you can live in. The two chords to memorize
+before any others: Ctrl-x Ctrl-s writes the file, and Ctrl-x Ctrl-c
+leaves. Org mode, from the notes chapter, is one of the reasons
+people stay. The build key, once you ask for it, runs make and
+puts the error list where you can step through it.
+
+vi is the editor that is on the machine even when almost nothing
+else is. You are in insert mode or you are not. Esc leaves insert
+mode. Then \texttt{:w} writes the file and \texttt{:q} quits. Until
+Esc has become a habit, vi feels like it ate the keyboard. It did
+not. You were still in insert mode.
+
+Both are worth knowing a little of. vi because a server will have
+it. Emacs because a person who writes every day often ends up there.
+Neither requires a mouse, which matters when the connection is
+\texttt{ssh} from the network chapter.
+
+% ===================================================================
+\section{Visual Studio Code and Cursor}
+% ===================================================================
+
+Visual Studio Code is an editor from Microsoft, built around
+extensions: one for Python, one for C++, one that talks to a
+language server and marks the error before you run. Cursor is the
+same family of editor with an agent in the window, which is the
+subject of the chapter on agentic programming. The manuscript of
+this book is a directory of noweb files open in Cursor. Saving
+still writes a file. Git still sees the diff. The shell still
+builds the PDF.
+
+Debian's archive is not where you get either one. Use the project
+site, and then open the same directory you would have opened in
+Emacs. The \texttt{projects/started} tree does not change because
+the window did.
+
+<<cookbook:save-and-quit>>=
+{
+  "title": "Write the file and leave",
+  "steps": [
+    "Emacs: Ctrl-x Ctrl-s, then Ctrl-x Ctrl-c.",
+    "vi: Esc, then :w to write, then :q to quit."
+  ],
+  "note": "If vi seems to ignore the letters you type, you are in insert mode. Esc first."
+}
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch24-ides}{Fill in the vi save command on the cheatsheet.}
+
+The cheatsheet is a text file. The complete one has both save
+commands. The started one has Emacs and a TODO where vi should be.
+Fill in the vi line.
+
+<<project:labs/ch24-ides/README.md>>=
+# Lab: two ways to save
+
+    python3 labs/ch24-ides/projects/complete/check_sheet.py
+
+Finish projects/started/cheatsheet.txt so the check prints True.
+The vi line should mention :w.
+
+Notebook: `notebooks/ch24-ides.ipynb`.
+@
+
+<<py:sheet-ok>>=
+def sheet_ok(text):
+    has_emacs = "Ctrl-s" in text
+    has_vi = ":w" in text
+    return has_emacs and has_vi
+
+sample = "Emacs: Ctrl-x Ctrl-s\nvi: Esc then :w\n"
+print(sheet_ok(sample))
+@
+
+<<project:labs/ch24-ides/projects/complete/cheatsheet.txt>>=
+Emacs: Ctrl-x Ctrl-s writes the file. Ctrl-x Ctrl-c quits.
+vi: Esc, then :w writes the file, and :q quits.
+@
+
+<<project:labs/ch24-ides/projects/complete/check_sheet.py>>=
+<<py:sheet-ok>>
+from pathlib import Path
+text = (Path(__file__).resolve().parent / "cheatsheet.txt").read_text()
+print(sheet_ok(text))
+@
+
+<<project:labs/ch24-ides/projects/started/cheatsheet.txt>>=
+Emacs: Ctrl-x Ctrl-s writes the file. Ctrl-x Ctrl-c quits.
+vi: TODO
+@
+
+<<project:labs/ch24-ides/projects/started/check_sheet.py>>=
+<<py:sheet-ok>>
+from pathlib import Path
+text = (Path(__file__).resolve().parent / "cheatsheet.txt").read_text()
+print(sheet_ok(text))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch35-vi>>=
+{
+  "question": "vi seems to type your command into the file. What do you press first?",
+  "choices": [
+    "Ctrl-x Ctrl-c",
+    "Esc, because you are still in insert mode",
+    "The apt package for Cursor",
+    ":w before you have left insert mode, which will write the letters :w into the file"
+  ],
+  "answer": 1,
+  "hint": "Insert mode inserts. Commands start after you leave it.",
+  "context": "Emacs saves with Ctrl-x Ctrl-s. vi saves with Esc and then :w. Visual Studio Code and Cursor are the newer window on the same files, and this book is being written in Cursor. The files do not change their names because the window did."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The Emacs tour and Vim's own documentation are the two manuals.
+The Visual Studio Code and Cursor sites are where those editors
+are downloaded. Chapter~\ref{ch:agents} is what the agent in the
+window is doing. Chapter~\ref{ch:notes} is Org mode, which is a
+reason to learn Emacs beyond the two chords.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://www.gnu.org/software/emacs/}
+\item \url{https://www.vim.org/}
+\item \url{https://code.visualstudio.com/}
+\item \url{https://cursor.com/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Insert mode.} The vi mode in which keys are written into the file. Esc leaves it.
+\paragraph{Integrated environment.} An editor that can also build, show errors, and start a debugger. Emacs, vi, Visual Studio Code, and Cursor are all this, to different depths.
+\paragraph{Chord.} Two keystrokes that together mean one command. Ctrl-x Ctrl-s in Emacs is the chord that writes the file.
+
+<<beamer:ch24>>=
+\title{Integrated development environments}
+\subtitle{Emacs, vi, and the newer window}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{The file is the same}
+  \begin{itemize}
+    \item Emacs: Ctrl-x Ctrl-s saves. Ctrl-x Ctrl-c quits.
+    \item vi: Esc, then :w, then :q.
+    \item Visual Studio Code and Cursor open the same directory. This book is being written in Cursor.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

@@ -1,0 +1,169 @@
+@ \chapter{Project: CD and book collection database}
+\label{ch:collection}
+
+\presentationlink{32}
+
+% ===================================================================
+\section{One table, two kinds of thing}
+% ===================================================================
+
+A shelf holds books and CDs. The database does not need two
+programs. It needs a table with a kind, a title, and a year, and a
+query that can ask for one kind. Chapter~\ref{ch:db} is the
+language this table is written in. This chapter is the shelf.
+
+Python's \texttt{sqlite3} module is in the standard library. The
+\texttt{sqlite3} command, from Chapter~\ref{ch:db}, is the shell to
+use when you want to look at the file outside the program. The lab
+uses \texttt{:memory:}, so it does not leave a file behind.
+
+<<py:shelf>>=
+import sqlite3
+
+def open_shelf():
+    con = sqlite3.connect(":memory:")
+    con.execute(
+        "create table items ("
+        "kind text, title text, year integer)"
+    )
+    return con
+
+def add_item(con, kind, title, year):
+    con.execute(
+        "insert into items (kind, title, year) "
+        "values (?, ?, ?)",
+        (kind, title, year),
+    )
+
+def titles_of(con, kind):
+    rows = con.execute(
+        "select title from items where kind = ? "
+        "order by title",
+        (kind,),
+    ).fetchall()
+    return [row[0] for row in rows]
+
+shelf = open_shelf()
+add_item(
+    shelf, "book", "The C Programming Language", 1978
+)
+add_item(shelf, "cd", "Kind of Blue", 1959)
+add_item(shelf, "book", "Mythical Man-Month", 1975)
+print(titles_of(shelf, "book"))
+@
+
+The question marks are the lesson from the databases chapter, used
+again on purpose. The title is data. It is not part of the
+sentence, so a title with a quote in it cannot change the query.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch32-collection}{Write the query that lists book titles and leaves the CD out.}
+
+The complete program prints the two book titles in alphabetical
+order and leaves the CD out. The started \texttt{titles\_of}
+returns an empty list. Write the query.
+
+<<project:labs/ch32-collection/README.md>>=
+# Lab: the books on the shelf
+
+    python3 labs/ch32-collection/projects/complete/shelf.py
+
+Finish titles_of in projects/started/shelf.py.
+The list should be the book titles, sorted, and should not include the CD.
+
+Notebook: `notebooks/ch32-collection.ipynb`.
+@
+
+<<project:labs/ch32-collection/projects/complete/shelf.py>>=
+<<py:shelf>>
+@
+
+<<project:labs/ch32-collection/projects/started/shelf.py>>=
+import sqlite3
+
+def open_shelf():
+    con = sqlite3.connect(":memory:")
+    con.execute(
+        "create table items ("
+        "kind text, title text, year integer)"
+    )
+    return con
+
+def add_item(con, kind, title, year):
+    con.execute(
+        "insert into items (kind, title, year) "
+        "values (?, ?, ?)",
+        (kind, title, year),
+    )
+
+def titles_of(con, kind):
+    # TODO: return the titles of that kind, sorted by title.
+    return []
+
+shelf = open_shelf()
+add_item(
+    shelf, "book", "The C Programming Language", 1978
+)
+add_item(shelf, "cd", "Kind of Blue", 1959)
+add_item(shelf, "book", "Mythical Man-Month", 1975)
+print(titles_of(shelf, "book"))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch37-kind>>=
+{
+  "question": "Why is the kind a column, rather than two tables that the program unions by hand?",
+  "choices": [
+    "SQLite cannot hold two tables",
+    "A book and a CD are the same shape of fact, and the query selects the kind",
+    "A year cannot be an integer",
+    "The question mark only works in one table"
+  ],
+  "answer": 1,
+  "hint": "kind, title, year. The where clause is the shelf you meant.",
+  "context": "The databases chapter is the language. This chapter is one table a person would actually keep. The question mark keeps the title in the data, where a quote cannot rewrite the query."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+The SQLite command-line shell is how you inspect a shelf that you
+saved to a file instead of \texttt{:memory:}. The databases chapter
+is the longer treatment of the same language.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://www.sqlite.org/lang.html}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Shelf.} The table in this chapter: one row is a book or a CD, with a title and a year.
+\paragraph{Kind.} The column that says whether the row is a book or a CD. The query filters on it.
+
+<<beamer:ch32>>=
+\title{Project: CD and book collection}
+\subtitle{One table, a kind, a query}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{The shelf is a table}
+  \begin{itemize}
+    \item Columns: kind, title, year.
+    \item Ask for the books. The CD stays in the table and out of the answer.
+    \item The question mark is how the title stays data.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

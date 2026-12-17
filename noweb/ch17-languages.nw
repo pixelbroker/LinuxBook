@@ -1,0 +1,270 @@
+@ \chapter{Other programming languages}
+\label{ch:langs}
+
+\presentationlink{17}
+
+% ===================================================================
+\section{Five more, briefly}
+% ===================================================================
+
+This chapter will not make you fluent. It tells you what the
+language was for, which packages build and run it on Debian and on
+Fedora, and which tool you open when the program misbehaves. The
+languages you will actually practice in this book are the shell, C
+and C++, Python, and the page languages. These are the ones you
+will meet in other people's code.
+
+<<package:extra-languages>>=
+{
+  "name": "A handful of compilers",
+  "install": "sudo apt install nasm binutils gfortran guile-3.0 sbcl default-jdk perl",
+  "home": "https://www.gnu.org/software/gcc/",
+  "docs": "https://manpages.debian.org/gfortran",
+  "tour": "https://www.gnu.org/software/gcc/",
+  "note": "One line installs the compilers and runtimes named in this chapter. You do not need all of them on the day you read it. The lab prints the line for one language.",
+  "fedora": "sudo dnf install nasm binutils gcc-gfortran guile30 sbcl java-21-openjdk-devel perl"
+}
+@
+
+<<py:install-line>>=
+INSTALL = {
+    "assembly": (
+        "sudo apt install nasm binutils",
+        "sudo dnf install nasm binutils",
+    ),
+    "fortran": (
+        "sudo apt install gfortran",
+        "sudo dnf install gcc-gfortran",
+    ),
+    "scheme": (
+        "sudo apt install guile-3.0",
+        "sudo dnf install guile30",
+    ),
+    "lisp": (
+        "sudo apt install sbcl",
+        "sudo dnf install sbcl",
+    ),
+    "java": (
+        "sudo apt install default-jdk",
+        "sudo dnf install java-21-openjdk-devel",
+    ),
+    "perl": (
+        "sudo apt install perl",
+        "sudo dnf install perl",
+    ),
+}
+
+def install_line(language):
+    debian, fedora = INSTALL[language]
+    return debian + "; " + fedora
+
+print(install_line("fortran"))
+@
+
+% ===================================================================
+\section{Assembly}
+% ===================================================================
+
+Assembly is the machine's own instructions, written so a person can
+read them. One line is one instruction. There is no \texttt{for}
+loop until you build it out of a compare and a jump. The assembler
+\texttt{nasm} turns the text into an object file. The tools in
+\texttt{binutils}, \texttt{as} and \texttt{ld}, are the other
+assembler and the linker. The debugger is still \texttt{gdb},
+because the result is a machine program like any other.
+
+You write assembly when the compiler's output is the question, or
+when a course asks you to see the instructions the C became. You do
+not write a space shooter in it.
+
+% ===================================================================
+\section{Fortran}
+% ===================================================================
+
+Fortran is from 1957, written at IBM for people who had numbers to
+compute. It is still how a great deal of scientific code is
+written, because the compilers are excellent at the loops those
+programs are made of and because the old code still runs. The
+package is \texttt{gfortran}. A program is a set of subroutines and
+a main program. The debugger is \texttt{gdb}, the same one as for C,
+on a binary you compiled with \texttt{-g}.
+
+<<text:fortran-hello>>=
+program hello
+  print *, "hello"
+end program hello
+@
+
+\texttt{gfortran hello.f90} and \texttt{./a.out} are the build and
+the run.
+
+% ===================================================================
+\section{Scheme and Common Lisp}
+% ===================================================================
+
+Lisp is from 1958, John McCarthy's notation for programs as lists.
+Scheme is the small dialect people teach. The friendly interpreter
+is Guile: \texttt{guile}, from the \texttt{guile-3.0} package on
+Debian or \texttt{guile30} on Fedora. Common Lisp is the large
+dialect, standardized later, and the implementation to install is
+SBCL: \texttt{sbcl}. Chapter~\ref{ch:math} uses that
+dialect for exact rational arithmetic. This chapter does not repeat
+the circle. It only tells you the package.
+
+The development tool is the listener, the prompt that reads one
+expression and prints the value. You do not need a separate
+compiler command to try a line.
+
+<<text:scheme-hello>>=
+(display "hello")
+(newline)
+@
+
+% ===================================================================
+\section{Java}
+% ===================================================================
+
+Java is from 1995, James Gosling's language at Sun. The source
+compiles to a class file, and a virtual machine runs the class
+file. That split is why the same file could move between machines
+when the machines themselves differed. On Debian the package is
+\texttt{default-jdk}. On Fedora it is
+\texttt{java-21-openjdk-devel}. Either one gives you \texttt{javac}
+to compile and \texttt{java} to run. The debugger in that package
+is \texttt{jdb}.
+
+<<text:java-hello>>=
+class Hello {
+    public static void main(String[] args) {
+        System.out.println("hello");
+    }
+}
+@
+
+\texttt{javac Hello.java} then \texttt{java Hello}. The file name
+and the class name match.
+
+% ===================================================================
+\section{Perl}
+% ===================================================================
+
+Perl is from 1987, Larry Wall's language for the text problems a
+system administrator actually had. A lot of the early web was Perl.
+Python took much of that work later. The interpreter is
+\texttt{perl}, and on Debian it is often already there. The
+one-liner is the development tool: \texttt{perl -E 'say "hello"'}.
+
+<<text:perl-hello>>=
+print "hello\n";
+@
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch17-languages}{Add the Debian and Fedora install lines for Scheme, Common Lisp, Java, and Perl.}
+
+The complete table names the Debian and Fedora install lines for
+each language in this chapter. The started table has assembly and
+Fortran only, and returns TODO for the rest. Add Scheme, Common
+Lisp, Java, and Perl.
+
+<<project:labs/ch17-languages/README.md>>=
+# Lab: the install line
+
+    python3 labs/ch17-languages/projects/complete/installs.py
+
+Finish the table in projects/started/installs.py so java prints
+both the apt line and the dnf line, joined by a semicolon, instead
+of TODO.
+
+Notebook: `notebooks/ch17-languages.ipynb`.
+@
+
+<<project:labs/ch17-languages/projects/complete/installs.py>>=
+<<py:install-line>>
+print(install_line("java"))
+@
+
+<<project:labs/ch17-languages/projects/started/installs.py>>=
+INSTALL = {
+    "assembly": (
+        "sudo apt install nasm binutils",
+        "sudo dnf install nasm binutils",
+    ),
+    "fortran": (
+        "sudo apt install gfortran",
+        "sudo dnf install gcc-gfortran",
+    ),
+}
+
+def install_line(language):
+    # TODO: add scheme, lisp, java, and perl as (apt, dnf) pairs.
+    pair = INSTALL.get(language)
+    if pair is None:
+        return "TODO"
+    debian, fedora = pair
+    return debian + "; " + fedora
+
+print(install_line("java"))
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch34-which>>=
+{
+  "question": "Which sentence matches the language?",
+  "choices": [
+    "Fortran is the 1957 numerical language, and gfortran compiles it",
+    "Java compiles straight to the instructions of one laptop and will not run elsewhere",
+    "Scheme is the assembler",
+    "Perl is the language GTK was extracted from"
+  ],
+  "answer": 0,
+  "hint": "The year and the package are the point of this chapter.",
+  "context": "Assembly is nasm and binutils. Scheme is Guile, Common Lisp is SBCL, and the math chapter uses the latter for exact fractions. Java is default-jdk. Perl is perl."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Each language's own manual is the next page, and it is longer than
+this chapter on purpose. Install one, run the hello, and stop.
+Fluency is a different project.
+
+\subsection{References}
+
+\begin{itemize}
+\item \url{https://gcc.gnu.org/wiki/GFortran}
+\item \url{https://www.gnu.org/software/guile/}
+\item \url{https://www.sbcl.org/}
+\item \url{https://docs.oracle.com/en/java/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Assembler.} The program that turns assembly text into an object file. nasm is one. as, from binutils, is another.
+\paragraph{Listener.} The prompt in Scheme or Common Lisp that reads an expression and prints its value.
+\paragraph{Virtual machine.} The program that runs a Java class file. javac writes the class file. java starts the machine.
+
+<<beamer:ch17>>=
+\title{Other programming languages}
+\subtitle{History, a package, a hello}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Just enough to read other people's code}
+  \begin{itemize}
+    \item Assembly is the instructions. Fortran is the 1957 numerical language.
+    \item Scheme and Common Lisp are the two Lisps. Java is the virtual machine. Perl is the text language.
+    \item Install the package, run a hello, and do not pretend that was fluency.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

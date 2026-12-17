@@ -62,8 +62,8 @@ Read `CHAPTER-STRUCTURE.md`. In short:
 The author's work-logging toolkit, reconstructed (the originals stayed
 with a previous employer). `doc/scrimshell.md` is the authoritative
 spec, including the author's approved decisions; read it before
-changing scrimshell code. Chapter 11 teaches shell scripting; the next
-chapter, "Project: scrimshell", builds the toolkit. Not built yet: the
+changing scrimshell code. Chapter 11 teaches shell scripting; Chapter 12,
+"Project: scrimshell", builds the toolkit. Not built yet: the
 agent commands (`agentsave`, `agentload`, `agentlist`, `agentshare`,
 with `kvsave`/`kvload`/`kvlist`/`kvshare` for llama.cpp), `.redact` and
 `.nolog`, the pull/build/regression scripts, and the aliases (`ftog`,

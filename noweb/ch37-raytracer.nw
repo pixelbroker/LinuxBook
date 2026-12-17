@@ -1,0 +1,1441 @@
+@ \chapter{Project: a ray tracer}
+\label{ch:trace}
+
+\presentationlink{37}
+
+% ===================================================================
+\section{Ask each pixel what it sees}
+% ===================================================================
+
+The modeler shows you every solid as a mesh of flat triangles. A
+sphere in that window is a ball made of facets, and nothing casts a
+shadow. Those are questions about light. A ray tracer answers them
+by pretending to be the camera. The shapes are the same ones the
+modeler saved: the quadrics, the plane, the disk, the ring, the five
+Platonic solids, and any triangle mesh in the file.
+
+For each pixel, build a ray: a starting point and a direction. Ask
+every shape whether the ray hits it. Keep the closest hit. At that
+point, ask whether the light can see the point. If it can, the pixel
+is bright. If a shape is in the way, the pixel is in shadow. Do this
+for every pixel and you have a picture.
+
+Scratchapixel draws that algorithm as a few pictures, and this chapter
+follows them. A ray is an origin and a direction. The point at
+distance \(t\) is the origin plus \(t\) times the direction. Negative
+\(t\) is behind the camera. Those hits are discarded.
+
+\tikzset{
+  lbl/.style={font=\scriptsize\sffamily, inner sep=1.5pt},
+  ray/.style={thick, -{Stealth}},
+  dim/.style={thin, black!60},
+  sph/.style={draw, thick, fill=teal!8}
+}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[lbl/.style={font=\scriptsize\sffamily}]
+  \draw[dim, dashed] (-1.7,0) -- (0,0);
+  \draw[ray] (0,0) -- (8.6,0);
+  \fill (0,0) circle (1.35pt) node[lbl, below=3pt] {$O$};
+  \fill (4.8,0) circle (1.35pt) node[lbl, above=3pt] {$P = O+tD$};
+  \node[lbl, above] at (2.1,0.02) {$D$};
+  \draw[{Stealth}-{Stealth}] (0,-0.62) -- (4.8,-0.62);
+  \node[lbl, below] at (2.4,-0.62) {$t>0$};
+  \node[lbl, below, black!60] at (-0.85,-0.02) {$t<0$};
+\end{tikzpicture}
+\caption{A ray is an origin $O$ and a direction $D$. The point at distance $t$ is $O+tD$. This tracer keeps the smallest $t$ that is still in front of the camera.}
+\label{fig:trace-ray}
+\end{figure}
+
+The camera's job is to build one ray for each pixel. The origin is
+the eye. The direction goes through the center of the pixel, which
+is why the code adds half a pixel before it divides by the width.
+One of those rays is the first thing the picture is made of.
+Scratchapixel calls it a primary ray. A shadow ray comes later, and
+only if this one hit something.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \fill (0,0) circle (1.5pt) node[left] {eye};
+  \foreach \y in {-0.9,-0.3,0.3,0.9} {
+    \draw[thin] (2.22,\y-0.22) rectangle (2.78,\y+0.22);
+    \fill (2.5,\y) circle (0.7pt);
+  }
+  \node[above=4pt] at (2.5,1.12) {pixels};
+  \draw[black!70] (0,0) -- (7.1,{-0.9*7.1/2.5});
+  \draw[black!70] (0,0) -- (7.1,{-0.3*7.1/2.5});
+  \draw[black!70] (0,0) -- (6.15,{0.3*6.15/2.5});
+  \draw[black!70] (0,0) -- (7.1,{0.9*7.1/2.5});
+  \draw[sph] (6.15,0.74) circle (0.46);
+\end{tikzpicture}
+\caption{Primary rays leave the eye through the center of each pixel. A pixel whose ray meets the sphere takes the sphere's color. The others are background.}
+\label{fig:trace-camera}
+\end{figure}
+
+The picture is slow, and that is a feature of the explanation. You
+can watch it appear. The command-line program writes a PPM file. The
+last section of this chapter puts the same classes behind the
+\texttt{R} key in the modeler, and the window fills in one row at a
+time.
+
+<<cookbook:trace-scene>>=
+{
+  "title": "Render the scene the modeler saved",
+  "steps": [
+    "make -C labs/ch37-raytracer/projects/complete trace",
+    "labs/ch37-raytracer/projects/complete/trace labs/ch37-raytracer/projects/complete/room.scene /tmp/room.ppm"
+  ],
+  "note": "The picture is a PPM. Most image viewers open it. The scene is the same file the modeler writes. Render before you read the classes, so you know what the code is aiming at."
+}
+@
+
+The Debian packages are the ones from the modeler, plus a C++
+compiler if you do not already have one from Chapter~\ref{ch:cpp}.
+
+% ===================================================================
+\section{A shape is a class that can be hit}
+% ===================================================================
+
+A sphere and a cube do not store the same numbers, but the renderer
+wants to ask them the same question. That is what a base class is
+for. \texttt{Shape} says: you have a material, and you can answer
+\texttt{intersect}. \texttt{Quadric}, \texttt{Plane}, \texttt{Disk},
+and \texttt{TriangleMesh} each answer in their own way. The renderer
+keeps a list of \texttt{Shape} pointers and does not care which kind
+each one is. The modeler asks the same objects a different question,
+\texttt{preview}, and gets triangles for OpenGL. The tracer never
+uses those triangles, except when the object really is a mesh.
+
+\texttt{std::unique\_ptr} is the standard library's way of saying
+the scene owns the shape. When the scene is destroyed, the shapes
+are destroyed. You do not call \texttt{delete}. The pointer cannot
+be copied by accident, which is the bug a raw pointer makes easy.
+
+A hit records whether the ray connected, how far along the ray the
+connection is, the point in space, the normal (a unit vector
+pointing out of the surface), and the material. The closest hit is
+the one with the smallest positive distance. A negative distance
+would be behind the camera, and we ignore it. When several shapes
+are hit, the one with the smallest positive distance is the one in
+front. The others are hidden behind it.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \draw[ray] (0,0.35) -- (9.2,0.35);
+  \draw[sph] (2.8,0.72) circle (0.62);
+  \draw[sph] (6.5,0.55) circle (0.78);
+  \fill[teal!70!black] (2.30,0.35) circle (1.35pt) node[lbl, below=3pt, fill=white] {keep};
+  \draw[fill=white] (5.75,0.35) circle (1.35pt) node[lbl, below=3pt, fill=white] {later};
+  \node[above] at (0.7,0.35) {$D$};
+\end{tikzpicture}
+\caption{Each shape reports an entry. The pixel keeps the nearer one. The farther hit is a surface hidden behind the first.}
+\label{fig:trace-closest}
+\end{figure}
+
+<<cppfrag:sphere-hit>>=
+    // The ray is o + t d, in the quadric's own coordinates.
+    // Ax^2 + By^2 + Cz^2 + Dxy + Exz + Fyz + Gx + Hy + Iz + J = 0
+    // becomes qa t^2 + qb t + qc = 0.
+    double qa = A * d.x * d.x + B * d.y * d.y + C * d.z * d.z + D * d.x * d.y +
+                E * d.x * d.z + F * d.y * d.z;
+    double qb = 2 * A * o.x * d.x + 2 * B * o.y * d.y + 2 * C * o.z * d.z +
+                D * (o.x * d.y + o.y * d.x) + E * (o.x * d.z + o.z * d.x) +
+                F * (o.y * d.z + o.z * d.y) + G * d.x + H * d.y + I * d.z;
+    double qc = field(o);
+
+
+@
+
+Every named quadric is that one equation, after the ray has been
+moved into the shape's own coordinates. A sphere centered at the
+origin is \(A = B = C = 1\) and \(J = -r^2\), and the rest of the
+coefficients are zero. Substitute the ray and you get the quadratic
+you would have written by hand. The discriminant still tells you
+whether there are zero, one, or two roots. We keep the smallest root
+that is in front of the camera and inside the finite piece the file
+asked for (a height, a width). The normal is the gradient of the
+polynomial, the direction in which the function grows fastest, scaled
+to length 1. For a sphere that gradient points straight out from the
+center, which is the normal you already know.
+
+The same two distances are a right triangle, which is the way
+Scratchapixel derives the quadratic before writing it down. \(L\)
+runs from the ray's origin to the center of the sphere. Drop a
+perpendicular from the center onto the ray. The foot of that
+perpendicular is \(t_{ca}\) along the ray, and the length of the
+perpendicular is \(d\). If \(d\) is greater than the radius, the ray
+misses. If it is smaller, half the chord inside the sphere is
+\(t_{hc} = \sqrt{r^2 - d^2}\), and the roots are \(t_{ca} - t_{hc}\)
+and \(t_{ca} + t_{hc}\). Substituting the ray into the polynomial
+produces \(qa\), \(qb\), and \(qc\). Those coefficients are this
+triangle with the drawing taken out. They have the same roots.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \def\Cx{5.3} \def\Cy{1.25} \def\R{1.5}
+  \draw[sph] (\Cx,\Cy) circle (\R);
+  \draw[ray] (0,0) -- (8.7,0);
+  \draw[dim, dashed] (0,0) -- (\Cx,\Cy);
+  \fill (0,0) circle (1.2pt) node[lbl, below left] {$O$};
+  \fill (\Cx,\Cy) circle (1.15pt) node[lbl, above=2pt, fill=white] {$C$};
+  \fill (\Cx,0) circle (0.9pt);
+  \draw ({\Cx-0.16},0) -- ({\Cx-0.16},0.16) -- (\Cx,0.16);
+  \draw[dim] (\Cx,\Cy) -- (\Cx,0);
+  \node[lbl, fill=white, left] at (\Cx,0.72) {$d$};
+  \draw[dim] (\Cx,\Cy) -- ({5.3+1.5*cos(115)},{1.25+1.5*sin(115)});
+  \node[lbl, fill=white] at (4.55,2.15) {$r$};
+  \node[lbl, fill=white] at (2.35,0.72) {$L$};
+  \pgfmathsetmacro{\thc}{sqrt(1.5*1.5-1.25*1.25)}
+  \fill ({5.3-\thc},0) circle (1.15pt) node[lbl, below=2pt] {$t_0$};
+  \fill ({5.3+\thc},0) circle (1.15pt) node[lbl, below=2pt] {$t_1$};
+  \draw[{Stealth}-{Stealth}] (0,-0.7) -- (5.3,-0.7);
+  \node[lbl, below] at (2.65,-0.7) {$t_{ca}$};
+  \draw[{Stealth}-{Stealth}] (5.42,0.72) -- ({5.3+\thc},0.72);
+  \node[lbl, above, fill=white] at ({5.55+0.4*\thc},0.72) {$t_{hc}$};
+  \node[lbl, above] at (1.15,0.05) {$D$};
+\end{tikzpicture}
+\caption{The ray-sphere test as a right triangle. $L$ joins the origin to the center, $t_{ca}$ is the projection of $L$ onto the ray, and $d$ is the perpendicular. The roots lie $t_{hc}$ to either side of that foot.}
+\label{fig:trace-sphere}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth, scale=0.92]
+  \begin{scope}
+    \draw[ray] (0.1,0.25) -- (2.5,0.25);
+    \draw[sph] (1.35,1.15) circle (0.48);
+    \node[below] at (1.3,-0.15) {miss};
+  \end{scope}
+  \begin{scope}[xshift=2.55cm]
+    \draw[sph] (1.35,0.62) circle (0.58);
+    \draw[ray] (0.1,0.25) -- (2.45,0.25);
+    \fill (0.90,0.25) circle (0.9pt);
+    \fill (1.80,0.25) circle (0.9pt);
+    \node[below] at (1.25,-0.15) {two roots};
+  \end{scope}
+  \begin{scope}[xshift=5.1cm]
+    \draw[sph] (1.3,0.55) circle (0.72);
+    \draw[dim, dashed] (0.15,0.5) -- (1.15,0.5);
+    \draw[ray] (1.15,0.5) -- (2.55,0.5);
+    \fill (1.15,0.5) circle (1pt);
+    \node[below] at (1.3,-0.25) {origin inside};
+  \end{scope}
+  \begin{scope}[xshift=8.05cm]
+    \draw[sph] (0.7,0.5) circle (0.42);
+    \draw[dim, dashed] (0.2,0.45) -- (1.85,0.45);
+    \draw[ray] (1.85,0.45) -- (2.55,0.45);
+    \fill (1.85,0.45) circle (1pt);
+    \node[below] at (1.3,-0.2) {both behind};
+  \end{scope}
+\end{tikzpicture}
+\caption{What the quadratic can return. No real root is a miss. Two roots in front are an entry and an exit. One root behind the origin means the ray started inside. Both roots negative means the sphere is behind the camera.}
+\label{fig:trace-cases}
+\end{figure}
+
+A root behind the camera is the dashed part of the ray. One positive
+root and one negative root means the ray started inside the sphere.
+The tracer keeps the smallest root that is still positive, and then
+rejects it when the hit falls outside the finite piece the file
+asked for, a height or a width.
+
+A cylinder and a cone then test their caps, which are disks, and
+keep whichever hit is closer. A plane never needs the quadratic: the
+squared terms are zero, so \(t\) is one division. A disk is that hit
+rejected when it lands outside the radius, and a ring is rejected
+again when it lands in the hole.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \draw[black!45] (0,0) -- (8.4,0);
+  \draw[line width=1.8pt, teal!60!black] (2.3,0) -- (5.6,0);
+  \draw[ray] (0.4,1.7) -- (3.5,0);
+  \draw[ray] (6.5,1.7) -- (6.95,0);
+  \fill (3.5,0) circle (1.2pt) node[above=2pt] {keep};
+  \fill (6.95,0) circle (1.2pt) node[above=2pt] {reject};
+  \draw[{Stealth}-{Stealth}] (2.3,-0.55) -- (5.6,-0.55);
+  \node[below] at (3.95,-0.55) {disk};
+\end{tikzpicture}
+\caption{A plane is one division for $t$. A disk keeps the hit when it lands on the thick segment, and rejects a hit past the radius. A ring rejects the hole as well.}
+\label{fig:trace-disk}
+\end{figure}
+
+A triangle mesh, which is also how the five Platonic solids are
+stored, uses the Möller--Trumbore test on each face. You do not need
+to memorize it. It returns two numbers that say ``where inside the
+triangle,'' and a distance. If either number is outside the triangle,
+the ray missed, even if it hit the plane the triangle lies in. The
+code is in \texttt{shapes.hpp}, next to the quadratic, and it is the
+part to read when the quadric version feels solid.
+
+The two numbers are barycentric coordinates. A point in the plane of
+the triangle is a mix of the three vertices. Two weights are enough,
+because the third is whatever is left so that the three sum to one.
+The hit is inside the triangle when both weights are positive and
+their sum is at most one. A negative weight is a hit on the plane,
+past an edge.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (4.6,0.25);
+  \coordinate (C) at (1.35,2.9);
+  \draw[thick, fill=teal!8] (A) -- (B) -- (C) -- cycle;
+  \coordinate (U) at (1.93,0.105);
+  \coordinate (V) at (0.378,0.812);
+  \coordinate (P) at (2.31,0.92);
+  \draw[dim, dashed] (U) -- (P) -- (V);
+  \fill (A) circle (1.1pt) node[below left] {$A$};
+  \fill (B) circle (1.1pt) node[below right] {$B$};
+  \fill (C) circle (1.1pt) node[above] {$C$};
+  \fill (P) circle (1.25pt) node[right] {$P$};
+  \node at (1.05,-0.28) {$u$};
+  \node[left] at (0.15,0.45) {$v$};
+  \node[right] at (4.7,1.6) {$u\ge 0,\; v\ge 0,\; u+v\le 1$};
+\end{tikzpicture}
+\caption{$P = A + u(B-A) + v(C-A)$. The hit is inside the triangle when $u$ and $v$ are positive and their sum is at most one. M\"oller--Trumbore returns those two weights.}
+\label{fig:trace-triangle}
+\end{figure}
+
+% ===================================================================
+\section{Light, and the shadow ray}
+% ===================================================================
+
+Lambert's idea, from the eighteenth century, is enough for this
+picture. A surface facing the light is bright. A surface facing
+away is dark. The brightness is the dot product of the normal and
+the direction toward the light, and it is clamped at zero so a
+back face does not go negative and start emitting light. Both
+vectors are unit length by the time the code multiplies them, so the
+product is the cosine of the angle between them.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \begin{scope}
+    \draw[thick] (0,0) -- (3.4,0);
+    \fill (1.7,0) circle (1.2pt) node[below] {$P$};
+    \draw[ray] (1.7,0) -- (1.7,1.5) node[above] {$N$};
+    \draw[ray] (1.7,0) -- (2.9,1.15) node[right] {$L$};
+    \draw (1.7,0.55) arc (90:46:0.55);
+    \node at (2.15,0.72) {$\theta$};
+    \node[below] at (1.7,-0.55) {$\max(0,\cos\theta)$};
+  \end{scope}
+  \begin{scope}[xshift=5.2cm]
+    \draw[thick] (0,0) -- (3.4,0);
+    \fill (1.7,0) circle (1.2pt) node[below] {$P$};
+    \draw[ray] (1.7,0) -- (1.7,1.5) node[above] {$N$};
+    \draw[ray] (1.7,0) -- (2.85,-0.7) node[below right] {$L$};
+    \node[below] at (1.7,-1.15) {$0$};
+  \end{scope}
+\end{tikzpicture}
+\caption{With unit vectors, the dot product is the cosine of the angle between the normal and the direction to the light. Past a right angle the cosine is negative, and the tracer clamps it to zero.}
+\label{fig:trace-lambert}
+\end{figure}
+
+A shadow is a second ray. Start just off the surface, or the
+surface will hit itself and the whole object will go dark. Point
+the ray at the light. If any shape is hit before the ray has
+traveled the distance to the light, the point is in shadow. We do
+not turn the pixel off. We keep a little diffuse light, plus a
+small ambient term, so the shadowed side is still a color you can
+see.
+
+<<cppfrag:shadow>>=
+    bool shadowed(const Scene& scene, Vec3 point, Vec3 normal) const {
+        Vec3 to_light = (scene.light - point).norm();
+        Ray shadow;
+        shadow.origin = point + normal * 1e-3;
+        shadow.direction = to_light;
+        for (const auto& shape : scene.shapes) {
+            Hit hit = shape->intersect(shadow);
+            if (!hit.ok) {
+                continue;
+            }
+            double light_distance = (scene.light - point).length();
+            if (hit.t < light_distance) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+@
+
+The dashed ray in the picture is that second ray. It leaves the hit
+and aims at the light. A shape met before the light means the point
+is in shadow. The step along the normal is the \(1\mathrm{e}{-3}\)
+in \texttt{shadowed}. The hit we just computed sits on the surface,
+and a ray that starts there finds the surface again at once. The
+object paints itself black, a speckle Scratchapixel calls shadow
+acne. The step is a bias: far enough to get off the surface, near
+enough that the shadow still starts at the object that casts it.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth, scale=0.92]
+  \draw[thick] (0,0) -- (8.6,0);
+  \draw[sph] (4,1) circle (1);
+  \fill[orange!80!black] (0.6,3.6) circle (0.13) node[above=2pt] {light};
+  \fill (3.8,4.4) circle (1.2pt) node[above] {eye};
+  \draw (3.8,4.4) -- (5.8,0);
+  \draw (3.8,4.4) -- (1.8,0);
+  \draw[dashed] (5.8,0.08) -- (4.94,0.66);
+  \fill (4.94,0.66) circle (1.05pt);
+  \draw[dashed] (1.8,0.08) -- (0.6,3.6);
+  \fill (5.8,0) circle (1.15pt) node[below] {shadow};
+  \fill (1.8,0) circle (1.15pt) node[below] {lit};
+\end{tikzpicture}
+\caption{The solid rays find the floor. The dashed rays ask whether the light can see that point. The one on the right meets the sphere first, so that point is in shadow.}
+\label{fig:trace-shadow}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \begin{scope}
+    \fill[black!7] (0,0) rectangle (3.5,0.85);
+    \draw[thick] (0,0.85) -- (3.5,0.85);
+    \fill (1.7,0.55) circle (1.15pt);
+    \draw[dashed, -{Stealth}] (1.7,0.55) -- (2.15,0.85);
+    \node[below] at (1.7,0.05) {under the surface};
+  \end{scope}
+  \begin{scope}[xshift=4.8cm]
+    \fill[black!7] (0,0) rectangle (3.5,0.85);
+    \draw[thick] (0,0.85) -- (3.5,0.85);
+    \draw[dim, -{Stealth}] (1.7,0.85) -- (1.7,1.45);
+    \node[right] at (1.7,1.2) {$N$};
+    \fill (1.7,1.28) circle (1.2pt);
+    \draw[dashed, -{Stealth}] (1.7,1.28) -- (3.15,2.2);
+    \node[below] at (1.7,0.05) {bias along $N$};
+  \end{scope}
+\end{tikzpicture}
+\caption{A shadow ray that starts under the surface hits the surface at once. The bias steps a short distance along the normal, and the ray starts in the air.}
+\label{fig:trace-bias}
+\end{figure}
+
+The sky, when nothing is hit, is a blend from a pale color at the
+horizon to a blue overhead. It uses the \(y\) component of the ray
+direction. It is not a physical sky. It is there so a miss is
+obviously a miss, and so the picture has a background to cast a
+shadow on.
+
+The camera math is the other half of \texttt{render\_row}. The
+forward vector points from the eye to the look-at point. The right
+vector is the cross product of forward and up. A pixel at the
+center of the image looks straight down forward. A pixel to the
+right adds a little of the right vector, scaled by the field of
+view and by the window's aspect ratio, so a wide window does not
+stretch the sphere into an egg. At one unit along forward, the
+half-height of that plane is the tangent of half the field of view.
+That tangent is the \texttt{scale} in the code.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \fill (0,0) circle (1.4pt) node[left] {eye};
+  \draw[ray] (0,0) -- (4.2,0);
+  \node[below] at (2.5,0) {forward};
+  \draw[ray] (0,0) -- (0,1.5) node[above] {up};
+  \draw[thick] (4.2,-1.7) -- (4.2,1.7);
+  \draw (0,0) -- (4.2,1.7);
+  \draw (0,0) -- (4.2,-1.7);
+  \draw (1.15,0) arc (0:22:1.15);
+  \node at (1.55,0.28) {$\tfrac{1}{2}$ fov};
+  \fill (4.2,0.85) circle (0.9pt) node[right] {pixel};
+  \node[below] at (4.2,-1.85) {half-height is $\tan(\mathrm{fov}/2)$};
+\end{tikzpicture}
+\caption{One unit along forward, the image plane's half-height is the tangent of half the field of view. A pixel above the center adds that fraction of the up vector.}
+\label{fig:trace-fov}
+\end{figure}
+
+<<cppfrag:render-row>>=
+    void render_row(const Scene& scene, int y, Image& image) const {
+        Vec3 forward = (scene.look - scene.eye).norm();
+        Vec3 right = forward.cross(scene.up).norm();
+        Vec3 cam_up = right.cross(forward).norm();
+        double aspect = static_cast<double>(image.width) / image.height;
+        double scale = std::tan(scene.fov * 3.141592653589793 / 360.0);
+        for (int x = 0; x < image.width; ++x) {
+            double sx = (2.0 * (x + 0.5) / image.width - 1.0) * aspect * scale;
+            double sy = (1.0 - 2.0 * (y + 0.5) / image.height) * scale;
+            Ray ray;
+            ray.origin = scene.eye;
+            ray.direction = (forward + right * sx + cam_up * sy).norm();
+            image.set(x, y, shade(scene, ray));
+        }
+    }
+};
+
+@
+
+The command-line program is short because the classes did the work.
+It loads the scene, asks for one row at a time, and writes a PPM.
+Top row first, which is also the order the modeler will paint.
+
+<<cppfrag:trace-main>>=
+#include "trace.hpp"
+
+#include <iostream>
+#include <string>
+
+int main(int argc, char** argv) {
+    if (argc != 3) {
+        std::cerr @<< "usage: trace scene.txt out.ppm\n";
+        return 1;
+    }
+    Scene scene;
+    if (!scene.load(argv[1])) {
+        std::cerr @<< "could not read " @<< argv[1] @<< "\n";
+        return 1;
+    }
+    Image image(320, 240);
+    Renderer renderer;
+    // Top row first, so a window can show the picture as it arrives.
+    for (int y = 0; y < image.height; ++y) {
+        renderer.render_row(scene, y, image);
+    }
+    if (!image.write_ppm(argv[2])) {
+        std::cerr @<< "could not write " @<< argv[2] @<< "\n";
+        return 1;
+    }
+    std::cout @<< "wrote " @<< argv[2] @<< " (" @<< scene.shapes.size()
+              @<< " shapes)\n";
+    return 0;
+}
+
+@
+
+% ===================================================================
+\section{Put the picture back in the modeler}
+% ===================================================================
+
+A PPM on disk proves the tracer works. It does not feel like a
+command in the program you were orbiting. The \texttt{R} key should
+save the scene, hand it to the same \texttt{Renderer}, and draw each
+finished row into the window before starting the next one. You see
+the shadow crawl down the floor. \texttt{M} returns to the solid
+view, so you can orbit again and trace again.
+
+The rows are stored with \(y = 0\) at the top, because that is how
+the camera loop counts. OpenGL's \texttt{glDrawPixels} puts the
+first byte at the bottom. \texttt{show\_traced} flips the rows,
+sets an orthographic projection in pixel coordinates, and draws the
+image scaled up to the window. One row per frame is slow enough to
+watch and fast enough that a 320 by 240 picture does not become a
+coffee break. The file stores the top row first. OpenGL reads the
+first byte of \texttt{glDrawPixels} as the bottom of the window.
+The copy reverses the rows so both of those stay true.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily]
+  \foreach \i/\g in {0/black!15, 1/black!30, 2/black!50, 3/black!75} {
+    \fill[\g] (0,{2.4-0.7*\i}) rectangle (1.5,{3.1-0.7*\i});
+    \draw (0,{2.4-0.7*\i}) rectangle (1.5,{3.1-0.7*\i});
+  }
+  \node[left] at (0,2.75) {top};
+  \node[below] at (0.75,0.05) {file order};
+  \foreach \i/\g in {0/black!75, 1/black!50, 2/black!30, 3/black!15} {
+    \fill[\g] (4.2,{2.4-0.7*\i}) rectangle (5.7,{3.1-0.7*\i});
+    \draw (4.2,{2.4-0.7*\i}) rectangle (5.7,{3.1-0.7*\i});
+  }
+  \node[right] at (5.7,2.75) {first byte};
+  \node[below] at (4.95,0.05) {OpenGL buffer};
+  \draw[-{Stealth}] (1.8,1.7) -- (3.9,1.7);
+\end{tikzpicture}
+\caption{The file stores the top row first. OpenGL reads the first byte of the buffer as the bottom of the window, so the rows are reversed before drawing.}
+\label{fig:trace-rows}
+\end{figure}
+
+<<cppfrag:show-traced>>=
+void show_traced(const Image& image, int window_w, int window_h) {
+    std::vector<unsigned char> flipped(image.pixels.size());
+    int row_bytes = image.width * 3;
+    for (int y = 0; y < image.height; ++y) {
+        int src = y * row_bytes;
+        int dst = (image.height - 1 - y) * row_bytes;
+        for (int i = 0; i < row_bytes; ++i) {
+            flipped[dst + i] = image.pixels[src + i];
+        }
+    }
+    glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, window_w, 0, window_h, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glRasterPos2i(0, 0);
+    glPixelZoom(static_cast<float>(window_w) / image.width,
+                static_cast<float>(window_h) / image.height);
+    glDrawPixels(image.width, image.height, GL_RGB, GL_UNSIGNED_BYTE, flipped.data());
+    glPixelZoom(1, 1);
+}
+
+
+@
+
+<<cppfrag:ray-key>>=
+                } else if (event.key.keysym.sym == SDLK_r) {
+                    model.save(path);
+                    if (traced_scene.load(path)) {
+                        traced = Image(320, 240);
+                        trace_y = 0;
+                        tracing = true;
+                        std::cout @<< "tracing " @<< path @<< "\n";
+                    }
+
+@
+
+<<cppfrag:ray-loop>>=
+        if (tracing) {
+            if (trace_y < traced.height) {
+                renderer.render_row(traced_scene, trace_y, traced);
+                trace_y += 1;
+            }
+            show_traced(traced, w, h);
+            SDL_GL_SwapWindow(window);
+            continue;
+        }
+
+@
+
+Each lab directory has its own copy of \texttt{shapes.hpp}, tangled
+from the same chunk, so the classes match. The file is still the
+contract you can edit with the modeler closed. Change a radius, run
+\texttt{trace}, and the picture changes. The \texttt{R} key is a
+convenience that calls the same loader the command-line program calls.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch37-raytracer}{Write the shadow ray, then make the R key show the picture the tracer wrote.}
+
+Two gaps, in order. The started tracer's \texttt{shadowed} returns
+false, so the command-line picture has no contact shadows. Write
+the shadow ray and re-render. Then, in the started modeler, the
+\texttt{R} key prints \texttt{TODO}. Make it save, load, and set
+the flag the loop already checks. The loop and \texttt{show\_traced}
+are already there. You are connecting them.
+
+<<project:labs/ch37-raytracer/README.md>>=
+# Ray tracer
+
+Render the modeler's scene, then watch the same render inside the modeler.
+
+    make -C labs/ch37-raytracer/projects/complete
+    labs/ch37-raytracer/projects/complete/trace \
+        labs/ch37-raytracer/projects/complete/room.scene /tmp/room.ppm
+
+The complete modeler is the Chapter 36 program plus the R key.
+R traces. M returns to the orbit view.
+
+The started `shadowed` function returns false. Make it cast a
+shadow ray. Then make the R key in `projects/started/model.cpp`
+start the trace. The drawing loop is already written.
+
+Notebook: `notebooks/ch37-raytracer.ipynb`.
+@
+
+<<project:labs/ch37-raytracer/projects/complete/room.scene>>=
+<<text:room-scene>>
+
+@
+
+<<project:labs/ch37-raytracer/projects/complete/trace.hpp>>=
+#pragma once
+// A small ray tracer. The modeler writes a scene file. This header
+// reads that file and shades it. The command-line program and the
+// modeler's ray-trace key both use these classes. The shapes themselves
+// live in shapes.hpp, which the modeler includes too.
+
+#include "shapes.hpp"
+
+#include <fstream>
+#include <string>
+#include <vector>
+
+class Image {
+  public:
+    int width;
+    int height;
+    std::vector<unsigned char> pixels;
+    Image(int w, int h) : width(w), height(h), pixels(w * h * 3, 0) {}
+    void set(int x, int y, Vec3 color) {
+        auto clamp = [](double v) {
+            if (v < 0) return 0.0;
+            if (v > 1) return 1.0;
+            return v;
+        };
+        int i = (y * width + x) * 3;
+        pixels[i] = static_cast<unsigned char>(clamp(color.x) * 255);
+        pixels[i + 1] = static_cast<unsigned char>(clamp(color.y) * 255);
+        pixels[i + 2] = static_cast<unsigned char>(clamp(color.z) * 255);
+    }
+    bool write_ppm(const std::string& path) const {
+        std::ofstream out(path, std::ios::binary);
+        if (!out) {
+            return false;
+        }
+        out @<< "P6\n" @<< width @<< " " @<< height @<< "\n255\n";
+        out.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        return true;
+    }
+};
+
+class Renderer {
+  public:
+    // The started lab replaces this body with "return false" until
+    // the shadow ray is written. Shadows are what make an object sit
+    // on a surface instead of floating in a flat color.
+    bool shadowed(const Scene& scene, Vec3 point, Vec3 normal) const {
+        Vec3 to_light = (scene.light - point).norm();
+        Ray shadow;
+        shadow.origin = point + normal * 1e-3;
+        shadow.direction = to_light;
+        for (const auto& shape : scene.shapes) {
+            Hit hit = shape->intersect(shadow);
+            if (!hit.ok) {
+                continue;
+            }
+            double light_distance = (scene.light - point).length();
+            if (hit.t < light_distance) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Vec3 shade(const Scene& scene, const Ray& ray) const {
+        Hit closest;
+        closest.t = 1e30;
+        for (const auto& shape : scene.shapes) {
+            Hit hit = shape->intersect(ray);
+            if (hit.ok && hit.t < closest.t) {
+                closest = hit;
+            }
+        }
+        if (!closest.ok) {
+            double t = 0.5 * (ray.direction.y + 1);
+            return Vec3{0.55, 0.7, 0.9} * (1 - t) + Vec3{0.95, 0.95, 0.9} * t;
+        }
+        Vec3 n = closest.normal;
+        Vec3 to_light = (scene.light - closest.point).norm();
+        double diffuse = n.dot(to_light);
+        if (diffuse < 0) {
+            diffuse = 0;
+        }
+        if (shadowed(scene, closest.point, n)) {
+            diffuse *= 0.15;
+        }
+        double ambient = 0.12;
+        return closest.material.color * (ambient + diffuse);
+    }
+
+    void render_row(const Scene& scene, int y, Image& image) const {
+        Vec3 forward = (scene.look - scene.eye).norm();
+        Vec3 right = forward.cross(scene.up).norm();
+        Vec3 cam_up = right.cross(forward).norm();
+        double aspect = static_cast<double>(image.width) / image.height;
+        double scale = std::tan(scene.fov * 3.141592653589793 / 360.0);
+        for (int x = 0; x < image.width; ++x) {
+            double sx = (2.0 * (x + 0.5) / image.width - 1.0) * aspect * scale;
+            double sy = (1.0 - 2.0 * (y + 0.5) / image.height) * scale;
+            Ray ray;
+            ray.origin = scene.eye;
+            ray.direction = (forward + right * sx + cam_up * sy).norm();
+            image.set(x, y, shade(scene, ray));
+        }
+    }
+};
+
+@
+
+<<project:labs/ch37-raytracer/projects/complete/trace.cpp>>=
+<<cppfrag:trace-main>>
+@
+
+<<project:labs/ch37-raytracer/projects/complete/model.cpp>>=
+// The modeler, plus the R key from the ray-tracer chapter.
+// R traces the saved scene and draws each finished row as it arrives.
+// M returns to the orbit view. The triangles on screen are only a
+// preview. The pixels come from the exact surfaces in shapes.hpp.
+
+#include "trace.hpp"
+
+#include <SDL.h>
+#include <SDL_opengl.h>
+
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+struct Camera {
+    float yaw = 0.6f;
+    float distance = 16.f;
+};
+
+struct Model {
+    Scene scene;
+    bool load(const std::string& path) { return scene.load(path); }
+    bool save(const std::string& path) const { return scene.save(path); }
+};
+
+void show_traced(const Image& image, int window_w, int window_h) {
+    std::vector<unsigned char> flipped(image.pixels.size());
+    int row_bytes = image.width * 3;
+    for (int y = 0; y < image.height; ++y) {
+        int src = y * row_bytes;
+        int dst = (image.height - 1 - y) * row_bytes;
+        for (int i = 0; i < row_bytes; ++i) {
+            flipped[dst + i] = image.pixels[src + i];
+        }
+    }
+    glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, window_w, 0, window_h, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glRasterPos2i(0, 0);
+    glPixelZoom(static_cast<float>(window_w) / image.width,
+                static_cast<float>(window_h) / image.height);
+    glDrawPixels(image.width, image.height, GL_RGB, GL_UNSIGNED_BYTE, flipped.data());
+    glPixelZoom(1, 1);
+}
+
+void perspective(float fov_deg, float aspect, float near_z, float far_z) {
+    float top = near_z * std::tan(fov_deg * 3.14159265f / 360.f);
+    float right = top * aspect;
+    glFrustum(-right, right, -top, top, near_z, far_z);
+}
+
+void draw_preview(const Preview& mesh, Vec3 color) {
+    Vec3 light{0.25, 1.0, 0.35};
+    light = light.norm();
+    glBegin(GL_TRIANGLES);
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        Vec3 a = mesh.vertices[mesh.indices[i]];
+        Vec3 b = mesh.vertices[mesh.indices[i + 1]];
+        Vec3 c = mesh.vertices[mesh.indices[i + 2]];
+        Vec3 n = (b - a).cross(c - a).norm();
+        double lambert = std::fabs(n.dot(light));
+        double shade = 0.30 + 0.70 * lambert;
+        glColor3f(static_cast<float>(color.x * shade), static_cast<float>(color.y * shade),
+                  static_cast<float>(color.z * shade));
+        glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
+        glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
+        glVertex3f(static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z));
+    }
+    glEnd();
+    if (!mesh.wire) {
+        return;
+    }
+    glColor3f(0.08f, 0.08f, 0.1f);
+    glBegin(GL_LINES);
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        for (int k = 0; k < 3; ++k) {
+            Vec3 a = mesh.vertices[mesh.indices[i + static_cast<size_t>(k)]];
+            Vec3 b = mesh.vertices[mesh.indices[i + static_cast<size_t>((k + 1) % 3)]];
+            glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
+            glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
+        }
+    }
+    glEnd();
+}
+
+void draw_scene(const Scene& scene) {
+    for (const auto& shape : scene.shapes) {
+        draw_preview(shape->drawn(), shape->material.color);
+    }
+}
+
+int main(int argc, char** argv) {
+    const char* path = argc > 1 ? argv[1] : "room.scene";
+    Model model;
+    if (!model.load(path)) {
+        std::cerr @<< "could not read a scene from " @<< path @<< "\n";
+        return 1;
+    }
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        std::cerr @<< SDL_GetError() @<< "\n";
+        return 1;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    SDL_Window* window = SDL_CreateWindow(
+        "modeler", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480,
+        SDL_WINDOW_OPENGL);
+    SDL_GLContext gl = SDL_GL_CreateContext(window);
+    if (!gl) {
+        std::cerr @<< SDL_GetError() @<< "\n";
+        return 1;
+    }
+    glEnable(GL_DEPTH_TEST);
+    Camera camera;
+    bool running = true;
+    bool tracing = false;
+    int trace_y = 0;
+    Image traced(320, 240);
+    Scene traced_scene;
+    Renderer renderer;
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                running = false;
+            } else if (event.type == SDL_KEYDOWN) {
+                if (event.key.keysym.sym == SDLK_ESCAPE) {
+                    running = false;
+                } else if (event.key.keysym.sym == SDLK_LEFT) {
+                    camera.yaw -= 0.08f;
+                } else if (event.key.keysym.sym == SDLK_RIGHT) {
+                    camera.yaw += 0.08f;
+                } else if (event.key.keysym.sym == SDLK_s) {
+                    if (model.save(path)) {
+                        std::cout @<< "saved " @<< path @<< "\n";
+                    }
+                } else if (event.key.keysym.sym == SDLK_r) {
+                    model.save(path);
+                    if (traced_scene.load(path)) {
+                        traced = Image(320, 240);
+                        trace_y = 0;
+                        tracing = true;
+                        std::cout @<< "tracing " @<< path @<< "\n";
+                    }
+                } else if (event.key.keysym.sym == SDLK_m) {
+                    tracing = false;
+                    glEnable(GL_DEPTH_TEST);
+                }
+            }
+        }
+        int w = 640, h = 480;
+        SDL_GetWindowSize(window, &w, &h);
+        glViewport(0, 0, w, h);
+        glClearColor(0.93f, 0.94f, 0.96f, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        if (tracing) {
+            if (trace_y < traced.height) {
+                renderer.render_row(traced_scene, trace_y, traced);
+                trace_y += 1;
+            }
+            show_traced(traced, w, h);
+            SDL_GL_SwapWindow(window);
+            continue;
+        }
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        perspective(42.f, static_cast<float>(w) / h, 0.1f, 150.f);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        glTranslatef(0.f, -0.6f, -camera.distance);
+        glRotatef(camera.yaw * 57.2958f, 0.f, 1.f, 0.f);
+        draw_scene(model.scene);
+        SDL_GL_SwapWindow(window);
+        SDL_Delay(16);
+    }
+    SDL_GL_DeleteContext(gl);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+
+@
+
+<<project:labs/ch37-raytracer/projects/complete/Makefile>>=
+CXX := g++
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  GL_LIBS := -framework OpenGL
+else
+  GL_LIBS := -lGL
+endif
+CXXFLAGS := -std=c++20 -Wall -Wextra $(SDL_CFLAGS)
+
+.PHONY: all clean
+all: trace model
+
+trace: trace.cpp trace.hpp shapes.hpp
+	$(CXX) -std=c++20 -Wall -Wextra -o trace trace.cpp
+
+model: model.cpp trace.hpp shapes.hpp
+	$(CXX) $(CXXFLAGS) -o model model.cpp $(SDL_LIBS) $(GL_LIBS)
+
+clean:
+	rm -f trace model
+
+@
+
+<<project:labs/ch37-raytracer/projects/started/room.scene>>=
+<<text:room-scene>>
+
+@
+
+<<project:labs/ch37-raytracer/projects/started/trace.hpp>>=
+#pragma once
+// A small ray tracer. The modeler writes a scene file. This header
+// reads that file and shades it. The command-line program and the
+// modeler's ray-trace key both use these classes. The shapes themselves
+// live in shapes.hpp, which the modeler includes too.
+
+#include "shapes.hpp"
+
+#include <fstream>
+#include <string>
+#include <vector>
+
+class Image {
+  public:
+    int width;
+    int height;
+    std::vector<unsigned char> pixels;
+    Image(int w, int h) : width(w), height(h), pixels(w * h * 3, 0) {}
+    void set(int x, int y, Vec3 color) {
+        auto clamp = [](double v) {
+            if (v < 0) return 0.0;
+            if (v > 1) return 1.0;
+            return v;
+        };
+        int i = (y * width + x) * 3;
+        pixels[i] = static_cast<unsigned char>(clamp(color.x) * 255);
+        pixels[i + 1] = static_cast<unsigned char>(clamp(color.y) * 255);
+        pixels[i + 2] = static_cast<unsigned char>(clamp(color.z) * 255);
+    }
+    bool write_ppm(const std::string& path) const {
+        std::ofstream out(path, std::ios::binary);
+        if (!out) {
+            return false;
+        }
+        out @<< "P6\n" @<< width @<< " " @<< height @<< "\n255\n";
+        out.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        return true;
+    }
+};
+
+class Renderer {
+  public:
+    // The started lab replaces this body with "return false" until
+    // the shadow ray is written. Shadows are what make an object sit
+    // on a surface instead of floating in a flat color.
+    bool shadowed(const Scene& scene, Vec3 point, Vec3 normal) const {
+        // TODO: cast a ray from point toward scene.light. If a shape
+        // is hit before the ray reaches the light, return true.
+        // Nudge the start off the surface or the shape hits itself.
+        (void)scene;
+        (void)point;
+        (void)normal;
+        return false;
+    }
+
+    Vec3 shade(const Scene& scene, const Ray& ray) const {
+        Hit closest;
+        closest.t = 1e30;
+        for (const auto& shape : scene.shapes) {
+            Hit hit = shape->intersect(ray);
+            if (hit.ok && hit.t < closest.t) {
+                closest = hit;
+            }
+        }
+        if (!closest.ok) {
+            double t = 0.5 * (ray.direction.y + 1);
+            return Vec3{0.55, 0.7, 0.9} * (1 - t) + Vec3{0.95, 0.95, 0.9} * t;
+        }
+        Vec3 n = closest.normal;
+        Vec3 to_light = (scene.light - closest.point).norm();
+        double diffuse = n.dot(to_light);
+        if (diffuse < 0) {
+            diffuse = 0;
+        }
+        if (shadowed(scene, closest.point, n)) {
+            diffuse *= 0.15;
+        }
+        double ambient = 0.12;
+        return closest.material.color * (ambient + diffuse);
+    }
+
+    void render_row(const Scene& scene, int y, Image& image) const {
+        Vec3 forward = (scene.look - scene.eye).norm();
+        Vec3 right = forward.cross(scene.up).norm();
+        Vec3 cam_up = right.cross(forward).norm();
+        double aspect = static_cast<double>(image.width) / image.height;
+        double scale = std::tan(scene.fov * 3.141592653589793 / 360.0);
+        for (int x = 0; x < image.width; ++x) {
+            double sx = (2.0 * (x + 0.5) / image.width - 1.0) * aspect * scale;
+            double sy = (1.0 - 2.0 * (y + 0.5) / image.height) * scale;
+            Ray ray;
+            ray.origin = scene.eye;
+            ray.direction = (forward + right * sx + cam_up * sy).norm();
+            image.set(x, y, shade(scene, ray));
+        }
+    }
+};
+
+@
+
+<<project:labs/ch37-raytracer/projects/started/trace.cpp>>=
+<<cppfrag:trace-main>>
+@
+
+<<project:labs/ch37-raytracer/projects/started/model.cpp>>=
+// The modeler, plus the R key from the ray-tracer chapter.
+// R traces the saved scene and draws each finished row as it arrives.
+// M returns to the orbit view. The triangles on screen are only a
+// preview. The pixels come from the exact surfaces in shapes.hpp.
+
+#include "trace.hpp"
+
+#include <SDL.h>
+#include <SDL_opengl.h>
+
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+struct Camera {
+    float yaw = 0.6f;
+    float distance = 16.f;
+};
+
+struct Model {
+    Scene scene;
+    bool load(const std::string& path) { return scene.load(path); }
+    bool save(const std::string& path) const { return scene.save(path); }
+};
+
+void show_traced(const Image& image, int window_w, int window_h) {
+    std::vector<unsigned char> flipped(image.pixels.size());
+    int row_bytes = image.width * 3;
+    for (int y = 0; y < image.height; ++y) {
+        int src = y * row_bytes;
+        int dst = (image.height - 1 - y) * row_bytes;
+        for (int i = 0; i < row_bytes; ++i) {
+            flipped[dst + i] = image.pixels[src + i];
+        }
+    }
+    glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, window_w, 0, window_h, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glRasterPos2i(0, 0);
+    glPixelZoom(static_cast<float>(window_w) / image.width,
+                static_cast<float>(window_h) / image.height);
+    glDrawPixels(image.width, image.height, GL_RGB, GL_UNSIGNED_BYTE, flipped.data());
+    glPixelZoom(1, 1);
+}
+
+void perspective(float fov_deg, float aspect, float near_z, float far_z) {
+    float top = near_z * std::tan(fov_deg * 3.14159265f / 360.f);
+    float right = top * aspect;
+    glFrustum(-right, right, -top, top, near_z, far_z);
+}
+
+void draw_preview(const Preview& mesh, Vec3 color) {
+    Vec3 light{0.25, 1.0, 0.35};
+    light = light.norm();
+    glBegin(GL_TRIANGLES);
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        Vec3 a = mesh.vertices[mesh.indices[i]];
+        Vec3 b = mesh.vertices[mesh.indices[i + 1]];
+        Vec3 c = mesh.vertices[mesh.indices[i + 2]];
+        Vec3 n = (b - a).cross(c - a).norm();
+        double lambert = std::fabs(n.dot(light));
+        double shade = 0.30 + 0.70 * lambert;
+        glColor3f(static_cast<float>(color.x * shade), static_cast<float>(color.y * shade),
+                  static_cast<float>(color.z * shade));
+        glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
+        glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
+        glVertex3f(static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z));
+    }
+    glEnd();
+    if (!mesh.wire) {
+        return;
+    }
+    glColor3f(0.08f, 0.08f, 0.1f);
+    glBegin(GL_LINES);
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        for (int k = 0; k < 3; ++k) {
+            Vec3 a = mesh.vertices[mesh.indices[i + static_cast<size_t>(k)]];
+            Vec3 b = mesh.vertices[mesh.indices[i + static_cast<size_t>((k + 1) % 3)]];
+            glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
+            glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
+        }
+    }
+    glEnd();
+}
+
+void draw_scene(const Scene& scene) {
+    for (const auto& shape : scene.shapes) {
+        draw_preview(shape->drawn(), shape->material.color);
+    }
+}
+
+int main(int argc, char** argv) {
+    const char* path = argc > 1 ? argv[1] : "room.scene";
+    Model model;
+    if (!model.load(path)) {
+        std::cerr @<< "could not read a scene from " @<< path @<< "\n";
+        return 1;
+    }
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        std::cerr @<< SDL_GetError() @<< "\n";
+        return 1;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    SDL_Window* window = SDL_CreateWindow(
+        "modeler", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480,
+        SDL_WINDOW_OPENGL);
+    SDL_GLContext gl = SDL_GL_CreateContext(window);
+    if (!gl) {
+        std::cerr @<< SDL_GetError() @<< "\n";
+        return 1;
+    }
+    glEnable(GL_DEPTH_TEST);
+    Camera camera;
+    bool running = true;
+    bool tracing = false;
+    int trace_y = 0;
+    Image traced(320, 240);
+    Scene traced_scene;
+    Renderer renderer;
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                running = false;
+            } else if (event.type == SDL_KEYDOWN) {
+                if (event.key.keysym.sym == SDLK_ESCAPE) {
+                    running = false;
+                } else if (event.key.keysym.sym == SDLK_LEFT) {
+                    camera.yaw -= 0.08f;
+                } else if (event.key.keysym.sym == SDLK_RIGHT) {
+                    camera.yaw += 0.08f;
+                } else if (event.key.keysym.sym == SDLK_s) {
+                    if (model.save(path)) {
+                        std::cout @<< "saved " @<< path @<< "\n";
+                    }
+                } else if (event.key.keysym.sym == SDLK_r) {
+                    // TODO: save, load the scene into traced_scene, reset
+                    // trace_y, and set tracing so the loop below paints
+                    // each finished row. M returns to the solid view.
+                    std::cout @<< "TODO: ray trace\n";
+                } else if (event.key.keysym.sym == SDLK_m) {
+                    tracing = false;
+                    glEnable(GL_DEPTH_TEST);
+                }
+            }
+        }
+        int w = 640, h = 480;
+        SDL_GetWindowSize(window, &w, &h);
+        glViewport(0, 0, w, h);
+        glClearColor(0.93f, 0.94f, 0.96f, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        if (tracing) {
+            if (trace_y < traced.height) {
+                renderer.render_row(traced_scene, trace_y, traced);
+                trace_y += 1;
+            }
+            show_traced(traced, w, h);
+            SDL_GL_SwapWindow(window);
+            continue;
+        }
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        perspective(42.f, static_cast<float>(w) / h, 0.1f, 150.f);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        glTranslatef(0.f, -0.6f, -camera.distance);
+        glRotatef(camera.yaw * 57.2958f, 0.f, 1.f, 0.f);
+        draw_scene(model.scene);
+        SDL_GL_SwapWindow(window);
+        SDL_Delay(16);
+    }
+    SDL_GL_DeleteContext(gl);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+
+@
+
+<<project:labs/ch37-raytracer/projects/started/Makefile>>=
+CXX := g++
+SDL_CFLAGS := $(shell sdl2-config --cflags)
+SDL_LIBS := $(shell sdl2-config --libs)
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  GL_LIBS := -framework OpenGL
+else
+  GL_LIBS := -lGL
+endif
+CXXFLAGS := -std=c++20 -Wall -Wextra $(SDL_CFLAGS)
+
+.PHONY: all clean
+all: trace model
+
+trace: trace.cpp trace.hpp shapes.hpp
+	$(CXX) -std=c++20 -Wall -Wextra -o trace trace.cpp
+
+model: model.cpp trace.hpp shapes.hpp
+	$(CXX) $(CXXFLAGS) -o model model.cpp $(SDL_LIBS) $(GL_LIBS)
+
+clean:
+	rm -f trace model
+
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch15-closest>>=
+{
+  "question": "Two shapes are hit by the same ray. Which hit becomes the pixel?",
+  "choices": [
+    "The one that was loaded first",
+    "The one with the smallest positive distance along the ray",
+    "The larger shape, because it covers more of the window",
+    "Whichever shape was declared first in shapes.hpp"
+  ],
+  "answer": 1,
+  "hint": "A hit behind the camera has a negative distance. Ignore those, then take the nearest of what remains.",
+  "context": "This is the whole of hidden-surface removal in a ray tracer. The depth test in the modeler is the same decision, made after rasterization instead of before."
+}
+@
+
+<<quiz:ch15-shadow>>=
+{
+  "question": "Why does the shadow ray start a little off the surface, instead of exactly at the hit point?",
+  "choices": [
+    "The light is modeled as a sphere, and the nudge is its radius",
+    "Otherwise the surface usually intersects itself and looks entirely in shadow",
+    "OpenGL requires a gap between objects",
+    "A ray of length zero is how Lambert shading is defined"
+  ],
+  "answer": 1,
+  "hint": "The hit point is on the shape. A ray that starts on a shape hits that shape immediately.",
+  "context": "The nudge is a bias, sometimes called an epsilon. Too small and you still self-intersect. Too large and shadows detach from the objects that cast them. The lab's value is a starting point, not a law."
+}
+@
+
+<<quiz:ch15-key>>=
+{
+  "question": "The modeler and the command-line tracer agree on a picture because they share which of these?",
+  "choices": [
+    "The yaw angle of the orbit camera",
+    "The scene file, and a copy of the same shape classes in each program",
+    "The OpenGL context",
+    "The order of the rows in the PPM"
+  ],
+  "answer": 1,
+  "hint": "The R key loads the file the S key writes. Each lab compiles its own copy of shapes.hpp.",
+  "context": "A file format is an interface. The header is how both programs read a line. Either program can still be replaced, as long as the words in the file keep their meaning."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+Peter Shirley's \emph{Ray Tracing in One Weekend} is the short book
+that goes from this chapter to reflections and glass. It is free at
+\url{https://raytracing.github.io/books/RayTracingInOneWeekend.html}.
+
+\emph{Physically Based Rendering: From Theory to Implementation},
+by Matt Pharr, Wenzel Jakob, and Greg Humphreys, is a literate
+program in the same sense as this book. The essay and the
+renderer, \texttt{pbrt}, are one document. A weaver sets the pages.
+A tangler extracts the C++. The system is theirs, and it was
+heavily influenced by noweb, the tool in Chapter~\ref{ch:noweb}.
+The book is free at \url{https://pbr-book.org/}. Their account of
+the method is
+\url{https://pbr-book.org/4ed/Introduction/Literate_Programming}.
+
+Scratchapixel draws the same geometry more slowly than this chapter
+does. The lessons worth reading next to these figures are the
+camera rays, the ray-sphere triangle, the barycentric coordinates
+on a triangle, and the shadow bias.
+\begin{itemize}
+\item \url{https://www.scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-generating-camera-rays/generating-camera-rays.html}
+\item \url{https://www.scratchapixel.com/lessons/3d-basic-rendering/minimal-ray-tracer-rendering-simple-shapes/ray-sphere-intersection.html}
+\item \url{https://www.scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-rendering-a-triangle/barycentric-coordinates.html}
+\item \url{https://www.scratchapixel.com/lessons/3d-basic-rendering/introduction-to-shading/ligth-and-shadows.html}
+\end{itemize}
+
+The standard library pieces used here, \texttt{unique\_ptr} and
+\texttt{vector}, are documented with examples at
+\url{https://en.cppreference.com/w/cpp/memory/unique_ptr}.
+
+\subsection{References}
+
+\begin{itemize}
+\item Peter Shirley, \emph{Ray Tracing in One Weekend}. \url{https://raytracing.github.io/}
+\item Matt Pharr, Wenzel Jakob, and Greg Humphreys, \emph{Physically Based Rendering: From Theory to Implementation}. \url{https://pbr-book.org/}
+\item Johann Heinrich Lambert, \emph{Photometria}, 1760. The cosine brightness rule in this chapter is his.
+\item Tomas Möller and Ben Trumbore, ``Fast, Minimum Storage Ray-Triangle Intersection,'' \emph{Journal of Graphics Tools}, 1997.
+\item cppreference, the C++ standard library reference. \url{https://en.cppreference.com/}
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Ambient.} A small amount of light added everywhere, so a surface in shadow is not pure black.
+
+\paragraph{Barycentric coordinates.} Weights on the vertices of a triangle that reconstruct a point in its plane. The point is inside when the weights are positive and sum to one.
+
+\paragraph{Bias.} A short step along the normal before a shadow ray starts, so the ray does not hit the surface it just left. Scratchapixel's name for the speckles that step prevents is shadow acne.
+
+\paragraph{Base class.} A class that declares an operation its subclasses must define. \texttt{Shape} is a base class. \texttt{Quadric} and \texttt{TriangleMesh} are subclasses.
+
+\paragraph{Discriminant.} The quantity under the square root in the quadratic formula. Negative means the ray missed the quadric.
+
+\paragraph{Quadric.} A surface defined by a polynomial of degree two. One intersection routine covers the sphere, the cone, the cylinders, the paraboloids, and the hyperboloids. The name in the scene file chooses the coefficients.
+
+\paragraph{Lambert shading.} Brightness proportional to the cosine of the angle between the surface normal and the light, and zero when the surface faces away.
+
+\paragraph{Normal.} A unit vector perpendicular to the surface at the hit, pointing outward.
+
+\paragraph{Ray.} An origin and a direction. Points on the ray are origin plus distance times direction.
+
+\paragraph{Shadow ray.} A second ray, from a hit toward the light, used only to ask whether anything blocks the light.
+
+\paragraph{unique\_ptr.} A standard-library pointer that owns the object it points at. Copying it is not allowed. Destroying it destroys the object.
+
+\paragraph{Virtual function.} A function a subclass can replace. The call uses the real type of the object, not the type of the pointer.
+@
+
+<<beamer:ch37>>=
+\title{Chapter 37}
+\subtitle{A ray tracer}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{One question per pixel}
+  \begin{itemize}
+    \item A ray is an origin and a direction.
+    \item The closest positive hit wins.
+    \item A shadow is a second ray toward the light.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Classes}
+  \begin{itemize}
+    \item \texttt{Shape} asks to be hit.
+    \item Quadrics, planes, disks, and meshes answer.
+    \item \texttt{Renderer} shades one row at a time.
+    \item The R key shows those rows as they finish.
+  \end{itemize}
+\end{frame}
+\end{document}
+@
