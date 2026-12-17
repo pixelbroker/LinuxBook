@@ -89,7 +89,7 @@ Mia finished level one in 42 seconds.
   "home": "https://www.tug.org/texlive/",
   "docs": "https://www.tug.org/texlive/doc/texlive-en/texlive-en.html",
   "tour": "https://www.learnlatex.org/",
-  "note": "This package is enough for the one-page note. It includes the pdfLaTeX engine and the article class. A beamer talk needs the beamer class, which Debian ships in texlive-latex-extra. Building this book needs a larger TeX install, because the class file asks for more fonts and packages.",
+  "note": "This package is enough for the one-page note. It includes the pdfLaTeX engine and the article class. A beamer talk needs the beamer class, which Debian ships in texlive-latex-recommended; its drawings need TikZ, from texlive-pictures, which texlive-latex-extra pulls in. Building this book needs a larger TeX install, because the class file asks for more fonts and packages.",
   "fedora": "sudo dnf install texlive-latex"
 }
 @
@@ -114,8 +114,9 @@ Mia finished level one in 42 seconds.
 A talk can be written the same way as the lab note. You name the
 slides and the points. A class places them. The class is called
 beamer. A frame is one slide. This is the section
-Chapter~\ref{ch:talks} points back to. That chapter is Calligra
-Stage, where you place the boxes on the slide yourself.
+Chapter~\ref{ch:talks} points back to. That chapter is about giving
+a good talk, with beamer and with LibreOffice Impress, where you place
+the boxes on the slide yourself.
 
 The smallest deck is a title slide and one claim. \texttt{beamer}
 is the document class. The titlepage frame prints the title. The
@@ -143,7 +144,7 @@ line on the slide. The slide holds the claim.
     "Save the beamer listing as slides.tex",
     "pdflatex slides.tex"
   ],
-  "note": "This needs the beamer class. On Debian, sudo apt install texlive-latex-extra provides it. The one-page note in the lab needs only texlive-latex-recommended."
+  "note": "This needs the beamer class, in texlive-latex-recommended, and TikZ for drawings; sudo apt install texlive-latex-extra brings both. The one-page note in the lab needs only texlive-latex-recommended."
 }
 @
 
@@ -246,7 +247,7 @@ Mia finished level one in 42 seconds.
   ],
   "answer": 1,
   "hint": "The titlepage frame is the first slide. The next frame environment is the next slide.",
-  "context": "LyX can use the Beamer class and still write LaTeX. noweb keeps a beamer chunk beside each chapter of this book. Calligra Stage, in the presentations chapter, is the tool where you place the boxes yourself."
+  "context": "LyX can use the Beamer class and still write LaTeX. noweb keeps a beamer chunk beside each chapter of this book. LibreOffice Impress, in the presentations chapter, is the tool where you place the boxes yourself."
 }
 @
 
@@ -305,7 +306,7 @@ learning \LaTeX.
     \item A beamer frame is one slide.
     \item LyX can use the Beamer class.
     \item This book's decks are beamer chunks in the chapter source.
-    \item Calligra Stage places the boxes yourself.
+    \item In Impress, you place the boxes yourself.
   \end{itemize}
 \end{frame}
 \end{document}

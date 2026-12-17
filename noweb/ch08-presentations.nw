@@ -4,177 +4,1120 @@
 \presentationlink{8}
 
 % ===================================================================
-\section{A slide is a page}
+\section{A talk has a job}
+\label{sec:talks-job}
 % ===================================================================
 
-Calligra Stage is the presentation program in the Calligra suite,
-with Words (Chapter~\ref{ch:words}) and Sheets
-(Chapter~\ref{ch:sheets}). You get a blank slide. You place a
-title, a list, and a picture. You see the slide as the audience
-will see it. That is the word-processor bargain, applied to a talk:
-the file remembers where you put the boxes.
+Next week your game team meets, and you have fifteen minutes. You
+timed every level of the test build, and the numbers say that level
+two is too long. You want the team to agree to split it in two. That
+is the job of the talk: when it ends, the people in the room should
+know one thing they did not know, and be ready to decide one thing.
 
-How to create the same kind of talk in \LaTeX, in LyX, and in the
-noweb sources of this book is part of Chapter~\ref{ch:tex}. It is
-Section~\ref{sec:tex-slides}. There you name the points and the
-beamer class places them. Here you place them yourself. A short
-talk for a class, with a picture you drag into place, is what Stage
-is for. A deck that has to be rebuilt from text, the way this
-book's decks are, is what that section is for.
+A \emph{presentation} is a talk with slides. The slides are not the
+talk. They are what the audience looks at while you talk: a picture,
+a number, a sentence they should remember. Most bad talks fail in
+the same few ways. The speaker reads the slides aloud. The slides
+are paragraphs, or screens of code. Nobody knows how long the talk
+will last or where it is going. A question in minute three turns
+into a twenty-minute argument, and the point never arrives.
 
-% ===================================================================
-\section{Calligra Stage}
-% ===================================================================
+The author of this book keeps six rules for a technical talk. He
+numbers them from zero. Here they are in his words. The rest of the chapter takes them one at a time: what
+each rule means, what it looks like on a slide, and how to do it in
+the two programs this chapter uses.
 
-Stage comes from KPresenter, the slide program in the KDE office
-suite. A new presentation already has a title box. Type the claim.
-Add a text box for the sentence the audience should remember, or a
-picture you need them to see. A slide that is a paragraph you read
-aloud is a script, and the audience can read faster than you can
-talk. Put the claim on the slide. Keep the story in your mouth.
-
-<<package:calligrastage>>=
+<<workbench:talk-rules>>=
 {
-  "name": "Calligra Stage",
-  "install": "sudo apt install calligrastage",
-  "home": "https://calligra.org/",
-  "docs": "https://calligra.org/",
-  "tour": "https://calligra.org/",
-  "note": "Stage saves ODP, the OpenDocument presentation. LibreOffice Impress opens the same file. The lab checks a text outline and does not start Stage.",
-  "fedora": "sudo dnf install calligra-stage"
+  "title": "my rules for a technical talk",
+  "body": "0) Compose your slides the week before your presentation and run them by your team. Send out your final slides to the people you are presenting to at least one day before you are presenting.\n\n1) Use the notes feature so you know what to say on each slide, instead of reading the slides to the audience.\n\n2) Pictures, charts, and diagrams are better than words, which are better than code or math.\n\n3) Tell them what you are going to tell them, then tell them, then tell them what you told them. The \"tell them what you're going to tell them\" slide should be a brief agenda, which includes time for questions at the end and setting the agenda for the next meeting.\n\n4) The presentation should be about communicating specific ideas or messages. Put details on backup slides.\n\n5) When presenting, it's okay to answer questions as they occur if (a) the questions are brief and (b) the answers are brief. Don't derail your meeting by answering long questions, questions answered by subsequent slides, or questions with long answers or which require backup slides. Those should be deferred to the appropriate slide, the question section at the end, or a follow-up meeting, so that your presentation stays on message."
 }
 @
 
-Save as ODP, the OpenDocument presentation. It is a zip of XML, in
-the same family as the ODT document and the ODS workbook. LibreOffice
-Impress opens that file. When the suite you installed is LibreOffice,
-Impress is its presentation program:
-\texttt{sudo apt install libreoffice-impress}, or
-\texttt{sudo dnf install libreoffice-impress} on Fedora.
+The example all the way through is that game-team talk, ``Level
+times''. By the end of the chapter it is a finished Beamer deck in
+the lab, with a small Python program that checks a deck against the
+rules a program can check.
 
-The lab checks an outline you could type into Stage: a title
-line, the words, then a line of three dashes when the next slide
-starts.
+% ===================================================================
+\section{Two tools: Impress and Beamer}
+\label{sec:talks-tools}
+% ===================================================================
 
-<<py:talk-titles>>=
-def slide_titles(text):
-    titles = []
-    block = []
-    lines = text.splitlines() + ["---"]
-    for line in lines:
-        if line.strip() == "---":
-            title = ""
-            for item in block:
-                if item.startswith("Title: "):
-                    title = item[7:]
-            if block:
-                titles.append(title)
-            block = []
-        else:
-            block.append(line)
-    return titles
+Chapter~\ref{ch:words} and Chapter~\ref{ch:tex} showed two ways to
+make a document. In a word processor you place things on the page
+and the file remembers where you put them. In \LaTeX{} you name the
+structure and a program places it. Slides come in the same two
+kinds, and on Linux the usual programs are LibreOffice Impress and
+\LaTeX{} Beamer. Everything the rules ask for, both can do.
 
-sample = """Title: Lab notes
-Mia finished level one.
----
-Title: The measurement
-42 seconds.
-"""
-print(slide_titles(sample))
+\textbf{LibreOffice Impress} is the presentation program in
+LibreOffice, beside Writer and Calc. You get a slide with a title box
+and a content box, you type, and you drag pictures where you want
+them. Under each slide is a page of notes that only you see. When a
+projector is plugged in as a second display, Impress shows the
+audience the slide and shows you the \emph{presenter console}: the
+current slide, the next slide, your notes, and a clock. Impress saves
+ODP, the OpenDocument presentation, a zip of XML in the same family
+as Writer's ODT and Calc's ODS, and it opens and saves PowerPoint
+files too. Calligra Stage, the slide program in the Calligra suite
+beside Words and Sheets, also writes ODP. If that is the suite you
+installed, the ideas in this chapter carry over, but the menus named
+here are Impress's.
+
+<<package:impress>>=
+{
+  "name": "LibreOffice Impress",
+  "install": "sudo apt install libreoffice-impress",
+  "fedora": "sudo dnf install libreoffice-impress",
+  "home": "https://www.libreoffice.org/discover/impress/",
+  "docs": "https://help.libreoffice.org/latest/en-US/text/simpress/guide/presenter_console.html",
+  "tour": "https://books.libreoffice.org/en/IG262/IG26208-AddingFormattingSlidesNotesdCommentsHandouts.html",
+  "note": "The documentation link is the help page for the presenter console. The getting-started link is the chapter of the Impress Guide on notes and handouts. Start Impress from your desktop's menu, or type libreoffice --impress in a terminal."
+}
 @
 
-Two slides, in order. The first claim is the lab. The second is
-the number.
+\textbf{Beamer} is the \LaTeX{} class for slides that you met in
+Section~\ref{sec:tex-slides}. A frame is one slide. You write the
+deck as text, and \texttt{pdflatex} turns it into a PDF, which is
+what you project and what you send. A note is a command,
+\texttt{\textbackslash note\{...\}}, inside the frame it belongs to.
+A PDF viewer that understands Beamer's notes, \texttt{pdfpc}, is
+Beamer's presenter console: the slide on the projector, the notes
+and the next slide on your laptop. Beamer is part of TeX Live, which
+you installed from the sidebar in Chapter~\ref{ch:tex}. On Debian the
+class itself is in \texttt{texlive-latex-recommended}, and the
+drawing package it is built on, PGF, with its friendlier front end
+TikZ, is in \texttt{texlive-pictures}. \texttt{texlive-latex-extra},
+the package Chapter~\ref{ch:tex} suggests for talks, pulls in both.
+On Fedora, \texttt{sudo dnf install texlive-beamer} brings the class
+and PGF.
 
-<<cookbook:open-stage>>=
+<<package:pdfpc>>=
 {
-  "title": "Count the slides in an outline",
+  "name": "pdfpc, a presenter console for PDF slides",
+  "install": "sudo apt install pdf-presenter-console",
+  "fedora": "sudo dnf install pdfpc",
+  "home": "https://pdfpc.github.io/",
+  "docs": "https://github.com/pdfpc/pdfpc",
+  "tour": "https://pdfpc.github.io/",
+  "note": "On Debian the package is named pdf-presenter-console, and the command it installs is pdfpc. It shows any PDF as slides, and it understands the notes Beamer puts on a second screen. Keys while presenting: Tab for an overview of all slides, g to jump to a slide by number, b to black out the projector, and s to start the timer."
+}
+@
+
+Use both for a talk or two, the way Chapter~\ref{ch:text} asked you
+to try both vi and Emacs. Impress is quicker for a talk that is
+mostly pictures you already have, and it is what a teacher or a club
+is likely to expect. Beamer is better when the deck should live in
+version control beside the code it describes, when it has equations,
+or when the same frames come back in talk after talk. This book's own
+decks are Beamer. The rules do not care which you pick.
+
+% ===================================================================
+\section{Rule 0: the week before}
+\label{sec:talks-rule0}
+% ===================================================================
+
+The first rule, number zero, is about the calendar. It comes before
+you open either program. Compose your slides the
+week before the presentation. Run them by your team. Send the final
+slides to the people you are presenting to at least one day before.
+
+For a talk on a Thursday, that looks like this:
+
+\begin{itemize}
+\item \textbf{The Thursday before.} Write the message slides, the
+  agenda, and the summary (the next sections say what those are). A
+  rough draft is fine. The point is that there is one.
+\item \textbf{Early in the week.} Show the draft to two or three
+  people on your team, or walk them through it. Ask them three
+  questions. What is the one thing you think I am asking for? Which
+  slide lost you? What will someone ask that I have no slide for?
+  Their answers are your edits, and the third question tells you
+  which backup slides to make.
+\item \textbf{Wednesday.} Send the final slides as a PDF to everyone
+  who will be in the room.
+\item \textbf{Thursday.} Give the talk from the slides they already
+  have.
+\end{itemize}
+
+Why a week? Because a draft that exists early can be fixed, and a
+draft written the night before can only be given. Your team has seen
+the project from a different side, and they will spot the chart
+with no units and the step you skipped because it was obvious to
+you. They are also the people least likely to be surprised in the
+meeting, which is one less person arguing with slide four.
+
+Why send the slides a day ahead? The people who read them arrive
+already knowing the shape of the talk, and some of them arrive with
+their questions written down. Someone who cannot come can still read
+them. And if a number is wrong, someone may tell you on Wednesday
+instead of in front of everyone on Thursday.
+
+Send a PDF, not the ODP or the \texttt{.tex} file. A PDF opens on
+every computer and phone, looks the same everywhere, and is not
+edited by accident. It also leaves your notes out, which is what you
+want: the notes are for you. In Impress, choose File, Export As,
+Export as PDF, and leave the Export notes pages box unticked. From a
+terminal the same export is one command, which is handy in a script:
+
+<<bashfrag:impress-to-pdf>>=
+soffice --headless --convert-to pdf level-times.odp
+@
+
+It writes \texttt{level-times.pdf} beside the ODP without opening a
+window. A Beamer deck is already a PDF: \texttt{pdflatex talk.tex}
+writes \texttt{talk.pdf}, and Beamer leaves notes out unless you ask
+for them.
+
+\maxim{A draft your team has seen can still be fixed; a draft written the night before can only be given.}
+
+% ===================================================================
+\section{Rule 1: say it, don't read it}
+\label{sec:talks-rule1}
+% ===================================================================
+
+The audience reads faster than you talk. Put a paragraph on a slide
+and they read it while you are still on the first sentence, then
+they wait for you to catch up, or stop listening. Read the paragraph
+aloud and you have turned around to face the wall. The fix is to
+split the slide in two. What the audience sees goes on the slide,
+and that is short. What you say goes in the \emph{speaker notes},
+which you see and they do not.
+
+Here is a slide written as a script, the way most first talks are:
+
+<<tex:before-script-slide>>=
+\begin{frame}{Proposal}
+  We think that we should split level two into two
+  separate levels, because it takes about twice as long
+  as level one. Each of the two halves would then be about
+  the same length as level one, and we would add a save
+  point between them so that players who quit do not lose
+  their progress. We estimate this would take about a week
+  of work, mostly for the new level screen.
+\end{frame}
+@
+
+And here it is split into a slide and a note. The slide is the claim
+and three short lines. The note is what you will say, including the
+lead-in to the next slide, which is the sentence people most often
+forget.
+
+<<tex:deck-proposal>>=
+\begin{frame}{Proposal: split level two into two levels}
+  \begin{itemize}
+    \item Each half is about as long as level one.
+    \item A save point between the halves.
+    \item Cost: one new level screen, about a week.
+  \end{itemize}
+  \note{Say why: level two is where the time goes, so that
+    is where a cut helps. The save point means a player who
+    quits halfway keeps their place. The week is my
+    estimate; ask Sam if the art takes longer. Then: so,
+    to sum up.}
+\end{frame}
+@
+
+Notes are not a script to read either. Write the things you would
+hate to forget: the number you need, the name of the person to
+credit, the sentence that leads into the next slide. Short phrases
+are easier to glance at than paragraphs. If you find yourself
+writing a long note, ask whether the slide is trying to say two
+things (that is Rule~4).
+
+\textbf{In Impress}, click Notes at the top of the workspace, or
+choose View, Notes. The slide shrinks to the top of the page, and
+under it is a box that says ``Click to add notes''. Type there.
+Choose View, Normal to go back. When you give the talk with a
+projector attached, open Slide Show, Slide Show Settings, and set
+the Presenter console to Full screen. Start the show with F5. The
+projector shows the slide and your laptop shows the presenter
+console. Click its Notes button to see your notes beside the current
+slide, with the next slide below it.
+
+\textbf{In Beamer}, the note is \texttt{\textbackslash note\{...\}}
+inside the frame, as above. By default Beamer leaves notes out of the
+PDF, which makes \texttt{pdflatex talk.tex} the audience copy. For
+your own copy you build the same file a second time with the option
+\texttt{show notes on second screen=right}. Every page of that PDF
+is twice as wide: the slide on the left and its notes on the right.
+\texttt{pdfpc} knows how to split such a page, sending the left half
+to the projector and keeping the right half on your laptop. The lab
+deck does this with three lines at the top, so one source file makes
+both PDFs:
+
+<<tex:deck-preamble>>=
+\documentclass{beamer}
+% Speaker copy, with notes: see the README.
+\ifdefined\speakernotes
+  \setbeameroption{show notes on second screen=right}
+\fi
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\title{Level times}
+\subtitle{What we measured, and what to change}
+\author{Your Name}
+\date{Game team meeting}
+\begin{document}
+@
+
+\texttt{\textbackslash ifdefined\textbackslash speakernotes} is true
+only when something defined \texttt{\textbackslash speakernotes}
+before the file was read. The second command below does that, then
+reads the deck. \texttt{-jobname} names the output, so the speaker
+copy does not overwrite the audience copy.
+
+<<cookbook:two-pdfs>>=
+{
+  "title": "Build the audience copy and the speaker copy",
   "steps": [
-    "python3 labs/ch08-presentations/projects/complete/outline.py"
+    "pdflatex talk.tex",
+    "pdflatex -jobname=talk-notes '\\def\\speakernotes{}\\input{talk.tex}'",
+    "pdfpc --notes=right talk-notes.pdf"
   ],
-  "note": "The list has both titles. In Stage or Impress, each title becomes the title box of a slide. The TeX chapter's section on presentations is the beamer version of the same outline."
+  "note": "The first command writes talk.pdf, slides only: send that one. The second writes talk-notes.pdf, each page a slide with its notes to the right. The single quotes keep the shell away from the backslashes. Run each pdflatex twice so the links between slides point at the right pages. The third command presents the speaker copy: pdfpc puts the slide on the projector and the notes on your laptop. With no projector, add -w both to rehearse in two ordinary windows."
+}
+@
+
+One more Beamer option is worth knowing. Put
+\texttt{show only notes} in the \texttt{\textbackslash
+setbeameroption} line instead, and the PDF has only the notes pages,
+a handout you can print for yourself.
+
+<<quiz:talks-notes>>=
+{
+  "question": "Where should the full sentence you plan to say go?",
+  "choices": [
+    "On the slide, so you can read it",
+    "In the speaker notes",
+    "In the PDF you send ahead",
+    "Nowhere; improvise"
+  ],
+  "answer": 1,
+  "hint": "The audience reads faster than you talk.",
+  "context": "The slide carries the claim. The notes carry what you say, and they stay out of the copy you send."
+}
+@
+
+% ===================================================================
+\section{Rule 2: pictures, then words, then code}
+\label{sec:talks-rule2}
+% ===================================================================
+
+Rule~2 is an order of preference: a picture, chart, or diagram
+beats words, and words beat code or math. It is not a ban on code.
+It says what to reach for first, and when you reach for code, to ask
+whether a picture would carry the same message.
+
+Take the first message of the level-times talk: we timed every
+level the same way, so the numbers can be compared. Here is that
+slide three ways. First as code, which is how it might look if you
+pasted in the script that did the work:
+
+<<tex:before-code-slide>>=
+\begin{frame}[fragile]{How we measured}
+\footnotesize
+\begin{verbatim}
+import csv, statistics
+by_level = {}
+for row in csv.DictReader(open("times.csv")):
+    secs = float(row["seconds"])
+    by_level.setdefault(row["level"], []).append(secs)
+for level in sorted(by_level):
+    print(level, statistics.median(by_level[level]))
+\end{verbatim}
+\end{frame}
+@
+
+Everyone who can read Python is now reading Python, working out
+what \texttt{setdefault} does, and not listening. Everyone who
+cannot has stopped. The slide is accurate and says nothing about why
+the numbers are fair. (\texttt{[fragile]} is Beamer's flag for a
+frame with verbatim text in it.)
+
+As words, it is better: each run of the game writes a row to a file;
+a script takes the median time for each level; the script draws a
+chart. Three lines the audience can read in five seconds. As a
+diagram, it is better again, because the eye takes in the shape
+before the words: something flows from the game, through a file and
+a script, into a chart.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\footnotesize\sffamily, node distance=5mm,
+    box/.style={draw, rounded corners, minimum height=9mm, align=center}]
+  \node[box] (game) {game\\test build};
+  \node[box, right=of game] (log) {times.csv\\one row a run};
+  \node[box, right=of log] (script) {times.py\\median a level};
+  \node[box, right=of script] (chart) {bar\\chart};
+  \draw[-{Stealth}] (game) -- (log);
+  \draw[-{Stealth}] (log) -- (script);
+  \draw[-{Stealth}] (script) -- (chart);
+\end{tikzpicture}
+\caption{The same message as the code slide, as a diagram. The code
+moved to a backup slide.}
+\end{figure}
+
+Here is the frame that draws it. TikZ places each box to the right
+of the last, and \texttt{\textbackslash draw[-\{Stealth\}]} draws an
+arrow between two named boxes. The note says what the picture cannot:
+how many testers, and why the median.
+
+<<tex:deck-measured>>=
+\begin{frame}{We timed every level the same way}
+  \centering
+  \begin{tikzpicture}[font=\small, node distance=6mm,
+      box/.style={draw, rounded corners,
+                  minimum height=10mm, align=center}]
+    \node[box] (game) {game\\test build};
+    \node[box, right=of game] (log) {times.csv\\one row a run};
+    \node[box, right=of log] (script) {times.py\\median a level};
+    \node[box, right=of script] (chart) {bar\\chart};
+    \draw[-{Stealth}] (game) -- (log);
+    \draw[-{Stealth}] (log) -- (script);
+    \draw[-{Stealth}] (script) -- (chart);
+  \end{tikzpicture}
+  \note{Five testers, one run of each level each, same
+    laptop. The game writes a row per level. The median
+    means one slow run cannot move the result. The code
+    is backup slide B1 if anyone asks.}
+\end{frame}
+@
+
+The second message is a number, and a number that matters is a
+chart. Level one takes 42 seconds, level two 85, level three 51. A
+table of those three numbers is words. A bar chart lets the room see
+that one bar is twice as tall as the first before you say it, so the
+frame's title can just say it:
+
+<<tex:deck-level-two>>=
+\begin{frame}[label=level-two]{Level two takes twice as long as level one}
+  \centering
+  \begin{tikzpicture}[x=15mm, y=0.6mm]
+    \foreach \lvl/\secs in {1/42, 2/85, 3/51} {
+      \fill[blue!50] (\lvl-0.3,0) rectangle (\lvl+0.3,\secs);
+      \node[above] at (\lvl,\secs) {\secs\,s};
+      \node[below] at (\lvl,0) {level \lvl};
+    }
+    \draw (0.5,0) -- (3.5,0);
+  \end{tikzpicture}
+
+  \hyperlink{backup-runs}{\beamerbutton{every run}}
+  \note{Medians: 42, 85, 51 seconds. Say the two numbers
+    that matter, 42 and 85, and stop. Do not read the
+    axis. If someone asks about one tester, that is the
+    button, backup B2.}
+\end{frame}
+@
+
+The \texttt{\textbackslash foreach} line draws one bar for each pair
+of level and seconds, and \texttt{y=0.6mm} makes a second of play 0.6
+millimetres of bar. The button at the bottom is a link to a backup
+slide, which Rule~4 is about.
+
+In Impress you would get the same chart from Insert, Chart, typing
+the three numbers into its little data table, and the same diagram
+from the shapes on the Drawing toolbar, or by pasting in a picture
+you drew elsewhere. A chart you made in a spreadsheet, as in
+Chapter~\ref{ch:sheets}, can be copied straight onto a slide.
+
+Math follows the same rule. A formula on a slide is a page of a
+textbook that the audience has to read in ten seconds. If the point
+is that one quantity grows twice as fast as another, a plot of the
+two lines says it, and the derivation goes on a backup slide.
+
+\maxim{If the room has to read a slide to understand it, try drawing it.}
+
+<<quiz:talks-picture>>=
+{
+  "question": "Your message is that loading got three times faster. What goes on the slide?",
+  "choices": [
+    "The diff of the code you changed",
+    "A two-bar chart, before and after",
+    "A paragraph explaining the change",
+    "The formula for the speedup"
+  ],
+  "answer": 1,
+  "hint": "Pictures, then words, then code or math.",
+  "context": "The diff is a fine backup slide for the one person who asks how."
+}
+@
+
+% ===================================================================
+\section{Rule 3: tell them three times}
+\label{sec:talks-rule3}
+% ===================================================================
+
+Tell them what you are going to tell them, then tell them, then tell
+them what you told them. It sounds like padding. It is how people
+listen. A listener who knows where the talk is going can put each
+slide in its place as it arrives, and a listener whose mind wandered
+for a minute gets a second chance at the summary.
+
+The ``tell them what you are going to tell them'' slide is a short
+agenda. The author's rule asks for two items on it that most agendas
+leave out: time for questions at the end, and time to set the
+agenda for the next meeting. Here are the title slide and the agenda
+of the level-times talk, with a time for each item:
+
+<<tex:deck-agenda>>=
+\begin{frame}
+  \titlepage
+  \note{Say who you are, and the whole talk in one
+    sentence: level two is too long, and I want us to
+    split it.}
+\end{frame}
+
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item How we measured \hfill 2 min
+    \item Level two takes twice as long \hfill 3 min
+    \item Proposal: split level two \hfill 3 min
+    \item Questions \hfill 5 min
+    \item Next meeting: what it decides \hfill 2 min
+  \end{enumerate}
+  \note{Fifteen minutes. Say that questions come at the
+    end, so people can hold the long ones.}
+\end{frame}
+@
+
+Look at what the agenda does. It promises an end, fifteen minutes,
+and people can see it. It tells the room that there is a question
+section, which is what lets you defer a long question politely
+(Rule~5) without anyone feeling brushed off. And it reserves the
+last two minutes for the next step, so the meeting ends with a
+decision about what happens next instead of people drifting out.
+
+The middle of the talk is the message slides, one for each of the
+first three agenda items. Then comes ``what I told you'': the same
+three items, now as results. This is the slide people photograph.
+After it, the questions, and the next meeting.
+
+<<tex:deck-summary>>=
+\begin{frame}{What I told you}
+  \begin{itemize}
+    \item We timed every level the same way.
+    \item Level two takes twice as long as level one.
+    \item Splitting it costs about a week.
+  \end{itemize}
+  \note{Same three lines as the agenda, now as results.
+    Pause. Then: questions.}
+\end{frame}
+
+\begin{frame}{Questions, and the next meeting}
+  \begin{itemize}
+    \item Questions you held for the end
+    \item Next meeting: decide on the split, and who
+      times the two new halves
+  \end{itemize}
+  \note{Take the deferred questions first, in the order
+    I wrote them down. Before anyone leaves, agree on what
+    the next meeting will decide.}
+\end{frame}
+@
+
+Notice that the agenda, the message titles, and the summary use the
+same words. That is deliberate. When the audience hears ``level two
+takes twice as long'' three times, in the same words, they remember
+it. If you said it three different ways they would wonder whether
+they were three different claims.
+
+In Impress, the agenda and the summary are ordinary slides with the
+Title, Content layout. Keep each to one screen. An agenda that does
+not fit is a sign that the talk has too many messages.
+
+\maxim{Tell them what you will tell them, tell them, and tell them what you told them.}
+
+% ===================================================================
+\section{Rule 4: messages, and backup slides}
+\label{sec:talks-rule4}
+% ===================================================================
+
+A presentation communicates specific ideas, and you should be able
+to say what they are before you make a slide. For the level-times
+talk there are three: we measured fairly; level two is twice as long
+as level one; splitting it costs a week. Each is a sentence, and each
+becomes a \emph{message slide} whose title is that sentence. ``Level
+two takes twice as long as level one'' is a message. ``Results'' is a
+label on a drawer.
+
+Everything else is detail, and details go on \emph{backup slides}:
+slides after the end of the talk, which you show only if someone
+asks. Here is the slide you might have made before you knew that:
+
+<<tex:before-results-slide>>=
+\begin{frame}{Results}
+  \begin{tabular}{lrrr}
+    Tester & Level 1 & Level 2 & Level 3 \\
+    A & 41 & 83 & 50 \\
+    B & 45 & 96 & 53 \\
+    C & 39 & 77 & 47 \\
+    D & 48 & 88 & 58 \\
+    E & 42 & 85 & 51 \\
+  \end{tabular}
+  \begin{itemize}
+    \item Times are in seconds, one run per tester
+    \item We used the median, not the mean
+    \item Tester B had a slow laptop
+  \end{itemize}
+\end{frame}
+@
+
+Fifteen numbers and three remarks, and the slide never says what
+they mean. Every fact on it is true and worth keeping, which is why
+it is not deleted. It is split. The message goes on the chart slide
+you saw under Rule~2. The table goes to the back of the deck, where
+it waits.
+
+In Beamer, \texttt{\textbackslash appendix} marks the end of the
+talk, and everything after it is backup. A section called Backup
+makes the place easy to find in the PDF's outline. Each backup frame
+gets a \texttt{label}, so a message slide can link to it, as the
+chart slide's ``every run'' button does.
+
+<<tex:deck-backup>>=
+\appendix
+\section{Backup}
+
+\begin{frame}[fragile,label=backup-script]{B1. The timing script}
+\footnotesize
+\begin{verbatim}
+import csv, statistics
+by_level = {}
+for row in csv.DictReader(open("times.csv")):
+    secs = float(row["seconds"])
+    by_level.setdefault(row["level"], []).append(secs)
+for level in sorted(by_level):
+    print(level, statistics.median(by_level[level]))
+\end{verbatim}
+\end{frame}
+
+\begin{frame}[label=backup-runs]{B2. Every run, in seconds}
+  \centering
+  \begin{tabular}{lrrr}
+    Tester & Level 1 & Level 2 & Level 3 \\ \hline
+    A & 41 & 83 & 50 \\
+    B & 45 & 96 & 53 \\
+    C & 39 & 77 & 47 \\
+    D & 48 & 88 & 58 \\
+    E & 42 & 85 & 51 \\ \hline
+    Median & 42 & 85 & 51 \\
+  \end{tabular}
+
+  \medskip
+  \hyperlink{level-two}{\beamerbutton{back to the chart}}
+\end{frame}
+@
+
+Two more Beamer commands help with backup slides.
+\texttt{\textbackslash hyperlink\{\emph{label}\}\{\emph{text}\}} makes
+a link to a labelled frame, and \texttt{\textbackslash beamerbutton}
+draws the text as a small button, so you can click from the chart to
+the table and back. \texttt{\textbackslash againframe\{\emph{label}\}}
+shows a labelled frame a second time, later in the deck, without
+copying its source. If you expect the chart to come up again in the
+questions, put \texttt{\textbackslash againframe\{level-two\}} after
+the questions frame and it is one click away.
+
+In Impress there is no appendix command. Put a slide titled Backup
+after the last slide of the talk, and the backup slides after it.
+During the show, type a slide number and press Enter to jump to it,
+so write the backup slide numbers in your notes. In pdfpc the key is
+\texttt{g}, then the number.
+
+How many backup slides? As many as there are questions you can
+predict, which is what the third question you asked your team under
+Rule~0 found out. They cost you nothing when nobody asks.
+
+<<quiz:talks-backup>>=
+{
+  "question": "A teammate wants every tester's times in the talk. Where do they go?",
+  "choices": [
+    "On the chart slide, under the bars",
+    "On a backup slide, linked from the chart",
+    "In the agenda",
+    "Nowhere; leave them out"
+  ],
+  "answer": 1,
+  "hint": "The message slide carries the message. Details wait at the back.",
+  "context": "Keeping the details means you can answer a detailed question in one click, without crowding the slide everyone sees."
+}
+@
+
+% ===================================================================
+\section{Rule 5: questions}
+\label{sec:talks-rule5}
+% ===================================================================
+
+Questions are good. They mean someone is listening. They are also
+the easiest way for a talk to lose its point: one interesting
+question, one long answer, a second question about the answer, and
+the meeting ends with your proposal on slide five, unseen.
+
+The author's rule is a test with two parts. Answer a question when it
+comes if \emph{both} the question and the answer are brief. ``Are
+those times in seconds?'' ``Yes.'' Answer it and move on. Defer
+everything else, and say where it is going:
+
+\begin{itemize}
+\item \textbf{A later slide answers it.} ``Good question. Slide five
+  is exactly that, so hold on to it for two minutes.''
+\item \textbf{The answer is long, or needs a backup slide.} ``That's
+  a good one, and it needs more than a minute. Let's take it in the
+  questions at the end.'' Write it down where they can see you do it.
+  When you reach the question section, take it first.
+\item \textbf{The question is long, or opens a new topic.} ``That's
+  a bigger question than this meeting has time for. I'll set up a
+  follow-up with you this week.'' Then do.
+\end{itemize}
+
+Each of these answers is polite because it says when the question
+will be answered, and honest because the agenda has a place for it.
+The agenda you showed in minute one is what makes ``let's take that
+at the end'' a promise and not a brush-off.
+
+Some cases need judgment. Someone asks ``How did you time it?'' on
+the chart slide. There is a brief answer (``the same way for every
+level, from the game's own log; that was slide three''), so give
+that. If they then ask how the timing code works, that is backup
+slide B1, and it belongs in the question section. If the person
+asking is the one who has to approve the split, and their question
+is the reason they cannot say yes, it may be worth answering now. You
+are the one who knows what the talk is for. The rule's purpose is in
+its last words: so that your presentation stays on message.
+
+\maxim{Answer a short question now; give a long one a time and a place.}
+
+<<quiz:talks-defer>>=
+{
+  "question": "On slide 2, someone asks how long the split will take. Slide 4 is the cost. You say:",
+  "choices": [
+    "The whole estimate, now",
+    "\"Good question; slide 4 answers that\"",
+    "Nothing; skip to slide 4",
+    "Nothing; ignore it"
+  ],
+  "answer": 1,
+  "hint": "A question a later slide answers waits for that slide.",
+  "context": "Saying where the answer is keeps the talk in order and tells the person you heard them."
 }
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:talks-lab}
 % ===================================================================
 
-\notebooklink{ch08-presentations}{Start a new slide on a line that is only three dashes.}
+\notebooklink{ch08-presentations}{Add the missing speaker notes until check\_deck.py passes.}
 
-The finished program keeps every title, and a line that is only
-three dashes starts a new slide. The started program keeps only the
-last title. Teach it to split.
+The lab is the level-times deck, \texttt{talk.tex}, put together from
+the frames in this chapter: the title, the agenda, three message
+slides, the summary, the questions frame, and a Backup section after
+\texttt{\textbackslash appendix}. Beside it is
+\texttt{check\_deck.py}, a small Python program that reads a Beamer
+file and checks the rules a program can check:
+
+\begin{itemize}
+\item there is a frame titled Agenda, and it mentions questions and
+  the next meeting (Rule~3);
+\item every frame before the backup section has a
+  \texttt{\textbackslash note} (Rule~1);
+\item there is a summary frame, titled Summary or What I told you
+  (Rule~3);
+\item there is a backup section, after \texttt{\textbackslash
+  appendix} or under a section named Backup (Rule~4);
+\item no frame has more than ten lines of verbatim code (Rule~2).
+\end{itemize}
+
+It cannot tell whether a picture is clear, whether the message is
+the right one, or whether you sent the slides on time. Those are
+yours.
+
+The checker reads the file as text. It first removes \TeX{}
+comments, so a \texttt{\textbackslash note} that is commented out
+does not count. Then it finds each frame. A note can sit inside its
+frame or just after it, so for each frame the checker looks from its
+\texttt{\textbackslash begin\{frame\}} to the start of the next
+frame. The title is whatever is in the first braces after
+\texttt{\textbackslash begin\{frame\}} and its optional square
+brackets, or the argument of \texttt{\textbackslash frametitle}.
+
+<<pyfrag:check-deck>>=
+#!/usr/bin/env python3
+"""Check a beamer deck against the rules of Chapter 8 that a
+program can check. Usage: python3 check_deck.py talk.tex"""
+import argparse
+import re
+import sys
+
+FRAME = re.compile(r"\\begin\{frame\}(.*?)\\end\{frame\}", re.S)
+TITLE = re.compile(r"^\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}")
+FRAMETITLE = re.compile(r"\\frametitle\{([^{}]*)\}")
+BACKUP = re.compile(r"\\appendix\b|\\section\*?\{[^}]*backup", re.I)
+CODE = re.compile(r"\\begin\{(verbatim|semiverbatim|lstlisting)\}"
+                  r"(.*?)\\end\{\1\}", re.S)
+
+
+def strip_comments(text):
+    """Drop each % comment; keep \\%, which is a percent sign."""
+    return "\n".join(re.sub(r"(?<!\\)%.*", "", line)
+                     for line in text.splitlines())
+
+
+def frame_title(body):
+    if "\\titlepage" in body:
+        return "title page"
+    match = TITLE.match(body) or FRAMETITLE.search(body)
+    return match.group(1).strip() if match else "(untitled)"
+
+
+def code_lines(body):
+    """The longest block of verbatim code in a frame, in lines."""
+    sizes = [len(m.group(2).strip("\n").splitlines())
+             for m in CODE.finditer(body)]
+    return max(sizes, default=0)
+
+
+def read_frames(text):
+    found = BACKUP.search(text)
+    backup_at = found.start() if found else None
+    matches = list(FRAME.finditer(text))
+    frames = []
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        frames.append({
+            "number": i + 1,
+            "title": frame_title(m.group(1)),
+            "body": m.group(1),
+            "has_note": "\\note" in text[m.start():end],
+            "backup": backup_at is not None and m.start() > backup_at,
+            "code_lines": code_lines(m.group(1)),
+        })
+    return frames, backup_at is not None
+
+
+def named(frames):
+    return ", ".join(f"frame {f['number']} ({f['title']})" for f in frames)
+
+
+def check(text, max_code=10):
+    """Return a list of (rule, passed, detail)."""
+    frames, has_backup = read_frames(strip_comments(text))
+    talk = [f for f in frames if not f["backup"]]
+    results = []
+
+    agenda = [f for f in talk if "agenda" in f["title"].lower()]
+    if not agenda:
+        results.append(("agenda", False, "no frame titled Agenda"))
+    else:
+        body = agenda[0]["body"].lower()
+        missing = [w for w in ("question", "next meeting") if w not in body]
+        if missing:
+            detail = "the agenda does not mention " + " or ".join(missing)
+        else:
+            detail = "mentions questions and the next meeting"
+        results.append(("agenda", not missing, detail))
+
+    no_note = [f for f in talk if not f["has_note"]]
+    if no_note:
+        detail = "no \\note on " + named(no_note)
+    else:
+        detail = f"all {len(talk)} frames have notes"
+    results.append(("notes", not no_note, detail))
+
+    summary = [f for f in talk
+               if re.search(r"summary|what i told you", f["title"], re.I)]
+    if summary:
+        detail = named(summary[:1])
+    else:
+        detail = "no frame titled Summary or What I told you"
+    results.append(("summary", bool(summary), detail))
+
+    if has_backup:
+        detail = f"{len(frames) - len(talk)} backup frames"
+    else:
+        detail = "no \\appendix or Backup section"
+    results.append(("backup", has_backup, detail))
+
+    long_code = [f for f in frames if f["code_lines"] > max_code]
+    if long_code:
+        detail = f"more than {max_code} lines of code on " + named(long_code)
+    else:
+        detail = f"no frame over {max_code} lines of code"
+    results.append(("code", not long_code, detail))
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("deck")
+    parser.add_argument("--max-code", type=int, default=10)
+    args = parser.parse_args()
+    with open(args.deck) as f:
+        results = check(f.read(), args.max_code)
+    for rule, passed, detail in results:
+        print(f"{'ok  ' if passed else 'FAIL'}  {rule:8} {detail}")
+    passed = sum(1 for _, ok, _ in results if ok)
+    print(f"{passed} of {len(results)} checks pass")
+    return 0 if passed == len(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+@
+
+Each check returns a rule name, whether it passed, and a sentence
+saying why, so a failure tells you which frame to open. The program
+exits with status 0 when every check passes and 1 otherwise, so a
+script can refuse to send a deck that fails. \texttt{--max-code}
+changes the limit of ten lines.
+
+Run it on the finished deck:
+
+<<cookbook:check-deck>>=
+{
+  "title": "Check a deck, then build it",
+  "steps": [
+    "cd labs/ch08-presentations/projects/complete",
+    "python3 check_deck.py talk.tex",
+    "pdflatex talk.tex",
+    "pdflatex talk.tex"
+  ],
+  "note": "The checker should print ok on all five lines and 5 of 5 checks pass. pdflatex writes talk.pdf: nine slides, the last two of them backup. The second run makes the buttons that link to backup slides point at the right pages."
+}
+@
+
+It prints:
+
+<<text:check-deck-complete>>=
+ok    agenda   mentions questions and the next meeting
+ok    notes    all 7 frames have notes
+ok    summary  frame 6 (What I told you)
+ok    backup   2 backup frames
+ok    code     no frame over 10 lines of code
+5 of 5 checks pass
+@
+
+The started deck in \texttt{projects/started/} has the same frames,
+but the two slides that carry the evidence, the diagram and the
+chart, have no notes, only a TODO where each note belongs. The
+checker says so, and exits with status 1:
+
+<<text:check-deck-started>>=
+ok    agenda   mentions questions and the next meeting
+FAIL  notes    no \note on frame 3 (We timed every level the same way), frame 4 (Level two takes twice as long as level one)
+ok    summary  frame 6 (What I told you)
+ok    backup   2 backup frames
+ok    code     no frame over 10 lines of code
+4 of 5 checks pass
+@
+
+Write the two notes. Say in each what the slide cannot: for the
+diagram, who timed what and why the median; for the chart, which two
+numbers to say aloud and where the details are if someone asks. Run
+the checker until it passes, then build both PDFs with the commands
+in the cookbook under Rule~1, and open \texttt{talk-notes.pdf} to see
+your notes beside the slides. Last, give the talk to someone, out
+loud, from the speaker copy. Fifteen minutes is longer than it looks.
 
 <<project:labs/ch08-presentations/README.md>>=
-# Lab: two titles
+# Lab: the level-times deck
 
-    python3 labs/ch08-presentations/projects/complete/outline.py
+    cd labs/ch08-presentations/projects/complete
+    python3 check_deck.py talk.tex
+    pdflatex talk.tex
+    pdflatex talk.tex
 
-The list is Lab notes, then The measurement. The started program
-keeps only the last title. A line that is only `---` starts a new
-slide. Finish `projects/started/outline.py` until both titles
-appear, in order.
+The checker prints five `ok` lines and `5 of 5 checks pass`.
+pdflatex writes `talk.pdf`, the copy you send ahead: nine slides,
+the last two of them backup slides, with no notes. (It runs twice so
+the links between slides point at the right pages.)
+
+The speaker copy has each slide with its notes to its right:
+
+    pdflatex -jobname=talk-notes '\def\speakernotes{}\input{talk.tex}'
+    pdfpc --notes=right talk-notes.pdf
+
+`pdfpc` is in the package `pdf-presenter-console` on Debian and
+`pdfpc` on Fedora. Add `-w both` to rehearse without a projector.
+
+The started deck, `projects/started/talk.tex`, has no notes on two
+message slides, and the checker reports them:
+
+    cd ../started
+    python3 check_deck.py talk.tex
+
+Write the two notes (look for TODO) until the checker passes. Then
+build both PDFs and give the talk out loud to someone.
 
 Notebook: `notebooks/ch08-presentations.ipynb`.
 @
 
-<<project:labs/ch08-presentations/projects/complete/outline.py>>=
-<<py:talk-titles>>
+<<project:labs/ch08-presentations/projects/complete/talk.tex>>=
+<<tex:deck-preamble>>
+
+<<tex:deck-agenda>>
+
+<<tex:deck-measured>>
+
+<<tex:deck-level-two>>
+
+<<tex:deck-proposal>>
+
+<<tex:deck-summary>>
+
+<<tex:deck-backup>>
+
+\end{document}
 @
 
-<<project:labs/ch08-presentations/projects/started/outline.py>>=
-def slide_titles(text):
-    # TODO: a line that is only --- starts a new slide.
-    # Keep every title, in order.
-    title = ""
-    for line in text.splitlines():
-        if line.startswith("Title: "):
-            title = line[7:]
-    if title:
-        return [title]
-    return []
+<<project:labs/ch08-presentations/projects/complete/check_deck.py>>=
+<<pyfrag:check-deck>>
+@
 
-sample = """Title: Lab notes
-Mia finished level one.
----
-Title: The measurement
-42 seconds.
-"""
-print(slide_titles(sample))
+<<project:labs/ch08-presentations/projects/started/check_deck.py>>=
+<<pyfrag:check-deck>>
+@
+
+<<project:labs/ch08-presentations/projects/started/talk.tex>>=
+<<tex:deck-preamble>>
+
+<<tex:deck-agenda>>
+
+\begin{frame}{We timed every level the same way}
+  \centering
+  \begin{tikzpicture}[font=\small, node distance=6mm,
+      box/.style={draw, rounded corners,
+                  minimum height=10mm, align=center}]
+    \node[box] (game) {game\\test build};
+    \node[box, right=of game] (log) {times.csv\\one row a run};
+    \node[box, right=of log] (script) {times.py\\median a level};
+    \node[box, right=of script] (chart) {bar\\chart};
+    \draw[-{Stealth}] (game) -- (log);
+    \draw[-{Stealth}] (log) -- (script);
+    \draw[-{Stealth}] (script) -- (chart);
+  \end{tikzpicture}
+  % TODO: add a speaker note: what can this diagram not show?
+  % Who timed what, and why the median?
+\end{frame}
+
+\begin{frame}[label=level-two]{Level two takes twice as long as level one}
+  \centering
+  \begin{tikzpicture}[x=15mm, y=0.6mm]
+    \foreach \lvl/\secs in {1/42, 2/85, 3/51} {
+      \fill[blue!50] (\lvl-0.3,0) rectangle (\lvl+0.3,\secs);
+      \node[above] at (\lvl,\secs) {\secs\,s};
+      \node[below] at (\lvl,0) {level \lvl};
+    }
+    \draw (0.5,0) -- (3.5,0);
+  \end{tikzpicture}
+
+  \hyperlink{backup-runs}{\beamerbutton{every run}}
+  % TODO: add a speaker note: which numbers do you say aloud,
+  % and where are the details if someone asks?
+\end{frame}
+
+<<tex:deck-proposal>>
+
+<<tex:deck-summary>>
+
+<<tex:deck-backup>>
+
+\end{document}
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch46-stage>>=
+<<quiz:ch08-when-send>>=
 {
-  "question": "What does Calligra Stage store?",
+  "question": "Your talk is on Friday. By the author's rules, when should the audience get the final slides?",
   "choices": [
-    "A beamer source file, with frames and a document class",
-    "An ODP file: slides whose boxes you placed",
-    "A CSV table of the words you will say",
-    "An Excel workbook"
+    "Friday, after the talk, so they pay attention",
+    "By Thursday, as a PDF",
+    "The week before, as the first draft",
+    "Only if someone asks for them"
   ],
   "answer": 1,
-  "hint": "ODP is the OpenDocument presentation. Impress opens it too.",
-  "context": "Stage is WYSIWYG for a talk. The beamer section of the TeX chapter is the other bargain: you name the points and a class places them."
+  "hint": "Compose the week before; send the final at least a day before.",
+  "context": "The draft goes to your team the week before. The final goes to the audience at least a day ahead, as a PDF, without your notes."
 }
 @
 
-<<quiz:ch46-where>>=
+<<quiz:ch08-which-now>>=
 {
-  "question": "Where does this book show how to make a presentation in LaTeX, LyX, and noweb?",
+  "question": "Mid-talk, which question should you answer on the spot?",
   "choices": [
-    "Only inside Calligra Stage",
-    "In the TeX, LaTeX, and LyX chapter, in the section on presentations",
-    "In the spreadsheet chapter, as a CSV of slide titles",
-    "In the COM listing, which requires Windows"
+    "\"How does the whole save system work?\"",
+    "\"Are those times in seconds?\"",
+    "\"What will it cost?\", when slide 5 is the cost",
+    "\"Can you show every tester's numbers?\""
   ],
   "answer": 1,
-  "hint": "Stage places boxes. Beamer names frames. LyX can write the beamer file. noweb keeps one deck per chapter.",
-  "context": "The section is labeled so this chapter can link to it. A frame is one slide. The book's slide build writes a PDF from the beamer chunk in each chapter file."
+  "hint": "Answer now only if both the question and the answer are brief.",
+  "context": "The save system is a long question for a follow-up meeting. The cost has its own slide. Every tester's numbers are a backup slide, for the question section. Seconds is one word."
+}
+@
+
+<<quiz:ch08-agenda>>=
+{
+  "question": "Which agenda follows the author's Rule 3?",
+  "choices": [
+    "Introduction; Results; Conclusion",
+    "How we measured; Level two is too long; Proposal; Questions; Next meeting",
+    "All twelve slide titles, in order",
+    "No agenda: the title slide says enough"
+  ],
+  "answer": 1,
+  "hint": "Brief, with time for questions and for setting the next meeting's agenda.",
+  "context": "The first agenda names drawers, not messages, and has no questions or next step. Twelve titles is not brief."
+}
+@
+
+<<quiz:ch08-notes-pdf>>=
+{
+  "question": "You build a Beamer deck with plain pdflatex talk.tex. What happens to your \\note text?",
+  "choices": [
+    "It is printed under each slide",
+    "It is left out, until you ask for notes with a beamer option",
+    "pdflatex stops with an error",
+    "It becomes the frame title"
+  ],
+  "answer": 1,
+  "hint": "Beamer hides notes unless you ask for them.",
+  "context": "That makes the plain build the copy you send. The speaker copy adds show notes on second screen, and pdfpc --notes=right splits each page between the projector and your laptop."
+}
+@
+
+<<quiz:ch08-backup>>=
+{
+  "question": "A slide titled Results has a 15-number table and three remarks. What is the best fix?",
+  "choices": [
+    "Shrink the font so it all fits",
+    "Delete the table",
+    "A chart titled with the message, and the table on a backup slide",
+    "Read every number aloud"
+  ],
+  "answer": 2,
+  "hint": "One message per slide; details go on backup slides.",
+  "context": "Nothing true is thrown away. The table waits after \\appendix, linked from the chart, for whoever asks."
+}
+@
+
+<<quiz:ch08-long-answer>>=
+{
+  "question": "Someone asks a short question whose answer needs backup slide B1 and five minutes. What do you say?",
+  "choices": [
+    "Answer it now; the question was short",
+    "\"Let's take that in the questions at the end\"",
+    "\"That's off topic\"",
+    "Skip the summary to make time for it"
+  ],
+  "answer": 1,
+  "hint": "Both the question and the answer must be brief.",
+  "context": "A brief question with a long answer, or one that needs a backup slide, waits for the question section, which the agenda promised."
 }
 @
 
@@ -182,47 +1125,115 @@ print(slide_titles(sample))
 \section{For more information}
 % ===================================================================
 
-Install Stage, or Impress if that is the suite you already have,
-and build the two-slide outline from the lab as real slides. Then
-read Section~\ref{sec:tex-slides} and typeset the same claim as a
-beamer frame. The difference you can see is the whole chapter: one
-file remembers where the boxes sit, and the other file remembers
-what the slides mean.
+The best practice is practice. Give the lab deck aloud, to a friend
+or to an empty room with a timer running, and then make a deck of
+your own for something real: a school project, a club meeting, the
+next thing your team decides. Follow the six rules, and run
+\texttt{check\_deck.py} on it if it is Beamer. The Impress Guide's
+chapters on notes and on slide shows walk through every menu this
+chapter named. The Beamer user guide (\texttt{texdoc beamer}, if you
+installed TeX Live's documentation) has a section on notes and
+advice on structuring a talk, and the TikZ manual (\texttt{texdoc
+tikz}) starts with tutorials that draw diagrams like the ones in this
+chapter.
 
 \subsection{References}
 
 \begin{itemize}
-\item Calligra Stage. \url{https://calligra.org/}
-\item Section~\ref{sec:tex-slides} of Chapter~\ref{ch:tex}.
-\item OASIS, Open Document Format. \url{https://www.oasis-open.org/}
+\item The Document Foundation, LibreOffice Impress. \url{https://www.libreoffice.org/discover/impress/}
+\item LibreOffice Documentation Team, \emph{Impress Guide}, the chapter on notes and handouts. \url{https://books.libreoffice.org/en/IG262/IG26208-AddingFormattingSlidesNotesdCommentsHandouts.html}
+\item LibreOffice Help, Using the Presenter Console. \url{https://help.libreoffice.org/latest/en-US/text/simpress/guide/presenter_console.html}
+\item Till Tantau and others, \emph{The beamer class}, the user guide. \url{https://ctan.org/pkg/beamer}
+\item Till Tantau, \emph{The TikZ and PGF Packages}. \url{https://ctan.org/pkg/pgf}
+\item pdfpc. \url{https://pdfpc.github.io/}
+\item Edward R. Tufte, \emph{The Cognitive Style of PowerPoint}, Graphics Press, 2003.
+\item Section~\ref{sec:tex-slides} of Chapter~\ref{ch:tex}, for Beamer, LyX, and this book's decks.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Impress.} The presentation program in LibreOffice. It opens and writes ODP, the same file Stage uses.
-\paragraph{ODP.} An OpenDocument presentation. A zip of XML. A native file for Calligra Stage and for LibreOffice Impress.
-\paragraph{Stage.} Calligra's presentation program, descended from KPresenter. You place the title and the pictures on the slide.
+\paragraph{Agenda.} The slide near the start of a talk that says what you will tell them, briefly, with time for questions at the end and for setting the next meeting's agenda.
+\paragraph{Backup slide.} A slide after the end of the talk, holding details, that you show only when someone asks. In Beamer, the frames after \texttt{\textbackslash appendix}.
+\paragraph{Impress.} The presentation program in LibreOffice. It saves ODP and opens PowerPoint files.
+\paragraph{Message slide.} A slide that carries one idea, with that idea as its title: ``Level two takes twice as long as level one'', not ``Results''.
+\paragraph{ODP.} An OpenDocument presentation. A zip of XML. A native file for LibreOffice Impress and Calligra Stage.
+\paragraph{pdfpc.} A PDF viewer for giving talks. It shows the slide on the projector and the notes, next slide, and clock on your laptop. Debian's package is \texttt{pdf-presenter-console}.
+\paragraph{Presenter console.} The speaker's screen during a talk: the current slide, the next one, your notes, and a timer, while the audience sees only the slide.
+\paragraph{Speaker notes.} What you plan to say on a slide, kept with the slide but shown only to you. In Beamer, \texttt{\textbackslash note\{...\}}; in Impress, the Notes view.
+\paragraph{Summary slide.} The ``tell them what you told them'' slide near the end: the talk's messages again, as results, in the same words.
 <<beamer:ch08>>=
 \title{Presentations}
-\subtitle{Calligra Stage}
+\subtitle{Six rules for a technical talk}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
+  \note{One sentence: a talk has a job, and six rules
+    help it do the job.}
 \end{frame}
-\begin{frame}{Calligra Stage}
-  \begin{itemize}
-    \item A slide is a page you lay out.
-    \item The file is ODP. Impress opens it too.
-    \item Put the claim on the slide. Say the story yourself.
-  \end{itemize}
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item The six rules, 0 to 5
+    \item Two tools: Impress and Beamer
+    \item Questions
+    \item Next meeting: the lab deck
+  \end{enumerate}
+  \note{Say that questions come at the end.}
 \end{frame}
-\begin{frame}{The other way}
+\begin{frame}{Before and during}
+  \begin{enumerate}
+    \setcounter{enumi}{-1}
+    \item Draft a week ahead; send the PDF a day ahead.
+    \item Notes say it, so the slides do not have to.
+    \item Pictures, then words, then code or math.
+  \end{enumerate}
+  \note{Rule 0 is the calendar. Rule 1 is the presenter
+    console. Rule 2: show the code slide redrawn as a
+    diagram.}
+\end{frame}
+\begin{frame}{Shape and questions}
+  \begin{enumerate}
+    \setcounter{enumi}{2}
+    \item Agenda, the talk, then what you told them.
+    \item One message per slide; details on backup slides.
+    \item Brief question, brief answer: now. Else: defer.
+  \end{enumerate}
+  \note{Defer to the slide that answers it, the questions
+    at the end, or a follow-up meeting.}
+\end{frame}
+\begin{frame}{Two tools}
   \begin{itemize}
-    \item The \TeX{} chapter shows beamer, LyX, and noweb.
-    \item A frame is a slide the class places.
-    \item This book's decks are those beamer chunks.
+    \item Impress: Notes view, presenter console, export to PDF.
+    \item Beamer: \texttt{\textbackslash note}, \texttt{\textbackslash appendix},
+      and \texttt{pdfpc -{}-notes=right}.
   \end{itemize}
+  \note{Same rules in both. A Beamer deck lives in version
+    control.}
+\end{frame}
+\begin{frame}{What I told you}
+  \begin{itemize}
+    \item Plan a week ahead; send the slides a day ahead.
+    \item Notes for you; pictures and messages for them.
+    \item Agenda, talk, summary; details in backup.
+    \item Short questions now, long ones later.
+  \end{itemize}
+  \note{Then questions, then the lab.}
+\end{frame}
+\begin{frame}{Questions, and next time}
+  \begin{itemize}
+    \item Questions
+    \item Next: build the lab deck and run \texttt{check\_deck.py}
+  \end{itemize}
+  \note{Take the deferred questions first.}
+\end{frame}
+\appendix
+\begin{frame}[fragile]{Backup: two PDFs from one deck}
+\footnotesize
+\begin{verbatim}
+pdflatex talk.tex
+pdflatex -jobname=talk-notes '\def\speakernotes{}\input{talk.tex}'
+pdfpc --notes=right talk-notes.pdf
+\end{verbatim}
 \end{frame}
 \end{document}
 @
