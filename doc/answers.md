@@ -55,6 +55,17 @@ In the author's words: "the importance of supporting and regressing
 command-line (and other IDE, if required) builds", and customization
 ("emacs or vi key bindings for those that require them").
 
+Ch24.1, a time an IDE build and the real build disagreed (2026-12-17),
+in the author's words: at one company, in its early years, the company
+relied on a specific version of Visual C++ from the 1990s, which had
+imprinted into the directed tests assumptions about floating-point
+settings. When the company got bigger it migrated to builds on UNIX and
+Linux machines, and the tests started failing. They could not replicate
+the esoteric settings from Visual Studio in GCC, so they moved to a
+flow where they generated traces in Windows. "It's not super exciting
+or helpful but it's what comes to mind." (Use in Chapter 24, with a
+pointer from the floating-point chapter.)
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
