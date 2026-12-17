@@ -54,8 +54,9 @@ Read `CHAPTER-STRUCTURE.md`. In short:
   sums up, and a section has at most about one. A clever line never
   stands in for an explanation.
 - `workbench:` boxes are the author in the first person, signed WPN.
-  They contain only the author's own words and facts, from his answers
-  to `doc/questionnaire.md` or what he has said; never invent them.
+  They contain only the author's own words and facts, recorded in
+  `doc/answers.md` (add each new answer there, dated, as he gives it);
+  never invent them.
 
 ## scrimshell
 

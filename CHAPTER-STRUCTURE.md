@@ -76,5 +76,6 @@ from the main text, which speaks to the reader as "you". They become
 @
 ```
 
-Workbench notes come from the author's answers in
-`doc/questionnaire.md`; do not invent them.
+Workbench notes come from the author's answers, recorded in
+`doc/answers.md` (questions in `doc/questionnaire.md`); do not invent
+them.
