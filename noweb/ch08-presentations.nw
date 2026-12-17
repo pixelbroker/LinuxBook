@@ -34,10 +34,11 @@ the two programs this chapter uses.
 }
 @
 
-The example all the way through is that game-team talk, ``Level
-times''. By the end of the chapter it is a finished Beamer deck in
-the lab, with a small Python program that checks a deck against the
-rules a program can check.
+The example in the rule sections is that game-team talk, ``Level
+times''. The lab then takes a second talk, a summary of the sorting
+lab in Chapter~\ref{ch:dsa}, and makes it twice: once breaking every
+rule, and once keeping them. A small Python program reads each deck
+and names, slide by slide, the mistakes a program can find.
 
 % ===================================================================
 \section{Two tools: Impress and Beamer}
@@ -243,9 +244,10 @@ your own copy you build the same file a second time with the option
 \texttt{show notes on second screen=right}. Every page of that PDF
 is twice as wide: the slide on the left and its notes on the right.
 \texttt{pdfpc} knows how to split such a page, sending the left half
-to the projector and keeping the right half on your laptop. The lab
-deck does this with three lines at the top, so one source file makes
-both PDFs:
+to the projector and keeping the right half on your laptop. A deck
+can do this with three lines at the top, so one source file makes
+both PDFs. Here is the top of the level-times deck; the lab's good
+deck starts the same way.
 
 <<tex:deck-preamble>>=
 \documentclass{beamer}
@@ -709,45 +711,665 @@ its last words: so that your presentation stays on message.
 \label{sec:talks-lab}
 % ===================================================================
 
-\notebooklink{ch08-presentations}{Add the missing speaker notes until check\_deck.py passes.}
+\notebooklink{ch08-presentations}{Turn the table into a chart and write the summary until check\_deck.py passes.}
 
-The lab is the level-times deck, \texttt{talk.tex}, put together from
-the frames in this chapter: the title, the agenda, three message
-slides, the summary, the questions frame, and a Backup section after
-\texttt{\textbackslash appendix}. Beside it is
-\texttt{check\_deck.py}, a small Python program that reads a Beamer
-file and checks the rules a program can check:
+The lab is one talk made twice. The topic is the sorting lab in
+Chapter~\ref{ch:dsa}: three sorts, insertion sort, mergesort, and
+quicksort, timed on arrays of several lengths. \texttt{bad.tex} is
+the deck many people make the first time. It has every fact, and it
+breaks every rule in this chapter. \texttt{good.tex} says the same
+things and keeps the rules. Beside them is \texttt{check\_deck.py},
+a small Python program that reads a Beamer deck and names, frame by
+frame, the mistakes a program can find. If you have not done the
+Chapter~\ref{ch:dsa} lab yet, skim its sorting section first: the
+talk is about its numbers.
+
+\subsection{The numbers}
+
+Both decks read their numbers from one file, \texttt{timings.csv}.
+It came from Chapter~\ref{ch:dsa}'s own code. The program below,
+\texttt{time\_sorts.cpp}, includes \texttt{sorts.hpp} from that lab,
+so the sorts it times are the sorts you read there. It times them
+the way that lab's \texttt{sort\_view} does: the same two hundred
+thousand random numbers, made from seed 1; the same lengths, 500 to
+8000 for insertion sort and 2000 to 200000 for the other two; the
+best of three runs of each. It prints one row a length and one column
+a sort. A sort that was not timed at a length gets \texttt{nan}, ``not
+a number'', which the chart skips and the table prints as a dash. It
+needs no SDL or OpenGL, only a C++ compiler.
+
+<<cppfrag:time-sorts>>=
+// Time the three sorts of the Chapter 28 lab the way its sort_view
+// does, and print timings.csv for the Chapter 8 decks. sorts.hpp is
+// the Chapter 28 file; the Makefile passes its folder with -I.
+#include "sorts.hpp"
+
+#include <chrono>
+#include <cstdio>
+
+constexpr int POOL = 200000;
+
+// The generator and seed of sort_view.cpp, so the numbers match.
+struct Rng {
+    unsigned state;
+    int next() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<int>(state >> 1);
+    }
+};
+
+// Best of three trials, in milliseconds, as in sort_view.cpp.
+double best_ms(void (*sort)(int*, int), const int* src, int n) {
+    double best = 1e300;
+    for (int trial = 0; trial < 3; trial++) {
+        int* a = new int[n];
+        for (int i = 0; i < n; i++) a[i] = src[i];
+        auto t0 = std::chrono::steady_clock::now();
+        sort(a, n);
+        auto t1 = std::chrono::steady_clock::now();
+        delete[] a;
+        double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        if (ms < best) best = ms;
+    }
+    return best;
+}
+
+bool listed(const int* sizes, int count, int n) {
+    for (int i = 0; i < count; i++) {
+        if (sizes[i] == n) return true;
+    }
+    return false;
+}
+
+// One cell: the time if this sort is timed at this length, else nan.
+void cell(void (*sort)(int*, int), const int* pool, bool timed, int n) {
+    if (timed) std::printf(",%.3f", best_ms(sort, pool, n));
+    else std::printf(",nan");
+}
+
+int main() {
+    int* pool = new int[POOL];
+    Rng rng{1u};
+    for (int i = 0; i < POOL; i++) pool[i] = rng.next();
+
+    // The lengths of the Chapter 28 lab. Insertion sort stops at 8000.
+    const int insert_sizes[] = {500, 1000, 2000, 4000, 8000};
+    const int fast_sizes[] = {2000, 5000, 10000, 20000, 50000, 100000, 200000};
+    const int all_sizes[] = {500, 1000, 2000, 4000, 5000, 8000,
+                             10000, 20000, 50000, 100000, 200000};
+
+    std::printf("n,insertion,merge,quick\n");
+    for (int n : all_sizes) {
+        std::printf("%d", n);
+        cell(insertion_sort, pool, listed(insert_sizes, 5, n), n);
+        cell(merge_sort, pool, listed(fast_sizes, 7, n), n);
+        cell(quicksort, pool, listed(fast_sizes, 7, n), n);
+        std::printf("\n");
+    }
+    delete[] pool;
+    return 0;
+}
+@
+
+The numbers in the lab were measured once, on the computer this
+chapter was written on, an Apple laptop with an M4 Pro chip, with
+the compiler at \texttt{-O2}. Chapter~\ref{ch:dsa}'s
+\texttt{sort\_view} printed the same numbers to within a few
+hundredths of a millisecond. Here is the file:
+
+<<text:sort-timings>>=
+n,insertion,merge,quick
+500,0.020,nan,nan
+1000,0.075,nan,nan
+2000,0.314,0.046,0.045
+4000,1.196,nan,nan
+5000,nan,0.121,0.129
+8000,4.222,nan,nan
+10000,nan,0.314,0.356
+20000,nan,0.686,0.767
+50000,nan,1.988,2.230
+100000,nan,3.756,4.570
+200000,nan,7.819,9.089
+@
+
+Your computer will give different numbers. It will give the same
+shape: insertion sort's time roughly four times larger each time the
+length doubles, from a couple of thousand on, and the other two
+roughly doubling. To put your own numbers in the decks, run
+\texttt{make timings} in the lab folder. It compiles
+\texttt{time\_sorts.cpp} against the Chapter~\ref{ch:dsa} lab's
+\texttt{sorts.hpp} and writes a new \texttt{timings.csv}. Then build
+the decks again; the chart, the bars, and the table all follow.
+
+<<make:ch08-lab>>=
+# Build the two decks, check them, and measure the timings again.
+# CH28 is the Chapter 28 lab, whose sorts.hpp time_sorts.cpp uses.
+CH28 ?= ../../../ch28-algorithms/projects/complete
+CXX := g++
+CXXFLAGS := -std=c++20 -Wall -Wextra -O2
+LATEX := pdflatex -interaction=nonstopmode -halt-on-error
+
+.PHONY: all check timings clean
+all: bad.pdf good.pdf good-notes.pdf
+
+%.pdf: %.tex timings.csv
+	$(LATEX) $<
+	$(LATEX) $<
+
+good-notes.pdf: good.tex timings.csv
+	$(LATEX) -jobname=good-notes '\def\speakernotes{}\input{good.tex}'
+	$(LATEX) -jobname=good-notes '\def\speakernotes{}\input{good.tex}'
+
+check:
+	-python3 check_deck.py bad.tex
+	python3 check_deck.py good.tex
+
+time_sorts: time_sorts.cpp $(CH28)/sorts.hpp
+	$(CXX) $(CXXFLAGS) -I $(CH28) -o time_sorts time_sorts.cpp
+
+timings: time_sorts
+	./time_sorts > timings.csv
+
+clean:
+	rm -f time_sorts *.aux *.log *.nav *.out *.snm *.toc *.vrb *.pdf
+@
+
+\texttt{make} builds three PDFs: the two decks, and the speaker copy
+of the good one, with its notes beside each slide, as in the
+cookbook under Rule~1. \texttt{make check} runs the checker on both
+decks; the minus sign in front of the first command tells
+\texttt{make} to carry on when the bad deck fails, as it will.
+
+\subsection{The bad deck}
+
+Here is \texttt{bad.tex}, all of it. Read it as the audience would
+meet it: a title, then the details.
+
+<<tex:sort-bad>>=
+\documentclass{beamer}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\title{Sorting Algorithms}
+\author{Your Name}
+\date{Club meeting}
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Sorting algorithms}
+  \footnotesize
+  \begin{itemize}
+    \item Insertion sort walks the array, and for each new element walks
+      backward, shifting larger elements one slot to the right, until it
+      finds the hole
+    \item The test is strict greater-than, so an equal element stops the
+      walk and insertion sort is stable
+    \item Insertion sort is $O(n^2)$ on average and in the worst case, but it
+      is good for a dozen elements or a nearly sorted array
+    \item Mergesort splits the array in half, sorts the halves, and merges
+      them by taking the smaller front element into a scratch array
+    \item There are $\log n$ levels of splitting and each level moves $n$
+      elements, so mergesort is $O(n \log n)$ every time
+    \item Quicksort picks the middle element as the pivot, partitions so
+      smaller elements are on the left, and recurses on the two sides
+    \item Quicksort is $O(n \log n)$ on average and $O(n^2)$ in the worst
+      case, for example a long run of equal keys
+    \item John von Neumann described mergesort in 1945 and Tony Hoare
+      published quicksort in 1962
+    \item std::sort is introsort, which switches to heapsort when the
+      recursion gets deep, and std::stable\_sort is a mergesort
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Insertion sort}
+\footnotesize
+\begin{verbatim}
+inline void insertion_sort(int* a, int n) {
+    for (int i = 1; i < n; i++) {
+        int key = a[i];
+        int j = i - 1;
+        while (j >= 0 && a[j] > key) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = key;
+    }
+}
+\end{verbatim}
+\end{frame}
+
+\begin{frame}{Analysis}
+  \[ T_{\mathrm{ins}}(n) = \sum_{i=1}^{n-1} i = \frac{n(n-1)}{2} = O(n^2) \]
+  \[ T_{\mathrm{merge}}(n) = 2\,T_{\mathrm{merge}}(n/2) + cn
+     \;\Rightarrow\; T_{\mathrm{merge}}(n) = O(n \log n) \]
+  \[ T_{\mathrm{quick}}(n) = T(k) + T(n-k-1) + cn,
+     \quad 0 \le k < n \]
+\end{frame}
+
+<<tex:sort-bad-results>>
+
+\begin{frame}[fragile]{Quicksort}
+\scriptsize
+\begin{verbatim}
+inline void quick_rec(int* a, int lo, int hi) {
+    if (lo >= hi) return;
+    int mid = lo + (hi - lo) / 2;
+    int pivot = a[mid];
+    int tmp = a[mid];
+    a[mid] = a[hi];
+    a[hi] = tmp;
+    int store = lo;
+    for (int i = lo; i < hi; i++) {
+        if (a[i] < pivot) {
+            tmp = a[store];
+            a[store] = a[i];
+            a[i] = tmp;
+            store++;
+        }
+    }
+    tmp = a[store];
+    a[store] = a[hi];
+    a[hi] = tmp;
+    quick_rec(a, lo, store - 1);
+    quick_rec(a, store + 1, hi);
+}
+\end{verbatim}
+\end{frame}
+
+\begin{frame}{Thank you!}
+  \centering\Large Any questions?
+\end{frame}
+
+\end{document}
+@
+
+Everything on it is true; most of it is copied from
+Chapter~\ref{ch:dsa}. Count what is wrong. There is no agenda, so
+nobody knows how long this is or where it is going (Rule~3). Slide
+two is nine bullets of twenty words, which the room reads while you
+talk (Rules~1 and~4). Two slides are code and one is formulas, where
+a sentence would do (Rule~2). The one slide with the result, the
+timings, is a table of 44 cells whose message the audience has to
+find for themselves (Rules~2 and~4). It ends on ``Thank you!'' with
+no summary, so the people who drifted off in the middle never hear
+the point (Rule~3). There are no notes, so the speaker will read the
+bullets aloud (Rule~1), and there is no backup, so the details have
+nowhere to go but the talk itself (Rule~4).
+
+\subsection{One slide, fixed}
+
+Take the slide that matters most, the results. Here is the bad one.
+\texttt{\textbackslash pgfplotstabletypeset}, from the
+\texttt{pgfplotstable} package, reads a CSV file and prints it as a
+table. The \texttt{string replace} turns each \texttt{nan} into an
+empty cell, which \texttt{empty cells with} prints as a dash.
+
+<<tex:sort-bad-results>>=
+\begin{frame}{Results}
+  \centering\scriptsize
+  \pgfplotstabletypeset[col sep=comma, empty cells with={--},
+    every column/.style={string replace={nan}{},
+                         fixed, zerofill, precision=3},
+    columns/n/.style={column name=$n$, int detect},
+    columns/insertion/.style={column name=Insertion (ms)},
+    columns/merge/.style={column name=Merge (ms)},
+    columns/quick/.style={column name=Quick (ms)}]
+    {timings.csv}
+\end{frame}
+@
+
+What is its message? That insertion sort's times grow much faster
+than the others'. The table does hold that fact, but to see it you
+have to compare 0.314 with 1.196 with 4.222 in one column, notice
+that each is about four times the last, and then do the same for
+the other columns, whose rows are at different lengths. Nobody in
+the room will. The fixed slide says the message in its title and
+draws it.
+
+\begin{figure*}[htb]
+\centering
+\begin{tikzpicture}[font=\sffamily]
+  % The bad slide: a title that names a drawer, and a wall of numbers.
+  \draw[gray] (0,0) rectangle (56mm,42mm);
+  \node[anchor=north west, text=blue!60!black, font=\sffamily\scriptsize]
+    at (2mm,41mm) {Results};
+  \node at (28mm,19mm) {\resizebox{46mm}{!}{\tiny
+    \begin{tabular}{rrrr}
+      $n$ & Insertion (ms) & Merge (ms) & Quick (ms) \\
+      500 & 0.020 & -- & -- \\
+      1,000 & 0.075 & -- & -- \\
+      2,000 & 0.314 & 0.046 & 0.045 \\
+      4,000 & 1.196 & -- & -- \\
+      5,000 & -- & 0.121 & 0.129 \\
+      8,000 & 4.222 & -- & -- \\
+      10,000 & -- & 0.314 & 0.356 \\
+      20,000 & -- & 0.686 & 0.767 \\
+      50,000 & -- & 1.988 & 2.230 \\
+      100,000 & -- & 3.756 & 4.570 \\
+      200,000 & -- & 7.819 & 9.089 \\
+    \end{tabular}}};
+  % The good slide: the message as the title, and the same numbers
+  % drawn on log scales. x is log10(n) - 2.5; y is log10(ms) + 2.
+  \begin{scope}[xshift=62mm]
+    \draw[gray] (0,0) rectangle (56mm,42mm);
+    \node[anchor=north west, text=blue!60!black, font=\sffamily\scriptsize]
+      at (2mm,41mm) {Insertion sort falls behind as arrays grow};
+    \begin{scope}[shift={(10mm,7mm)}, x=14mm, y=8.5mm]
+      \draw[gray] (0,0) rectangle (3,3.3);
+      \foreach \x/\lab in {0.5/1{,}000, 1.5/10{,}000, 2.5/100{,}000}
+        \node[below, font=\sffamily\fontsize{4.5}{5}\selectfont]
+          at (\x,0) {\lab};
+      \foreach \y/\lab in {1/0.1, 2/1, 3/10}
+        \node[left, font=\sffamily\fontsize{4.5}{5}\selectfont]
+          at (0,\y) {\lab};
+      \node[font=\sffamily\fontsize{4.5}{5}\selectfont] at (1.5,-0.55)
+        {numbers sorted};
+      \node[rotate=90, font=\sffamily\fontsize{4.5}{5}\selectfont]
+        at (-0.62,1.65) {milliseconds};
+      \draw[red, thick] (0.20,0.30) -- (0.50,0.88) -- (0.80,1.50)
+        -- (1.10,2.08) -- (1.40,2.63);
+      \draw[teal, thick] (0.80,0.66) -- (1.20,1.08) -- (1.50,1.50)
+        -- (1.80,1.84) -- (2.20,2.30) -- (2.50,2.57) -- (2.80,2.89);
+      \draw[blue, thick] (0.80,0.65) -- (1.20,1.11) -- (1.50,1.55)
+        -- (1.80,1.88) -- (2.20,2.35) -- (2.50,2.66) -- (2.80,2.96);
+      \node[red, font=\sffamily\fontsize{4.5}{5}\selectfont, anchor=east]
+        at (1.35,2.85) {insertion};
+      \node[teal, font=\sffamily\fontsize{4.5}{5}\selectfont, anchor=west]
+        at (2.05,1.85) {merge};
+      \node[blue, font=\sffamily\fontsize{4.5}{5}\selectfont, anchor=east]
+        at (2.15,2.6) {quick};
+    \end{scope}
+  \end{scope}
+\end{tikzpicture}
+\caption{The results slide of \texttt{bad.tex}, left, and of
+\texttt{good.tex}, right. The numbers are the same. The table moved
+to a backup slide.}
+\label{fig:talks-sort-slides}
+\end{figure*}
+
+Here is the frame that draws it. \texttt{pgfplots}, the package
+\texttt{pgfplotstable} is built on, draws charts inside a TikZ
+picture. A \texttt{loglogaxis} is a chart whose two axes are both
+logarithmic: each step along an axis is ten times the last, as on
+the time axis of the Chapter~\ref{ch:dsa} picture. On such a chart a
+time that grows as $n^2$ is a straight line twice as steep as one
+that grows as $n$, so the red line's steepness \emph{is} the
+message. Each \texttt{\textbackslash addplot} draws one column of
+\texttt{\textbackslash timings} against the column \texttt{n}, and
+skips the \texttt{nan} cells. The button links to the backup slide
+with the table.
+
+<<tex:sort-good-chart>>=
+\begin{frame}[label=chart]{Insertion sort falls behind as arrays grow}
+  \centering
+  \begin{tikzpicture}
+    \begin{loglogaxis}[width=0.9\textwidth, height=0.68\textheight,
+        xlabel={numbers sorted}, ylabel={milliseconds},
+        legend pos=north west, legend cell align=left,
+        log ticks with fixed point,
+        every axis plot/.append style={thick, mark size=1.5pt}]
+      \addplot[red, mark=*] table[x=n, y=insertion] {\timings};
+      \addlegendentry{insertion}
+      \addplot[teal, mark=square*] table[x=n, y=merge] {\timings};
+      \addlegendentry{merge}
+      \addplot[blue, mark=triangle*] table[x=n, y=quick] {\timings};
+      \addlegendentry{quick}
+    \end{loglogaxis}
+  \end{tikzpicture}
+
+  \hyperlink{backup-timings}{\beamerbutton{every timing}}
+  \note{Both axes go up ten times a step. The red line climbs
+    twice as steeply: double the numbers, four times the time.
+    Merge and quick double. Every number is backup B1.}
+\end{frame}
+@
+
+The note does the explaining the slide leaves out: how to read the
+axes, and which comparison to say aloud. pgfplots is in the same
+TeX Live package as TikZ on Debian, \texttt{texlive-pictures}, which
+\texttt{texlive-latex-extra} pulls in; on Fedora it is
+\texttt{texlive-pgfplots}.
+
+\subsection{The good deck}
+
+The rest of \texttt{good.tex} is built the same way. The preamble is
+the one from Rule~1, so one file makes both the audience copy and the
+speaker copy, plus \texttt{\textbackslash pgfplotstableread}, which
+reads \texttt{timings.csv} once into \texttt{\textbackslash timings}
+for the charts.
+
+<<tex:sort-good-preamble>>=
+\documentclass{beamer}
+% Speaker copy, with notes: see the README.
+\ifdefined\speakernotes
+  \setbeameroption{show notes on second screen=right}
+\fi
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\pgfplotstableread[col sep=comma]{timings.csv}\timings
+\title{Three sorts, timed}
+\subtitle{What the Chapter 28 lab measured}
+\author{Your Name}
+\date{Club meeting}
+\begin{document}
+@
+
+The title, then the agenda: three messages, the questions, and the
+next meeting, each with its minutes. Then the first message, the
+nine bullets of the bad deck boiled down to three lines of eight to
+ten words, one for each sort. The rest of what those bullets said is
+in the notes, the backup slides, and Chapter~\ref{ch:dsa}.
+
+<<tex:sort-good-opening>>=
+\begin{frame}
+  \titlepage
+  \note{Who I am. The talk in one sentence: insertion sort
+    is fine for small arrays and hopeless for big ones.}
+\end{frame}
+
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item Three ways to sort an array \hfill 2 min
+    \item Insertion sort falls behind as arrays grow \hfill 3 min
+    \item Big arrays need mergesort or quicksort \hfill 3 min
+    \item Questions \hfill 5 min
+    \item Next meeting: what we time next \hfill 2 min
+  \end{enumerate}
+  \note{Fifteen minutes. Questions at the end, so hold the
+    long ones.}
+\end{frame}
+
+\begin{frame}{Three ways to sort an array}
+  \begin{itemize}
+    \item \textbf{Insertion:} slide each new number back into place.
+    \item \textbf{Merge:} sort each half, then merge the halves.
+    \item \textbf{Quick:} split around a pivot, then sort each side.
+  \end{itemize}
+  \note{Insertion is how you sort a hand of cards. All three
+    are in sorts.hpp from Chapter 28; the code is backup B3.}
+\end{frame}
+@
+
+After the chart you saw above, the third message is a comparison,
+and a comparison of two numbers is a pair of bars. Insertion sort
+on 8000 numbers takes about as long as mergesort on 100000.
+\texttt{\textbackslash pgfplotstablegetelem} picks one cell out of
+the table, by row (counting from 0) and column, so the bars come
+from \texttt{timings.csv} too: row 5 is the length 8000 and row 9 is
+100000. \texttt{xbar} makes the bars horizontal, and
+\texttt{nodes near coords} prints each bar's number at its end.
+
+<<tex:sort-good-bars>>=
+\pgfplotstablegetelem{5}{insertion}\of\timings
+\let\insertionAtEightK\pgfplotsretval
+\pgfplotstablegetelem{9}{merge}\of\timings
+\let\mergeAtHundredK\pgfplotsretval
+
+\begin{frame}{Big arrays need mergesort or quicksort}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[xbar, bar shift=0pt, bar width=9mm,
+        width=0.75\textwidth, height=0.5\textheight,
+        xmin=0, enlarge x limits={upper, value=0.2},
+        xlabel={milliseconds},
+        symbolic y coords={merge,insertion}, ytick={merge,insertion},
+        yticklabels={{mergesort,\\100000 numbers},
+                     {insertion sort,\\8000 numbers}},
+        yticklabel style={align=right}, enlarge y limits=0.6,
+        nodes near coords, nodes near coords align=horizontal]
+      \addplot[fill=red!60] coordinates
+        {(\insertionAtEightK,insertion)};
+      \addplot[fill=teal!60] coordinates
+        {(\mergeAtHundredK,merge)};
+    \end{axis}
+  \end{tikzpicture}
+  \note{About the same time, twelve times the numbers. For
+    real code, std::sort or std::stable\_sort. Insertion is
+    still right for a dozen numbers, or an almost sorted array.}
+\end{frame}
+@
+
+Then ``what I told you'', in the agenda's words, and the questions
+and the next meeting.
+
+<<tex:sort-good-summary>>=
+\begin{frame}{What I told you}
+  \begin{itemize}
+    \item Three ways to sort an array: insertion, merge, quick.
+    \item Insertion sort falls behind as arrays grow.
+    \item Big arrays need mergesort or quicksort.
+  \end{itemize}
+  \note{Same three lines as the agenda, now as results.
+    Pause. Then: questions.}
+\end{frame}
+@
+
+<<tex:sort-good-questions>>=
+\begin{frame}{Questions, and the next meeting}
+  \begin{itemize}
+    \item Questions you held for the end
+    \item Next meeting: time \texttt{std::sort} against these three
+  \end{itemize}
+  \note{Deferred questions first. Before anyone leaves: who
+    times std::sort, and on what sizes.}
+\end{frame}
+@
+
+After \texttt{\textbackslash appendix} come the backup slides, and
+this is where the bad deck's details went: the whole table, with a
+button back to the chart; how the numbers were measured; the code;
+the formulas. None of them was thrown away. They wait for the person
+who asks.
+
+<<tex:sort-good-backup-table>>=
+\begin{frame}[label=backup-timings]{B1. Every timing, in milliseconds}
+  \centering\scriptsize
+  \pgfplotstabletypeset[col sep=comma, empty cells with={--},
+    every column/.style={string replace={nan}{},
+                         fixed, zerofill, precision=3},
+    columns/n/.style={column name=numbers, int detect}]
+    {timings.csv}
+
+  \medskip
+  \hyperlink{chart}{\beamerbutton{back to the chart}}
+\end{frame}
+@
+
+<<tex:sort-good-backup-detail>>=
+\begin{frame}{B2. How the numbers were measured}
+  \begin{itemize}
+    \item The Chapter 28 sorts, from \texttt{sorts.hpp}.
+    \item 200000 random numbers, the same for every sort.
+    \item Best of three runs; built with \texttt{-O2}.
+    \item Insertion stops at 8000: it gets too slow.
+    \item Your computer: other numbers, the same shape.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{B3. Insertion sort, the code}
+\footnotesize
+\begin{verbatim}
+inline void insertion_sort(int* a, int n) {
+    for (int i = 1; i < n; i++) {
+        int key = a[i];
+        int j = i - 1;
+        while (j >= 0 && a[j] > key) {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = key;
+    }
+}
+\end{verbatim}
+\end{frame}
+
+\begin{frame}{B4. Why the lines have different slopes}
+  \[ T_{\mathrm{ins}}(n) = \sum_{i=1}^{n-1} i = \frac{n(n-1)}{2} = O(n^2) \]
+  \[ T_{\mathrm{merge}}(n) = 2\,T_{\mathrm{merge}}(n/2) + cn
+     \;\Rightarrow\; T_{\mathrm{merge}}(n) = O(n \log n) \]
+  On a log-log chart, $n^2$ is a line of slope 2, and
+  $n \log n$ is a line of slope a little over 1.
+\end{frame}
+@
+
+The talk is seven slides and fifteen minutes; the backup is four
+more slides that cost nothing if nobody asks.
+
+\subsection{The checker}
+
+\texttt{check\_deck.py} reads a Beamer file as text and reports the
+antipatterns a program can see, each by name. For the deck as a
+whole:
 
 \begin{itemize}
-\item there is a frame titled Agenda, and it mentions questions and
-  the next meeting (Rule~3);
-\item every frame before the backup section has a
-  \texttt{\textbackslash note} (Rule~1);
-\item there is a summary frame, titled Summary or What I told you
+\item \textbf{no agenda}: no frame titled Agenda; \textbf{thin
+  agenda}: one that never mentions questions or the next meeting
   (Rule~3);
-\item there is a backup section, after \texttt{\textbackslash
-  appendix} or under a section named Backup (Rule~4);
-\item no frame has more than ten lines of verbatim code (Rule~2).
+\item \textbf{no summary}: no frame titled Summary or What I told
+  you (Rule~3);
+\item \textbf{no backup}: no \texttt{\textbackslash appendix} and no
+  section named Backup (Rule~4).
 \end{itemize}
 
-It cannot tell whether a picture is clear, whether the message is
-the right one, or whether you sent the slides on time. Those are
-yours.
+\noindent And for each frame of the talk, before the backup:
 
-The checker reads the file as text. It first removes \TeX{}
-comments, so a \texttt{\textbackslash note} that is commented out
-does not count. Then it finds each frame. A note can sit inside its
-frame or just after it, so for each frame the checker looks from its
-\texttt{\textbackslash begin\{frame\}} to the start of the next
-frame. The title is whatever is in the first braces after
-\texttt{\textbackslash begin\{frame\}} and its optional square
-brackets, or the argument of \texttt{\textbackslash frametitle}.
+\begin{itemize}
+\item \textbf{no note}: no \texttt{\textbackslash note} (Rule~1);
+\item \textbf{too many bullets}: more than five (Rule~4);
+\item \textbf{wordy bullets}: any over twelve words (Rules~1 and~4);
+\item \textbf{code on a slide}: verbatim code, and \textbf{math on a
+  slide}: displayed formulas (Rule~2);
+\item \textbf{big table}: a table of more than five rows (Rules~2
+  and~4).
+\end{itemize}
+
+Backup frames are not checked for the last five: details are what
+they are for. The limits are options, \texttt{--bullets},
+\texttt{--words}, and \texttt{--rows}, because five and twelve are
+rules of thumb, not laws. What the checker cannot see is whether a
+chart is clear, whether a title states a message or names a drawer,
+or whether you sent the slides on time. Those are yours.
+
+It works the way the old one in this chapter did. It removes \TeX{}
+comments first, so a \texttt{\textbackslash note} that is commented
+out does not count. It finds each frame with a regular expression,
+and looks for a note from the frame's start to the next frame's,
+because a note can sit just after its frame. A bullet is the text
+from one \texttt{\textbackslash item} to the next
+\texttt{\textbackslash item} or the end of the list; its words are
+what is left when the commands, braces, and dollar signs are gone.
+A table's rows are the pieces between \texttt{\textbackslash\textbackslash}
+in a \texttt{tabular}, or the lines of the CSV file that
+\texttt{\textbackslash pgfplotstabletypeset} prints.
 
 <<pyfrag:check-deck>>=
 #!/usr/bin/env python3
-"""Check a beamer deck against the rules of Chapter 8 that a
-program can check. Usage: python3 check_deck.py talk.tex"""
+"""Name the antipatterns of Chapter 8 that a program can find in a
+beamer deck, frame by frame. Usage: python3 check_deck.py deck.tex"""
 import argparse
+import os
 import re
 import sys
 
@@ -755,8 +1377,15 @@ FRAME = re.compile(r"\\begin\{frame\}(.*?)\\end\{frame\}", re.S)
 TITLE = re.compile(r"^\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}")
 FRAMETITLE = re.compile(r"\\frametitle\{([^{}]*)\}")
 BACKUP = re.compile(r"\\appendix\b|\\section\*?\{[^}]*backup", re.I)
+SUMMARY = re.compile(r"summary|what i told you", re.I)
+NOTE = re.compile(r"\\note\b.*", re.S)
+ITEM = re.compile(r"\\item\b(.*?)(?=\\item\b|\\end\{|$)", re.S)
 CODE = re.compile(r"\\begin\{(verbatim|semiverbatim|lstlisting)\}"
-                  r"(.*?)\\end\{\1\}", re.S)
+                  r"|\\verb\b")
+MATH = re.compile(r"\\\[|\$\$|\\begin\{(equation|align|gather)\*?\}")
+TABULAR = re.compile(r"\\begin\{tabular\}(.*?)\\end\{tabular\}", re.S)
+TABLE_FILE = re.compile(
+    r"\\pgfplotstabletypeset(?:\[[^\]]*\])?\s*\{([^{}]*)\}")
 
 
 def strip_comments(text):
@@ -772,204 +1401,295 @@ def frame_title(body):
     return match.group(1).strip() if match else "(untitled)"
 
 
-def code_lines(body):
-    """The longest block of verbatim code in a frame, in lines."""
-    sizes = [len(m.group(2).strip("\n").splitlines())
-             for m in CODE.finditer(body)]
-    return max(sizes, default=0)
+def words(item):
+    """The words of one bullet, without commands, braces, or $."""
+    return re.sub(r"\\[A-Za-z]+|[{}$]", " ", item).split()
 
 
-def read_frames(text):
-    found = BACKUP.search(text)
-    backup_at = found.start() if found else None
+def table_rows(slide, folder):
+    """Rows in each table: a tabular, or a CSV file pgfplotstable
+    prints (its header line is a row too)."""
+    rows = [len([r for r in t.split("\\\\") if r.strip()])
+            for t in TABULAR.findall(slide)]
+    for name in TABLE_FILE.findall(slide):
+        path = os.path.join(folder, name.strip())
+        if os.path.exists(path):
+            with open(path) as f:
+                rows.append(len([line for line in f if line.strip()]))
+    return rows
+
+
+def frame_problems(slide, limits):
+    """The antipatterns on one frame of the talk, as (name, detail)."""
+    found = []
+    items = [words(i) for i in ITEM.findall(slide)]
+    if len(items) > limits.bullets:
+        found.append(("too many bullets",
+                      f"{len(items)} bullets; the limit is {limits.bullets}"))
+    long = [len(i) for i in items if len(i) > limits.words]
+    if long:
+        found.append(("wordy bullets",
+                      f"{len(long)} over {limits.words} words; "
+                      f"the longest has {max(long)}"))
+    if CODE.search(slide):
+        found.append(("code on a slide", "verbatim code; move it to backup"))
+    if MATH.search(slide):
+        found.append(("math on a slide", "display math; move it to backup"))
+    rows = table_rows(slide, limits.folder)
+    if rows and max(rows) > limits.rows:
+        found.append(("big table", f"{max(rows)} rows; the limit is "
+                      f"{limits.rows}; draw a chart"))
+    return found
+
+
+def check(text, limits):
+    """Return the frames, each with its problems, and the problems of
+    the deck as a whole."""
+    text = strip_comments(text)
+    backup = BACKUP.search(text)
     matches = list(FRAME.finditer(text))
     frames = []
     for i, m in enumerate(matches):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        frames.append({
-            "number": i + 1,
-            "title": frame_title(m.group(1)),
-            "body": m.group(1),
-            "has_note": "\\note" in text[m.start():end],
-            "backup": backup_at is not None and m.start() > backup_at,
-            "code_lines": code_lines(m.group(1)),
-        })
-    return frames, backup_at is not None
+        body = m.group(1)
+        frame = {"number": i + 1, "title": frame_title(body), "body": body,
+                 "backup": bool(backup) and m.start() > backup.start(),
+                 "problems": []}
+        if not frame["backup"]:         # backup frames may hold detail
+            if "\\note" not in text[m.start():end]:
+                frame["problems"].append(("no note", "write what you will say"))
+            frame["problems"] += frame_problems(NOTE.sub("", body), limits)
+        frames.append(frame)
 
-
-def named(frames):
-    return ", ".join(f"frame {f['number']} ({f['title']})" for f in frames)
-
-
-def check(text, max_code=10):
-    """Return a list of (rule, passed, detail)."""
-    frames, has_backup = read_frames(strip_comments(text))
     talk = [f for f in frames if not f["backup"]]
-    results = []
-
+    deck = []
     agenda = [f for f in talk if "agenda" in f["title"].lower()]
     if not agenda:
-        results.append(("agenda", False, "no frame titled Agenda"))
-    else:
-        body = agenda[0]["body"].lower()
-        missing = [w for w in ("question", "next meeting") if w not in body]
-        if missing:
-            detail = "the agenda does not mention " + " or ".join(missing)
-        else:
-            detail = "mentions questions and the next meeting"
-        results.append(("agenda", not missing, detail))
-
-    no_note = [f for f in talk if not f["has_note"]]
-    if no_note:
-        detail = "no \\note on " + named(no_note)
-    else:
-        detail = f"all {len(talk)} frames have notes"
-    results.append(("notes", not no_note, detail))
-
-    summary = [f for f in talk
-               if re.search(r"summary|what i told you", f["title"], re.I)]
-    if summary:
-        detail = named(summary[:1])
-    else:
-        detail = "no frame titled Summary or What I told you"
-    results.append(("summary", bool(summary), detail))
-
-    if has_backup:
-        detail = f"{len(frames) - len(talk)} backup frames"
-    else:
-        detail = "no \\appendix or Backup section"
-    results.append(("backup", has_backup, detail))
-
-    long_code = [f for f in frames if f["code_lines"] > max_code]
-    if long_code:
-        detail = f"more than {max_code} lines of code on " + named(long_code)
-    else:
-        detail = f"no frame over {max_code} lines of code"
-    results.append(("code", not long_code, detail))
-    return results
+        deck.append(("no agenda", "no frame titled Agenda"))
+    for want in ("question", "next meeting"):
+        if agenda and want not in agenda[0]["body"].lower():
+            deck.append(("thin agenda", f"the agenda never says {want}"))
+    if not any(SUMMARY.search(f["title"]) for f in talk):
+        deck.append(("no summary",
+                     "no frame titled Summary or What I told you"))
+    if not backup:
+        deck.append(("no backup", "no \\appendix or Backup section"))
+    return frames, deck
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("deck")
-    parser.add_argument("--max-code", type=int, default=10)
-    args = parser.parse_args()
-    with open(args.deck) as f:
-        results = check(f.read(), args.max_code)
-    for rule, passed, detail in results:
-        print(f"{'ok  ' if passed else 'FAIL'}  {rule:8} {detail}")
-    passed = sum(1 for _, ok, _ in results if ok)
-    print(f"{passed} of {len(results)} checks pass")
-    return 0 if passed == len(results) else 1
+    parser.add_argument("--bullets", type=int, default=5)
+    parser.add_argument("--words", type=int, default=12)
+    parser.add_argument("--rows", type=int, default=5)
+    limits = parser.parse_args()
+    limits.folder = os.path.dirname(limits.deck)
+    with open(limits.deck) as f:
+        frames, deck = check(f.read(), limits)
+
+    backup = sum(f["backup"] for f in frames)
+    print(f"{limits.deck}: {len(frames)} frames, {backup} of them backup")
+    if deck:
+        print("the whole deck")
+    for name, detail in deck:
+        print(f"  {name:17} {detail}")
+    for f in frames:
+        if f["problems"]:
+            print(f"frame {f['number']}: {f['title']}")
+        for name, detail in f["problems"]:
+            print(f"  {name:17} {detail}")
+    count = len(deck) + sum(len(f["problems"]) for f in frames)
+    print(f"{count} problem{'' if count == 1 else 's'}" if count
+          else "no problems found")
+    return 1 if count else 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
 @
 
-Each check returns a rule name, whether it passed, and a sentence
-saying why, so a failure tells you which frame to open. The program
-exits with status 0 when every check passes and 1 otherwise, so a
-script can refuse to send a deck that fails. \texttt{--max-code}
-changes the limit of ten lines.
-
-Run it on the finished deck:
+Each check is a few lines that append a name and a sentence, so a
+new rule of your own is a few lines more. The program exits with
+status 0 when it finds nothing and 1 otherwise, so a script can
+refuse to send a deck that fails.
 
 <<cookbook:check-deck>>=
 {
-  "title": "Check a deck, then build it",
+  "title": "Check the two decks, then build them",
   "steps": [
     "cd labs/ch08-presentations/projects/complete",
-    "python3 check_deck.py talk.tex",
-    "pdflatex talk.tex",
-    "pdflatex talk.tex"
+    "python3 check_deck.py bad.tex",
+    "python3 check_deck.py good.tex",
+    "make"
   ],
-  "note": "The checker should print ok on all five lines and 5 of 5 checks pass. pdflatex writes talk.pdf: nine slides, the last two of them backup. The second run makes the buttons that link to backup slides point at the right pages."
+  "note": "The checker names sixteen problems in bad.tex and none in good.tex. make runs pdflatex twice on each deck and writes bad.pdf, good.pdf, and good-notes.pdf, the speaker copy. make timings measures the sorts again on your computer; it needs the Chapter 28 lab and g++, not SDL."
 }
 @
 
-It prints:
+On the bad deck it prints:
 
-<<text:check-deck-complete>>=
-ok    agenda   mentions questions and the next meeting
-ok    notes    all 7 frames have notes
-ok    summary  frame 6 (What I told you)
-ok    backup   2 backup frames
-ok    code     no frame over 10 lines of code
-5 of 5 checks pass
+<<text:check-deck-bad>>=
+bad.tex: 7 frames, 0 of them backup
+the whole deck
+  no agenda         no frame titled Agenda
+  no summary        no frame titled Summary or What I told you
+  no backup         no \appendix or Backup section
+frame 1: title page
+  no note           write what you will say
+frame 2: Sorting algorithms
+  no note           write what you will say
+  too many bullets  9 bullets; the limit is 5
+  wordy bullets     9 over 12 words; the longest has 25
+frame 3: Insertion sort
+  no note           write what you will say
+  code on a slide   verbatim code; move it to backup
+frame 4: Analysis
+  no note           write what you will say
+  math on a slide   display math; move it to backup
+frame 5: Results
+  no note           write what you will say
+  big table         12 rows; the limit is 5; draw a chart
+frame 6: Quicksort
+  no note           write what you will say
+  code on a slide   verbatim code; move it to backup
+frame 7: Thank you!
+  no note           write what you will say
+16 problems
 @
 
-The started deck in \texttt{projects/started/} has the same frames,
-but the two slides that carry the evidence, the diagram and the
-chart, have no notes, only a TODO where each note belongs. The
-checker says so, and exits with status 1:
+Read it from the top. The first three lines are the shape of the
+talk: no beginning that says where it is going, no ending that says
+where it went, and no back room for the details. Then every frame
+has no note. Frame 2 has both bullet problems: nine bullets where
+five is a lot, and every one of them over twelve words, the longest
+twenty-five. Frames 3 and 6 are code and frame 4 is formulas; the
+good deck keeps one of each as backup slides B3 and B4 and drops the
+quicksort code, which nobody asked for. Frame 5 is the table of
+Figure~\ref{fig:talks-sort-slides}: twelve rows counting the header,
+and the fix is in the detail, draw a chart. Every line of the report
+is one of the edits that turned \texttt{bad.tex} into
+\texttt{good.tex}.
+
+On the good deck it prints:
+
+<<text:check-deck-good>>=
+good.tex: 11 frames, 4 of them backup
+no problems found
+@
+
+Passing the checker does not make a talk good. It means a program
+found none of the mistakes it knows. The good deck is good because
+each of its seven slides says one thing a person can take in while
+you talk.
+
+\subsection{Your turn}
+
+The started copy, in \texttt{projects/started/}, has the same
+\texttt{bad.tex} and a \texttt{good.tex} that is most of the way
+there. Two things are left, each marked TODO. The chart slide still
+shows the bad deck's table under its new title, and there is no
+summary slide. The checker names exactly those two:
 
 <<text:check-deck-started>>=
-ok    agenda   mentions questions and the next meeting
-FAIL  notes    no \note on frame 3 (We timed every level the same way), frame 4 (Level two takes twice as long as level one)
-ok    summary  frame 6 (What I told you)
-ok    backup   2 backup frames
-ok    code     no frame over 10 lines of code
-4 of 5 checks pass
+good.tex: 9 frames, 3 of them backup
+the whole deck
+  no summary        no frame titled Summary or What I told you
+frame 4: Insertion sort falls behind as arrays grow
+  big table         12 rows; the limit is 5; draw a chart
+2 problems
 @
 
-Write the two notes. Say in each what the slide cannot: for the
-diagram, who timed what and why the median; for the chart, which two
-numbers to say aloud and where the details are if someone asks. Run
-the checker until it passes, then build both PDFs with the commands
-in the cookbook under Rule~1, and open \texttt{talk-notes.pdf} to see
-your notes beside the slides. Last, give the talk to someone, out
-loud, from the speaker copy. Fifteen minutes is longer than it looks.
+Draw the chart: a \texttt{loglogaxis} with one
+\texttt{\textbackslash addplot} for each sort, reading
+\texttt{\textbackslash timings}. Move the table to a backup frame
+labelled \texttt{backup-timings}, and link the two with buttons.
+Then write the summary: the agenda's three messages, in the same
+words, as results. Run the checker until it finds nothing, build
+both PDFs with \texttt{make}, and open \texttt{good-notes.pdf} to
+see your notes beside the slides. Then run \texttt{make timings} so
+the deck shows your own computer's numbers, and check that its
+messages are still true. Last, give the talk to someone, out loud,
+from the speaker copy.
 
 <<project:labs/ch08-presentations/README.md>>=
-# Lab: the level-times deck
+# Lab: one talk, two decks
+
+The talk summarizes the sorting lab of Chapter 28 (Data structures
+and algorithms). `bad.tex` breaks the rules of Chapter 8; `good.tex`
+keeps them. `check_deck.py` names each antipattern it finds.
 
     cd labs/ch08-presentations/projects/complete
-    python3 check_deck.py talk.tex
-    pdflatex talk.tex
-    pdflatex talk.tex
+    python3 check_deck.py bad.tex     # 16 problems
+    python3 check_deck.py good.tex    # no problems found
+    make                              # bad.pdf, good.pdf, good-notes.pdf
 
-The checker prints five `ok` lines and `5 of 5 checks pass`.
-pdflatex writes `talk.pdf`, the copy you send ahead: nine slides,
-the last two of them backup slides, with no notes. (It runs twice so
-the links between slides point at the right pages.)
+`make check` runs the checker on both. `good-notes.pdf` is the
+speaker copy, each slide with its notes to the right:
 
-The speaker copy has each slide with its notes to its right:
-
-    pdflatex -jobname=talk-notes '\def\speakernotes{}\input{talk.tex}'
-    pdfpc --notes=right talk-notes.pdf
+    pdfpc --notes=right good-notes.pdf
 
 `pdfpc` is in the package `pdf-presenter-console` on Debian and
 `pdfpc` on Fedora. Add `-w both` to rehearse without a projector.
+The decks need pgfplots: `texlive-pictures` on Debian (pulled in by
+`texlive-latex-extra`), `texlive-pgfplots` on Fedora.
 
-The started deck, `projects/started/talk.tex`, has no notes on two
-message slides, and the checker reports them:
+## The numbers
+
+Both decks read `timings.csv`: milliseconds for insertion sort,
+mergesort, and quicksort, from the sorts in
+`labs/ch28-algorithms/projects/complete/sorts.hpp`, timed the way
+that lab's `sort_view` times them (200000 random numbers from seed
+1, the same lengths, best of three runs). `nan` means not timed at
+that length. The file in the lab was measured once, on the computer
+the chapter was written on (an Apple M4 Pro laptop, `-O2`). Your
+computer will give different numbers, and the same shape. To use
+yours:
+
+    make timings
+
+That compiles `time_sorts.cpp` against the Chapter 28 `sorts.hpp`
+(set `CH28=...` if your copy is elsewhere) and rewrites
+`timings.csv`. It needs g++, not SDL. Run `make` again to redraw.
+
+## Your turn
+
+`projects/started/good.tex` has two TODOs: the chart slide still
+shows the table, and the summary slide is missing. The checker
+reports both:
 
     cd ../started
-    python3 check_deck.py talk.tex
+    python3 check_deck.py good.tex
 
-Write the two notes (look for TODO) until the checker passes. Then
-build both PDFs and give the talk out loud to someone.
+Draw the chart, move the table to a backup slide, write the summary,
+and run the checker until it finds nothing. Then give the talk out
+loud to someone.
 
 Notebook: `notebooks/ch08-presentations.ipynb`.
 @
 
-<<project:labs/ch08-presentations/projects/complete/talk.tex>>=
-<<tex:deck-preamble>>
+<<project:labs/ch08-presentations/projects/complete/Makefile>>=
+<<make:ch08-lab>>
+@
 
-<<tex:deck-agenda>>
+<<project:labs/ch08-presentations/projects/started/Makefile>>=
+<<make:ch08-lab>>
+@
 
-<<tex:deck-measured>>
+<<project:labs/ch08-presentations/projects/complete/time_sorts.cpp>>=
+<<cppfrag:time-sorts>>
+@
 
-<<tex:deck-level-two>>
+<<project:labs/ch08-presentations/projects/started/time_sorts.cpp>>=
+<<cppfrag:time-sorts>>
+@
 
-<<tex:deck-proposal>>
+<<project:labs/ch08-presentations/projects/complete/timings.csv>>=
+<<text:sort-timings>>
+@
 
-<<tex:deck-summary>>
-
-<<tex:deck-backup>>
-
-\end{document}
+<<project:labs/ch08-presentations/projects/started/timings.csv>>=
+<<text:sort-timings>>
 @
 
 <<project:labs/ch08-presentations/projects/complete/check_deck.py>>=
@@ -980,49 +1700,71 @@ Notebook: `notebooks/ch08-presentations.ipynb`.
 <<pyfrag:check-deck>>
 @
 
-<<project:labs/ch08-presentations/projects/started/talk.tex>>=
-<<tex:deck-preamble>>
+<<project:labs/ch08-presentations/projects/complete/bad.tex>>=
+<<tex:sort-bad>>
+@
 
-<<tex:deck-agenda>>
+<<project:labs/ch08-presentations/projects/started/bad.tex>>=
+<<tex:sort-bad>>
+@
 
-\begin{frame}{We timed every level the same way}
-  \centering
-  \begin{tikzpicture}[font=\small, node distance=6mm,
-      box/.style={draw, rounded corners,
-                  minimum height=10mm, align=center}]
-    \node[box] (game) {game\\test build};
-    \node[box, right=of game] (log) {times.csv\\one row a run};
-    \node[box, right=of log] (script) {times.py\\median a level};
-    \node[box, right=of script] (chart) {bar\\chart};
-    \draw[-{Stealth}] (game) -- (log);
-    \draw[-{Stealth}] (log) -- (script);
-    \draw[-{Stealth}] (script) -- (chart);
-  \end{tikzpicture}
-  % TODO: add a speaker note: what can this diagram not show?
-  % Who timed what, and why the median?
+<<project:labs/ch08-presentations/projects/complete/good.tex>>=
+<<tex:sort-good-preamble>>
+
+<<tex:sort-good-opening>>
+
+<<tex:sort-good-chart>>
+
+<<tex:sort-good-bars>>
+
+<<tex:sort-good-summary>>
+
+<<tex:sort-good-questions>>
+
+\appendix
+\section{Backup}
+
+<<tex:sort-good-backup-table>>
+
+<<tex:sort-good-backup-detail>>
+
+\end{document}
+@
+
+<<project:labs/ch08-presentations/projects/started/good.tex>>=
+<<tex:sort-good-preamble>>
+
+<<tex:sort-good-opening>>
+
+\begin{frame}[label=chart]{Insertion sort falls behind as arrays grow}
+  % TODO: this is still the table from bad.tex, under the new title.
+  % Draw the timings instead: a loglogaxis with one \addplot for each
+  % sort, reading \timings. Add a button to the table, and move the
+  % table to a backup frame labelled backup-timings after \appendix,
+  % with a button back to this frame.
+  \centering\scriptsize
+  \pgfplotstabletypeset[col sep=comma, empty cells with={--},
+    every column/.style={string replace={nan}{},
+                         fixed, zerofill, precision=3},
+    columns/n/.style={column name=numbers, int detect}]
+    {timings.csv}
+  \note{Both axes go up ten times a step. The red line climbs
+    twice as steeply: double the numbers, four times the time.
+    Merge and quick double. Every number is backup B1.}
 \end{frame}
 
-\begin{frame}[label=level-two]{Level two takes twice as long as level one}
-  \centering
-  \begin{tikzpicture}[x=15mm, y=0.6mm]
-    \foreach \lvl/\secs in {1/42, 2/85, 3/51} {
-      \fill[blue!50] (\lvl-0.3,0) rectangle (\lvl+0.3,\secs);
-      \node[above] at (\lvl,\secs) {\secs\,s};
-      \node[below] at (\lvl,0) {level \lvl};
-    }
-    \draw (0.5,0) -- (3.5,0);
-  \end{tikzpicture}
+<<tex:sort-good-bars>>
 
-  \hyperlink{backup-runs}{\beamerbutton{every run}}
-  % TODO: add a speaker note: which numbers do you say aloud,
-  % and where are the details if someone asks?
-\end{frame}
+% TODO: the summary goes here: a frame titled What I told you, with
+% the three messages of the agenda, in the same words, as results,
+% and a note.
 
-<<tex:deck-proposal>>
+<<tex:sort-good-questions>>
 
-<<tex:deck-summary>>
+\appendix
+\section{Backup}
 
-<<tex:deck-backup>>
+<<tex:sort-good-backup-detail>>
 
 \end{document}
 @
@@ -1125,7 +1867,7 @@ Notebook: `notebooks/ch08-presentations.ipynb`.
 \section{For more information}
 % ===================================================================
 
-The best practice is practice. Give the lab deck aloud, to a friend
+The best practice is practice. Give the lab's good deck aloud, to a friend
 or to an empty room with a timer running, and then make a deck of
 your own for something real: a school project, a club meeting, the
 next thing your team decides. Follow the six rules, and run
@@ -1176,7 +1918,7 @@ chapter.
     \item The six rules, 0 to 5
     \item Two tools: Impress and Beamer
     \item Questions
-    \item Next meeting: the lab deck
+    \item Next meeting: the two sorting decks
   \end{enumerate}
   \note{Say that questions come at the end.}
 \end{frame}
@@ -1222,7 +1964,7 @@ chapter.
 \begin{frame}{Questions, and next time}
   \begin{itemize}
     \item Questions
-    \item Next: build the lab deck and run \texttt{check\_deck.py}
+    \item Next: the two sorting decks and \texttt{check\_deck.py}
   \end{itemize}
   \note{Take the deferred questions first.}
 \end{frame}

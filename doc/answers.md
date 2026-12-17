@@ -49,6 +49,12 @@ where we wrest control of our own executive function."
 Added the same day: keep tabs for specific meetings, especially
 recurring one-on-ones and specific team meetings.
 
+## Ch24 IDEs: what the chapter should say (2026-12-17)
+
+In the author's words: "the importance of supporting and regressing
+command-line (and other IDE, if required) builds", and customization
+("emacs or vi key bindings for those that require them").
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
