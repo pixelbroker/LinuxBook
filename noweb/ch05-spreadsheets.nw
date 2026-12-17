@@ -7,20 +7,33 @@
 \section{A table that computes}
 % ===================================================================
 
-A spreadsheet is a grid. A cell holds a value, or it holds a formula
-that names other cells. Change one value and the program
-recalculates every formula that depends on it. That combination, a
-table that is also a small program, is why the spreadsheet became
-the tool people used for a budget, a lab notebook, and a business.
+The robotics team keeps one sheet of hours. Every afternoon that
+someone comes to the shop, a row goes in: the date, the name, the
+task, when they arrived, and when they left. Eight days before the
+first scrimmage, Ms.~Lin, the teacher who advises the team, asks
+Ana, the software lead, a fair question: how many hours did each
+person put in this week, and on which days?
 
-The programs in this chapter all edit that grid. Microsoft Excel is
-the one most people have met. It is a Windows and Mac application,
-and it is absent from the Debian archive. Gnumeric and Calligra
-Sheets are the ones you can install here. They meet Excel through
-the file. A CSV file carries the values. An XLSX or ODS file can
-carry the formulas as well. Chapter~\ref{ch:office} is the same
-meeting, done from Python: COM when you are on Windows and Excel is
-installed, and file-format libraries on every other machine.
+You could answer that with a calculator and twenty rows of
+arithmetic. A spreadsheet answers it with a few formulas and one
+pivot table, and it answers it again, correctly, the next time a
+row changes. This chapter builds that sheet.
+
+A \emph{spreadsheet} is a grid of \emph{cells}. A cell holds a
+value, such as \texttt{Maya} or \texttt{17:30}, or it holds a
+\emph{formula}, a small calculation that names other cells. Change
+one value and the program \emph{recalculates} every formula that
+depends on it. That combination, a table that is also a small
+program, is why the spreadsheet became the tool people used for a
+budget, a lab notebook, a club roster, and a business.
+
+You have probably used one already, in a browser or on a school
+laptop. The ideas here carry over. The program this chapter teaches
+in is LibreOffice Calc, because it is free, it is in every Linux
+distribution, and it does everything the chapter needs, including
+the pivot table. The team, by the way, is made up. You will meet
+the same five students again in Chapter~\ref{ch:scrim}'s logs and
+in Chapter~\ref{ch:roles}, where they appear as a team with a lead.
 
 % ===================================================================
 \section{How the grid took over}
@@ -28,22 +41,49 @@ installed, and file-format libraries on every other machine.
 
 VisiCalc arrived in 1979, written by Dan Bricklin and Bob Frankston
 for the Apple II. People bought the computer so they could run the
-spreadsheet. The program sold the machine. You will still hear that
-called a killer app, which means exactly that: the reason for the
+spreadsheet. You will still hear a program like that called a
+\emph{killer app}, which means exactly that: the reason for the
 purchase.
 
 Lotus 1-2-3, released in 1983, was the spreadsheet of the IBM PC
 years. Mitch Kapor founded Lotus, and Jonathan Sachs wrote the
-program. The name is the three jobs the
-program claimed: a worksheet, a chart, and a simple database. For
-most of the 1980s, a business PC was a machine that ran 1-2-3.
+program. The name is the three jobs the program claimed: a
+worksheet, a chart, and a simple database. Keep that third job in
+mind. It is where this chapter ends.
 
 Microsoft Excel came out in 1985 on the Macintosh and in 1987 on
 Windows. Through the 1990s it became the spreadsheet people meant
 when they said the word. The file formats that followed, and the
-functions people expect a cell to know, grew up around it. Gnumeric
-and Calligra Sheets both spend real effort on opening an Excel file
-and computing a familiar formula.
+functions people expect a cell to know, grew up around it. The
+programs you can install on Linux spend real effort on opening an
+Excel file and computing a familiar formula the way Excel would.
+
+% ===================================================================
+\section{The programs you can install}
+% ===================================================================
+
+Excel is a Windows and Mac application, and it is not in the Debian
+or Fedora archives. On Linux you meet it through the file: someone
+sends you an XLSX, you open it, and you send one back. Three Linux
+spreadsheets do that well.
+
+<<package:libreoffice-calc>>=
+{
+  "name": "LibreOffice Calc",
+  "install": "sudo apt install libreoffice-calc",
+  "home": "https://www.libreoffice.org/discover/calc/",
+  "docs": "https://help.libreoffice.org/latest/en-US/text/scalc/main0000.html",
+  "tour": "https://books.libreoffice.org/en/CG/CG.html",
+  "note": "The spreadsheet in LibreOffice, and the one this chapter teaches in. Its own file is ODS. It opens and saves CSV and XLSX, and it has pivot tables. The tour link is the Calc Guide, a free book from the LibreOffice documentation team.",
+  "fedora": "sudo dnf install libreoffice-calc"
+}
+@
+
+LibreOffice Calc descends from StarCalc, part of the StarOffice
+suite that Sun Microsystems bought and opened as OpenOffice.org in
+2000. LibreOffice split from OpenOffice.org in 2010 and is the
+version Linux distributions ship. Calc's own file is ODS. It opens
+and writes CSV and XLSX, and it has every feature in this chapter.
 
 <<package:gnumeric>>=
 {
@@ -52,123 +92,642 @@ and computing a familiar formula.
   "home": "https://www.gnumeric.org/",
   "docs": "https://help.gnome.org/users/gnumeric/stable/",
   "tour": "https://www.gnumeric.org/",
-  "note": "Gnumeric is the GNOME spreadsheet, begun by Miguel de Icaza at the end of the 1990s. It opens CSV, ODS, and XLSX. Save XLSX when the next person will open Excel and needs the formulas. Save CSV when they only need the values.",
+  "note": "The GNOME spreadsheet, begun by Miguel de Icaza at the end of the 1990s. Small, fast, and careful with its arithmetic. It opens CSV, ODS, and XLSX. It has no pivot tables.",
   "fedora": "sudo dnf install gnumeric"
 }
 @
 
-Gnumeric is a careful grid. Its own file ends in \texttt{.gnumeric}
-and is XML. When the file has to travel, save a copy as CSV, ODS,
-or XLSX, which are the formats the rest of this chapter is about.
+Gnumeric is a careful grid with a reputation for getting its
+statistics right. Its own file ends in \texttt{.gnumeric} and is
+compressed XML. Gnumeric has no pivot tables. It can carry a pivot
+table along when it reads and writes an Excel file, but you cannot
+make one in it. Everything else in this chapter works in Gnumeric
+with small differences in the menus.
 
 <<package:calligrasheets>>=
 {
   "name": "Calligra Sheets",
   "install": "sudo apt install calligrasheets",
   "home": "https://calligra.org/",
-  "docs": "https://calligra.org/",
-  "tour": "https://calligra.org/",
-  "note": "Sheets is the spreadsheet in Calligra, the KDE office suite, descended from KSpread. It opens CSV, ODS, and XLSX. Words writes documents and Stage writes slides. They are the other two programs in the suite.",
+  "docs": "https://docs.kde.org/stable_kf6/en/calligra/sheets/",
+  "tour": "https://docs.kde.org/stable_kf6/en/calligra/sheets/",
+  "note": "The spreadsheet in Calligra, the KDE office suite, descended from KSpread. It opens CSV, ODS, and XLSX. Its pivot tables are under Data, Pivot.",
   "fedora": "sudo dnf install calligra-sheets"
 }
 @
 
-Calligra Sheets comes from KSpread. Calligra is the continuation of
-the KDE office suite, announced in 2010. Sheets is the grid. The
-word processor in the same suite is Calligra Words, in
-Chapter~\ref{ch:words}. The presentation program is Calligra Stage,
-in Chapter~\ref{ch:talks}.
-
-LibreOffice Calc is the spreadsheet in LibreOffice.
-\texttt{sudo apt install libreoffice-calc} on Debian, or
-\texttt{sudo dnf install libreoffice-calc} on Fedora, is enough.
-Calc's own file is ODS. It also opens and writes CSV and XLSX. If
-you already installed Calc, you can do the lab in it. The file you
-hand to Excel is the same file.
+Calligra Sheets comes from KSpread, the spreadsheet of the KDE
+desktop. Calligra is the continuation of the KDE office suite,
+announced in 2010. Its word processor, Calligra Words, is in
+Chapter~\ref{ch:words}, and its presentation program, Calligra
+Stage, is in Chapter~\ref{ch:talks}. Sheets has pivot tables, under
+Data, Pivot, with rows, columns, values, and totals. Its menus
+differ from Calc's, and this chapter does not follow them.
 
 % ===================================================================
-\section{CSV, XLSX, and the other files}
+\section{Cells, values, and formulas}
 % ===================================================================
 
-In the grid, a cell can hold \texttt{=B2+1}. The program shows the
-number and remembers the formula. Which of those two things survives
-depends on how you save.
+Open the lab's sheet. From the top of the book's repository, after
+\texttt{make labs}, the file is
 
-CSV is comma-separated values. It is text. One row is one line, and
-a comma separates the cells. Excel, Gnumeric, Calligra Sheets, and
-Calc all open it. What they open is the values. The formula is gone,
-replaced by the number it last produced. CSV is the right file when
-the table is data. Chapter~\ref{ch:data} uses the same format for a
-longer table and spends longer on the parser.
+\begin{center}
+\small\texttt{labs/ch05-spreadsheets/projects/complete/team.fods}
+\end{center}
 
-A comma inside a name has to stay inside one field. The file does
-that with quotes. Splitting the line on every comma will cut the
-name in half. The \texttt{csv} module knows the quoting rules. The
-lab is that difference.
+Double-click it, or run \texttt{libreoffice --calc} with that path.
+The FODS ending is explained with the other file formats below. For
+now it is a spreadsheet, and Calc opens it like any other.
 
-XLSX is the modern Excel workbook, Office Open XML. It is a zip
-archive of XML parts: a workbook, and a sheet inside it. Excel
-writes it. Gnumeric, Calligra Sheets, and Calc read and write it.
-The formulas can live in the XML, so the next person still has
-\texttt{=B2+1} and not only the number. Chapter~\ref{ch:office}
-opens the zip and shows the parts, then names the library,
-openpyxl, that reads a real workbook.
+Every cell has a name: its column letter and its row number. The
+top-left cell is \texttt{A1}. The cell in column G, row 2 is
+\texttt{G2}. Calc shows the name of the cell you have selected in
+the \emph{Name Box}, at the left end of the bar above the grid, and
+shows what the cell really holds in the \emph{input line} beside
+it. The grid shows what the cell \emph{displays}. Those can differ,
+and the difference is most of this chapter.
 
-XLS is the older Excel workbook, a binary format often called BIFF.
-Treat it as something you import. Save the work as XLSX or ODS
-afterward.
+The first sheet, \emph{Hours}, has one row per visit to the shop.
+Row 1 is the \emph{header}, the names of the columns:
 
-ODS is the OpenDocument spreadsheet. It is also a zip of XML. Calc
-and Calligra Sheets use it as a native file. Excel can open it.
-When everyone in the room is on LibreOffice or Calligra, ODS is a
-good home. When someone is on Excel and needs the formulas, XLSX is
-the file to hand them.
+\begin{center}
+\small
+\begin{tabular}{@{}llllllll@{}}
+ & A & B & C & D & E & F & G\\\hline
+1 & Date & Name & Subteam & Task & Start & End & Hours\\
+2 & 2026-12-07 & Maya & software & drive & 15:30 & 17:30 & 2.00\\
+3 & 2026-12-07 & Dev & software & vision & 15:30 & 17:15 & 1.75\\
+\end{tabular}
+\end{center}
 
-There are older text formats, DIF and SYLK among them, and an HTML
-table is a spreadsheet drawn as a web page. You can leave those
-until a file arrives in one of them. The four you will actually
-pass back and forth are CSV, ODS, XLSX, and the occasional old XLS.
+Click a few cells and watch the input line. \texttt{B2} holds the
+text \texttt{Maya}. \texttt{A2} holds a date, and \texttt{E2} holds
+a time. Calc keeps both as numbers: a date counts days, and a time
+is a fraction of a day, so 15:30 is about 0.646. The cell's
+\emph{format} decides how that number is shown. Text lines up on
+the left of its cell and numbers on the right, which is a quick way
+to notice a number that was typed as text.
 
-% ===================================================================
-\section{Write a CSV}
-% ===================================================================
+Now click \texttt{G2}. The grid says 2.00, but the input line says
 
-Two scores, and one of the names contains a comma. The writer from
-the standard library quotes that field. The line ending here is a
-single newline, so the lab output is ordinary text. The module's
-default ending is the two-character ending Excel writes. Either one
-opens.
+\begin{center}
+\texttt{=(F2-E2)*24}
+\end{center}
 
-<<py:sheet-csv>>=
-import csv
-import io
+A formula starts with an equals sign. This one subtracts the start
+time from the end time, which gives a fraction of a day, and
+multiplies by 24 to turn it into hours. Change \texttt{F2} to
+\texttt{18:00} and press Enter. \texttt{G2} becomes 2.50 at once,
+and so does every other cell that depends on it: the total at the
+bottom, and, on the \emph{Roster} sheet, Maya's hours for the week.
+Put \texttt{17:30} back. (Control-Z undoes, as everywhere.)
 
-def write_scores(rows):
-    buf = io.StringIO()
-    writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(["name", "score"])
-    writer.writerows(rows)
-    return buf.getvalue()
-
-text = write_scores([
-    ["Mia", 42],
-    ["Owen, Jr", 7],
-])
-print(text)
+<<quiz:sheet-formula>>=
+{
+  "question": "E2 holds 15:30 and F2 holds 17:15. What does =(F2-E2)*24 show?",
+  "choices": [
+    "1.75",
+    "1.45",
+    "0.07",
+    "175"
+  ],
+  "answer": 0,
+  "hint": "A time is a fraction of a day. Multiplying by 24 turns a fraction of a day into hours.",
+  "context": "F2-E2 is 0.0729 of a day, an hour and three quarters. Times 24 is 1.75 hours, not 1.45: a quarter of an hour is 0.25."
+}
 @
 
-The Owen line comes out in quotes. Open that file in Gnumeric,
-Calligra Sheets, Calc, or Excel, and the comma is still inside the
-name. It is one cell.
+% ===================================================================
+\section{Relative and absolute references}
+% ===================================================================
 
-<<cookbook:open-csv>>=
+Nobody typed \texttt{=(F3-E3)*24} into \texttt{G3}. Ana typed the
+formula once, in \texttt{G2}, and \emph{filled it down}: she
+selected \texttt{G2}, then dragged the small square at the lower
+right corner of the selection, the \emph{fill handle}, down to row
+21. (Selecting \texttt{G2:G21} and choosing Sheet, Fill Cells, Fill
+Down does the same.) Calc copied the formula into each row, and as
+it copied, it changed the row numbers: \texttt{G3} got
+\texttt{=(F3-E3)*24}, \texttt{G4} got \texttt{=(F4-E4)*24}.
+
+That is what a \emph{relative reference} means. \texttt{F2} inside
+\texttt{G2} does not really mean ``the cell named F2.'' It means
+``the cell one column to my left, in my row.'' Copy the formula
+anywhere, and it still means that. For the Hours column, it is
+exactly right.
+
+Column H, \emph{Share}, is each visit's share of the week's hours.
+The week's total is in \texttt{G22}, so the first share is
+\texttt{=G2/G22}. Fill that down, and the relative reference does
+what it always does: \texttt{H3} gets \texttt{=G3/G23},
+\texttt{H4} gets \texttt{=G4/G24}. Rows 23 and 24 are empty. An
+empty cell counts as zero, and dividing by zero is an error, so
+every share after the first shows
+
+\begin{center}
+\texttt{\#DIV/0!}
+\end{center}
+
+The first row looked right. That is the trap: a formula can be
+correct where you typed it and wrong everywhere you copied it.
+
+An \emph{absolute reference} does not move. A dollar sign pins the
+part after it: \texttt{\$G\$22} pins both the column and the row,
+\texttt{G\$22} pins only the row, and \texttt{\$G22} pins only the
+column. The share wants the same total on every row, so the
+formula in \texttt{H2} should be \texttt{=G2/G\$22}. Filled down,
+\texttt{G2} moves and \texttt{G\$22} stays. You can type the dollar
+signs, or put the cursor on a reference in the input line and press
+Shift-F4, which cycles it through \texttt{G22}, \texttt{\$G\$22},
+\texttt{G\$22}, and \texttt{\$G22}. (Excel uses F4 for the same
+thing.)
+
+\maxim{Before you fill a formula down, ask of each reference: should this move with the row?}
+
+The lab's started sheet has this exact mistake in it, and a small
+program that finds it.
+
+<<quiz:sheet-absolute>>=
 {
-  "title": "Hand a CSV to a spreadsheet",
-  "steps": [
-    "python3 labs/ch05-spreadsheets/projects/complete/scores.py > scores.csv",
-    "Open scores.csv in Gnumeric, Calligra Sheets, or Calc"
+  "question": "H2 holds =G2/G$22. You fill it down to H5. What does H5 hold?",
+  "choices": [
+    "=G5/G$22",
+    "=G5/G$25",
+    "=G2/G$22",
+    "=G5/G22"
   ],
-  "note": "The Owen line is quoted, so the name is one cell. Save a copy as xlsx if the next person needs formulas. CSV keeps the values the formulas last produced."
+  "answer": 0,
+  "hint": "The dollar sign pins what follows it. The G2 has none.",
+  "context": "G2 is relative, so it moves three rows down to G5. G$22 has its row pinned, so it stays. $G$22 would also work here; G$22 is enough because the formula is only copied down, never across."
+}
+@
+
+% ===================================================================
+\section{Functions: SUM, AVERAGE, IF, and a lookup}
+% ===================================================================
+
+A \emph{function} is a named calculation built into the
+spreadsheet. You write its name, then its \emph{arguments} in
+parentheses, separated by commas. Four functions do most of the
+work in the team sheet.
+
+\texttt{SUM} adds a \emph{range}, a rectangle of cells written as
+its two corners with a colon between. Row 22 of the Hours sheet is
+the total:
+
+\begin{center}
+\texttt{G22:\ =SUM(G2:G21)} \qquad 29.50
+\end{center}
+
+\texttt{AVERAGE} adds a range and divides by the number of cells
+that hold a number. Empty cells and text are left out, not counted
+as zero.
+
+The second sheet, \emph{Roster}, has one row per person: name,
+login, subteam, grade, and hours this week. The team's goal is six
+hours a week, written once in \texttt{H1}. Each person's hours come
+from the Hours sheet with \texttt{SUMIF}, which adds only the rows
+whose name matches:
+
+\begin{center}
+\texttt{E2:\ =SUMIF(\$Hours.\$B\$2:\$B\$21, A2, \$Hours.\$G\$2:\$G\$21)}
+\end{center}
+
+Read it as: look down the names in Hours, and where one equals
+\texttt{A2}, add the hours beside it. \texttt{\$Hours.} names the
+other sheet. Calc writes a sheet name before a dot; Excel writes it
+before an exclamation mark, as \texttt{Hours!B2:B21}, and Calc
+translates when it saves an Excel file. The ranges are absolute,
+because every person's row searches the same rows. \texttt{A2} is
+relative, because each row asks about its own person.
+
+\texttt{IF} chooses between two values:
+
+\begin{center}
+\texttt{F2:\ =IF(E2>=\$H\$1, "yes", "no")}
+\end{center}
+
+If Ana's hours are at least the goal, the cell says \texttt{yes};
+otherwise \texttt{no}. Change the goal in \texttt{H1} to 7 and
+watch the column change. Only Sam, with 7.75 hours, still says
+yes. Then put 6 back. The goal is in one cell, not typed into five
+formulas, so changing it is one edit.
+
+The last column on the Hours sheet is a \emph{lookup}. The subteam
+belongs to the person, so it lives in the Roster, and the Hours
+sheet fetches it:
+
+\begin{center}
+\texttt{C2:\ =VLOOKUP(B2, \$Roster.\$A\$2:\$C\$6, 3, 0)}
+\end{center}
+
+\texttt{VLOOKUP} finds \texttt{B2} in the first column of the range
+and returns the value in the third column of the same row. The
+\texttt{0} at the end demands an exact match; leave it off and the
+function assumes the first column is sorted and may return the
+nearest name instead, which is a famous source of wrong answers.
+If the name is not in the Roster at all, the cell shows
+\texttt{\#N/A}, ``not available.''
+
+Newer spreadsheets have \texttt{XLOOKUP}, which names the column to
+search and the column to return separately:
+\texttt{=XLOOKUP(B2, \$Roster.\$A\$2:\$A\$6, \$Roster.\$C\$2:\$C\$6)}.
+Calc has it since version 24.8, and Excel since 2019. The lab uses
+\texttt{VLOOKUP} because every spreadsheet you are likely to meet
+has it, including Gnumeric and older Calc.
+
+One regional difference will catch you eventually. In a country
+where the decimal mark is a comma, the arguments of a function are
+separated by semicolons: \texttt{=IF(E2>=\$H\$1; "yes"; "no")}.
+Calc follows your language settings; Tools, Options, LibreOffice
+Calc, Formula shows the separators it is using.
+
+<<cookbook:sheet-formulas>>=
+{
+  "title": "Five formulas from the team sheet",
+  "steps": [
+    "=(F2-E2)*24",
+    "=G2/G$22",
+    "=SUM(G2:G21)",
+    "=IF(E2>=$H$1, \"yes\", \"no\")",
+    "=VLOOKUP(B2, $Roster.$A$2:$C$6, 3, 0)"
+  ],
+  "note": "Hours from two times; a share with the total pinned; a total; a yes or no against a goal in one cell; and a lookup into another sheet with an exact match. Shift-F4 in Calc cycles a reference through its dollar signs."
+}
+@
+
+% ===================================================================
+\section{Sorting, filtering, and a chart}
+% ===================================================================
+
+To \emph{sort} the Hours sheet by name, click any cell in the data,
+choose Data, Sort, and pick \texttt{Name} as the first key and
+\texttt{Date} as the second. Calc guesses the range and notices the
+header row. Check its guess before you click OK: the Total row
+must not be in the range, or ``Total'' is sorted in among the
+names, between Sam and the end. Select \texttt{A1:H21} yourself
+when in doubt. Undo the sort afterward, or sort by Date again; the
+lab's checker expects the rows in date order.
+
+A \emph{filter} hides rows without deleting them. Choose Data,
+AutoFilter, and each header cell grows a small arrow. Click the
+arrow on Name, leave only Dev checked, and the sheet shows Dev's
+five visits. The row numbers on the left skip, which is how you can
+tell a sheet is filtered. Choose Data, AutoFilter again to turn it
+off.
+
+A \emph{chart} is a picture of a range. On the Roster sheet, select
+\texttt{A1:A6}, then hold Control and select \texttt{E1:E6}, so
+that the names and the hours are selected and nothing between them.
+Choose Insert, Chart. The wizard opens with a column chart already
+drawn: one bar per person. Click Finish. Change Rosa's hours (on the
+Hours sheet) and her bar changes too, because a chart is drawn from
+cells, the way a formula is computed from them.
+Chapter~\ref{ch:talks} copies a chart like this onto a slide.
+
+% ===================================================================
+\section{Pivot tables}
+% ===================================================================
+
+Ms.~Lin's question, how many hours each person put in on each day,
+is a question about two columns at once: Name down the side, Date
+across the top, and the hours added up where they meet. A
+\emph{pivot table} builds exactly that table from a range, without
+a single formula. The name comes from turning, or pivoting, a long
+list of rows into a grid.
+
+In Calc:
+
+\begin{enumerate}
+\item On the Hours sheet, select \texttt{A1:H21}: the header and
+  the twenty visits, but not the Total row.
+\item Choose Insert, Pivot Table. (Data, Pivot Table, Insert or
+  Edit is the same command.) In the Select Source dialog, keep
+  \emph{Current selection} and click OK.
+\item The Pivot Table Layout dialog lists the column names on the
+  right. Drag \texttt{Name} into \emph{Row Fields}, \texttt{Date}
+  into \emph{Column Fields}, and \texttt{Hours} into \emph{Data
+  Fields}. Calc labels it \texttt{Sum - Hours}, which is what you
+  want; double-click it to choose another function, such as Count
+  or Average.
+\item Under Options, leave the totals for rows and columns checked.
+  (Older versions call them Total columns and Total rows; newer
+  ones say Show totals column and Show totals row.) Click OK.
+\end{enumerate}
+
+Calc puts the pivot table on a new sheet:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\textbf{Sum - Hours} & \textbf{Date} \\
+\textbf{Name} & 12-07 & 12-08 & 12-09 & 12-10 & 12-11 & Total Result\\\hline
+Ana  & 2.00 &      & 2.00 &      & 2.00 & 6.00\\
+Dev  & 1.75 & 0.50 & 1.25 & 1.25 & 0.75 & 5.50\\
+Maya & 2.00 & 1.25 & 1.50 & 1.50 & 0.50 & 6.75\\
+Rosa &      & 2.00 &      & 1.50 &      & 3.50\\
+Sam  & 1.75 & 2.25 & 1.00 & 1.25 & 1.50 & 7.75\\\hline
+Total Result & 7.50 & 6.00 & 5.75 & 5.50 & 4.75 & 29.50\\
+\end{tabular}
+\end{center}
+
+Calc writes each date in full, \texttt{2026-12-07}; they are
+shortened here to fit the page. That is the answer to Ms.~Lin's
+question, and it checks itself: the
+bottom right corner, 29.50, is the same total as \texttt{G22} on the
+Hours sheet. A blank cell means no visit that day, not zero hours
+typed in. Ana and Rosa split the week between them.
+
+A pivot table is a snapshot. Change a row on the Hours sheet and
+the pivot table does not follow until you right-click it and choose
+Refresh. Drag \texttt{Date} to Row Fields and \texttt{Name} to
+Column Fields (right-click, Properties, opens the layout again) and
+the same numbers turn on their side.
+
+Gnumeric cannot make a pivot table. Calligra Sheets can, from Data,
+Pivot. Excel calls them PivotTables, and a pivot table you make in
+Calc survives a trip through XLSX.
+
+<<quiz:sheet-pivot>>=
+{
+  "question": "You build the hours pivot table, then fix a typo in one row of the Hours sheet. What happens to the pivot table?",
+  "choices": [
+    "Nothing, until you right-click it and choose Refresh",
+    "It updates at once, like a formula",
+    "It is deleted, because its source changed",
+    "Calc rebuilds it on a new sheet"
+  ],
+  "answer": 0,
+  "hint": "A pivot table is computed once from its range, not cell by cell.",
+  "context": "Formulas recalculate when a cell they name changes. A pivot table is a summary Calc computed from a range when you made it. Refresh recomputes it from the range as it is now."
+}
+@
+
+% ===================================================================
+\section{CSV, ODS, XLSX, and what each keeps}
+% ===================================================================
+
+In the grid, a cell can hold \texttt{=(F2-E2)*24}. Calc shows 2.00
+and remembers the formula. Which of those two things survives
+depends on how you save.
+
+\emph{ODS} is the OpenDocument spreadsheet, Calc's own file. It is
+a zip archive of XML files. It keeps everything: values, formulas,
+formats, charts, pivot tables, and all the sheets. Calligra Sheets
+also uses it as a native file, and Excel can open it.
+
+\emph{FODS}, the format of the lab's files, is the same
+OpenDocument XML as one plain text file instead of a zip. Calc
+opens and saves it like ODS. The lab uses it because a text file
+can live in Git and show a readable difference when it changes
+(Chapter~\ref{ch:git}); a zip cannot. For your own work, ODS is
+smaller and the usual choice.
+
+\emph{XLSX} is the modern Excel workbook, Office Open XML. It is
+also a zip of XML, with different XML inside. Calc, Gnumeric, and
+Calligra read and write it. The formulas live in the XML, so the
+next person still has \texttt{=(F2-E2)*24}, not only the number.
+XLSX is the file to hand to someone who uses Excel.
+
+\emph{XLS} is the older Excel workbook, a binary format. Treat it
+as something you open, then save your work as XLSX or ODS.
+
+\emph{CSV} is comma-separated values. It is plain text: one row per
+line, a comma between cells, and nothing else. Every spreadsheet
+and almost every program can read it, which is its great virtue.
+What it keeps is what the cells \emph{displayed}. The formulas are
+gone, replaced by their last results, and so are the formats, the
+other sheets, the chart, and the pivot table. CSV is the right file
+when the table is data and the next reader is a program.
+
+When you save in a format other than ODS, Calc asks whether to
+\emph{Use Excel 2007-365!} or \emph{Use Text CSV Format!} or keep
+its own format. That is a warning, not an error: the program is
+telling you what the file will lose. For CSV it then shows the
+Export Text File dialog. The defaults are right: UTF-8, a comma
+between fields, a double quote around text that needs one, and
+\emph{Save cell content as shown} checked. Only the current sheet
+goes into the CSV.
+
+You can do the same saves from the command line, which is how this
+chapter checks its own work. \texttt{soffice} is LibreOffice's
+command; \texttt{--headless} runs it with no window, and
+\texttt{--convert-to} saves a copy in another format. From the top
+of the repository, after \texttt{make labs}:
+
+<<bash:sheet-save>>=
+#!/bin/sh
+lab=$PWD/labs/ch05-spreadsheets/projects/complete
+mkdir -p /tmp/sheet && cd /tmp/sheet
+soffice --headless --convert-to ods "$lab/team.fods" >/dev/null
+soffice --headless --convert-to xlsx "$lab/team.fods" >/dev/null
+soffice --headless --convert-to \
+  'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true' \
+  "$lab/team.fods" >/dev/null
+ls
+head -5 team.csv
+tail -1 team.csv
+@
+
+<<text:sheet-save-out>>=
+team.csv
+team.ods
+team.xlsx
+Date,Name,Subteam,Task,Start,End,Hours,Share
+2026-12-07,Maya,software,drive,15:30,17:30,2.00,6.8%
+2026-12-07,Dev,software,vision,15:30,17:15,1.75,5.9%
+2026-12-07,Sam,software,auto,15:45,17:30,1.75,5.9%
+2026-12-07,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+Total,,,,,,29.50,100.0%
+@
+
+The long string after \texttt{csv:} is the Export Text File dialog,
+written as options: 44 is the comma, 34 the double quote, 76 the
+UTF-8 character set, and the final \texttt{true} is \emph{Save cell
+content as shown}. Look at Ana's task in the fifth line. The text
+\texttt{review, merge} has a comma inside it, so Calc put it in
+double quotes, and a program reading the file knows the comma
+belongs to the cell. Splitting each line at every comma would cut
+that cell in two, which is why programs read CSV with a CSV reader.
+The last line is the Total row, written out as if it were one more
+visit. Remember that row; the next chapter trips over it.
+
+<<cookbook:sheet-convert>>=
+{
+  "title": "Save a copy in another format",
+  "steps": [
+    "soffice --headless --convert-to xlsx team.ods",
+    "soffice --headless --convert-to ods team.xlsx",
+    "soffice --headless --convert-to csv team.ods"
+  ],
+  "note": "Close LibreOffice first. If a LibreOffice window is open, soffice may hand the job to it and quietly do nothing. The copy lands in the current directory; add --outdir DIR to put it elsewhere. The plain csv choice saves raw values, such as 03:30:00 PM; the options string in the chapter saves what the cells show."
+}
+@
+
+% ===================================================================
+\section{Inside an XLSX}
+% ===================================================================
+
+``A zip of XML'' is a claim you can check. \texttt{unzip} lists and
+extracts zip archives; \texttt{-Z1} lists only the names, and
+\texttt{-p} prints one file inside the archive to the terminal.
+
+<<package:unzip>>=
+{
+  "name": "unzip",
+  "install": "sudo apt install unzip",
+  "home": "https://infozip.sourceforge.net/UnZip.html",
+  "docs": "https://manpages.debian.org/unzip",
+  "tour": "https://manpages.debian.org/unzip",
+  "note": "Lists and extracts zip archives. unzip -l lists, unzip -p FILE PART prints one part, and unzip -Z1 prints only the names. XLSX, ODS, DOCX, and JAR files are all zip archives.",
+  "fedora": "sudo dnf install unzip"
+}
+@
+
+<<bash:sheet-inside>>=
+#!/bin/sh
+cd /tmp/sheet
+unzip -Z1 team.xlsx
+unzip -p team.xlsx xl/worksheets/sheet1.xml |
+  grep -o '<f[^>]*>[^<]*</f>' | head -3
+unzip -p team.ods content.xml |
+  grep -o 'table:formula="[^"]*"' | head -3
+@
+
+<<text:sheet-inside-out>>=
+xl/_rels/workbook.xml.rels
+xl/workbook.xml
+xl/theme/theme1.xml
+xl/styles.xml
+xl/worksheets/sheet1.xml
+xl/worksheets/sheet2.xml
+xl/sharedStrings.xml
+_rels/.rels
+docProps/core.xml
+docProps/app.xml
+[Content_Types].xml
+<f aca="false">VLOOKUP(B2,Roster!$A$2:$C$6,3,0)</f>
+<f aca="false">(F2-E2)*24</f>
+<f aca="false">G2/G$22</f>
+table:formula="of:=VLOOKUP([.B2];[$Roster.$A$2:.$C$6];3;0)"
+table:formula="of:=([.F2]-[.E2])*24"
+table:formula="of:=[.G2]/[.G$22]"
+@
+
+The workbook is eleven files. \texttt{xl/workbook.xml} names the
+two sheets, \texttt{xl/worksheets/sheet1.xml} is the Hours sheet,
+and \texttt{xl/sharedStrings.xml} holds each piece of text once,
+so that \texttt{software}, which appears twenty times, is stored
+one time. \texttt{grep -o} prints only the part of each line that
+matches, here each \texttt{<f>} element, which is a formula. There
+is no equals sign in the file, and the other sheet is written the
+Excel way, \texttt{Roster!}. Next to each \texttt{<f>} is a
+\texttt{<v>}, the value the formula last produced, so a program
+that cannot calculate can still read the numbers.
+
+The ODS file stores the same formulas in OpenDocument's own
+notation: \texttt{of:} says which formula language follows,
+references sit in square brackets, a cell on the same sheet starts
+with a dot, and arguments are separated by semicolons whatever your
+language settings. Two files, two notations, one formula. The
+lab's checker reads the XLSX notation with nothing but Python's
+standard library.
+
+<<quiz:sheet-csv>>=
+{
+  "question": "You save the team sheet as CSV and send it to a friend. What does the friend's file contain?",
+  "choices": [
+    "The values the Hours sheet displayed, one row per line, with no formulas, no Roster sheet, and no pivot table",
+    "Every sheet, with the formulas, in plain text",
+    "The formulas only, so the friend's spreadsheet can recalculate them",
+    "A zip archive of XML parts"
+  ],
+  "answer": 0,
+  "hint": "CSV is one table of text. Calc warns you before it saves one.",
+  "context": "ODS and XLSX are zip archives of XML and keep formulas, sheets, formats, and pivot tables. CSV keeps what the current sheet showed. A cell containing a comma is put in double quotes so it stays one cell."
+}
+@
+
+% ===================================================================
+\section{A spreadsheet is a first draft of a database}
+% ===================================================================
+
+Look at the Hours sheet again, but as a collection of facts rather
+than a grid. Each row is one \emph{record}: one visit to the shop.
+Each column is one \emph{field}: a kind of fact that every record
+has. The header row says what the fields are called. And there are
+rules you have been following without writing them down: every
+visit has a date and a name; a name is one of the five people on
+the Roster; End comes after Start; the Total row is not a visit.
+Those rules are a \emph{schema}, a description of what the data is
+allowed to look like. The sheet has one. It just lives in your
+head, and the program has never heard of it.
+
+That works while the sheet is small and one careful person types
+into it. Here is how it stops working. Try each one; they are all
+quick, and Undo puts the sheet back.
+
+\paragraph{One person, three names.} Change \texttt{B3} from
+\texttt{Dev} to \texttt{dev}, and \texttt{B7} to \texttt{Dev P.},
+then refresh the pivot table. Dev now has three rows, his hours
+split among them, and the lookup in column C shows \texttt{\#N/A}
+for the two new spellings. Nothing stopped you typing them. The
+sheet does not know that these are one person, because to the
+sheet a name is just text.
+
+\paragraph{A copy that drifts.} Rosa keeps a captain's sheet for
+the whole team, and she started it by copying the Roster. In
+January, Dev moves to the build subteam. Ana changes it in her
+Roster; Rosa's copy still says software. Now two files disagree,
+and neither one knows the other exists. Every copy of a fact is a
+place for that fact to be wrong.
+
+\paragraph{Two people, one file.} Ana opens \texttt{team.ods} from
+the shared drive on Monday and adds Monday's rows. Maya opens the
+same file and adds hers. Whoever saves second wins, and the other
+person's rows are gone. Calc tries to help: it leaves a lock file,
+\texttt{.\textasciitilde lock.team.ods\#}, beside an open file, and
+warns the second person that the file is in use. On a shared drive,
+or with a copy sent by email, the warning never arrives.
+
+\paragraph{Fifty thousand rows.} Give the team a few seasons of
+visits, or replace the visits with every line of every log
+(Chapter~\ref{ch:scrim}), and the sheet reaches tens of thousands
+of rows. Each \texttt{SUMIF} on the Roster scans the whole Name
+column; each \texttt{VLOOKUP} scans the Roster; every change
+recalculates them; and scrolling, sorting, and saving all slow to a
+crawl. A spreadsheet keeps the whole grid in memory and shows it to
+you. That is the right design for a page of numbers you are looking
+at, and the wrong one for a pile of records you only ask questions
+of.
+
+\paragraph{The Total row.} Even the tidy sheet mixes two kinds of
+row: twenty records and one row of arithmetic about them. You know
+not to sort it, filter it, or pivot it. A program reading the CSV
+does not.
+
+None of these is a reason to stop using spreadsheets. Each is a
+rule you had in your head that the program could not enforce: a
+name must be one of the people; a fact should be stored once; two
+writers must not erase each other; a question should not require
+reading every row. A \emph{database} is a program built to enforce
+exactly those rules. Chapter~\ref{ch:db} takes this sheet's CSV,
+loads it into SQLite, and writes the schema down, so the computer
+can hold you to it. Then it brings the spreadsheet back, as the
+window you look through.
+
+<<quiz:sheet-draft>>=
+{
+  "question": "Someone types Dev P. instead of Dev in one row. Why does the spreadsheet accept it?",
+  "choices": [
+    "The rule that a name must be one of the people on the Roster lives in your head, not in the sheet",
+    "Calc ignores capital letters and periods",
+    "VLOOKUP corrects the spelling when the sheet is saved",
+    "CSV cannot store a period"
+  ],
+  "answer": 0,
+  "hint": "What would the program need to know to refuse it?",
+  "context": "The sheet's header names the fields, but nothing says which values a field allows. A database lets you declare that a visit's person must exist in the people table, and then refuses the typo. That is the next chapter."
 }
 @
 
@@ -176,51 +735,546 @@ name. It is one cell.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch05-spreadsheets}{Write a name that contains a comma without splitting it across columns.}
+\notebooklink{ch05-spreadsheets}{Pin the total so the Share column survives being filled down, then build the hours pivot table.}
 
-The finished program quotes a name that contains a comma. The
-started program joins with a comma and splits that name across
-columns. Use the \texttt{csv} module.
+The lab is the team sheet. The finished copy is correct. The
+started copy has the Share column from this chapter, filled down
+with a relative reference, so nineteen of its twenty shares say
+\texttt{\#DIV/0!}. A small Python program, \texttt{check\_sheet.py},
+reads an XLSX or CSV export and reports what is wrong. You do not
+need to read its code yet; Chapter~\ref{ch:python} teaches the
+language. Its only tools are Python's standard library: a zip
+reader, an XML parser, and a CSV reader.
+
+Make the XLSX copy of the started sheet and check it:
+
+<<bash:sheet-check>>=
+#!/bin/sh
+lab=$PWD/labs/ch05-spreadsheets/projects
+mkdir -p /tmp/sheet/started && cd /tmp/sheet/started
+soffice --headless --convert-to xlsx \
+  "$lab/started/team.fods" >/dev/null
+python3 "$lab/started/check_sheet.py" team.xlsx
+@
+
+<<text:sheet-check-out>>=
+team.xlsx: 173 cells, 62 formulas
+H3: =G3/G23 refers to G23, which is empty.
+    Copied down from H2, the row moved. Pin it: G$22
+H4: =G4/G24 refers to G24, which is empty.
+    Copied down from H2, the row moved. Pin it: G$22
+H5: =G5/G25 refers to G25, which is empty.
+    Copied down from H2, the row moved. Pin it: G$22
+... and 16 more like them
+@
+
+The checker reads every formula in the first sheet and looks for a
+reference to an empty cell. When it finds one, it looks at the top
+formula in the same column, works out where the reference started,
+and suggests the pinned version. The status is 1 while there is a
+problem and 0 when there is none, so a script can use it.
+
+Given the CSV instead, the checker looks for error values, then
+adds up the hours by name and date itself and prints them as a
+table: the same table as your pivot table, computed a second way.
+On the finished sheet's CSV from earlier:
+
+<<bash:sheet-check-csv>>=
+#!/bin/sh
+lab=$PWD/labs/ch05-spreadsheets/projects
+cd /tmp/sheet
+python3 "$lab/complete/check_sheet.py" team.xlsx
+python3 "$lab/complete/check_sheet.py" team.csv
+@
+
+<<text:sheet-check-csv-out>>=
+team.xlsx: 173 cells, 62 formulas
+no formula refers to an empty cell
+Sum of Hours by Name and Date
+Name    12-07  12-08  12-09  12-10  12-11  Total
+Ana      2.00          2.00          2.00   6.00
+Dev      1.75   0.50   1.25   1.25   0.75   5.50
+Maya     2.00   1.25   1.50   1.50   0.50   6.75
+Rosa            2.00          1.50          3.50
+Sam      1.75   2.25   1.00   1.25   1.50   7.75
+Total    7.50   6.00   5.75   5.50   4.75  29.50
+@
+
+The steps:
+
+\begin{enumerate}
+\item Open \texttt{projects/started/team.fods} in Calc. Click
+  \texttt{H3} and read its formula in the input line. Then fix
+  \texttt{H2}, as the note on it says, and fill it down to
+  \texttt{H21}. Every share should be a percentage, and
+  \texttt{H22} should be 100.0\%.
+\item Build the pivot table from this chapter: \texttt{A1:H21},
+  Name in Row Fields, Date in Column Fields, Sum of Hours in Data
+  Fields, with totals.
+\item Make a chart of the Roster's names and hours.
+\item Save three copies: File, Save As, \texttt{team.ods}; then
+  \texttt{team.xlsx} (Excel 2007-365, and Use Excel 2007-365! when
+  asked); then, with the Hours sheet showing, \texttt{team.csv}
+  (Text CSV, with the default options). Calc keeps the open
+  document named after the last save, so save ODS last if you go
+  on working.
+\item Run \texttt{check\_sheet.py} on your \texttt{team.xlsx} and
+  your \texttt{team.csv}. The first should say no formula refers to
+  an empty cell. The second should print a table that matches your
+  pivot table number for number.
+\item Unzip your XLSX as in this chapter and find your fixed share
+  formula in \texttt{sheet1.xml}.
+\end{enumerate}
+
+\paragraph{Your turn.} Add a sixth person to the Roster, Lee, on
+the build subteam, and two visits for Lee to the Hours sheet. Insert
+the visits as new rows above the Total row (right-click a row
+number, Insert Rows Above), so the ranges in \texttt{SUM},
+\texttt{SUMIF}, and \texttt{VLOOKUP} stretch to include them. Which
+formulas updated themselves, and which did you have to fix? Refresh
+the pivot table: does Lee appear? Then run the checker again.
 
 <<project:labs/ch05-spreadsheets/README.md>>=
-# Lab: quote the comma
+# Lab: the team sheet
 
-    python3 labs/ch05-spreadsheets/projects/complete/scores.py
+Open `projects/started/team.fods` in LibreOffice Calc. The Share
+column (H) was filled down with a relative reference to the total,
+so H3:H21 show #DIV/0!.
 
-The Owen line is in quotes. The started program prints the same
-rows with the name split. Finish `projects/started/scores.py` until
-its Owen line matches.
+    soffice --headless --convert-to xlsx --outdir /tmp/sheet \
+        labs/ch05-spreadsheets/projects/started/team.fods
+    python3 labs/ch05-spreadsheets/projects/started/check_sheet.py \
+        /tmp/sheet/team.xlsx
+
+1. Fix H2 so the total stays put (G$22), and fill it down to H21.
+2. Make a pivot table of A1:H21: Name in rows, Date in columns,
+   Sum of Hours in data, with totals.
+3. Chart the Roster's names and hours.
+4. Save team.ods, team.xlsx, and (from the Hours sheet) team.csv.
+5. Run check_sheet.py on team.xlsx (no problems) and on team.csv
+   (a table that matches your pivot table).
+6. unzip -p team.xlsx xl/worksheets/sheet1.xml and find the fixed
+   formula.
+
+Close LibreOffice before running soffice --headless.
+
+`projects/complete/team.fods` is the finished sheet, without the
+pivot table and chart, which you make.
 
 Notebook: `notebooks/ch05-spreadsheets.ipynb`.
 @
 
-<<project:labs/ch05-spreadsheets/projects/complete/scores.py>>=
-<<py:sheet-csv>>
+<<project:labs/ch05-spreadsheets/projects/complete/team.fods>>=
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"
+ office:version="1.3"
+ office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:styles>
+  <number:date-style style:name="Ndate">
+   <number:year number:style="long"/><number:text>-</number:text>
+   <number:month number:style="long"/><number:text>-</number:text>
+   <number:day number:style="long"/>
+  </number:date-style>
+  <number:time-style style:name="Ntime">
+   <number:hours number:style="long"/><number:text>:</number:text>
+   <number:minutes number:style="long"/>
+  </number:time-style>
+  <number:number-style style:name="Nhours">
+   <number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"/>
+  </number:number-style>
+  <number:percentage-style style:name="Npct">
+   <number:number number:decimal-places="1" number:min-decimal-places="1" number:min-integer-digits="1"/>
+   <number:text>%</number:text>
+  </number:percentage-style>
+  <style:style style:name="date" style:family="table-cell" style:data-style-name="Ndate"/>
+  <style:style style:name="time" style:family="table-cell" style:data-style-name="Ntime"/>
+  <style:style style:name="hours" style:family="table-cell" style:data-style-name="Nhours"/>
+  <style:style style:name="pct" style:family="table-cell" style:data-style-name="Npct"/>
+  <style:style style:name="head" style:family="table-cell">
+   <style:text-properties fo:font-weight="bold"/>
+  </style:style>
+ </office:styles>
+ <office:body>
+  <office:spreadsheet>
+   <table:table table:name="Hours">
+    <table:table-column table:default-cell-style-name="date"/>
+    <table:table-column table:number-columns-repeated="3"/>
+    <table:table-column table:number-columns-repeated="2" table:default-cell-style-name="time"/>
+    <table:table-column table:default-cell-style-name="hours"/>
+    <table:table-column table:default-cell-style-name="pct"/>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Date</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Name</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Subteam</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Task</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Start</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>End</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Hours</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Share</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B2];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>drive</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F2]-[.E2])*24"/><table:table-cell table:formula="of:=[.G2]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B3];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>vision</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H15M"/><table:table-cell table:formula="of:=([.F3]-[.E3])*24"/><table:table-cell table:formula="of:=[.G3]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B4];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F4]-[.E4])*24"/><table:table-cell table:formula="of:=[.G4]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B5];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>review, merge</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F5]-[.E5])*24"/><table:table-cell table:formula="of:=[.G5]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B6];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>drive</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F6]-[.E6])*24"/><table:table-cell table:formula="of:=[.G6]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B7];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>vision</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell table:formula="of:=([.F7]-[.E7])*24"/><table:table-cell table:formula="of:=[.G7]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B8];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H45M"/><table:table-cell table:formula="of:=([.F8]-[.E8])*24"/><table:table-cell table:formula="of:=[.G8]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Rosa</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B9];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>schedule</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F9]-[.E9])*24"/><table:table-cell table:formula="of:=[.G9]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B10];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>arm</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F10]-[.E10])*24"/><table:table-cell table:formula="of:=[.G10]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B11];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F11]-[.E11])*24"/><table:table-cell table:formula="of:=[.G11]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B12];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT16H30M"/><table:table-cell table:formula="of:=([.F12]-[.E12])*24"/><table:table-cell table:formula="of:=[.G12]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B13];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>review, merge</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F13]-[.E13])*24"/><table:table-cell table:formula="of:=[.G13]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B14];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>arm</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H15M"/><table:table-cell table:formula="of:=([.F14]-[.E14])*24"/><table:table-cell table:formula="of:=[.G14]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B15];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell office:value-type="time" office:time-value="PT17H15M"/><table:table-cell table:formula="of:=([.F15]-[.E15])*24"/><table:table-cell table:formula="of:=[.G15]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B16];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F16]-[.E16])*24"/><table:table-cell table:formula="of:=[.G16]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Rosa</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B17];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>schedule</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F17]-[.E17])*24"/><table:table-cell table:formula="of:=[.G17]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B18];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>arm</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell table:formula="of:=([.F18]-[.E18])*24"/><table:table-cell table:formula="of:=[.G18]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B19];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H15M"/><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell table:formula="of:=([.F19]-[.E19])*24"/><table:table-cell table:formula="of:=[.G19]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B20];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>notebook</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F20]-[.E20])*24"/><table:table-cell table:formula="of:=[.G20]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B21];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>review, merge</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F21]-[.E21])*24"/><table:table-cell table:formula="of:=[.G21]/[.G$22]"/></table:table-row>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Total</text:p></table:table-cell><table:table-cell table:number-columns-repeated="5"/><table:table-cell table:formula="of:=SUM([.G2:.G21])"/><table:table-cell table:formula="of:=SUM([.H2:.H21])"/></table:table-row>
+   </table:table>
+   <table:table table:name="Roster">
+    <table:table-column table:number-columns-repeated="4"/>
+    <table:table-column table:default-cell-style-name="hours"/>
+    <table:table-column table:number-columns-repeated="3"/>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Name</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Login</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Subteam</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Grade</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Hours</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Goal met</text:p></table:table-cell><table:table-cell/><table:table-cell table:style-name="head" office:value-type="string"><text:p>Goal</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="6"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>ana</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="11"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A2];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E2]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>dev</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="10"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A3];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E3]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>maya</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="10"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A4];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E4]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Rosa</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>rosa</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>captain</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="11"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A5];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E5]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>sam</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="9"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A6];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E6]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell/></table:table-row>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Average</text:p></table:table-cell><table:table-cell table:number-columns-repeated="3"/><table:table-cell table:formula="of:=AVERAGE([.E2:.E6])"/></table:table-row>
+   </table:table>
+  </office:spreadsheet>
+ </office:body>
+</office:document>
 @
 
-<<project:labs/ch05-spreadsheets/projects/started/scores.py>>=
-import io
+<<project:labs/ch05-spreadsheets/projects/started/team.fods>>=
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"
+ office:version="1.3"
+ office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:styles>
+  <number:date-style style:name="Ndate">
+   <number:year number:style="long"/><number:text>-</number:text>
+   <number:month number:style="long"/><number:text>-</number:text>
+   <number:day number:style="long"/>
+  </number:date-style>
+  <number:time-style style:name="Ntime">
+   <number:hours number:style="long"/><number:text>:</number:text>
+   <number:minutes number:style="long"/>
+  </number:time-style>
+  <number:number-style style:name="Nhours">
+   <number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"/>
+  </number:number-style>
+  <number:percentage-style style:name="Npct">
+   <number:number number:decimal-places="1" number:min-decimal-places="1" number:min-integer-digits="1"/>
+   <number:text>%</number:text>
+  </number:percentage-style>
+  <style:style style:name="date" style:family="table-cell" style:data-style-name="Ndate"/>
+  <style:style style:name="time" style:family="table-cell" style:data-style-name="Ntime"/>
+  <style:style style:name="hours" style:family="table-cell" style:data-style-name="Nhours"/>
+  <style:style style:name="pct" style:family="table-cell" style:data-style-name="Npct"/>
+  <style:style style:name="head" style:family="table-cell">
+   <style:text-properties fo:font-weight="bold"/>
+  </style:style>
+ </office:styles>
+ <office:body>
+  <office:spreadsheet>
+   <table:table table:name="Hours">
+    <table:table-column table:default-cell-style-name="date"/>
+    <table:table-column table:number-columns-repeated="3"/>
+    <table:table-column table:number-columns-repeated="2" table:default-cell-style-name="time"/>
+    <table:table-column table:default-cell-style-name="hours"/>
+    <table:table-column table:default-cell-style-name="pct"/>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Date</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Name</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Subteam</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Task</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Start</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>End</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Hours</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Share</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B2];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>drive</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F2]-[.E2])*24"/><table:table-cell table:formula="of:=[.G2]/[.G22]"><office:annotation><text:p>TODO: copied down, this formula breaks. Pin the total.</text:p></office:annotation></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B3];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>vision</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H15M"/><table:table-cell table:formula="of:=([.F3]-[.E3])*24"/><table:table-cell table:formula="of:=[.G3]/[.G23]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B4];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F4]-[.E4])*24"/><table:table-cell table:formula="of:=[.G4]/[.G24]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-07"/><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B5];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>review, merge</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F5]-[.E5])*24"/><table:table-cell table:formula="of:=[.G5]/[.G25]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B6];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>drive</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F6]-[.E6])*24"/><table:table-cell table:formula="of:=[.G6]/[.G26]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B7];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>vision</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell table:formula="of:=([.F7]-[.E7])*24"/><table:table-cell table:formula="of:=[.G7]/[.G27]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B8];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H45M"/><table:table-cell table:formula="of:=([.F8]-[.E8])*24"/><table:table-cell table:formula="of:=[.G8]/[.G28]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-08"/><table:table-cell office:value-type="string"><text:p>Rosa</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B9];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>schedule</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F9]-[.E9])*24"/><table:table-cell table:formula="of:=[.G9]/[.G29]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B10];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>arm</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F10]-[.E10])*24"/><table:table-cell table:formula="of:=[.G10]/[.G30]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B11];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F11]-[.E11])*24"/><table:table-cell table:formula="of:=[.G11]/[.G31]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B12];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT16H30M"/><table:table-cell table:formula="of:=([.F12]-[.E12])*24"/><table:table-cell table:formula="of:=[.G12]/[.G32]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-09"/><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B13];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>review, merge</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F13]-[.E13])*24"/><table:table-cell table:formula="of:=[.G13]/[.G33]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B14];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>arm</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H15M"/><table:table-cell table:formula="of:=([.F14]-[.E14])*24"/><table:table-cell table:formula="of:=[.G14]/[.G34]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B15];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell office:value-type="time" office:time-value="PT17H15M"/><table:table-cell table:formula="of:=([.F15]-[.E15])*24"/><table:table-cell table:formula="of:=[.G15]/[.G35]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B16];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H45M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F16]-[.E16])*24"/><table:table-cell table:formula="of:=[.G16]/[.G36]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-10"/><table:table-cell office:value-type="string"><text:p>Rosa</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B17];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>schedule</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H00M"/><table:table-cell table:formula="of:=([.F17]-[.E17])*24"/><table:table-cell table:formula="of:=[.G17]/[.G37]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B18];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>arm</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell table:formula="of:=([.F18]-[.E18])*24"/><table:table-cell table:formula="of:=[.G18]/[.G38]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B19];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>auto</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H15M"/><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell table:formula="of:=([.F19]-[.E19])*24"/><table:table-cell table:formula="of:=[.G19]/[.G39]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B20];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>notebook</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT16H00M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F20]-[.E20])*24"/><table:table-cell table:formula="of:=[.G20]/[.G40]"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="date" office:date-value="2026-12-11"/><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell table:formula="of:=VLOOKUP([.B21];[$Roster.$A$2:.$C$6];3;0)"/><table:table-cell office:value-type="string"><text:p>review, merge</text:p></table:table-cell><table:table-cell office:value-type="time" office:time-value="PT15H30M"/><table:table-cell office:value-type="time" office:time-value="PT17H30M"/><table:table-cell table:formula="of:=([.F21]-[.E21])*24"/><table:table-cell table:formula="of:=[.G21]/[.G41]"/></table:table-row>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Total</text:p></table:table-cell><table:table-cell table:number-columns-repeated="5"/><table:table-cell table:formula="of:=SUM([.G2:.G21])"/><table:table-cell table:formula="of:=SUM([.H2:.H21])"/></table:table-row>
+   </table:table>
+   <table:table table:name="Roster">
+    <table:table-column table:number-columns-repeated="4"/>
+    <table:table-column table:default-cell-style-name="hours"/>
+    <table:table-column table:number-columns-repeated="3"/>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Name</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Login</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Subteam</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Grade</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Hours</text:p></table:table-cell><table:table-cell table:style-name="head" office:value-type="string"><text:p>Goal met</text:p></table:table-cell><table:table-cell/><table:table-cell table:style-name="head" office:value-type="string"><text:p>Goal</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="6"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Ana</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>ana</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="11"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A2];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E2]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Dev</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>dev</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="10"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A3];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E3]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Maya</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>maya</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="10"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A4];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E4]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Rosa</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>rosa</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>captain</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="11"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A5];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E5]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="string"><text:p>Sam</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>sam</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>software</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="9"/><table:table-cell table:formula="of:=SUMIF([$Hours.$B$2:.$B$21];[.A6];[$Hours.$G$2:.$G$21])"/><table:table-cell table:formula="of:=IF([.E6]&gt;=[.$H$1];&quot;yes&quot;;&quot;no&quot;)"/></table:table-row>
+    <table:table-row><table:table-cell/></table:table-row>
+    <table:table-row><table:table-cell table:style-name="head" office:value-type="string"><text:p>Average</text:p></table:table-cell><table:table-cell table:number-columns-repeated="3"/><table:table-cell table:formula="of:=AVERAGE([.E2:.E6])"/></table:table-row>
+   </table:table>
+  </office:spreadsheet>
+ </office:body>
+</office:document>
+@
 
-def write_scores(rows):
-    # TODO: use the csv module so a comma inside a name
-    # stays inside one field.
-    lines = ["name,score"]
-    for name, score in rows:
-        lines.append(str(name) + "," + str(score))
-    return "\n".join(lines) + "\n"
+<<project:labs/ch05-spreadsheets/projects/complete/check_sheet.py>>=
+#!/usr/bin/env python3
+"""check_sheet.py: look for broken formulas in the team sheet.
 
-text = write_scores([
-    ["Mia", 42],
-    ["Owen, Jr", 7],
-])
-print(text)
+  check_sheet.py team.xlsx   read the formulas in the first sheet
+  check_sheet.py team.csv    look for error values, and print the
+                             hours by name and day, with totals
+
+Standard library only. An XLSX file is a zip of XML parts; the
+first sheet is xl/worksheets/sheet1.xml.
+"""
+import csv
+import re
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+
+NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+REF = re.compile(r"(\$?)([A-Z]{1,3})(\$?)([0-9]+)")
+ERRORS = ("#DIV/0!", "#N/A", "#NAME?", "#REF!", "#VALUE!", "#NUM!", "Err:")
+
+
+def read_xlsx(path):
+    """{cell name: (formula or None, value or None)} for sheet 1."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+    cells = {}
+    for c in root.iter(NS + "c"):
+        f = c.find(NS + "f")
+        v = c.find(NS + "v")
+        cells[c.get("r")] = (f.text if f is not None else None,
+                             v.text if v is not None else None)
+    return cells
+
+
+def check_xlsx(path):
+    cells = read_xlsx(path)
+    formulas = {r: f for r, (f, v) in cells.items() if f}
+    def place(name):              # "H12" -> ("H", 12)
+        col, row = REF.fullmatch(name).group(2, 4)
+        return col, int(row)
+
+    top = {}                      # column -> first row with a formula
+    for name in formulas:
+        col, row = place(name)
+        top[col] = min(top.get(col, row), row)
+    problems = []
+    for name in sorted(formulas, key=place):
+        f = formulas[name]
+        if "!" in f:
+            continue              # it names a cell on another sheet
+        col, row = place(name)
+        for m in REF.finditer(f):
+            _, rcol, rowpin, rrow = m.groups()
+            if rcol + rrow in cells:
+                continue          # the cell it names is not empty
+            msg = f"{name}: ={f} refers to {rcol}{rrow}, which is empty."
+            orig = int(rrow) - (row - top[col])
+            if not rowpin and orig != int(rrow) and f"{rcol}{orig}" in cells:
+                msg += (f"\n    Copied down from {col}{top[col]}, the row"
+                        f" moved. Pin it: {rcol}${orig}")
+            problems.append(msg)
+    print(f"{path}: {len(cells)} cells, {len(formulas)} formulas")
+    for p in problems[:3]:
+        print(p)
+    if len(problems) > 3:
+        print(f"... and {len(problems) - 3} more like them")
+    if not problems:
+        print("no formula refers to an empty cell")
+    return 1 if problems else 0
+
+
+def check_csv(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    bad = [(i + 2, k, v) for i, r in enumerate(rows)
+           for k, v in r.items() if v and v.startswith(ERRORS)]
+    for line, column, value in bad[:3]:
+        print(f"{path}: row {line}, {column} is {value}")
+    if len(bad) > 3:
+        print(f"... and {len(bad) - 3} more error values")
+    hours, days = {}, []
+    for r in rows:
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", r["Date"]):
+            continue              # the Total row is not a session
+        day = r["Date"][5:]
+        if day not in days:
+            days.append(day)
+        key = (r["Name"], day)
+        hours[key] = hours.get(key, 0) + float(r["Hours"])
+    names = sorted({n for n, _ in hours})
+    print("Sum of Hours by Name and Date")
+    print(f"{'Name':<6}" + "".join(f"{d:>7}" for d in days) + f"{'Total':>7}")
+    for n in names + ["Total"]:
+        line = f"{n:<6}"
+        for d in days:
+            h = sum(v for (m, e), v in hours.items()
+                    if e == d and n in (m, "Total"))
+            line += f"{h:7.2f}" if h else " " * 7
+        total = sum(v for (m, e), v in hours.items() if n in (m, "Total"))
+        print(line + f"{total:7.2f}")
+    return 1 if bad else 0
+
+
+def main(argv):
+    if len(argv) != 2 or not argv[1].endswith((".xlsx", ".csv")):
+        print("usage: check_sheet.py team.xlsx | team.csv", file=sys.stderr)
+        return 2
+    if argv[1].endswith(".xlsx"):
+        return check_xlsx(argv[1])
+    return check_csv(argv[1])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+<<project:labs/ch05-spreadsheets/projects/started/check_sheet.py>>=
+#!/usr/bin/env python3
+"""check_sheet.py: look for broken formulas in the team sheet.
+
+  check_sheet.py team.xlsx   read the formulas in the first sheet
+  check_sheet.py team.csv    look for error values, and print the
+                             hours by name and day, with totals
+
+Standard library only. An XLSX file is a zip of XML parts; the
+first sheet is xl/worksheets/sheet1.xml.
+"""
+import csv
+import re
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+
+NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+REF = re.compile(r"(\$?)([A-Z]{1,3})(\$?)([0-9]+)")
+ERRORS = ("#DIV/0!", "#N/A", "#NAME?", "#REF!", "#VALUE!", "#NUM!", "Err:")
+
+
+def read_xlsx(path):
+    """{cell name: (formula or None, value or None)} for sheet 1."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+    cells = {}
+    for c in root.iter(NS + "c"):
+        f = c.find(NS + "f")
+        v = c.find(NS + "v")
+        cells[c.get("r")] = (f.text if f is not None else None,
+                             v.text if v is not None else None)
+    return cells
+
+
+def check_xlsx(path):
+    cells = read_xlsx(path)
+    formulas = {r: f for r, (f, v) in cells.items() if f}
+    def place(name):              # "H12" -> ("H", 12)
+        col, row = REF.fullmatch(name).group(2, 4)
+        return col, int(row)
+
+    top = {}                      # column -> first row with a formula
+    for name in formulas:
+        col, row = place(name)
+        top[col] = min(top.get(col, row), row)
+    problems = []
+    for name in sorted(formulas, key=place):
+        f = formulas[name]
+        if "!" in f:
+            continue              # it names a cell on another sheet
+        col, row = place(name)
+        for m in REF.finditer(f):
+            _, rcol, rowpin, rrow = m.groups()
+            if rcol + rrow in cells:
+                continue          # the cell it names is not empty
+            msg = f"{name}: ={f} refers to {rcol}{rrow}, which is empty."
+            orig = int(rrow) - (row - top[col])
+            if not rowpin and orig != int(rrow) and f"{rcol}{orig}" in cells:
+                msg += (f"\n    Copied down from {col}{top[col]}, the row"
+                        f" moved. Pin it: {rcol}${orig}")
+            problems.append(msg)
+    print(f"{path}: {len(cells)} cells, {len(formulas)} formulas")
+    for p in problems[:3]:
+        print(p)
+    if len(problems) > 3:
+        print(f"... and {len(problems) - 3} more like them")
+    if not problems:
+        print("no formula refers to an empty cell")
+    return 1 if problems else 0
+
+
+def check_csv(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    bad = [(i + 2, k, v) for i, r in enumerate(rows)
+           for k, v in r.items() if v and v.startswith(ERRORS)]
+    for line, column, value in bad[:3]:
+        print(f"{path}: row {line}, {column} is {value}")
+    if len(bad) > 3:
+        print(f"... and {len(bad) - 3} more error values")
+    hours, days = {}, []
+    for r in rows:
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", r["Date"]):
+            continue              # the Total row is not a session
+        day = r["Date"][5:]
+        if day not in days:
+            days.append(day)
+        key = (r["Name"], day)
+        hours[key] = hours.get(key, 0) + float(r["Hours"])
+    names = sorted({n for n, _ in hours})
+    print("Sum of Hours by Name and Date")
+    print(f"{'Name':<6}" + "".join(f"{d:>7}" for d in days) + f"{'Total':>7}")
+    for n in names + ["Total"]:
+        line = f"{n:<6}"
+        for d in days:
+            h = sum(v for (m, e), v in hours.items()
+                    if e == d and n in (m, "Total"))
+            line += f"{h:7.2f}" if h else " " * 7
+        total = sum(v for (m, e), v in hours.items() if n in (m, "Total"))
+        print(line + f"{total:7.2f}")
+    return 1 if bad else 0
+
+
+def main(argv):
+    if len(argv) != 2 or not argv[1].endswith((".xlsx", ".csv")):
+        print("usage: check_sheet.py team.xlsx | team.csv", file=sys.stderr)
+        return 2
+    if argv[1].endswith(".xlsx"):
+        return check_xlsx(argv[1])
+    return check_csv(argv[1])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch43-history>>=
+<<quiz:sheet-history>>=
 {
   "question": "People bought Apple II computers in order to run one program. Which program?",
   "choices": [
@@ -235,18 +1289,63 @@ print(text)
 }
 @
 
-<<quiz:ch43-csv>>=
+<<quiz:sheet-relative>>=
 {
-  "question": "A name field contains a comma. What does a correct CSV writer put in the file?",
+  "question": "H2 holds =G2/G22 and shows the right answer. After filling it down, H3 shows #DIV/0!. Why?",
   "choices": [
-    "The name with the comma removed",
-    "The name in quotes, so the comma stays inside one field",
-    "The name split into two columns",
-    "A formula that adds the two columns"
+    "H3 holds =G3/G23; the reference to the total moved down a row, onto an empty cell",
+    "G3 is zero",
+    "Calc cannot divide by a cell on the same sheet",
+    "The Total row was sorted to the top"
   ],
-  "answer": 1,
-  "hint": "Splitting the line on every comma is how the name gets cut in half.",
-  "context": "CSV stores values. XLSX and ODS can store formulas. The csv module in the Python standard library is the writer that knows the quoting rules."
+  "answer": 0,
+  "hint": "Read H3's formula in the input line, not the grid.",
+  "context": "Both references in =G2/G22 are relative, so both move when the formula is copied. G$22 pins the row of the total. Shift-F4 in Calc cycles through the four forms."
+}
+@
+
+<<quiz:sheet-vlookup>>=
+{
+  "question": "What does =VLOOKUP(B2, $Roster.$A$2:$C$6, 3, 0) return when B2 is Maya?",
+  "choices": [
+    "The value in the third column of the Roster row whose first column is Maya",
+    "The third row of the Roster",
+    "Maya's position in the Roster",
+    "The number 3 if Maya is found, otherwise 0"
+  ],
+  "answer": 0,
+  "hint": "V is for vertical: it searches down the first column of the range.",
+  "context": "The final 0 asks for an exact match. Without it, VLOOKUP assumes the first column is sorted and may return a near match. XLOOKUP, in Calc since 24.8, names the search column and the result column separately."
+}
+@
+
+<<quiz:sheet-pivot-tools>>=
+{
+  "question": "Which of these Linux spreadsheets cannot make a pivot table?",
+  "choices": [
+    "Gnumeric",
+    "LibreOffice Calc",
+    "Calligra Sheets",
+    "All three can"
+  ],
+  "answer": 0,
+  "hint": "One of them can carry an Excel pivot table through a file but has no command to build one.",
+  "context": "Calc has Insert, Pivot Table. Calligra Sheets has Data, Pivot. Gnumeric reads and writes the pivot data in Excel files but has no pivot table feature of its own."
+}
+@
+
+<<quiz:sheet-xlsx>>=
+{
+  "question": "You unzip an XLSX file and read xl/worksheets/sheet1.xml. How is the formula =(F2-E2)*24 stored?",
+  "choices": [
+    "As the text (F2-E2)*24 in an f element, with no equals sign, next to a v element holding its last value",
+    "As the number 2 only; XLSX does not keep formulas",
+    "As of:=([.F2]-[.E2])*24",
+    "In a separate file, formulas.txt"
+  ],
+  "answer": 0,
+  "hint": "The of: notation belongs to the other zip of XML.",
+  "context": "XLSX keeps both the formula and its cached value, so a reader that cannot calculate still sees numbers. ODS keeps formulas in OpenFormula notation, with square brackets and semicolons."
 }
 @
 
@@ -254,28 +1353,47 @@ print(text)
 \section{For more information}
 % ===================================================================
 
-Dan Bricklin's own account of VisiCalc is the history to read
-first. After that, save one small sheet three ways, as CSV, as ODS,
-and as XLSX, and open each file in a second program. The surprise
-is which details survive. Chapter~\ref{ch:office} is the Python side
-of the same experiment.
+The LibreOffice Calc Guide, linked from the Calc sidebar, is a free
+book that covers every menu in this chapter in more depth; its
+chapter on pivot tables is the place to go next. Dan Bricklin's own
+account of VisiCalc is the history to read first. After that, save
+one small sheet three ways, as CSV, as ODS, and as XLSX, and open
+each file in a second program, such as Gnumeric. The surprise is
+which details survive. Chapter~\ref{ch:db} is where this sheet goes
+next, and Chapter~\ref{ch:office} opens the same files from Python.
 
 \subsection{References}
 
 \begin{itemize}
 \item Dan Bricklin, \emph{The History of VisiCalc}. \url{http://www.bricklin.com/history/sai.htm}
+\item LibreOffice Help, \emph{Pivot Table}, \emph{Select Source}, and \emph{Pivot Table Layout}. \url{https://help.libreoffice.org/latest/en-US/text/scalc/01/12090100.html}
+\item LibreOffice Help, \emph{Shortcut Keys for Spreadsheets} (Shift-F4 cycles a reference). \url{https://help.libreoffice.org/latest/en-US/text/scalc/04/01020000.html}
+\item LibreOffice Help, \emph{XLOOKUP function}, available since LibreOffice 24.8. \url{https://help.libreoffice.org/latest/en-US/text/scalc/01/func_xlookup.html}
+\item LibreOffice Help, \emph{CSV Filter Options}. \url{https://help.libreoffice.org/latest/en-US/text/shared/guide/csv_params.html}
+\item KDE, \emph{The Calligra Sheets Handbook}, Pivot Tables. \url{https://docs.kde.org/stable_kf6/en/calligra/sheets/pivottable.html}
+\item Microsoft, \emph{Working with formulas} (Open XML SDK). \url{https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/working-with-formulas}
 \item Ecma International, ECMA-376, Office Open XML. \url{https://www.ecma-international.org/publications-and-standards/standards/ecma-376/}
-\item OASIS, Open Document Format. \url{https://www.oasis-open.org/}
-\item Chapter~\ref{ch:data} and Chapter~\ref{ch:office}.
+\item OASIS, Open Document Format for Office Applications (OpenDocument). \url{https://www.oasis-open.org/committees/office/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{CSV.} Comma-separated values. Text, one row per line. The values survive. The formulas have already become numbers.
-\paragraph{ODS.} An OpenDocument spreadsheet. A zip of XML. A native file for LibreOffice Calc and Calligra Sheets.
+\paragraph{Absolute reference.} A cell reference with a dollar sign, such as \texttt{\$G\$22} or \texttt{G\$22}. The pinned part does not change when the formula is copied.
+\paragraph{Cell.} One box of a spreadsheet, named by its column letter and row number, such as \texttt{G2}. It holds a value or a formula.
+\paragraph{CSV.} Comma-separated values. Plain text, one row per line. The values a sheet displayed survive; formulas, formats, and other sheets do not.
+\paragraph{Fill handle.} The small square at the lower right of a selection in a spreadsheet. Dragging it copies the cell, adjusting relative references.
+\paragraph{FODS.} A flat OpenDocument spreadsheet: the XML of an ODS file as one plain text file, not a zip.
+\paragraph{Formula.} A calculation in a cell, starting with an equals sign, that can name other cells. It is recalculated when they change.
+\paragraph{Function.} A named calculation built into a spreadsheet, such as \texttt{SUM} or \texttt{VLOOKUP}, called with arguments in parentheses.
+\paragraph{ODS.} An OpenDocument spreadsheet. A zip of XML. The native file of LibreOffice Calc and Calligra Sheets.
+\paragraph{Pivot table.} A summary table built from a range: one field down the side, another across the top, and a function such as Sum or Count where they meet, with totals.
+\paragraph{Range.} A rectangle of cells, written as two corners with a colon between, such as \texttt{G2:G21}.
+\paragraph{Relative reference.} A cell reference with no dollar sign. Copied to another cell, it moves by the same number of rows and columns.
+\paragraph{Schema.} A description of what data is allowed to look like: which fields a record has, and which values each field may hold.
 \paragraph{Spreadsheet.} A grid whose cells hold values or formulas. Changing a value recalculates the formulas that depend on it.
-\paragraph{XLS.} The older binary Excel workbook. Import it, then save as XLSX or ODS.
-\paragraph{XLSX.} An Office Open XML workbook, the modern Excel file. A zip of XML. Formulas can be stored, not only the values they produced.
+\paragraph{XLS.} The older binary Excel workbook. Open it, then save as XLSX or ODS.
+\paragraph{XLSX.} An Office Open XML workbook, the modern Excel file. A zip of XML that stores each formula and its last value.
+
 <<beamer:ch05>>=
 \title{Spreadsheets}
 \subtitle{A table that computes}
@@ -287,22 +1405,45 @@ of the same experiment.
 \begin{frame}{Where the grid came from}
   \begin{itemize}
     \item VisiCalc, 1979, sold the Apple II.
-    \item Lotus 1-2-3 owned the IBM PC years.
-    \item Excel, 1985 on the Mac, became the name people use.
+    \item Lotus 1-2-3: a worksheet, a chart, and a simple database.
+    \item Excel, 1985, became the name people use.
+    \item On Linux: LibreOffice Calc, Gnumeric, Calligra Sheets.
   \end{itemize}
 \end{frame}
-\begin{frame}{Programs you can install}
+\begin{frame}{Cells and formulas}
   \begin{itemize}
-    \item Gnumeric, and Calligra Sheets.
-    \item LibreOffice Calc reads the same files.
-    \item Excel itself is absent from Debian. You meet it through the file.
+    \item A formula starts with \texttt{=}: \texttt{=(F2-E2)*24}.
+    \item A time is a fraction of a day. Times 24 is hours.
+    \item \texttt{SUM}, \texttt{AVERAGE}, \texttt{IF}, \texttt{VLOOKUP}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Relative and absolute}
+  \begin{itemize}
+    \item \texttt{=G2/G22} filled down becomes \texttt{=G3/G23}: \texttt{\#DIV/0!}
+    \item \texttt{=G2/G\$22} keeps the total. Shift-F4 cycles the dollar signs.
+    \item Ask of each reference: should it move with the row?
+  \end{itemize}
+\end{frame}
+\begin{frame}{Pivot tables}
+  \begin{itemize}
+    \item Name down the side, Date across the top, Sum of Hours inside.
+    \item Calc: Insert, Pivot Table. Refresh after the data changes.
+    \item Calligra Sheets: Data, Pivot. Gnumeric: none.
   \end{itemize}
 \end{frame}
 \begin{frame}{What each file keeps}
   \begin{itemize}
-    \item CSV keeps values. Quote a field that contains a comma.
-    \item XLSX and ODS can keep the formula.
-    \item Python's csv module writes the quoted file. XLSX waits for a later chapter.
+    \item ODS and XLSX: zips of XML. Formulas, sheets, charts, pivots.
+    \item CSV: what one sheet displayed. A comma inside a cell is quoted.
+    \item An XLSX stores each formula next to its last value.
+  \end{itemize}
+\end{frame}
+\begin{frame}{A first draft of a database}
+  \begin{itemize}
+    \item Rows are records, columns are fields, the header is an unwritten schema.
+    \item It breaks: three spellings of one name, copies that drift,
+      two people saving one file, fifty thousand rows.
+    \item Next chapter: write the schema down, and let the computer enforce it.
   \end{itemize}
 \end{frame}
 \end{document}

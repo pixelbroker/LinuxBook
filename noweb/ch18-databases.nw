@@ -4,17 +4,23 @@
 \presentationlink{18}
 
 % ===================================================================
-\section{The file of notes is now a table}
+\section{From a sheet to a database}
 % ===================================================================
 
-A text file was enough while the questions were ``what lines mention
-disk.'' The questions become ``which notes did Ada write in January,
-and which tags do they share with Grace's notes.'' That is a relation.
-SQLite is a database in a file, with no server, and it is the one you
-should learn first because the SQL is real and the operations are
-local. The notes in the example are yours: who wrote them, and which
-tags they share. A server log is a worse first table, because you
-did not create it and you cannot tell when it is wrong.
+Chapter~\ref{ch:sheets} ended with the robotics team's sheet of
+hours working, and with a list of the ways it breaks: one person's
+name typed three ways, a copy of the Roster that drifts, two people
+saving over each other, a sheet so long it crawls, and a Total row
+that looks like one more visit. Every one of those was a rule you
+kept in your head that the spreadsheet could not enforce.
+
+A \emph{database} is a program that keeps data and enforces the
+rules you declare about it. This chapter uses SQLite, a database
+that lives in one ordinary file, with no server to start and no
+password to set. You talk to it in \emph{SQL}, the Structured Query
+Language, the same language you would use with the large database
+servers that run banks and web sites. SQL you learn on SQLite is
+real SQL.
 
 <<package:sqlite>>=
 {
@@ -22,23 +28,770 @@ did not create it and you cannot tell when it is wrong.
   "install": "sudo apt install sqlite3",
   "home": "https://www.sqlite.org/",
   "docs": "https://www.sqlite.org/docs.html",
-  "tour": "https://www.sqlite.org/quickstart.html",
-  "note": "There is no server to start. The sqlite3 command opens a file, or :memory: if you want a database that disappears when you quit.",
+  "tour": "https://www.sqlite.org/cli.html",
+  "note": "The sqlite3 command opens a database file, creating it if it does not exist, or :memory: for a database that disappears when you quit. There is no server. The tour link is the page for the sqlite3 command itself.",
   "fedora": "sudo dnf install sqlite"
 }
 @
+
+The plan for the chapter is the plan for the team's data. First,
+pour the sheet's CSV into SQLite as it is, and watch the same
+problems show up. Then write the rules down as a schema, and watch
+SQLite refuse the mistakes the spreadsheet accepted. Then ask
+questions in SQL, change the data safely, and make a large table
+fast. At the end, the spreadsheet comes back, not as the place the
+data lives, but as a window onto the database.
+
+\subsection{The sqlite3 shell}
+
+\texttt{sqlite3 team.db} opens the file \texttt{team.db}, creating
+it if needed, and gives you a prompt:
+
+<<text:db-prompt>>=
+SQLite version 3.46.1 2024-08-13 09:16:08
+Enter ".help" for usage hints.
+sqlite>
+@
+
+Two kinds of line go to that prompt. A \emph{dot command}, such as
+\texttt{.tables} or \texttt{.quit}, starts with a period and is an
+instruction to the shell itself; it is not SQL and takes no
+semicolon. Anything else is SQL, and a statement ends with a
+semicolon. If you press Enter before the semicolon, the prompt
+changes to \texttt{...>} and waits for the rest. Type
+\texttt{;} and Enter to finish it.
+
+<<cookbook:sqlite-shell>>=
+{
+  "title": "Around the sqlite3 shell",
+  "steps": [
+    "sqlite3 /tmp/team.db",
+    ".tables",
+    ".schema person",
+    ".headers on",
+    ".mode column",
+    "SELECT * FROM person;",
+    ".quit"
+  ],
+  "note": "Lines starting with a dot are for the shell and take no semicolon. SQL ends with a semicolon. .headers on and .mode column print a readable table; sqlite3 -header -column FILE sets both from the command line. Control-D also quits."
+}
+@
+
+In this chapter, each example feeds its lines to \texttt{sqlite3}
+from the shell, with a \emph{here-document}: everything between
+\texttt{@<<'END'} and the line \texttt{END} is sent to
+\texttt{sqlite3} as if you had typed it at the prompt. You can type
+the same lines at the prompt yourself and see the same answers. Run
+the examples in order, from the top of the book's repository, after
+\texttt{make labs}. The database is \texttt{/tmp/team.db}, a
+scratch file that the first example starts fresh.
+
+<<shell:here-doc>>=
+{
+  "title": "here-documents",
+  "body": "`cmd <<'END'` sends the lines that follow, up to a line that is exactly `END`, to `cmd` as its standard input. The quotes around `END` keep the shell from expanding `$` and backquotes inside, so the text arrives exactly as written. Without them, `$HOME` inside the lines becomes your home directory, which is sometimes what you want.",
+  "example": "cat <<'END'\nhello, $USER\nEND",
+  "see": ["ch:shell"]
+}
+@
+
+\subsection{Pouring in the sheet}
+
+The CSV is the one Calc saved from the team sheet in
+Chapter~\ref{ch:sheets}, copied into this chapter's lab.
+\texttt{.import --csv} reads a CSV file into a table. If the table
+does not exist yet, the shell makes one, naming the columns from the
+header line.
+
+<<bash:db-import>>=
+#!/bin/sh
+rm -f /tmp/team.db
+sqlite3 /tmp/team.db <<'END'
+.import --csv labs/ch18-databases/projects/complete/team.csv sheet
+.schema sheet
+SELECT count(*) FROM sheet;
+END
+@
+
+<<text:db-import-out>>=
+CREATE TABLE IF NOT EXISTS "sheet"(
+"Date" TEXT, "Name" TEXT, "Subteam" TEXT, "Task" TEXT,
+ "Start" TEXT, "End" TEXT, "Hours" TEXT, "Share" TEXT);
+21
+@
+
+\texttt{.schema} prints the statement that would make the table.
+Every column is \texttt{TEXT}, because a CSV file is text and the
+shell does not guess. There are 21 rows: twenty visits and the
+Total row. Now ask two questions of it:
+
+<<bash:db-look>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/team.db <<'END'
+SELECT Date, Name, Hours, typeof(Hours) AS type
+  FROM sheet
+  WHERE Name = 'Rosa' OR Date = 'Total';
+SELECT sum(Hours) AS hours FROM sheet;
+END
+@
+
+<<text:db-look-out>>=
+Date        Name  Hours  type
+----------  ----  -----  ----
+2026-12-08  Rosa  2.00   text
+2026-12-10  Rosa  1.50   text
+Total             29.50  text
+hours
+-----
+59.0
+@
+
+\texttt{SELECT} picks columns, \texttt{FROM} names the table, and
+\texttt{WHERE} keeps the rows for which its condition is true.
+\texttt{typeof} tells you what kind of value is in a cell: the
+hours are text that happens to look like numbers. The second query
+adds up every visit and gets 59, twice the truth, because the Total
+row was added in as one more visit. Nothing in the file said it was
+different. The spreadsheet's problems came along with its data.
+
+<<quiz:db-total>>=
+{
+  "question": "The sheet's CSV is imported into SQLite as it is. Why does sum(Hours) come out as 59 instead of 29.5?",
+  "choices": [
+    "The Total row, 29.50, was imported as if it were a visit, and added in",
+    "SQLite cannot add numbers stored as text",
+    "Every visit was imported twice",
+    "sum rounds each value up to the next hour"
+  ],
+  "answer": 0,
+  "hint": "How many rows did count(*) report, and how many visits were there?",
+  "context": "A CSV has no way to say that one row is arithmetic about the others. The fix is not a cleverer sum; it is a table that holds only visits, with the total computed by a query when you ask for it."
+}
+@
+
+% ===================================================================
+\section{Writing the schema down}
+% ===================================================================
+
+A \emph{schema} is the description of what the data may look like.
+In the spreadsheet it lived in your head. In a database you write
+it, in SQL, and the database checks every change against it. Here
+is the team's schema, the first part of
+\texttt{labs/ch18-databases/projects/complete/schema.sql}:
+
+<<sql:db-schema>>=
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE person (
+  id      INTEGER PRIMARY KEY,
+  login   TEXT NOT NULL UNIQUE,
+  name    TEXT NOT NULL UNIQUE,
+  subteam TEXT NOT NULL,
+  grade   INTEGER NOT NULL CHECK (grade BETWEEN 9 AND 12)
+) STRICT;
+
+CREATE TABLE session (
+  id      INTEGER PRIMARY KEY,
+  person  INTEGER NOT NULL REFERENCES person (id),
+  day     TEXT NOT NULL CHECK (date(day) IS day),
+  start   TEXT NOT NULL,
+  finish  TEXT NOT NULL CHECK (finish > start),
+  task    TEXT NOT NULL
+) STRICT;
+@
+
+Every word there is one of the spreadsheet's unwritten rules, now
+written.
+
+\paragraph{One table per kind of thing.} A person and a visit are
+different kinds of thing, so they get different tables:
+\texttt{person}, one row per student, and \texttt{session}, one row
+per visit to the shop. A person's subteam and grade are stored once,
+in \texttt{person}, not copied onto every visit. When Dev moves to
+the build subteam, one row changes, and there is no second copy to
+drift. (The Roster sheet was trying to be this table.)
+
+\paragraph{Keys.} A \emph{primary key} is a column whose value
+names exactly one row. \texttt{id INTEGER PRIMARY KEY} is SQLite's
+usual choice: a whole number, filled in automatically, 1, 2, 3, if
+you leave it out. A \emph{foreign key} is a column that holds
+another table's key. \texttt{session.person} holds the \texttt{id}
+of a person, and \texttt{REFERENCES person (id)} says that it must
+be the id of a person who exists. A visit cannot belong to
+\texttt{Dev P.}, because there is no such row to point at. The
+person's name is typed exactly once, in \texttt{person}, and every
+visit points at it.
+
+\paragraph{Types.} \texttt{INTEGER} and \texttt{TEXT} are the
+column's type. On its own, SQLite treats a column's type as a
+preference and will store \texttt{'tenth'} in an \texttt{INTEGER}
+column if you insist; the word \texttt{STRICT} at the end of the
+table makes it refuse. Times and dates are \texttt{TEXT} in the
+form \texttt{2026-12-07} and \texttt{15:30}, which sorts correctly
+as text and which SQLite's date functions understand.
+
+\paragraph{NOT NULL, UNIQUE, and CHECK.} \texttt{NOT NULL} means
+the value is required. \texttt{UNIQUE} means no two rows may share
+it, so there cannot be two people named Dev, or two logins
+\texttt{dev}. \texttt{CHECK} is any condition you like: a grade is
+from 9 to 12; a visit finishes after it starts; and a day is a real
+date written the ISO way. (\texttt{date(day)} rewrites a date in
+ISO form; if \texttt{day} was already a correct ISO date, nothing
+changes. Why \texttt{IS} and not \texttt{=} is explained with
+\texttt{NULL}, below.)
+
+\paragraph{PRAGMA foreign\_keys.} A \emph{pragma} is a setting of
+SQLite. For compatibility with very old programs, SQLite checks
+foreign keys only when \texttt{PRAGMA foreign\_keys = ON} has been
+run, and the setting belongs to the connection, not the file: every
+time you open the database, turn it on again. Forgetting it is the
+classic SQLite mistake, and you learn about it when a bad insert
+quietly succeeds.
+
+The five people go in by hand, with \texttt{INSERT}, from
+\texttt{people.sql}:
+
+<<sql:db-people>>=
+INSERT INTO person (login, name, subteam, grade) VALUES
+  ('ana',  'Ana',  'software', 11),
+  ('dev',  'Dev',  'software', 10),
+  ('maya', 'Maya', 'software', 10),
+  ('rosa', 'Rosa', 'captain',  11),
+  ('sam',  'Sam',  'software',  9);
+@
+
+The visits come from the imported sheet. \texttt{INSERT INTO ...
+SELECT} inserts the rows a query returns. The query
+\emph{joins} each row of the sheet to the person with the same name,
+and takes that person's \texttt{id}:
+
+<<bash:db-build>>=
+#!/bin/sh
+sqlite3 /tmp/team.db <<'END'
+.read labs/ch18-databases/projects/complete/schema.sql
+.read labs/ch18-databases/projects/complete/people.sql
+INSERT INTO session (person, day, start, finish, task)
+  SELECT person.id, Date, Start, End, Task
+    FROM sheet JOIN person ON person.name = sheet.Name;
+SELECT count(*) FROM session;
+DROP TABLE sheet;
+.tables
+END
+@
+
+<<text:db-build-out>>=
+20
+line     person   session
+@
+
+Twenty visits went in. The Total row did not, because its name is
+empty and no person has an empty name, so the join found nothing
+to pair it with. \texttt{DROP TABLE} deletes the raw import; it has
+done its job. The third table, \texttt{line}, is in the schema file
+for the lab at the end of the chapter.
+
+Now try to make the spreadsheet's mistakes:
+
+<<bash:db-refuse>>=
+#!/bin/sh
+sqlite3 /tmp/team.db <<'END'
+PRAGMA foreign_keys = ON;
+INSERT INTO person (login, name, subteam, grade)
+  VALUES ('dev2', 'Dev', 'software', 10);
+INSERT INTO person (login, name, subteam)
+  VALUES ('lee', 'Lee', 'build');
+INSERT INTO person (login, name, subteam, grade)
+  VALUES ('lee', 'Lee', 'build', 'tenth');
+INSERT INTO session (person, day, start, finish, task)
+  VALUES (9, '2026-12-12', '10:00', '12:00', 'arm');
+INSERT INTO session (person, day, start, finish, task)
+  VALUES (2, '12/12/2026', '10:00', '12:00', 'auto');
+SELECT count(*) AS people FROM person;
+END
+@
+
+<<text:db-refuse-out>>=
+Runtime error near line 2: UNIQUE constraint failed: person.name (19)
+Runtime error near line 4: NOT NULL constraint failed: person.grade (19)
+Runtime error near line 6: cannot store TEXT value in INTEGER column person.grade (19)
+Runtime error near line 8: FOREIGN KEY constraint failed (19)
+Runtime error near line 10: CHECK constraint failed: date(day) IS day (19)
+5
+@
+
+Five refusals, each naming the rule it enforced: a second Dev; a
+person with no grade; a grade that is not a number; a visit by
+person 9, who does not exist; and a date in the wrong form. Each
+failed statement changed nothing, and the shell went on to the
+next line, so the count is still five. Take the
+\texttt{PRAGMA} line out and run it again: the visit by person 9
+goes in without a word. Then delete it with \texttt{DELETE FROM
+session WHERE person = 9;} before you go on.
+
+\maxim{A rule you write in the schema is a rule nobody has to remember.}
+
+<<quiz:db-pragma>>=
+{
+  "question": "session.person REFERENCES person (id), yet an insert with person 9, who does not exist, succeeds. What is missing?",
+  "choices": [
+    "PRAGMA foreign_keys = ON, which SQLite needs on every new connection",
+    "A UNIQUE constraint on session.person",
+    "The word STRICT on the person table",
+    "A COMMIT after the insert"
+  ],
+  "answer": 0,
+  "hint": "The setting belongs to the connection, not to the file.",
+  "context": "SQLite leaves foreign keys off by default so that very old programs keep working. Turn them on each time you open the database, as load.sh and every example here do."
+}
+@
+
+% ===================================================================
+\section{Asking questions}
+% ===================================================================
+
+\texttt{SELECT} is a question. It never changes the data, so you can
+ask freely. Its parts always come in this order: what to show
+(\texttt{SELECT}), from where (\texttt{FROM}), which rows
+(\texttt{WHERE}), and in what order (\texttt{ORDER BY}).
+
+<<bash:db-select>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/team.db <<'END'
+SELECT id, name, grade
+  FROM person
+  WHERE subteam = 'software'
+  ORDER BY grade DESC, name;
+SELECT day, start, finish, task,
+       round((julianday(finish) - julianday(start)) * 24, 2)
+         AS hours
+  FROM session
+  WHERE person = 3 AND day >= '2026-12-09'
+  ORDER BY day;
+END
+@
+
+<<text:db-select-out>>=
+id  name  grade
+--  ----  -----
+1   Ana   11
+2   Dev   10
+3   Maya  10
+5   Sam   9
+day         start  finish  task  hours
+----------  -----  ------  ----  -----
+2026-12-09  15:30  17:00   arm   1.5
+2026-12-10  15:45  17:15   arm   1.5
+2026-12-11  15:30  16:00   arm   0.5
+@
+
+\texttt{ORDER BY grade DESC, name} sorts by grade, highest first,
+and breaks ties by name. The second query shows Maya's visits from
+Wednesday on (she is person 3) and computes a column that is not
+stored: \texttt{julianday} turns a time into a number of days, the
+same idea as Calc's fraction of a day, and the rest is the
+spreadsheet's \texttt{=(F2-E2)*24}. \texttt{AS hours} names the
+computed column. Hours are not stored at all. They are a question
+you can always ask, so they can never disagree with the start and
+finish times.
+
+Comparing dates as text works because they are written year first:
+\texttt{'2026-12-09'} sorts before \texttt{'2026-12-10'} letter by
+letter. A date written \texttt{12/9/2026} would not.
+
+% ===================================================================
+\section{Changing rows}
+% ===================================================================
+
+Three statements change data. \texttt{INSERT} adds rows,
+\texttt{UPDATE} changes columns in the rows its \texttt{WHERE}
+picks, and \texttt{DELETE} removes the rows its \texttt{WHERE}
+picks. Maya comes in on Saturday:
+
+<<bash:db-change>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/team.db <<'END'
+PRAGMA foreign_keys = ON;
+INSERT INTO session (person, day, start, finish, task)
+  VALUES (3, '2026-12-12', '10:00', '12:30', 'arm');
+UPDATE session SET finish = '13:00'
+  WHERE person = 3 AND day = '2026-12-12';
+SELECT id, day, start, finish FROM session
+  WHERE day = '2026-12-12';
+DELETE FROM session WHERE day = '2026-12-12';
+SELECT count(*) AS sessions FROM session;
+END
+@
+
+<<text:db-change-out>>=
+id  day         start  finish
+--  ----------  -----  ------
+21  2026-12-12  10:00  13:00
+sessions
+--------
+20
+@
+
+The new row got id 21 without being asked. The update found it by
+person and day, and the delete removed it again, leaving the twenty
+weekday visits.
+
+Read every \texttt{UPDATE} and \texttt{DELETE} twice before you
+press Enter. Without a \texttt{WHERE}, \texttt{UPDATE session SET
+finish = '13:00';} changes every visit, and \texttt{DELETE FROM
+session;} empties the table. There is no Undo. A good habit is to
+write the \texttt{SELECT} with the same \texttt{WHERE} first, check
+that it shows exactly the rows you mean, and only then change the
+first word.
+
+% ===================================================================
+\section{Joins and GROUP BY}
+% ===================================================================
+
+A \emph{join} puts rows from two tables side by side, wherever a
+condition pairs them. The visits know a person's id; the
+\texttt{person} table knows the name. Joining on
+\texttt{person.id = session.person} gives you both. Writing
+\texttt{table.column} says which table a column comes from, which
+matters when both tables have a column called \texttt{id}.
+
+\texttt{GROUP BY} collapses rows that share a value into one row
+per value, and an \emph{aggregate function}, such as
+\texttt{count}, \texttt{sum}, or \texttt{avg}, computes one answer
+for each group. It is the SQL version of the spreadsheet's
+\texttt{SUMIF}, and of a pivot table with one field down the side.
+
+<<bash:db-join>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/team.db <<'END'
+SELECT person.name, session.task
+  FROM session
+  JOIN person ON person.id = session.person
+  WHERE session.day = '2026-12-11';
+SELECT person.name,
+       count(*) AS visits,
+       round(sum(julianday(finish) - julianday(start)) * 24, 2)
+         AS hours
+  FROM session
+  JOIN person ON person.id = session.person
+  GROUP BY person.name
+  ORDER BY person.name;
+END
+@
+
+<<text:db-join-out>>=
+name  task
+----  -------------
+Maya  arm
+Dev   auto
+Sam   notebook
+Ana   review, merge
+name  visits  hours
+----  ------  -----
+Ana   3       6.0
+Dev   5       5.5
+Maya  5       6.75
+Rosa  2       3.5
+Sam   5       7.75
+@
+
+The first query is Friday, with names. The second is the Roster's
+Hours column and the pivot table's Total Result column from
+Chapter~\ref{ch:sheets}, to the hundredth: 6, 5.5, 6.75, 3.5, and
+7.75. The same data, asked the same question two different ways,
+gives the same answer. That is the check this chapter's lab is
+built on.
+
+Add \texttt{session.day} to both the \texttt{SELECT} and the
+\texttt{GROUP BY}, and you get one row per person per day: every
+number in the pivot table, written as a long list instead of a
+grid. Turning that list into a grid is the last step of the lab.
+
+<<quiz:db-groupby>>=
+{
+  "question": "SELECT person, count(*) FROM session GROUP BY person returns how many rows?",
+  "choices": [
+    "One per person who has at least one visit",
+    "One per visit",
+    "One row, the total",
+    "One per person in the person table, including people with no visits"
+  ],
+  "answer": 0,
+  "hint": "GROUP BY makes one group for each value that occurs in the rows.",
+  "context": "A person with no rows in session forms no group, so does not appear. To list everyone, including those with no visits, start from person and use a LEFT JOIN, which keeps rows with no partner and fills the missing side with NULL."
+}
+@
+
+% ===================================================================
+\section{NULL}
+% ===================================================================
+
+Edgar Codd, at IBM in 1970, described data as \emph{relations},
+tables of rows, and queries as operations on relations, so that
+programs would stop depending on how records were laid out on
+disk. SQL is the language the industry built on that idea. It is
+not quite Codd's mathematics, and the biggest difference,
+\texttt{NULL}, is where a great many bugs live.
+
+\texttt{NULL} means ``no value here.'' It is not zero, and it is
+not the empty string. It is what a column holds when nothing was
+put in it, if \texttt{NOT NULL} did not forbid that. The surprise
+is comparison. Is an unknown value equal to another unknown value?
+SQL's answer is neither true nor false but unknown, which is also
+\texttt{NULL}. A \texttt{WHERE} keeps a row only when its condition
+is true, so a comparison with \texttt{NULL} keeps nothing. The
+operator \texttt{IS} compares the way you expected \texttt{=} to,
+treating two \texttt{NULL}s as the same:
+
+<<sql:db-null>>=
+SELECT NULL = NULL AS "equal",
+       NULL IS NULL AS "is",
+       count(x) AS "count(x)",
+       count(*) AS "count(*)"
+  FROM (SELECT 1 AS x UNION ALL SELECT NULL);
+@
+
+<<text:db-null-out>>=
+equal  is  count(x)  count(*)
+-----  --  --------  --------
+       1   1         2
+@
+
+The first column is blank: that is how the shell prints
+\texttt{NULL}. The last two show another rule: \texttt{count(x)}
+counts the values that are not \texttt{NULL}, while
+\texttt{count(*)} counts rows. The little table in \texttt{FROM} has
+two rows, one holding 1 and one holding \texttt{NULL}.
+
+That is why the schema's date check says \texttt{date(day) IS day}.
+For a day that is not a date at all, \texttt{date(day)} is
+\texttt{NULL}, and a \texttt{CHECK} whose condition is
+\texttt{NULL}, rather than false, lets the row through. With
+\texttt{IS}, the condition is plainly false, and the row is
+refused. The practical rule: declare \texttt{NOT NULL} on every
+column that is really required, and use \texttt{NULL} on purpose,
+for ``not known,'' never as a stand-in for zero or for an empty
+string.
+
+<<quiz:null>>=
+{
+  "question": "In SQL, what is NULL = NULL?",
+  "choices": [
+    "True",
+    "False",
+    "NULL: unknown. The comparison is not true, so WHERE does not keep the row",
+    "A syntax error"
+  ],
+  "answer": 2,
+  "hint": "NOT NULL exists so you can refuse to enter this state. IS compares NULLs the way you expect.",
+  "context": "Codd's model was cleaner than SQL's three-valued logic. Use NULL rarely, never as a stand-in for an empty string or zero, and write IS or IS NOT when a value might be NULL."
+}
+@
+
+% ===================================================================
+\section{Transactions}
+% ===================================================================
+
+Monday's visits go in as three rows. Ana types them, and the second
+has a typo: person 6, who does not exist. The foreign key refuses
+that row. But the first row is already in, and the third goes in
+after the error, so Monday is two-thirds entered, and nobody can
+tell from the table that a visit is missing.
+
+A \emph{transaction} makes several changes count as one.
+\texttt{BEGIN} starts it. \texttt{COMMIT} makes every change since
+\texttt{BEGIN} permanent at once. \texttt{ROLLBACK} throws every
+change since \texttt{BEGIN} away, as if none had happened. Other
+programs reading the database never see a half-finished
+transaction: they see the data from before it, or, after
+\texttt{COMMIT}, from after it.
+
+<<bash:db-txn>>=
+#!/bin/sh
+sqlite3 /tmp/team.db <<'END'
+PRAGMA foreign_keys = ON;
+BEGIN;
+INSERT INTO session (person, day, start, finish, task)
+  VALUES (2, '2026-12-14', '15:30', '17:00', 'vision');
+INSERT INTO session (person, day, start, finish, task)
+  VALUES (6, '2026-12-14', '15:30', '17:00', 'arm');
+INSERT INTO session (person, day, start, finish, task)
+  VALUES (5, '2026-12-14', '15:30', '17:30', 'auto');
+SELECT count(*) || ' Monday rows, before ROLLBACK'
+  FROM session WHERE day = '2026-12-14';
+ROLLBACK;
+SELECT count(*) || ' Monday rows, after ROLLBACK'
+  FROM session WHERE day = '2026-12-14';
+END
+@
+
+<<text:db-txn-out>>=
+Runtime error near line 5: FOREIGN KEY constraint failed (19)
+2 Monday rows, before ROLLBACK
+0 Monday rows, after ROLLBACK
+@
+
+Inside the transaction, the failed insert changed nothing, and the
+other two went in: two rows. \texttt{ROLLBACK} took both back. Fix
+the 6 (Maya is 3), run it again with \texttt{COMMIT} in place of
+\texttt{ROLLBACK}, and all three rows arrive together. A program
+does the same thing by checking each statement and choosing
+\texttt{COMMIT} or \texttt{ROLLBACK} at the end. The
+\texttt{sqlite3} shell has a shortcut, \texttt{-bail}, which stops
+at the first error; the lab's loader uses it.
+
+SQLite also uses a transaction for every statement you run outside
+one, which is why one \texttt{INSERT} of five rows either adds all
+five or none. And it is why two programs writing the same database
+do not erase each other: the second has to wait, or is told the
+database is busy, until the first one's transaction finishes. Neither one's changes are silently lost, which is the
+spreadsheet's ``whoever saves second wins'' problem, solved.
+
+<<quiz:db-txn>>=
+{
+  "question": "Inside BEGIN, three inserts run; the second fails a foreign key check. Then ROLLBACK. How many of the three rows are in the table?",
+  "choices": [
+    "None",
+    "Two: the first and the third",
+    "One: the first",
+    "Three, because ROLLBACK only undoes errors"
+  ],
+  "answer": 0,
+  "hint": "ROLLBACK undoes every change since BEGIN.",
+  "context": "Before ROLLBACK, the first and third rows are there, visible inside the transaction. ROLLBACK discards them both. With COMMIT instead, the two good rows would stay and the bad one would still be missing, which is why a program checks for errors before choosing."
+}
+@
+
+% ===================================================================
+\section{Indexes}
+% ===================================================================
+
+\marginphoto{library.jpg}{A card catalog. An index is the same idea: a structure you maintain so a question does not have to read every card.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+The fourth way the sheet broke was size. To see what a database
+does about it, make a big table: a million log lines, from two
+thousand made-up students, spread over a year. The \texttt{WITH
+RECURSIVE} part is a query that counts from 1 to a million, one row
+per number; the \texttt{INSERT} turns each number into a line. This
+goes in its own scratch file, \texttt{/tmp/big.db}, about 30
+megabytes.
+
+\texttt{.timer on} makes the shell print how long each statement
+took. \texttt{EXPLAIN QUERY PLAN} in front of a query does not run
+it; it prints how SQLite \emph{would} run it.
+
+<<bash:db-index>>=
+#!/bin/sh
+rm -f /tmp/big.db
+sqlite3 /tmp/big.db <<'END'
+CREATE TABLE line (
+  id    INTEGER PRIMARY KEY,
+  login TEXT NOT NULL,
+  day   TEXT NOT NULL
+);
+WITH RECURSIVE n(i) AS (
+  SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000000
+)
+INSERT INTO line (login, day)
+  SELECT 'student' || (i % 2000),
+         date('2026-01-01', '+' || (i % 365) || ' days')
+    FROM n;
+.timer on
+SELECT count(*) FROM line WHERE login = 'student42';
+EXPLAIN QUERY PLAN
+  SELECT count(*) FROM line WHERE login = 'student42';
+CREATE INDEX line_login ON line (login);
+SELECT count(*) FROM line WHERE login = 'student42';
+EXPLAIN QUERY PLAN
+  SELECT count(*) FROM line WHERE login = 'student42';
+END
+@
+
+<<text:db-index-out>>=
+500
+Run Time: real 0.029 user 0.024582 sys 0.004776
+QUERY PLAN
+`--SCAN line
+Run Time: real 0.001 user 0.000022 sys 0.000019
+Run Time: real 0.502 user 0.207724 sys 0.283024
+500
+Run Time: real 0.000 user 0.000041 sys 0.000042
+QUERY PLAN
+`--SEARCH line USING COVERING INDEX line_login (login=?)
+Run Time: real 0.000 user 0.000006 sys 0.000006
+@
+
+Your times will differ; the ratio will not. Before the index, the
+plan is \texttt{SCAN line}: read all million rows and keep the 500
+that match. That took a few hundredths of a second, fast for a
+computer, but it grows with the table, and a program that asks a
+thousand such questions waits a thousand times.
+\texttt{CREATE INDEX} took longer than the query did, once. After
+it, the plan is \texttt{SEARCH line USING COVERING INDEX
+line\_login}, and the same question takes too little time to
+measure.
+
+An \emph{index} is a second, sorted copy of one or more columns,
+with a pointer from each entry back to its row, kept up to date by
+the database on every change. Finding \texttt{student42} in a
+sorted list is like finding a word in a dictionary: open near the
+middle, and halve the search each time, about twenty steps for a
+million entries. (``Covering'' means the index alone had everything
+the query needed, so SQLite did not even visit the table.) The
+price is space, and a little time on every insert and update, so
+you index the columns you search by, not every column. A primary
+key and a \texttt{UNIQUE} column get an index automatically; that is
+how \texttt{UNIQUE} checks for a duplicate without a scan.
+
+\texttt{rm /tmp/big.db} when you are done with it.
+
+<<quiz:db-index>>=
+{
+  "question": "EXPLAIN QUERY PLAN says SCAN line before you create an index on login, and SEARCH line USING INDEX after. What changed?",
+  "choices": [
+    "SQLite now looks the login up in a sorted index instead of reading every row",
+    "The table is now sorted by login",
+    "The query now returns fewer rows",
+    "SQLite now keeps the whole table in memory"
+  ],
+  "answer": 0,
+  "hint": "The rows did not move. Something was added beside them.",
+  "context": "An index is a sorted structure beside the table, updated on every change. It turns a scan of every row into a search of about log2(n) steps, at the cost of space and slightly slower writes."
+}
+@
+
+% ===================================================================
+\section{Other database systems}
+% ===================================================================
+
+SQLite, written by D. Richard Hipp and first released in 2000, is,
+by its authors' count, the most widely deployed database in the
+world: it is inside every phone, every major web browser, and a great many programs you
+already run. It is the right default for a tool, a lab, and any
+program whose data lives on one machine.
+
+When many people or many machines share one database at once, a
+\emph{database server} is the usual answer. The data lives with one
+program, the server, and clients connect to it over the network,
+log in, and speak SQL. The two free servers you will meet most are
+MariaDB and PostgreSQL.
 
 <<package:mariadb>>=
 {
   "name": "MariaDB",
   "install": "sudo apt install mariadb-client",
   "home": "https://mariadb.org/",
-  "docs": "https://mariadb.org/documentation/",
-  "tour": "https://mariadb.com/kb/en/a-mariadb-primer/",
-  "note": "Debian's mysql command is usually MariaDB. The client is enough to talk to a server. Installing the server, mariadb-server, is a separate decision and it asks you for a root password.",
+  "docs": "https://mariadb.com/docs/",
+  "tour": "https://mariadb.com/docs/server/mariadb-quickstart-guides/",
+  "note": "The client is enough to talk to a server someone else runs. Installing the server, mariadb-server, is a separate decision. On Debian the mysql command is MariaDB's.",
   "fedora": "sudo dnf install mariadb"
 }
 @
+
+MariaDB is the continuation of MySQL, begun in 2009 by MySQL's
+original author, Michael Widenius, as Oracle was buying the company
+that owned MySQL; Debian and Fedora ship MariaDB
+where older instructions say MySQL, and the two still speak nearly
+the same SQL. A great many web applications were written for them.
 
 <<package:postgresql>>=
 {
@@ -47,249 +800,882 @@ did not create it and you cannot tell when it is wrong.
   "home": "https://www.postgresql.org/",
   "docs": "https://www.postgresql.org/docs/",
   "tour": "https://www.postgresql.org/docs/current/tutorial.html",
-  "note": "The Debian package starts a server. The tour's first commands use psql. You do not need this for the lab. SQLite covers the SQL.",
-  "fedora": "sudo dnf install postgresql"
+  "note": "The Debian package installs and starts a server. The tutorial's first commands use psql, its shell. You do not need it for this chapter; SQLite covers the SQL.",
+  "fedora": "sudo dnf install postgresql-server"
 }
 @
 
-<<package:couchdb>>=
-{
-  "name": "Apache CouchDB",
-  "install": "sudo apt install couchdb",
-  "home": "https://couchdb.apache.org/",
-  "docs": "https://docs.couchdb.org/",
-  "tour": "https://docs.couchdb.org/en/stable/intro/tour.html",
-  "note": "CouchDB speaks HTTP and stores JSON documents. The tour is short. Skip the install until you want a server. The chapter shows the idea with a curl command.",
-  "fedora": "sudo dnf install couchdb"
-}
-@
+PostgreSQL began as Postgres at Berkeley in the 1980s. It is
+stricter about types and closer to the SQL standard, and it is the
+usual choice for a new server today.
 
-<<sql:notes>>=
-CREATE TABLE note (
-  id INTEGER PRIMARY KEY,
-  author TEXT NOT NULL,
-  written TEXT NOT NULL,
-  body TEXT NOT NULL
+Nearly everything in this chapter runs unchanged on both. The first
+difference you will hit is the automatic id. Here is the person
+table's first two columns in each dialect:
+
+<<sqlfrag:db-dialects>>=
+-- SQLite
+CREATE TABLE person (
+  id   INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
 );
-INSERT INTO note (author, written, body) VALUES
-  ('Ada', '2024-01-02', 'pipes connect processes'),
-  ('Ada', '2024-01-05', 'a commit is a snapshot'),
-  ('Grace', '2024-01-03', 'a compiler is a program');
-SELECT author, count(*) AS n
-  FROM note
-  GROUP BY author
-  ORDER BY author;
+-- MariaDB and MySQL
+CREATE TABLE person (
+  id   INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(40) NOT NULL UNIQUE
+);
+-- PostgreSQL (SERIAL is the older spelling)
+CREATE TABLE person (
+  id   INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
+);
 @
 
-\marginphoto{library.jpg}{A card catalog. An index is the same idea: a structure you maintain so a question does not have to read every card.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+Learn the query on SQLite, and translate the dialect when you have
+a server.
 
-\texttt{CREATE TABLE} names the columns and the constraints.
-\texttt{INSERT} adds rows. \texttt{SELECT} does not change them.
-\texttt{GROUP BY} is the dictionary you built by hand in Python,
-declared as a query. SQLite will create the file when you give it a
-path instead of \texttt{:memory:}.
+Not every database is relational. A \emph{document database}
+stores records as JSON documents, each of which can have its own
+shape, and finds them with views or queries over the documents
+instead of joins between tables. Apache CouchDB is one: you talk to
+it over HTTP, and its distinguishing feature is replication,
+copying a database between machines that are not always connected
+and merging the changes. It is not in the Debian or Fedora
+archives; you would install it from Apache's own package
+repository, and since version 3 it refuses to start until you set
+an administrator password. A document database suits data that
+really is documents that travel. It is a poor fit for this
+chapter's people and visits, which are all about the joins.
 
-<<cookbook:sqlite-cli>>=
-{
-  "title": "A database in a file",
-  "steps": [
-    "sqlite3 labs/notes.db",
-    ".tables",
-    ".schema note",
-    ".quit"
-  ],
-  "note": "The shell is not SQL. Commands that start with a dot are the CLI. SQL statements end with a semicolon. .schema shows the CREATE statement SQLite stored, which may not be byte-for-byte what you typed."
+% ===================================================================
+\section{The spreadsheet comes back as a viewer}
+% ===================================================================
+
+Sheets are good at one thing databases are not: showing you a table
+you can look at, rearrange, and chart without writing a query. So
+the last step is to put the spreadsheet back, in a new job. The
+data lives in SQLite, where the schema protects it. Calc
+\emph{reads} it, through a connection, and draws the pivot table.
+Nobody types into the sheet, so nothing in it can drift.
+
+The data for the lab is the team's scrimshell logs for the same
+week. The software subteam keeps work logs with scrimshell, a small
+set of shell commands you will build in Chapter~\ref{ch:scrim}.
+Every time Maya, Dev, or Sam starts a task, notices something, or
+finishes, a command such as \texttt{mutter} or \texttt{endtask}
+adds a line to their log:
+
+\begin{center}
+\texttt{YYYY-MM-DD HH:MM:SS -ZZZZ user TAG: "comment"}
+\end{center}
+
+The team's convention is that the comment starts with the task's
+short name and a colon. These are the same three logs that
+Chapter~\ref{ch:roles} rolls up into weekly status:
+
+<<text:db-log-maya>>=
+2026-12-07 15:42:10 -0800 maya BEGINTASK: "drive: run the checklist"
+2026-12-07 17:05:31 -0800 maya OBSERVATION: "drive: pulls left"
+2026-12-07 17:20:02 -0800 maya THEORY: "drive: left encoder is off"
+2026-12-08 15:51:44 -0800 maya EXPERIMENT: "drive: count ticks in 3 m"
+2026-12-08 16:30:09 -0800 maya RESULT: "drive: left reads 8% low"
+2026-12-08 16:41:27 -0800 maya CONCLUSION: "drive: wrong wheel size"
+2026-12-08 16:45:00 -0800 maya ENDTASK: "drive: checklist passes"
+2026-12-09 15:38:12 -0800 maya BEGINTASK: "arm: tune the arm control"
+2026-12-10 16:02:55 -0800 maya MUTTER: "arm: overshoot down to 2 deg"
+2026-12-11 15:47:30 -0800 maya MUTTER: "arm: holds, settles in 1.4 s"
+@
+
+<<text:db-log-dev>>=
+2026-12-07 15:35:02 -0800 dev BEGINTASK: "vision: find the target"
+2026-12-07 17:10:45 -0800 dev MUTTER: "vision: works on saved images"
+2026-12-08 15:44:19 -0800 dev MUTTER: "vision: blocked, no camera mount"
+2026-12-09 16:10:33 -0800 dev MUTTER: "vision: mount still in print queue"
+2026-12-09 16:20:08 -0800 dev BEGINTASK: "auto: shorten the auto path"
+2026-12-10 16:55:51 -0800 dev MUTTER: "auto: skip the 2nd turn, -1.5 s"
+2026-12-11 15:30:27 -0800 dev MUTTER: "auto: runs in the simulator"
+@
+
+<<text:db-log-sam>>=
+2026-12-07 15:50:14 -0800 sam BEGINTASK: "auto: two-piece auto routine"
+2026-12-08 17:30:40 -0800 sam MUTTER: "auto: first piece scores in sim"
+2026-12-09 15:40:05 -0800 sam OBSERVATION: "auto: 2nd turn misses by 10 cm"
+2026-12-09 16:05:12 -0800 sam THEORY: "auto: the gyro drifts in the turn"
+2026-12-10 15:55:37 -0800 sam EXPERIMENT: "auto: zero the gyro first"
+2026-12-10 16:40:22 -0800 sam RESULT: "auto: miss down to 2 cm"
+2026-12-11 16:15:48 -0800 sam BEGINTASK: "notebook: write up the gyro fix"
+2026-12-11 17:20:03 -0800 sam ENDTASK: "notebook: two pages, with numbers"
+@
+
+Ana's question for the week is simple: \emph{how many lines did
+each person log on each day?} A day with no lines from someone is a
+day to ask about. You will answer it three ways, and the three
+answers must agree:
+
+\begin{enumerate}
+\item a pivot table in LibreOffice Calc, whose source is the SQLite
+  database, registered in LibreOffice;
+\item an SQL query: a \texttt{GROUP BY}, then the same numbers
+  turned into a grid with \texttt{CASE}, with totals;
+\item a check script, \texttt{sh} and \texttt{sqlite3}, that prints
+  the SQL grid and checks every number in it against the
+  \texttt{GROUP BY}, for you to compare with the Calc pivot table.
+\end{enumerate}
+
+\subsection{The log lines table}
+
+The last table in \texttt{schema.sql} holds one row per log line,
+with the line's parts in separate columns:
+
+<<sql:db-line>>=
+CREATE TABLE line (
+  id     INTEGER PRIMARY KEY,
+  day    TEXT NOT NULL CHECK (date(day) IS day),
+  time   TEXT NOT NULL,
+  zone   TEXT NOT NULL,
+  login  TEXT NOT NULL REFERENCES person (login),
+  tag    TEXT NOT NULL,
+  task   TEXT NOT NULL,
+  words  TEXT NOT NULL
+) STRICT;
+@
+
+The \texttt{login} column must name a person, through the
+\texttt{UNIQUE} login column of \texttt{person}: a foreign key can
+point at any column that is unique, not only at the primary key. A
+log line from a user who is not on the team is refused. The
+\texttt{zone} is the \texttt{-0800}, the offset from UTC that
+scrimshell writes.
+
+\subsection{Loading the logs}
+
+SQLite's \texttt{.import} reads CSV, so the loader first turns log
+lines into CSV rows with \texttt{awk}, which you met in
+Chapter~\ref{ch:files}; Chapter~\ref{ch:scrim} uses it again for
+scrimshell's own report. \texttt{awk} splits each line at spaces into
+fields \texttt{\$1}, \texttt{\$2}, and so on; the comment is
+everything between the first and last double quote.
+
+<<awkfrag:log2csv.awk>>=
+# log2csv.awk: scrimshell log lines in, CSV rows out.
+#   in:  DAY TIME ZONE USER TAG: "TASK: WORDS"
+#   out: DAY,TIME,ZONE,USER,TAG,"TASK","WORDS"
+function quote(s) {
+  gsub(/"/, "\"\"", s)            # a quote inside is doubled
+  return "\"" s "\""
+}
+$5 ~ /^[A-Z]+:$/ {
+  tag = substr($5, 1, length($5) - 1)
+  comment = $0
+  sub(/^[^"]*"/, "", comment)     # drop up to the first quote
+  sub(/"$/, "", comment)          # and the last one
+  i = index(comment, ": ")
+  if (i > 0) {
+    task = substr(comment, 1, i - 1)
+    words = substr(comment, i + 2)
+  } else {
+    task = comment
+    words = ""
+  }
+  print $1 "," $2 "," $3 "," $4 "," tag "," quote(task) "," quote(words)
 }
 @
 
-% ===================================================================
-\section{Four systems, one idea}
-% ===================================================================
+The pattern \texttt{\$5 \textasciitilde\ /\textasciicircum[A-Z]+:\$/}
+picks only lines whose fifth field is a tag in capitals followed by
+a colon, so a blank line or a stray note is skipped. The task and
+the words are quoted, because Dev's \texttt{blocked, no camera
+mount} has a comma in it, just like Ana's task in the sheet.
 
-Edgar Codd, at IBM in 1970, described data as relations and queries
-as operations on relations, so that programs would stop depending on
-the physical order of records. SQL is the language that industry made
-out of that idea. It is not identical to the relational algebra, and
-the differences (NULL, in particular) are where bugs live. A NULL is
-not an empty string. A comparison with NULL is not true and not
-false. Avoid NULL in columns that are really required, by declaring
-\texttt{NOT NULL}, until you have a reason.
+\texttt{load.sh} builds the whole database from scratch: the
+schema, the people, the visits from the sheet's CSV, and the log
+lines.
 
-SQLite, written by D. Richard Hipp, stores the database in one file
-and is the right default for a tool, a lab, and an application that
-runs on one machine. MySQL and PostgreSQL are servers. A client
-connects over the network, authenticates, and then speaks SQL.
-PostgreSQL is stricter about types and closer to the standard. MySQL
-is what a great many existing applications already speak. The SQL in
-this chapter runs on all three, with one difference you will hit
-immediately: SQLite uses \texttt{INTEGER PRIMARY KEY} as a row id,
-while the others often want \texttt{GENERATED} identity columns. Learn
-the query on SQLite. Port the dialect when you have a server.
-
-CouchDB is not a SQL database. A record is a JSON document, the
-query model is a view (a function that emits keys), and replication
-is the feature people adopt it for. Use it when your data is
-documents that travel, not when your data is a set of notes you want
-to join. A one-line picture of its interface:
-
-<<text:couch>>=
-curl -X PUT http://127.0.0.1:5984/notes
-curl -H 'Content-Type: application/json' \
-  -d '{"author":"Ada","body":"pipes"}' \
-  http://127.0.0.1:5984/notes
+<<shfrag:load.sh>>=
+#!/bin/sh
+# load.sh DB [LOG...]: build DB from the team sheet and the logs.
+# DB is replaced. With no LOG, it loads the three in logs/.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+db=${1:?usage: load.sh DB [LOG...]}
+shift
+[ $# -gt 0 ] || set -- "$here"/logs/*.log
+csv=$(mktemp)
+trap 'rm -f "$csv"' EXIT
+awk -f "$here/log2csv.awk" "$@" > "$csv"
+rm -f "$db"
+sqlite3 -bail "$db" <<END
+.read "$here/schema.sql"
+.read "$here/people.sql"
+.import --csv "$here/team.csv" sheet
+INSERT INTO session (person, day, start, finish, task)
+  SELECT person.id, Date, Start, End, Task
+    FROM sheet JOIN person ON person.name = sheet.Name;
+DROP TABLE sheet;
+CREATE TABLE raw (day, time, zone, login, tag, task, words);
+.import --csv "$csv" raw
+INSERT INTO line (day, time, zone, login, tag, task, words)
+  SELECT * FROM raw;
+DROP TABLE raw;
+SELECT count(*) || ' sessions' FROM session;
+SELECT count(*) || ' log lines' FROM line;
+END
 @
 
-That server is not part of the lab. The picture is here so you can
-recognize the idea: HTTP, JSON, and a database that does not have
-tables. Do not start a project there because the name appeared in a
-list.
+\texttt{set -eu}, \texttt{mktemp}, and \texttt{\$\{1:?...\}} are
+as in Chapter~\ref{ch:git}. \texttt{here} is the directory the
+script is in, so it finds its other files wherever you run it from.
+\texttt{mktemp} makes an empty temporary file for the CSV, and
+\texttt{trap '...' EXIT} runs the command in quotes when the script
+exits, however it exits, so the temporary file is always removed. This here-document's
+\texttt{END} is not quoted, on purpose: the shell replaces
+\texttt{\$here} and \texttt{\$csv} with their values before
+\texttt{sqlite3} sees the text. The log lines go into a plain table,
+\texttt{raw}, first, because \texttt{.import} into an existing
+table needs a CSV column for every table column, and the CSV has no
+\texttt{id}. \texttt{INSERT ... SELECT} then copies them into
+\texttt{line}, where every constraint is checked. \texttt{-bail}
+stops at the first error, and \texttt{set -e} makes the script stop
+with it.
 
-<<quiz:null>>=
+The lab database lives in your home directory, because LibreOffice
+will keep coming back to it:
+
+<<bash:db-load>>=
+#!/bin/sh
+sh labs/ch18-databases/projects/complete/load.sh ~/robotics.db
+@
+
+<<text:db-load-out>>=
+20 sessions
+25 log lines
+@
+
+Twenty visits and twenty-five log lines: count the lines in the
+three logs above, and you get 10, 7, and 8.
+
+\subsection{Way one: Calc, through ODBC}
+
+Calc cannot open a SQLite file by itself. It can talk to any
+database that has an \emph{ODBC driver}. ODBC, Open Database
+Connectivity, is a standard way for a program to talk to a
+database it was not written for: the program speaks ODBC, and a
+driver translates for one particular database. On Linux,
+\emph{unixODBC} is the part in the middle. It keeps two short text
+files: a list of drivers, \texttt{/etc/odbcinst.ini}, and a list of
+\emph{data sources}, each a name for one database plus the driver to
+reach it, in \texttt{\textasciitilde/.odbc.ini}. The SQLite driver
+was written by Christian Werner.
+
+<<package:sqliteodbc>>=
 {
-  "question": "In SQL, what is NULL = NULL?",
+  "name": "unixODBC and the SQLite ODBC driver",
+  "install": "sudo apt install unixodbc libsqliteodbc libreoffice-base",
+  "home": "https://www.unixodbc.org/",
+  "docs": "http://www.ch-werner.de/sqliteodbc/",
+  "tour": "https://www.unixodbc.org/",
+  "note": "On Debian, libsqliteodbc registers its drivers, [SQLite] and [SQLite3], in /etc/odbcinst.ini as it installs. On Fedora the packages are unixODBC and sqliteodbc; run odbcinst -q -d, and if no SQLite3 driver is listed, add one to /etc/odbcinst.ini with the path from rpm -ql sqliteodbc. libreoffice-base is the part of LibreOffice that manages database connections.",
+  "fedora": "sudo dnf install unixODBC sqliteodbc libreoffice-base"
+}
+@
+
+First, name the database as an ODBC data source called
+\texttt{robotics}. The \texttt{grep} keeps the script from adding it
+twice. The here-document is unquoted, so \texttt{\$HOME} becomes your
+home directory; ODBC wants the full path. Then ask unixODBC what it
+knows, and run one query through it with \texttt{isql}, unixODBC's
+own small SQL shell (\texttt{-b} for a script, \texttt{-c} for
+column names, \texttt{-d,} for commas between columns):
+
+<<bash:db-odbc>>=
+#!/bin/sh
+grep -qs '^\[robotics\]' ~/.odbc.ini || cat >> ~/.odbc.ini <<END
+[robotics]
+Description = The robotics team's week
+Driver = SQLite3
+Database = $HOME/robotics.db
+END
+odbcinst -q -d
+odbcinst -q -s
+echo 'SELECT login, count(*) AS lines FROM line GROUP BY login' |
+  isql -b -c -d, robotics
+@
+
+<<text:db-odbc-out>>=
+[SQLite]
+[SQLite3]
+[robotics]
+login,lines
+dev,7
+maya,10
+sam,8
+@
+
+\texttt{odbcinst -q -d} lists the drivers and \texttt{-q -s} the data
+sources. The query's answer came from SQLite through the ODBC
+driver: the path Calc will use. If \texttt{isql} says it cannot
+connect, the message names the part that failed: the data source
+(check \texttt{\textasciitilde/.odbc.ini}), the driver (check
+\texttt{odbcinst -q -d}), or the file (check the path).
+
+Next, register the data source in LibreOffice. LibreOffice keeps
+its connections in a small database file of its own, made with
+LibreOffice Base:
+
+\begin{enumerate}
+\item In any LibreOffice program, choose File, New, Database. The
+  Database Wizard opens.
+\item Choose \emph{Connect to an existing database}, pick
+  \emph{ODBC} from the list, and click Next.
+\item Click Browse, choose \texttt{robotics}, click OK, then Next.
+\item Leave the user name empty. Test Connection should say the
+  connection was established. Click Next.
+\item Keep \emph{Yes, register the database for me}. Uncheck
+  \emph{Open the database for editing} if you like. Click Finish
+  and save the file as \texttt{robotics.odb} in your home
+  directory.
+\end{enumerate}
+
+``Register'' means LibreOffice now knows the name \texttt{robotics}
+in every program, Calc included. (Tools, Options, LibreOffice Base,
+Databases lists the registered names, and can register an
+\texttt{.odb} file you made earlier.) In Calc, View, Data Sources
+(Control-Shift-F4) shows the database's tables above the sheet; open
+\texttt{robotics}, then Tables, then \texttt{line}, and you are
+looking at the log lines, read live from SQLite.
+
+Now the pivot table:
+
+\begin{enumerate}
+\item In a new Calc spreadsheet, click \texttt{A1}, and choose
+  Insert, Pivot Table.
+\item In Select Source, choose \emph{Data source registered in
+  LibreOffice} and click OK.
+\item In Select Data Source, choose Database \texttt{robotics},
+  Type \emph{Table}, and Data source \texttt{line}. Click OK.
+\item In the layout dialog, drag \texttt{login} to Row Fields,
+  \texttt{day} to Column Fields, and \texttt{tag} to Data Fields.
+  Double-click \texttt{Sum - tag}, choose \emph{Count}, and click
+  OK. (Every line has a tag, so counting tags counts lines.)
+\item Leave both totals checked, and click OK.
+\end{enumerate}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\textbf{Count - tag} & \textbf{day} \\
+\textbf{login} & 12-07 & 12-08 & 12-09 & 12-10 & 12-11 & Total Result\\\hline
+dev  & 2 & 1 & 2 & 1 & 1 & 7\\
+maya & 3 & 4 & 1 & 1 & 1 & 10\\
+sam  & 1 & 1 & 2 & 2 & 2 & 8\\\hline
+Total Result & 6 & 6 & 5 & 4 & 4 & 25\\
+\end{tabular}
+\end{center}
+
+That is the pivot table Calc builds, with each \texttt{2026-} left
+off the dates to fit the page. When the database changes,
+right-click the pivot table and choose Refresh: Calc reads the table
+again through ODBC. The sheet holds no data of its own; it is a
+view.
+
+\subsection{Way two: SQL, long and wide}
+
+The \texttt{GROUP BY} answer is one row per person per day, the
+\emph{long} form:
+
+<<bash:db-long>>=
+#!/bin/sh
+sqlite3 -header -column ~/robotics.db <<'END'
+SELECT login, day, count(*) AS lines
+  FROM line
+  GROUP BY login, day
+  ORDER BY login, day;
+END
+@
+
+<<text:db-long-out>>=
+login  day         lines
+-----  ----------  -----
+dev    2026-12-07  2
+dev    2026-12-08  1
+dev    2026-12-09  2
+dev    2026-12-10  1
+dev    2026-12-11  1
+maya   2026-12-07  3
+maya   2026-12-08  4
+maya   2026-12-09  1
+maya   2026-12-10  1
+maya   2026-12-11  1
+sam    2026-12-07  1
+sam    2026-12-08  1
+sam    2026-12-09  2
+sam    2026-12-10  2
+sam    2026-12-11  2
+@
+
+Every number in the pivot table is there, fifteen of them, but as a
+list. A pivot table is the \emph{wide} form: one row per person, one
+column per day. SQL has no pivot command in SQLite, but a
+\texttt{CASE} expression does it. \texttt{CASE day WHEN
+'2026-12-07' THEN 1 END} is 1 for a Monday line and \texttt{NULL}
+for any other, and \texttt{count} counts only the values that are
+not \texttt{NULL}, so
+
+\begin{center}
+\texttt{count(CASE day WHEN '2026-12-07' THEN 1 END)}
+\end{center}
+
+counts a person's Monday lines. One such column per day, plus
+\texttt{count(*)} for the row's total, is the pivot table without
+its bottom row. The bottom row, the totals per day, is the same
+\texttt{SELECT} without the \texttt{GROUP BY}: over the whole table
+at once, it gives one row. \texttt{UNION ALL} puts the second
+query's rows after the first's:
+
+<<sqlfrag:pivot.sql>>=
+-- pivot.sql: lines each person logged each day,
+-- one column per day, a total column, and a Total row.
+SELECT login AS person,
+  count(CASE day WHEN '2026-12-07' THEN 1 END) AS mon,
+  count(CASE day WHEN '2026-12-08' THEN 1 END) AS tue,
+  count(CASE day WHEN '2026-12-09' THEN 1 END) AS wed,
+  count(CASE day WHEN '2026-12-10' THEN 1 END) AS thu,
+  count(CASE day WHEN '2026-12-11' THEN 1 END) AS fri,
+  count(*) AS total
+  FROM line
+  GROUP BY login
+UNION ALL
+SELECT 'Total',
+  count(CASE day WHEN '2026-12-07' THEN 1 END),
+  count(CASE day WHEN '2026-12-08' THEN 1 END),
+  count(CASE day WHEN '2026-12-09' THEN 1 END),
+  count(CASE day WHEN '2026-12-10' THEN 1 END),
+  count(CASE day WHEN '2026-12-11' THEN 1 END),
+  count(*)
+  FROM line;
+@
+
+The column names in a \texttt{UNION ALL} come from the first
+\texttt{SELECT}, so the second does not repeat them. The days are
+written into the query, which is the price of a pivot in SQL: next
+week needs next week's dates. (Calc's pivot table finds the days
+by itself, which is one reason to keep it as the viewer.)
+
+\subsection{Way three: the check}
+
+\texttt{check.sh} prints the wide table, then checks it, number by
+number, against the long one. It runs both queries with
+\texttt{sqlite3 -csv}, which writes CSV, and hands both outputs to a
+short \texttt{awk} program:
+
+<<shfrag:check.sh>>=
+#!/bin/sh
+# check.sh DB [PIVOT]: print the pivot, then check every number in
+# it against a plain GROUP BY. PIVOT defaults to pivot.sql here.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+db=${1:?usage: check.sh DB [PIVOT]}
+pivot=${2:-$here/pivot.sql}
+sqlite3 -header -column "$db" < "$pivot"
+long=$(mktemp)
+wide=$(mktemp)
+trap 'rm -f "$long" "$wide"' EXIT
+sqlite3 -csv "$db" 'SELECT login, day, count(*) FROM line
+  GROUP BY login, day ORDER BY day, login;' > "$long"
+sqlite3 -csv -header "$db" < "$pivot" > "$wide"
+awk -F, -f "$here/compare.awk" "$long" "$wide"
+@
+
+<<awkfrag:compare.awk>>=
+# compare.awk LONG WIDE: does the pivot hold the GROUP BY's numbers?
+#   LONG: login,day,lines, in day order.
+#   WIDE: a header, then one row per person and a Total row:
+#         person, one column per day in order, total.
+FNR == NR {                       # reading LONG
+  if (!($2 in col)) col[$2] = ++days
+  want[$1, col[$2]] += $3; want[$1, "total"] += $3
+  want["Total", col[$2]] += $3; want["Total", "total"] += $3
+  people[$1]
+  next
+}
+FNR == 1 {                        # WIDE's header
+  if (NF != days + 2) {
+    problem(NF " columns; expected " days + 2 \
+            ": person, " days " days, and total")
+    shape = "wrong"
+  }
+  next
+}
+shape != "wrong" {                # a row of WIDE
+  seen[$1]
+  for (i = 1; i <= days; i++) same($1, i, $(i + 1), "day " i)
+  same($1, "total", $NF, "total")
+}
+END {
+  if (shape != "wrong") {
+    for (p in people) if (!(p in seen)) problem("no row for " p)
+    if (!("Total" in seen)) problem("no Total row")
+  }
+  if (bad) { print "check: " bad " problem(s)"; exit 1 }
+  print "check: every number agrees with GROUP BY"
+}
+function same(who, k, got, label) {
+  if (got + 0 != want[who, k] + 0)
+    problem(who ", " label ": pivot " got ", GROUP BY " want[who, k] + 0)
+}
+function problem(msg) { print "check: " msg; bad++ }
+@
+
+\texttt{FNR == NR} is true only while \texttt{awk} reads its first
+file, because \texttt{NR} counts lines across all files and
+\texttt{FNR} restarts at each one. While reading the long file, the
+program numbers the days in order, 1 to 5, and adds up what every
+cell of the pivot table should hold, including the totals. Then,
+for each row of the wide file, it compares. A missing column, a
+missing person, a missing Total row, or a wrong number is a
+\emph{problem}, and any problem makes the exit status 1.
+
+<<bash:db-check>>=
+#!/bin/sh
+sh labs/ch18-databases/projects/complete/check.sh ~/robotics.db
+@
+
+<<text:db-check-out>>=
+person  mon  tue  wed  thu  fri  total
+------  ---  ---  ---  ---  ---  -----
+dev     2    1    2    1    1    7
+maya    3    4    1    1    1    10
+sam     1    1    2    2    2    8
+Total   6    6    5    4    4    25
+check: every number agrees with GROUP BY
+@
+
+Three ways, one answer: Calc's pivot table read through ODBC, the
+SQL pivot, and the \texttt{GROUP BY} it was checked against. Put
+the Calc table and this one side by side; \texttt{mon} is
+\texttt{2026-12-07}, and Calc's Total Result is \texttt{total}. Every
+number matches. When they agree, you can trust the question as well
+as the answer. When they do not, one of the three is asking a
+different question, and finding which one is the most useful
+debugging you will do with data.
+
+<<quiz:db-case>>=
+{
+  "question": "Why does count(CASE day WHEN '2026-12-07' THEN 1 END) count only Monday's lines?",
   "choices": [
-    "True",
-    "False",
-    "Unknown. NULL is the absence of a value, and the comparison does not yield true.",
-    "A syntax error"
+    "The CASE is 1 on Monday and NULL on other days, and count skips NULL",
+    "CASE removes the other days' rows from the table",
+    "count only counts the number 1",
+    "WHEN filters the rows the way WHERE does"
   ],
-  "answer": 2,
-  "hint": "NOT NULL exists so you can refuse to enter this state.",
-  "context": "Codd's model was cleaner than SQL's three-valued logic. The practical rule is to use NULL rarely, and never as a stand-in for an empty string or for zero."
+  "answer": 0,
+  "hint": "A CASE with no ELSE gives NULL when nothing matches.",
+  "context": "count(x) counts values of x that are not NULL. sum(CASE WHEN day = '2026-12-07' THEN 1 ELSE 0 END) is the other common spelling of the same column. Each CASE column of a pivot query is one column of the pivot table."
 }
 @
-
-% ===================================================================
-\section{Worked example: tags}
-% ===================================================================
-
-A note has many tags and a tag labels many notes. That is a third
-table, not a comma-separated column. The query that answers ``notes
-tagged shell'' is a join.
-
-<<sql:tags>>=
-CREATE TABLE note (
-  id INTEGER PRIMARY KEY,
-  author TEXT NOT NULL,
-  body TEXT NOT NULL
-);
-CREATE TABLE tag (
-  note_id INTEGER NOT NULL REFERENCES note(id),
-  label TEXT NOT NULL,
-  PRIMARY KEY (note_id, label)
-);
-INSERT INTO note (id, author, body) VALUES
-  (1, 'Ada', 'pipes connect processes'),
-  (2, 'Grace', 'a compiler is a program');
-INSERT INTO tag (note_id, label) VALUES
-  (1, 'shell'),
-  (1, 'unix'),
-  (2, 'compiler');
-SELECT note.author, note.body
-  FROM note
-  JOIN tag ON tag.note_id = note.id
-  WHERE tag.label = 'shell';
-@
-
-The primary key of \texttt{tag} is the pair, so the same label cannot
-be attached twice to the same note. The foreign key says a tag must
-name a note that exists. SQLite enforces foreign keys only after
-\texttt{PRAGMA foreign\_keys = ON}, which is the sort of fact you
-learn when a bad insert succeeds. Turn the pragma on.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch18-databases}{Insert the tags and run the join the finished program already prints.}
+\notebooklink{ch18-databases}{Finish the pivot query so all three answers agree: Friday's column and the Total row.}
 
-The complete program creates a database file, loads the notes, and
-prints the join. The started program creates the tables and does not
-yet insert the tags or run the join.
+The finished lab is the chapter's last section. The started copy is
+the same, except that its \texttt{pivot.sql} stops at Thursday and
+has no Total row. The check script says so:
+
+<<bash:db-check-started>>=
+#!/bin/sh
+sh labs/ch18-databases/projects/started/check.sh ~/robotics.db
+@
+
+<<text:db-check-started-out>>=
+person  mon  tue  wed  thu  total
+------  ---  ---  ---  ---  -----
+dev     2    1    2    1    7
+maya    3    4    1    1    10
+sam     1    1    2    2    8
+check: 6 columns; expected 7: person, 5 days, and total
+check: 1 problem(s)
+@
+
+\begin{enumerate}
+\item Build \texttt{\textasciitilde/robotics.db} with
+  \texttt{load.sh}, and run \texttt{check.sh} from
+  \texttt{projects/started}.
+\item Add Friday's column to \texttt{projects/started/pivot.sql},
+  then the Total row with \texttt{UNION ALL}, until
+  \texttt{check.sh} says every number agrees.
+\item Register \texttt{robotics} as an ODBC data source and in
+  LibreOffice, and build the Calc pivot table from this chapter.
+  Compare it with \texttt{check.sh}'s table, number by number.
+\item Add a line to a copy of one log, from a user who is not on
+  the team, for example \texttt{lee}, and load that copy:
+  \texttt{sh load.sh \textasciitilde/robotics.db logs/maya.log
+  logs/dev.log logs/sam.log /tmp/lee.log}. The load fails, and the
+  message names the constraint. Load the three logs again.
+\end{enumerate}
+
+\paragraph{Your turn.} Add a sixth log line to \texttt{sam.log}
+for Saturday, \texttt{2026-12-12}, reload, and refresh the Calc
+pivot table. Calc grows a column by itself. Run \texttt{check.sh}
+before you touch \texttt{pivot.sql}: what does it say, and how does
+\texttt{compare.awk} know that a day is missing? Add Saturday's
+column and fix the Total row until it agrees again. Then make the SQL pivot answer a different question: the
+number of each \texttt{tag} per person, one column per tag.
 
 <<project:labs/ch18-databases/README.md>>=
-# Lab: notes and tags
+# Lab: the spreadsheet comes back as a viewer
 
-    sqlite3 labs/ch18-databases/projects/complete/build.sql \
-      < labs/ch18-databases/projects/complete/build.sql
+Build the database from the team sheet's CSV and three scrimshell
+logs, then answer "how many lines did each person log each day?"
+three ways: a LibreOffice Calc pivot table reading the database
+through ODBC, the SQL in pivot.sql, and check.sh.
 
-Easier:
+    sh labs/ch18-databases/projects/complete/load.sh ~/robotics.db
+    sh labs/ch18-databases/projects/complete/check.sh ~/robotics.db
 
-    sqlite3 /tmp/notes.db < labs/ch18-databases/projects/complete/build.sql
+The started copy's pivot.sql has no Friday column and no Total
+row, so its check fails:
 
-Finish `projects/started/build.sql` so the shell-tagged note is
-selected. The started file creates empty tables.
+    sh labs/ch18-databases/projects/started/check.sh ~/robotics.db
+
+Finish `projects/started/pivot.sql` until the check passes.
+
+For Calc: put a [robotics] data source in ~/.odbc.ini (Driver =
+SQLite3, Database = the full path of robotics.db), test it with
+`isql -v robotics`, register it in LibreOffice with File, New,
+Database, Connect to an existing database, ODBC; then in Calc,
+Insert, Pivot Table, Data source registered in LibreOffice,
+robotics, Table, line: login in rows, day in columns, Count of tag.
+
+Packages: sqlite3; unixodbc, libsqliteodbc, libreoffice-base
+(Debian); unixODBC, sqliteodbc, libreoffice-base (Fedora).
 
 Notebook: `notebooks/ch18-databases.ipynb`.
 @
 
-<<project:labs/ch18-databases/projects/complete/build.sql>>=
-PRAGMA foreign_keys = ON;
-<<sql:tags>>
+<<project:labs/ch18-databases/projects/complete/schema.sql>>=
+<<sql:db-schema>>
+
+<<sql:db-line>>
 @
 
-<<project:labs/ch18-databases/projects/started/build.sql>>=
-PRAGMA foreign_keys = ON;
-CREATE TABLE note (
-  id INTEGER PRIMARY KEY,
-  author TEXT NOT NULL,
-  body TEXT NOT NULL
-);
-CREATE TABLE tag (
-  note_id INTEGER NOT NULL REFERENCES note(id),
-  label TEXT NOT NULL,
-  PRIMARY KEY (note_id, label)
-);
--- TODO: insert the two notes and the three tags from the chapter,
--- then select the author and body of notes tagged shell.
+<<project:labs/ch18-databases/projects/started/schema.sql>>=
+<<sql:db-schema>>
+
+<<sql:db-line>>
+@
+
+<<project:labs/ch18-databases/projects/complete/people.sql>>=
+<<sql:db-people>>
+@
+
+<<project:labs/ch18-databases/projects/started/people.sql>>=
+<<sql:db-people>>
+@
+
+<<project:labs/ch18-databases/projects/complete/log2csv.awk>>=
+<<awkfrag:log2csv.awk>>
+@
+
+<<project:labs/ch18-databases/projects/started/log2csv.awk>>=
+<<awkfrag:log2csv.awk>>
+@
+
+<<project:labs/ch18-databases/projects/complete/load.sh>>=
+<<shfrag:load.sh>>
+@
+
+<<project:labs/ch18-databases/projects/started/load.sh>>=
+<<shfrag:load.sh>>
+@
+
+<<project:labs/ch18-databases/projects/complete/check.sh>>=
+<<shfrag:check.sh>>
+@
+
+<<project:labs/ch18-databases/projects/started/check.sh>>=
+<<shfrag:check.sh>>
+@
+
+<<project:labs/ch18-databases/projects/complete/compare.awk>>=
+<<awkfrag:compare.awk>>
+@
+
+<<project:labs/ch18-databases/projects/started/compare.awk>>=
+<<awkfrag:compare.awk>>
+@
+
+<<project:labs/ch18-databases/projects/complete/pivot.sql>>=
+<<sqlfrag:pivot.sql>>
+@
+
+<<project:labs/ch18-databases/projects/started/pivot.sql>>=
+-- pivot.sql: lines each person logged each day,
+-- one column per day, a total column, and a Total row.
+-- TODO: add Friday's column (2026-12-11, as fri), then the
+-- Total row: UNION ALL and the same SELECT without GROUP BY.
+SELECT login AS person,
+  count(CASE day WHEN '2026-12-07' THEN 1 END) AS mon,
+  count(CASE day WHEN '2026-12-08' THEN 1 END) AS tue,
+  count(CASE day WHEN '2026-12-09' THEN 1 END) AS wed,
+  count(CASE day WHEN '2026-12-10' THEN 1 END) AS thu,
+  count(*) AS total
+  FROM line
+  GROUP BY login;
+@
+
+<<project:labs/ch18-databases/projects/complete/logs/maya.log>>=
+<<text:db-log-maya>>
+@
+
+<<project:labs/ch18-databases/projects/started/logs/maya.log>>=
+<<text:db-log-maya>>
+@
+
+<<project:labs/ch18-databases/projects/complete/logs/dev.log>>=
+<<text:db-log-dev>>
+@
+
+<<project:labs/ch18-databases/projects/started/logs/dev.log>>=
+<<text:db-log-dev>>
+@
+
+<<project:labs/ch18-databases/projects/complete/logs/sam.log>>=
+<<text:db-log-sam>>
+@
+
+<<project:labs/ch18-databases/projects/started/logs/sam.log>>=
+<<text:db-log-sam>>
+@
+
+<<project:labs/ch18-databases/projects/complete/team.csv>>=
+Date,Name,Subteam,Task,Start,End,Hours,Share
+2026-12-07,Maya,software,drive,15:30,17:30,2.00,6.8%
+2026-12-07,Dev,software,vision,15:30,17:15,1.75,5.9%
+2026-12-07,Sam,software,auto,15:45,17:30,1.75,5.9%
+2026-12-07,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+2026-12-08,Maya,software,drive,15:45,17:00,1.25,4.2%
+2026-12-08,Dev,software,vision,15:30,16:00,0.50,1.7%
+2026-12-08,Sam,software,auto,15:30,17:45,2.25,7.6%
+2026-12-08,Rosa,captain,schedule,15:30,17:30,2.00,6.8%
+2026-12-09,Maya,software,arm,15:30,17:00,1.50,5.1%
+2026-12-09,Dev,software,auto,15:45,17:00,1.25,4.2%
+2026-12-09,Sam,software,auto,15:30,16:30,1.00,3.4%
+2026-12-09,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+2026-12-10,Maya,software,arm,15:45,17:15,1.50,5.1%
+2026-12-10,Dev,software,auto,16:00,17:15,1.25,4.2%
+2026-12-10,Sam,software,auto,15:45,17:00,1.25,4.2%
+2026-12-10,Rosa,captain,schedule,15:30,17:00,1.50,5.1%
+2026-12-11,Maya,software,arm,15:30,16:00,0.50,1.7%
+2026-12-11,Dev,software,auto,15:15,16:00,0.75,2.5%
+2026-12-11,Sam,software,notebook,16:00,17:30,1.50,5.1%
+2026-12-11,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+Total,,,,,,29.50,100.0%
+@
+
+<<project:labs/ch18-databases/projects/started/team.csv>>=
+Date,Name,Subteam,Task,Start,End,Hours,Share
+2026-12-07,Maya,software,drive,15:30,17:30,2.00,6.8%
+2026-12-07,Dev,software,vision,15:30,17:15,1.75,5.9%
+2026-12-07,Sam,software,auto,15:45,17:30,1.75,5.9%
+2026-12-07,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+2026-12-08,Maya,software,drive,15:45,17:00,1.25,4.2%
+2026-12-08,Dev,software,vision,15:30,16:00,0.50,1.7%
+2026-12-08,Sam,software,auto,15:30,17:45,2.25,7.6%
+2026-12-08,Rosa,captain,schedule,15:30,17:30,2.00,6.8%
+2026-12-09,Maya,software,arm,15:30,17:00,1.50,5.1%
+2026-12-09,Dev,software,auto,15:45,17:00,1.25,4.2%
+2026-12-09,Sam,software,auto,15:30,16:30,1.00,3.4%
+2026-12-09,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+2026-12-10,Maya,software,arm,15:45,17:15,1.50,5.1%
+2026-12-10,Dev,software,auto,16:00,17:15,1.25,4.2%
+2026-12-10,Sam,software,auto,15:45,17:00,1.25,4.2%
+2026-12-10,Rosa,captain,schedule,15:30,17:00,1.50,5.1%
+2026-12-11,Maya,software,arm,15:30,16:00,0.50,1.7%
+2026-12-11,Dev,software,auto,15:15,16:00,0.75,2.5%
+2026-12-11,Sam,software,notebook,16:00,17:30,1.50,5.1%
+2026-12-11,Ana,software,"review, merge",15:30,17:30,2.00,6.8%
+Total,,,,,,29.50,100.0%
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch09-sqlite>>=
+<<quiz:db-sqlite>>=
 {
   "question": "Why does the book start with SQLite rather than PostgreSQL?",
   "choices": [
+    "SQLite is a file. You can learn real SQL without installing and running a server",
     "PostgreSQL does not speak SQL",
-    "SQLite is a file. You can learn the queries without operating a server.",
     "SQLite is the only database that supports joins",
     "PostgreSQL cannot run on Linux"
   ],
-  "answer": 1,
-  "hint": "The language is the lesson. The server is a later operational problem.",
-  "context": "Hipp's SQLite is embedded in browsers, phones, and a large fraction of application software. It is not a toy dialect. It is the database most programs already use."
+  "answer": 0,
+  "hint": "The language is the lesson. Running a server is a separate job.",
+  "context": "SQLite is inside phones, browsers, and a large fraction of application software. It is not a toy dialect. The first difference you meet on a server is the automatic id: AUTO_INCREMENT on MariaDB, GENERATED ALWAYS AS IDENTITY on PostgreSQL."
 }
 @
 
-<<quiz:ch09-join>>=
+<<quiz:db-tables>>=
 {
-  "question": "Why is a tag stored as a row in another table, instead of a comma-separated column?",
+  "question": "Why does the schema keep a person's subteam in person, not in every session row?",
   "choices": [
-    "SQLite cannot store commas",
-    "A row can be constrained and joined. A comma-separated cell has to be parsed by every query.",
-    "Foreign keys require commas",
-    "GROUP BY only works on the first column"
-  ],
-  "answer": 1,
-  "hint": "The question 'which notes have this tag' should be a query, not a string search that breaks on spacing.",
-  "context": "This is Codd's argument in practical clothing. The structure you refuse to model becomes a parser you will write, badly, in every program that touches the file."
-}
-@
-
-<<quiz:ch09-couch>>=
-{
-  "question": "CouchDB differs from the other three systems in this chapter because:",
-  "choices": [
-    "It stores JSON documents and queries them with views, not with SQL tables",
-    "It cannot replicate",
-    "It is a fork of SQLite",
-    "It only runs in the browser"
+    "Stored once, it cannot disagree with itself; when it changes, one row changes",
+    "SQLite limits a table to five columns",
+    "A foreign key cannot point at a text column",
+    "Sessions are deleted every week"
   ],
   "answer": 0,
-  "hint": "One of the four is not relational.",
-  "context": "Document databases earned their place where the unit of data is a document you replicate. They are a poor fit for the join in this chapter. Choosing one because it is new is how a notes app grows a second, secret relational database inside the application code."
+  "hint": "Remember Rosa's copy of the Roster.",
+  "context": "Every copy of a fact is a place for it to be wrong. One table per kind of thing, with keys pointing between them, keeps each fact in one place; a join puts the pieces back together when you ask."
+}
+@
+
+<<quiz:db-strict>>=
+{
+  "question": "The grade column is INTEGER NOT NULL in a STRICT table. Which insert succeeds?",
+  "choices": [
+    "grade 10",
+    "grade 'tenth'",
+    "no grade at all",
+    "grade NULL"
+  ],
+  "answer": 0,
+  "hint": "STRICT enforces the type; NOT NULL forbids a missing value.",
+  "context": "Without STRICT, SQLite would store 'tenth' in an INTEGER column, treating the type as a preference. NOT NULL refuses both a missing grade and an explicit NULL. The CHECK then limits the number to 9 through 12."
+}
+@
+
+<<quiz:db-odbc>>=
+{
+  "question": "What lets LibreOffice Calc read the SQLite database?",
+  "choices": [
+    "unixODBC and the SQLite ODBC driver, with the data source registered in LibreOffice",
+    "Calc opens .db files directly from File, Open",
+    "Saving the database as CSV every time it changes",
+    "A Python program running inside Calc"
+  ],
+  "answer": 0,
+  "hint": "Calc speaks ODBC; a driver translates for SQLite.",
+  "context": "isql robotics tests the ODBC half on its own. Base's Database Wizard registers the source, and then Calc's Insert, Pivot Table offers Data source registered in LibreOffice."
+}
+@
+
+<<quiz:db-couch>>=
+{
+  "question": "How is a document database such as CouchDB different from SQLite?",
+  "choices": [
+    "It stores JSON documents, each with its own shape, and is not built around tables and joins",
+    "It cannot store text",
+    "It is a newer version of SQLite",
+    "It only runs inside a browser"
+  ],
+  "answer": 0,
+  "hint": "One kind of database is not relational.",
+  "context": "CouchDB is reached over HTTP and is chosen for replication between machines. It is installed from Apache's repository, not Debian's or Fedora's, and needs an administrator password before it starts. For people and visits, which are all about joins, a relational database is the better fit."
 }
 @
 
@@ -297,49 +1683,100 @@ CREATE TABLE tag (
 \section{For more information}
 % ===================================================================
 
-SQLite's own documentation is unusually readable. Start at the
-quickstart in the sidebar, then ``SQL As Understood By SQLite'':
-\url{https://www.sqlite.org/lang.html}.
-The PostgreSQL tutorial is the right next server, when a file is
-no longer enough.
+SQLite's own documentation is unusually readable. Start with the
+page on the \texttt{sqlite3} command, linked from the sidebar, then
+\emph{SQL As Understood By SQLite}, which has a diagram for every
+statement. The PostgreSQL tutorial is the right next step on the day
+one file is no longer enough. Chapter~\ref{ch:python} talks to
+SQLite from a Python program, and shows why a query is never built
+by pasting text together. Chapter~\ref{ch:collection} is a larger
+SQLite program, and Chapter~\ref{ch:webapps} puts one behind a web
+page.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://www.sqlite.org/docs.html}
-\item E. F. Codd, ``A Relational Model of Data for Large Shared Data Banks,'' \emph{Communications of the ACM}, 1970.
+\item SQLite, \emph{Command Line Shell For SQLite} (\texttt{.import}, \texttt{.timer}, \texttt{.mode}). \url{https://www.sqlite.org/cli.html}
+\item SQLite, \emph{SQL As Understood By SQLite}. \url{https://www.sqlite.org/lang.html}
+\item SQLite, \emph{SQLite Foreign Key Support}. \url{https://www.sqlite.org/foreignkeys.html}
+\item SQLite, \emph{STRICT Tables}. \url{https://www.sqlite.org/stricttables.html}
+\item SQLite, \emph{EXPLAIN QUERY PLAN}. \url{https://www.sqlite.org/eqp.html}
+\item Christian Werner, \emph{SQLite ODBC Driver}. \url{http://www.ch-werner.de/sqliteodbc/}
+\item LibreOffice Help, \emph{Database Wizard}, and \emph{Set up an ODBC connection}. \url{https://help.libreoffice.org/latest/en-US/text/sdatabase/dabawiz02odbc.html}
+\item LibreOffice Help, \emph{Select Data Source} (pivot table from a registered data source). \url{https://help.libreoffice.org/latest/en-US/text/scalc/01/12090101.html}
+\item MariaDB, \emph{AUTO\_INCREMENT}. \url{https://mariadb.com/docs/server/reference/data-types/auto_increment}
+\item PostgreSQL, \emph{Identity Columns}. \url{https://www.postgresql.org/docs/current/ddl-identity-columns.html}
+\item Apache CouchDB, \emph{Installation on Unix-like systems}. \url{https://docs.couchdb.org/en/stable/install/unix.html}
+\item E. F. Codd, ``A Relational Model of Data for Large Shared Data Banks,'' \emph{Communications of the ACM} 13(6), 1970.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{CouchDB.} A database that stores JSON documents and is reached over HTTP.
-\paragraph{Join.} A query that matches rows of one table to rows of another.
-\paragraph{MariaDB.} The database Debian provides where older instructions say MySQL.
-\paragraph{NULL.} A missing value. It is not zero and it is not an empty string. Comparisons with it do not behave like comparisons with either.
-\paragraph{PostgreSQL.} A relational database server. The Debian package starts it for you.
-\paragraph{SQL.} The language of relational queries.
+\paragraph{Aggregate function.} A function such as \texttt{count}, \texttt{sum}, or \texttt{avg} that computes one value from many rows, one per group with \texttt{GROUP BY}.
+\paragraph{Data source.} A name for one database and the driver that reaches it, as ODBC or LibreOffice knows it.
+\paragraph{Database.} A program, or a file it manages, that stores data and enforces the rules declared about it.
+\paragraph{Document database.} A database that stores records as JSON documents of varying shape instead of rows in tables. CouchDB is one.
+\paragraph{Foreign key.} A column holding another table's key. With \texttt{PRAGMA foreign\_keys = ON}, SQLite refuses a value that names no row.
+\paragraph{GROUP BY.} The part of a query that collapses rows sharing a value into one row per value, for aggregate functions to summarize.
+\paragraph{Index.} A sorted structure beside a table that lets the database find rows by a column without reading every row.
+\paragraph{Join.} A query that pairs rows of one table with rows of another wherever a condition holds.
+\paragraph{MariaDB.} A relational database server, the continuation of MySQL, shipped by Debian and Fedora where older instructions say MySQL.
+\paragraph{NULL.} A missing value. It is not zero and not an empty string. A comparison with it is unknown, not true or false; \texttt{IS} compares it.
+\paragraph{ODBC.} Open Database Connectivity, a standard way for programs to reach databases through drivers. unixODBC provides it on Linux.
+\paragraph{PostgreSQL.} A relational database server, strict about types and close to the SQL standard.
+\paragraph{Primary key.} A column whose value names exactly one row of its table.
+\paragraph{SQL.} Structured Query Language, the language of relational databases.
 \paragraph{SQLite.} A relational database stored in one file, with no server.
+\paragraph{Transaction.} A group of changes that take effect together at \texttt{COMMIT} or not at all after \texttt{ROLLBACK}.
 
 <<beamer:ch18>>=
-\title{Chapter 18}
-\subtitle{Databases}
+\title{Databases}
+\subtitle{The sheet's rules, written down}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{SQL}
+\begin{frame}{From a sheet to a database}
   \begin{itemize}
-    \item Tables, rows, and queries. \texttt{SELECT} does not modify.
-    \item \texttt{NULL} is not an empty string. Comparisons with it are unknown.
-    \item A many-to-many relationship is a table of pairs.
+    \item \texttt{.import --csv team.csv sheet}: every column is text.
+    \item The Total row comes along. \texttt{sum(Hours)} is 59, not 29.5.
+    \item SQLite: one file, no server, real SQL.
   \end{itemize}
 \end{frame}
-\begin{frame}{Which system}
+\begin{frame}{The schema}
   \begin{itemize}
-    \item SQLite is a file. Start there.
-    \item MySQL and PostgreSQL are servers. PostgreSQL is stricter.
-    \item CouchDB stores JSON documents and replicates them.
+    \item One table per kind of thing: \texttt{person}, \texttt{session}, \texttt{line}.
+    \item Keys, \texttt{STRICT} types, \texttt{NOT NULL}, \texttt{UNIQUE}, \texttt{CHECK}.
+    \item Foreign keys need \texttt{PRAGMA foreign\_keys = ON}, every connection.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Questions and changes}
+  \begin{itemize}
+    \item \texttt{SELECT ... FROM ... WHERE ... ORDER BY} never changes data.
+    \item \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE}: \texttt{SELECT} with the same \texttt{WHERE} first.
+    \item A join pairs rows; \texttt{GROUP BY} summarizes them.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Safety and speed}
+  \begin{itemize}
+    \item \texttt{NULL = NULL} is unknown. \texttt{IS} compares NULLs.
+    \item \texttt{BEGIN} \dots\ \texttt{COMMIT} or \texttt{ROLLBACK}: all or nothing.
+    \item An index turns \texttt{SCAN} into \texttt{SEARCH}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Other systems}
+  \begin{itemize}
+    \item MariaDB and MySQL: \texttt{AUTO\_INCREMENT}.
+    \item PostgreSQL: \texttt{GENERATED ALWAYS AS IDENTITY}.
+    \item CouchDB: JSON documents over HTTP, from Apache's repository.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The spreadsheet as a viewer}
+  \begin{itemize}
+    \item Logs to CSV with \texttt{awk}, then \texttt{.import}.
+    \item Calc reads SQLite through ODBC: a pivot table, refreshed, never typed.
+    \item The same counts from \texttt{GROUP BY}, a \texttt{CASE} pivot, and \texttt{check.sh}.
   \end{itemize}
 \end{frame}
 \end{document}

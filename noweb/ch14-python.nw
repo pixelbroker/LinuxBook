@@ -463,13 +463,162 @@ file. \texttt{raise SystemExit} is how a Python program returns a
 status code the shell can see.
 
 % ===================================================================
+\section{A database from Python}
+\label{sec:python-sqlite}
+% ===================================================================
+
+Chapter~\ref{ch:db} kept the robotics team in SQLite and asked it
+questions from the \texttt{sqlite3} shell. A Python program can ask
+the same questions, with no extra install: \texttt{sqlite3} is also
+the name of a module in the standard library. \texttt{connect}
+opens a database file, or \texttt{":memory:"} for one that lives
+only as long as the program. \texttt{execute} runs one SQL
+statement. A \texttt{with con:} block is a transaction: it commits
+when the block finishes and rolls back if an exception escapes it.
+
+<<py:pydb-team>>=
+import sqlite3
+
+TEAM = [
+    ("ana", "Ana", 11),
+    ("dev", "Dev", 10),
+    ("maya", "Maya", 10),
+    ("rosa", "Rosa", 11),
+    ("sam", "Sam", 9),
+]
+
+def team_db():
+    """The team's person table, in memory."""
+    con = sqlite3.connect(":memory:")
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("""CREATE TABLE person (
+        id    INTEGER PRIMARY KEY,
+        login TEXT NOT NULL UNIQUE,
+        name  TEXT NOT NULL UNIQUE,
+        grade INTEGER NOT NULL)""")
+    with con:
+        con.executemany(
+            "INSERT INTO person (login, name, grade)"
+            " VALUES (?, ?, ?)", TEAM)
+    return con
+@
+
+<<py:pydb-show>>=
+con = team_db()
+rows = con.execute("SELECT id, name, grade FROM person")
+for row in rows:
+    print(row)
+@
+
+<<text:pydb-show-out>>=
+(1, 'Ana', 11)
+(2, 'Dev', 10)
+(3, 'Maya', 10)
+(4, 'Rosa', 11)
+(5, 'Sam', 9)
+@
+
+Each row comes back as a tuple. The question marks in the
+\texttt{INSERT} are \emph{placeholders}: \texttt{executemany} runs
+the statement once for each tuple in \texttt{TEAM}, and the module
+hands each value to SQLite separately from the SQL text.
+
+That separation is the whole point, and the way to see why is to
+skip it. Here is a lookup that builds its SQL by pasting a name into
+the text with an f-string:
+
+<<py:pydb-unsafe>>=
+def grade_unsafe(con, name):
+    sql = ("SELECT name, grade FROM person"
+           f" WHERE name = '{name}'")
+    return con.execute(sql).fetchall()
+
+print(grade_unsafe(con, "Maya"))
+print(grade_unsafe(con, "x' OR '1'='1"))
+try:
+    print(grade_unsafe(con, "O'Brien"))
+except sqlite3.Error as err:
+    print("error:", err)
+@
+
+<<text:pydb-unsafe-out>>=
+[('Maya', 10)]
+[('Ana', 11), ('Dev', 10), ('Maya', 10), ('Rosa', 11), ('Sam', 9)]
+error: near "Brien": syntax error
+@
+
+Maya works. The second ``name'' was chosen by someone who knows
+how the program is written. Pasted in, it closes the quote early
+and adds a condition of its own, so SQLite receives
+\texttt{WHERE name = 'x' OR '1'='1'}, which is true for every row,
+and the program prints the whole table. That is \emph{SQL
+injection}: the user's text became part of the program. In a real
+application the same trick reads other people's data, logs in
+without a password, or changes rows. And the third name belongs to
+nobody malicious at all: an apostrophe in an ordinary name breaks
+the SQL. (Python's module refuses to run two statements in one
+\texttt{execute}, so the famous \texttt{'); DROP TABLE} trick fails
+here. The \texttt{OR} trick needs only one.)
+
+The fix is the placeholder. The SQL text is fixed, and the name
+travels separately, as a value. SQLite never reads it as SQL, so a
+quote in it is just a character:
+
+<<py:pydb-safe>>=
+def grade(con, name):
+    sql = ("SELECT name, grade FROM person"
+           " WHERE name = ?")
+    return con.execute(sql, (name,)).fetchall()
+
+print(grade(con, "Maya"))
+print(grade(con, "x' OR '1'='1"))
+print(grade(con, "O'Brien"))
+@
+
+<<text:pydb-safe-out>>=
+[('Maya', 10)]
+[]
+[]
+@
+
+The values go in a tuple, even when there is one: \texttt{(name,)},
+with the comma. Nobody on the team is named
+\texttt{x' OR '1'='1} or O'Brien, so both lists are empty, which is
+the right answer. A placeholder can stand for a value, never for a
+table or column name; if a program must choose a column, it picks
+from a fixed list of names it wrote itself.
+
+\maxim{Text from outside the program is a value, never part of the SQL.}
+
+<<quiz:pydb-injection>>=
+{
+  "question": "A program runs f\"SELECT * FROM person WHERE name = '{name}'\". Which input makes it return every row?",
+  "choices": [
+    "x' OR '1'='1",
+    "Maya",
+    "O'Brien",
+    "an empty string"
+  ],
+  "answer": 0,
+  "hint": "The input closes the quote and adds a condition that is always true.",
+  "context": "Pasting text into SQL lets the text change the query. With a ? placeholder and the value passed separately, the same input is only a strange name, and matches nobody. O'Brien breaks the pasted version with a syntax error."
+}
+@
+
+% ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch14-python}{Make the level counts match the finished program on the roll sheet.}
+\notebooklink{ch14-python}{Make the level counts match the finished program on the roll sheet, then close the SQL injection in grades.py.}
 
 The started module defines \texttt{level\_counts} and returns an empty
 dictionary. Make it match the complete program on the roll sheet.
+
+The lab has a second, short part: \texttt{grades.py} looks up a
+team member's grade by name. The started copy pastes the name into
+its SQL. Run it with \texttt{"x' OR '1'='1"} as the name and it
+prints the whole team; fix it with a placeholder until it prints
+\texttt{no one named x' OR '1'='1}, as the finished copy does.
 
 <<project:labs/ch14-python/projects/complete/roll.txt>>=
 2026-04-02 present Mia
@@ -489,6 +638,15 @@ dictionary. Make it match the complete program on the roll sheet.
 Finish `level_counts` in `projects/started/parse_log.py`.
 Keep `main` as it is. Run the started program on the same roll
 sheet and compare.
+
+## Part two: grades.py
+
+    python3 labs/ch14-python/projects/complete/grades.py Maya
+    python3 labs/ch14-python/projects/complete/grades.py "x' OR '1'='1"
+
+The started `grades.py` builds its SQL with an f-string, so the
+second command prints the whole team. Change `grade` to use a `?`
+placeholder until it prints `no one named x' OR '1'='1`.
 
 Notebook: `notebooks/ch14-python.ipynb`.
 @
@@ -531,6 +689,57 @@ def main(argv):
     text = Path(argv[1]).read_text(encoding="utf-8")
     for level, n in sorted(level_counts(text).items()):
         print(f"{n:4d}  {level}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+<<project:labs/ch14-python/projects/complete/grades.py>>=
+"""grades.py NAME: look up a team member's grade."""
+import sys
+
+<<py:pydb-team>>
+
+def grade(con, name):
+    sql = ("SELECT name, grade FROM person"
+           " WHERE name = ?")
+    return con.execute(sql, (name,)).fetchall()
+
+<<pyfrag:pydb-main>>
+@
+
+<<project:labs/ch14-python/projects/started/grades.py>>=
+"""grades.py NAME: look up a team member's grade."""
+import sys
+
+<<py:pydb-team>>
+
+def grade(con, name):
+    # TODO: the name is pasted into the SQL. Try the name
+    # x' OR '1'='1, then use a ? placeholder instead.
+    sql = ("SELECT name, grade FROM person"
+           f" WHERE name = '{name}'")
+    return con.execute(sql).fetchall()
+
+<<pyfrag:pydb-main>>
+@
+
+Both copies of \texttt{grades.py} end with the same \texttt{main},
+which turns the list of rows into a line for each match and an exit
+status the shell can see:
+
+<<pyfrag:pydb-main>>=
+def main(argv):
+    if len(argv) != 2:
+        print("usage: grades.py NAME", file=sys.stderr)
+        return 2
+    rows = grade(team_db(), argv[1])
+    if not rows:
+        print("no one named", argv[1])
+        return 1
+    for name, g in rows:
+        print(f"{name}: grade {g}")
     return 0
 
 if __name__ == "__main__":
@@ -631,6 +840,21 @@ if __name__ == "__main__":
 }
 @
 
+<<quiz:ch05-placeholder>>=
+{
+  "question": "Why does con.execute(\"... WHERE name = ?\", (name,)) stop SQL injection?",
+  "choices": [
+    "The name is passed to SQLite as a value, separately from the SQL text, so it is never read as SQL",
+    "The question mark removes quotes from the name",
+    "Python checks the name against a list of attacks",
+    "SQLite refuses any name that contains a space"
+  ],
+  "answer": 0,
+  "hint": "Where does the name go: into the text of the query, or beside it?",
+  "context": "With an f-string, the name becomes part of the query, and a quote in it can end the string early. With a placeholder, the query text is fixed and the name is data. A placeholder stands for a value only, never a table or column name."
+}
+@
+
 <<quiz:ch05-server>>=
 {
   "question": "You want the chapter notebooks and the labs in one browser page. Where do you start jupyter lab?",
@@ -673,6 +897,8 @@ library.
 \item Allen B. Downey, \emph{Think Python}, 3rd edition.
 \item The Python standard library pages for \texttt{csv}, \texttt{json}, \texttt{re}, and \texttt{pathlib}.
 \item Project Jupyter, \emph{Jupyter documentation}. \url{https://docs.jupyter.org/}
+\item Python Software Foundation, \texttt{sqlite3} --- DB-API 2.0 interface for SQLite databases, including ``How to use placeholders to bind values in SQL queries.'' \url{https://docs.python.org/3/library/sqlite3.html}
+\item OWASP, \emph{SQL Injection Prevention Cheat Sheet}. \url{https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html}
 \item Python Packaging Authority, \emph{Installing Packages}. \url{https://packaging.python.org/tutorials/installing-packages/}
 \end{itemize}
 
@@ -683,10 +909,13 @@ library.
 \paragraph{Jupyter.} A program that shows a document of cells. A code cell runs in a kernel, a live Python process that remembers the cells you have actually run, in the order you ran them. \texttt{jupyter lab}, started in the repository root, is a web server on this computer at \texttt{127.0.0.1}. Its page lists \texttt{notebooks/} and \texttt{labs/}. This book's notebooks are generated from the same noweb files as the chapters.
 \paragraph{NumPy.} A library of numerical arrays. \texttt{sudo apt install python3-numpy}, or \texttt{sudo dnf install python3-numpy} on Fedora.
 \paragraph{pathlib.} The standard-library module for filesystem paths.
+\paragraph{Placeholder.} A \texttt{?} in an SQL statement that stands for a value passed separately, as in \texttt{con.execute("... WHERE name = ?", (name,))}. The value is never read as SQL.
 \paragraph{pip.} The installer. \texttt{python3 -m pip install} writes a library into the active environment, downloading it from PyPI.
 \paragraph{PyPI.} The Python Package Index. The server pip downloads libraries from, unless you tell it otherwise.
 \paragraph{re.} The standard-library regular-expression module.
 \paragraph{requirements.txt.} A text file of package names, one per line. \texttt{pip install -r} installs that list into the active environment. This book's file is at the repository root.
+\paragraph{SQL injection.} An attack, or an accident, in which text pasted into an SQL statement changes what the statement does. Placeholders prevent it.
+\paragraph{sqlite3 (module).} The standard-library module that opens SQLite databases from Python: \texttt{connect}, \texttt{execute}, \texttt{executemany}, and \texttt{with con:} for a transaction.
 \paragraph{venv.} A virtual environment: a directory holding a Python interpreter and a private library folder for one project. Activating it puts that interpreter first on \texttt{PATH}.
 
 <<beamer:ch14>>=
@@ -726,6 +955,13 @@ library.
     \item Restart and run all when the page and the process disagree.
     \item \texttt{jupyter lab}, in the repository root, serves the notebooks and the labs at \texttt{127.0.0.1}.
     \item The notebook is for exploring. The \texttt{.py} file is what you ship.
+  \end{itemize}
+\end{frame}
+\begin{frame}{SQLite from Python}
+  \begin{itemize}
+    \item \texttt{sqlite3} is in the standard library: \texttt{connect}, \texttt{execute}.
+    \item \texttt{with con:} is a transaction.
+    \item Never paste text into SQL. Pass it with a \texttt{?} placeholder.
   \end{itemize}
 \end{frame}
 \end{document}
