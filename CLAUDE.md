@@ -44,6 +44,11 @@ Read `CHAPTER-STRUCTURE.md`. In short:
   its first use.
 - Every `py:`/`bash:` chunk must run as printed, and the prose must
   match its output.
+- Third-party datasets are never committed, not even small extracts.
+  A lab downloads them with a script that checks SHA-256 sums, writes
+  into the (git-ignored) lab folder, and the book tells the reader to
+  run it; code that needs the data stops with a clear message if it is
+  missing. Example: `fetch_lahman.py` in the data-science chapter.
 
 ## Writing
 
