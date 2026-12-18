@@ -53,6 +53,10 @@ Read `CHAPTER-STRUCTURE.md`. In short:
   into the (git-ignored) lab folder, and the book tells the reader to
   run it; code that needs the data stops with a clear message if it is
   missing. Example: `fetch_lahman.py` in the data-science chapter.
+  Checksums are for fixed releases. Answers from a live API (such as
+  Open Library's records, which volunteers edit) cannot be pinned by a
+  checksum; the fetch script checks what the answer says instead, and
+  tests use made-up records passed in place of the network call.
 
 ## Writing
 

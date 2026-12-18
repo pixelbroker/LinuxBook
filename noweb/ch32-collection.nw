@@ -594,20 +594,21 @@ Everything after the \texttt{?} is the \emph{query string}: names and
 values joined by \texttt{\&}. \texttt{bibkeys} says which book,
 \texttt{jscmd=data} asks for the details including the authors'
 names, and \texttt{format=json} asks for JSON. You can paste that
-URL into a browser and read the answer yourself. Trimmed to the
-parts this program uses, it is:
+URL into a browser and read the answer yourself; it is long. The
+parts this program uses have the shape below, shown for a made-up
+book, the one this chapter's tests use, so that nothing here is
+copied from Open Library's catalog:
 
 <<text:shelf-api-json>>=
 {
- "ISBN:9780131103627": {
-  "key": "/books/OL2030445M",
-  "title": "The C Programming Language",
+ "ISBN:9799900000012": {
+  "title": "Owls of the Lighthouse",
+  "subtitle": "A Keeper's Notebook",
   "authors": [
-   {"name": "Brian W. Kernighan", "url": "..."},
-   {"name": "Dennis MacAlistair Ritchie", "url": "..."}
+   {"name": "Mara Quillfeather", "url": "..."},
+   {"name": "Tobias Lantern", "url": "..."}
   ],
-  "publishers": [{"name": "Prentice Hall"}],
-  "publish_date": "1988"
+  "publish_date": "March 2019"
  }
 }
 @
@@ -640,15 +641,42 @@ Library a request. An answer of \texttt{\{\}}, ``no such book,'' is
 cached too, so a mistyped but valid ISBN is not looked up every
 time either.
 
-The Internet Archive says that it asserts no new copyright over the
-material in the Open Library database (\url{https://openlibrary.org/developers/licensing}),
-and titles, names, and dates are facts in any case. So the lab ships
-two saved answers, cut down to the fields shown above, for the books
-on these pages, plus one for an ISBN Open Library does not know.
-They let the tests and the examples in this chapter run without a
-network, and give the same output every time. A saved answer is not
-the catalog: if you want more books offline, look them up once and
-the cache keeps them.
+That is how real data arrives in this program: the first
+\texttt{shelf.py lookup} of an ISBN asks Open Library, and every
+later one reads \texttt{lookup\_cache}, with or without a network.
+The answers are Open Library's, not this book's, so the lab does not
+ship any. The examples in this chapter use two books, \emph{The
+Mythical Man-Month} and \emph{The C Programming Language}, and a
+small script, \texttt{fetch\_samples.sh}, asks Open Library about
+those two once and saves each answer as a file in the lab's
+\texttt{saved} folder. Run it now, while you have a network:
+
+<<cookbook:shelf-samples>>=
+{
+  "title": "Download the sample answers first",
+  "steps": [
+    "cd labs/ch32-collection/projects/complete",
+    "sh fetch_samples.sh"
+  ],
+  "note": "It asks Open Library about 9780131103627 and 9780201835953, one second apart, with the program's own User-Agent, and writes saved/9780131103627.json and saved/9780201835953.json. Run it again and it asks nothing: a file already there is kept. git ignores the lab folders, so the answers never go into the repository. If it says it could not reach Open Library, connect and run it again."
+}
+@
+
+It prints one line per book:
+
+<<text:shelf-samples-out>>=
+saved saved/9780131103627.json: The C Programming Language, Brian W. Kernighan, Dennis MacAlistair Ritchie, 1988
+saved saved/9780201835953.json: The Mythical Man-Month: Essays on Software Engineering, Frederick P. Brooks, 1995
+@
+
+After that, the examples in this chapter run with no network and give
+the same output every time. The third file in \texttt{saved},
+\texttt{9799999999990.json}, is not from Open Library: it holds
+\texttt{\{\}}, the answer for an ISBN nobody has, written for this
+book. Open Library's records are edited by volunteers, so if one of
+the two has changed since this chapter was written, your titles or
+names may differ a little from the ones printed here. The tests
+need none of these files; they use made-up books.
 
 \subsection{The code}
 
@@ -697,7 +725,7 @@ def parse_book(isbn, text):
         title += ": " + data["subtitle"]
     authors = data.get("authors", [])
     names = ", ".join(a["name"] for a in authors)
-    found = re.search(r"\b(1[4-9]|20)\d\d\b",
+    found = re.search(r"(?<!\d)(1[4-9]|20)\d\d(?!\d)",
                       data.get("publish_date", ""))
     year = int(found.group()) if found else None
     return {"title": title,
@@ -713,8 +741,12 @@ Do not put a personal e-mail address in a program you share.
 \texttt{publish\_date} is whatever the catalog's librarians typed:
 \texttt{1988}, or \texttt{March 1995}, or \texttt{c1978}. The
 regular expression finds the first four-digit number from 1400 to
-2099 in it. \texttt{\textbackslash b} marks a word boundary, so it
-does not find a year inside a longer number.
+2099 in it. \texttt{(?<!\textbackslash d)} and
+\texttt{(?!\textbackslash d)} say ``no digit just before'' and ``no
+digit just after'', so it finds 1978 in \texttt{c1978} but not a
+year inside a longer number. A word boundary, \texttt{\textbackslash
+b}, would miss \texttt{c1978}: there is no boundary between
+\texttt{c} and \texttt{1}.
 
 \subsection{Ask once}
 
@@ -750,12 +782,17 @@ def lookup_isbn(con, isbn, fetch=fetch_openlibrary):
 The function takes \texttt{fetch} as a parameter, with the real
 network function as its default. The program passes
 \texttt{saved\_fetcher} when you run it with \texttt{--saved}, and a
-test passes a function that counts how often it was called. The
+test passes a function that counts how often it was called. Here,
+\texttt{counting} wraps the answers \texttt{fetch\_samples.sh}
+saved, so the example runs offline once you have run the script. The
 cache stores the answer's text exactly as it arrived, not the parsed
 title and author, so if \texttt{parse\_book} improves later, the
 cached answers are parsed again with the better code.
 
 <<py:shelf-try-lookup>>=
+if not (lab / "saved" / "9780131103627.json").exists():
+    raise SystemExit("run fetch_samples.sh first;"
+                     " see the cookbook")
 saved = saved_fetcher(lab / "saved")
 asked = []
 
@@ -963,7 +1000,8 @@ if __name__ == "__main__":
 
 \subsection{A session}
 
-Here is the program at work, offline, with the saved answers. The
+Here is the program at work, offline, with the answers
+\texttt{fetch\_samples.sh} saved. The
 \texttt{S} variable saves typing the same start of each command;
 \texttt{\$S} without quotes splits into its words, which is what you
 want here.
@@ -1054,12 +1092,12 @@ book  3      1984
 cd    3      1959  
 isbn           fetched              bytes
 -------------  -------------------  -----
-9780201835953  2026-12-17T16:03:22  487  
+9780201835953  2026-12-18T10:31:55  3463 
 @
 
 \subsection{The real thing}
 
-Everything so far used saved answers. Without \texttt{--saved},
+Everything so far used the answers in \texttt{saved}. Without \texttt{--saved},
 the program asks Open Library. This is the run that made this
 chapter's output, on a machine connected to the Internet; a
 second run of the same command prints \texttt{(cache)}.
@@ -1082,10 +1120,10 @@ Brian W. Kernighan, Dennis MacAlistair Ritchie
 (cache)
 @
 
-The live answer and the saved one agree here, but they need not:
-Open Library's records are edited by volunteers, and the title or
-the spelling of a name may change. That is one more reason the tests
-use saved answers. A test should fail when your code changes, not
+The live answer and the one in \texttt{saved} agree here, but they
+need not: Open Library's records are edited by volunteers, and the
+title or the spelling of a name may change. That is one more reason
+the tests use made-up answers. A test should fail when your code changes, not
 when someone improves a library catalog. If the network is down,
 the program says \texttt{could not look it up} and the reason,
 and the rest of the shelf works as before.
@@ -1101,7 +1139,7 @@ and the rest of the shelf works as before.
     "python3 shelf.py search beatles",
     "python3 shelf.py export backup.csv"
   ],
-  "note": "The shelf is shelf.db in the current directory; --db FILE or SHELF_DB=FILE picks another. --saved saved reads the saved Open Library answers instead of the network. A lookup is cached in the database, so each ISBN is asked about once."
+  "note": "The shelf is shelf.db in the current directory; --db FILE or SHELF_DB=FILE picks another. --saved saved reads the answers fetch_samples.sh saved instead of the network. A lookup is cached in the database, so each ISBN is asked about once."
 }
 @
 
@@ -1113,11 +1151,17 @@ The tests use a database in memory for each test, made by a pytest
 \emph{fixture}: a function marked \texttt{@pytest.fixture} that
 pytest runs before any test that names it as a parameter, handing
 the test its result. Code after \texttt{yield} runs when the test is
-over. No test touches the network: the lookups use the saved
-answers.
+over. No test touches the network, and none needs
+\texttt{fetch\_samples.sh}: the lookups get made-up answers, in Open
+Library's shape, for a book that does not exist, through the
+\texttt{fetch} parameter. Its ISBN begins \texttt{979-9}, a group
+that the International ISBN Agency has not given to any country, so
+it cannot belong to a real book, but its check digit is right, so
+\texttt{isbn13} accepts it.
 
 <<pyfrag:shelf-tests-head>>=
 import io
+import json
 import sqlite3
 import subprocess
 import sys
@@ -1128,7 +1172,29 @@ import pytest
 import shelf
 
 HERE = Path(__file__).resolve().parent
-SAVED = HERE / "saved"
+
+# Made-up answers in Open Library's shape, so that no test needs
+# the network or anyone's catalog data. Both ISBNs begin 979-9,
+# a registration group the International ISBN Agency has not
+# assigned (978 is in use; under 979, 0 is printed music, 8 the
+# United States, and 10 to 13 are in use), so neither can name a
+# real book. Their check digits are valid, so isbn13 takes them.
+# The book, its title, and its authors are invented.
+OWLS = "9799900000012"
+NOBOOK = "9799999999990"
+FAKE = {
+    OWLS: json.dumps({f"ISBN:{OWLS}": {
+        "title": "Owls of the Lighthouse",
+        "subtitle": "A Keeper's Notebook",
+        "authors": [{"name": "Mara Quillfeather"},
+                    {"name": "Tobias Lantern"}],
+        "publish_date": "March 2019"}}),
+    NOBOOK: "{}",
+}
+
+def fake_fetch(isbn):
+    """Stands in for fetch_openlibrary: no network."""
+    return FAKE[isbn]
 
 @pytest.fixture
 def con():
@@ -1161,29 +1227,31 @@ def test_import_is_all_or_nothing(con, tmp_path):
 @
 
 The cache tests use a fetch function that records each call. Two
-lookups of the same book, by its two ISBNs, must fetch once; an
-ISBN that names no book must be remembered too:
+lookups of the same book, by two spellings of its ISBN, must fetch
+once; an ISBN that names no book must be remembered too:
 
 <<pyfrag:shelf-tests-cache>>=
 def test_lookup_asks_once(con):
     asked = []
-    saved = shelf.saved_fetcher(SAVED)
     def counting(isbn):
         asked.append(isbn)
-        return saved(isbn)
-    book, where = shelf.lookup_isbn(con, "0131103628", counting)
-    assert book["title"] == "The C Programming Language"
-    assert book["year"] == 1988
+        return fake_fetch(isbn)
+    book, where = shelf.lookup_isbn(con, "979-9-900000-01-2",
+                                    counting)
+    assert book == {"title": "Owls of the Lighthouse:"
+                             " A Keeper's Notebook",
+                    "creator": "Mara Quillfeather,"
+                               " Tobias Lantern",
+                    "year": 2019}
     assert where == "fetched"
-    again = shelf.lookup_isbn(con, "9780131103627", counting)
+    again = shelf.lookup_isbn(con, OWLS, counting)
     assert again == (book, "cache")
-    assert asked == ["9780131103627"]
+    assert asked == [OWLS]
 
 def test_unknown_isbn_is_cached_too(con):
-    fetch = shelf.saved_fetcher(SAVED)
-    first = shelf.lookup_isbn(con, "9799999999990", fetch)
+    first = shelf.lookup_isbn(con, NOBOOK, fake_fetch)
     assert first == (None, "fetched")
-    second = shelf.lookup_isbn(con, "9799999999990", fetch)
+    second = shelf.lookup_isbn(con, NOBOOK, fake_fetch)
     assert second == (None, "cache")
 @
 
@@ -1219,14 +1287,22 @@ does nothing. The other commands work. Two tests fail. Make
 # Lab: ask once
 
     cd labs/ch32-collection/projects/complete
+    sh fetch_samples.sh
     python3 shelf.py --saved saved add book --isbn 0-201-83595-9
     python3 shelf.py import collection.csv
     python3 shelf.py list
     python3 -m pytest -q
 
-shelf.db is created in the current directory. --saved saved
-reads the saved Open Library answers in saved/ instead of the
-network; leave it off to ask Open Library itself.
+Run fetch_samples.sh once, with a network. It asks Open
+Library about the chapter's two sample books, one second
+apart, and saves the answers in saved/; they are Open
+Library's data, so they are downloaded, never committed.
+After that, --saved saved reads them with no network.
+Leave --saved off to ask Open Library itself; each answer
+is kept in shelf.db's lookup_cache, so each ISBN is asked
+about once. shelf.db is created in the current directory.
+The tests need neither the network nor saved/: they use
+made-up answers for a book that does not exist.
 
 In projects/started, lookup_isbn() never reads lookup_cache,
 and two tests fail. Make it look in the cache first, and
@@ -1353,17 +1429,20 @@ def test_export_round_trip(con, tmp_path):
 
 def test_command_line(tmp_path):
     db = tmp_path / "shelf.db"
+    saved = tmp_path / "saved"
+    saved.mkdir()
+    (saved / f"{OWLS}.json").write_text(FAKE[OWLS])
     def run(*words):
         return subprocess.run(
             [sys.executable, str(HERE / "shelf.py"),
-             "--db", str(db), "--saved", str(SAVED), *words],
+             "--db", str(db), "--saved", str(saved), *words],
             capture_output=True, text=True)
-    first = run("add", "book", "--isbn", "0-201-83595-9")
+    first = run("add", "book", "--isbn", "979-9-900000-01-2")
     assert first.returncode == 0
-    again = run("add", "book", "--isbn", "9780201835953")
+    again = run("add", "book", "--isbn", OWLS)
     assert again.returncode == 1
     assert "already on the shelf" in again.stderr
-    assert "Mythical Man-Month" in run("list").stdout
+    assert "Owls of the Lighthouse" in run("list").stdout
 
 <<pyfrag:shelf-tests-import>>
 
@@ -1378,73 +1457,63 @@ def test_command_line(tmp_path):
 <<project:labs/ch32-collection/projects/complete/collection.csv>>
 @
 
-The saved answers. The first two are Open Library's answers for
-those ISBNs, fetched in December 2026 and cut down to the fields the
-program reads; the third is the answer for an ISBN it does not know.
+\texttt{fetch\_samples.sh} asks Open Library about the two sample
+books with \texttt{fetch\_openlibrary}, the same request and
+User-Agent as \texttt{shelf.py}, waits a second between requests, and
+saves an answer only if it names the book. The lab itself ships one
+answer, the empty \texttt{\{\}} for \texttt{9799999999990}, which was
+written for this book and is not Open Library's.
 
-<<project:labs/ch32-collection/projects/complete/saved/9780131103627.json>>=
-{
- "ISBN:9780131103627": {
-  "url": "http://openlibrary.org/books/OL2030445M/The_C_Programming_Language",
-  "key": "/books/OL2030445M",
-  "title": "The C Programming Language",
-  "authors": [
-   {
-    "url": "http://openlibrary.org/authors/OL946967A/Brian_W._Kernighan",
-    "name": "Brian W. Kernighan"
-   },
-   {
-    "url": "http://openlibrary.org/authors/OL3171923A/Dennis_MacAlistair_Ritchie",
-    "name": "Dennis MacAlistair Ritchie"
-   }
-  ],
-  "number_of_pages": 272,
-  "publishers": [
-   {
-    "name": "Prentice Hall"
-   }
-  ],
-  "publish_date": "1988"
- }
-}
+<<project:labs/ch32-collection/projects/complete/fetch_samples.sh>>=
+#!/bin/sh
+# fetch_samples.sh: ask Open Library, once, about the two sample
+# books in this chapter, and save its answers in saved/ so the
+# examples run offline. The answers are Open Library's data, so
+# they are downloaded, never committed; git ignores the lab
+# folders. A file already in saved/ is kept and not asked for.
+#
+# There is no SHA-256 check: a catalog record is live and edited
+# by volunteers, so a changed answer is normal, not a damaged
+# download. The script prints what each answer says instead.
+set -e
+cd "$(dirname "$0")"
+mkdir -p saved
+asked=
+for isbn in 9780131103627 9780201835953; do
+    out=saved/$isbn.json
+    if [ -s "$out" ]; then
+        echo "have $out"
+        continue
+    fi
+    # Open Library asks for at most one request a second.
+    if [ -n "$asked" ]; then sleep 1; fi
+    asked=yes
+    python3 - "$isbn" "$out" <<'END'
+import sys
+import urllib.error
+import shelf
+isbn, out = sys.argv[1], sys.argv[2]
+try:
+    text = shelf.fetch_openlibrary(isbn)
+except (OSError, urllib.error.URLError) as err:
+    sys.exit(f"fetch_samples.sh: could not reach Open Library: {err}")
+book = shelf.parse_book(isbn, text)
+if book is None:
+    sys.exit(f"fetch_samples.sh: Open Library has no {isbn}")
+with open(out, "w", encoding="utf-8") as f:
+    f.write(text)
+print(f"saved {out}: {book['title']}, {book['creator']}, {book['year']}")
+END
+done
 @
 
-<<project:labs/ch32-collection/projects/complete/saved/9780201835953.json>>=
-{
- "ISBN:9780201835953": {
-  "url": "http://openlibrary.org/books/OL1110870M/The_Mythical_Man-Month",
-  "key": "/books/OL1110870M",
-  "title": "The Mythical Man-Month",
-  "subtitle": "Essays on Software Engineering",
-  "authors": [
-   {
-    "url": "http://openlibrary.org/authors/OL587176A/Frederick_P._Brooks",
-    "name": "Frederick P. Brooks"
-   }
-  ],
-  "number_of_pages": 322,
-  "publishers": [
-   {
-    "name": "Addison-Wesley Professional"
-   }
-  ],
-  "publish_date": "1995"
- }
-}
+<<project:labs/ch32-collection/projects/started/fetch_samples.sh>>=
+<<project:labs/ch32-collection/projects/complete/fetch_samples.sh>>
 @
 
 <<project:labs/ch32-collection/projects/complete/saved/9799999999990.json>>=
 {}
 @
-
-<<project:labs/ch32-collection/projects/started/saved/9780131103627.json>>=
-<<project:labs/ch32-collection/projects/complete/saved/9780131103627.json>>
-@
-
-<<project:labs/ch32-collection/projects/started/saved/9780201835953.json>>=
-<<project:labs/ch32-collection/projects/complete/saved/9780201835953.json>>
-@
-
 <<project:labs/ch32-collection/projects/started/saved/9799999999990.json>>=
 <<project:labs/ch32-collection/projects/complete/saved/9799999999990.json>>
 @
@@ -1500,16 +1569,16 @@ program reads; the third is the answer for an ISBN it does not know.
 
 <<quiz:shelf-saved>>=
 {
-  "question": "Why do the tests read saved answers instead of asking Open Library?",
+  "question": "Why do the tests use made-up answers instead of asking Open Library?",
   "choices": [
     "Because Open Library forbids tests",
     "Because urllib cannot run inside pytest",
-    "Because saved answers are always more correct than live ones",
+    "Because made-up answers are more correct than live ones",
     "So they pass with no network and do not fail when volunteers edit a catalog record"
   ],
   "answer": 3,
   "hint": "What should make a test fail?",
-  "context": "A test should fail when your code is wrong. A live service can be down, slow, or changed by its editors, and every test run would add requests. The saved answers are real answers, fetched once and cut down to the fields the program reads."
+  "context": "A test should fail when your code is wrong. A live service can be down, slow, or changed by its editors, and every test run would add requests. The made-up answers have Open Library's shape but describe a book that does not exist, so the tests depend on nothing outside the lab."
 }
 @
 
@@ -1603,7 +1672,8 @@ page, so the shelf can be searched from a phone.
     \item A REST API: the ISBN in the URL, JSON back.
     \item Send a User-Agent; stay under the rate limit; no bulk downloads.
     \item Cache every answer in the database; ask once.
-    \item Tests use saved answers, so they work offline.
+    \item \texttt{fetch\_samples.sh} downloads the sample answers once; nothing is committed.
+    \item Tests use made-up answers, so they work offline.
   \end{itemize}
 \end{frame}
 \end{document}
