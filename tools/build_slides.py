@@ -2,7 +2,8 @@
 """Weave beamer chunks into slide PDFs.
 
 Looks for a chunk named beamer:chNN and writes presentations/chapter_N.pdf.
-A section file such as ch41-logic.nw uses beamer:ch42b and chapter_42b.pdf.
+A file whose number carries a letter, such as chNNb-slug.nw, uses beamer:chNNb
+and chapter_NNb.pdf.
 """
 
 from __future__ import annotations

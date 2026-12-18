@@ -1,69 +1,71 @@
 #!/usr/bin/env python3
 """Tangle project files out of noweb sources.
 
-A chunk named project:<relative path> is written to that path.
-Chunk bodies may reference other chunks with <<name>>. A literal
-<< is written @<< in the noweb source, as in classic noweb.
+A chunk named project:<relative path> is written to that path. Each
+file is tangled by nnw with notangle's rules, as `notangle -t8` would:
+tabs are kept (Makefiles need them), an included chunk is indented to
+the column of its <<name>>, repeated definitions of a name are joined
+in order, and @<<, @@, and @>> stand for <<, @, and >>.
 """
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
+
+import nnw
 
 ROOT = Path(__file__).resolve().parents[1]
 NOWEB = ROOT / "noweb"
 
-CHUNK_START = re.compile(r"^<<(.+?)>>=\s*$")
-CHUNK_END = re.compile(r"^@\s*$")
-REF = re.compile(r"@<<|<<([^<>\n]+)>>")
+
+def read(path: Path) -> str:
+    # The way nnw reads a file: bytes that are not UTF-8 survive.
+    with open(path, encoding="utf-8", errors="surrogateescape",
+              newline="") as fh:
+        return fh.read()
 
 
-def load_chunks() -> dict[str, str]:
-    chunks: dict[str, str] = {}
-    # Every chapter shares one set of chunk names. A name defined in two
-    # files would silently take the later file's body, so refuse it.
+def scan(texts: dict[str, str]) -> tuple[dict[str, str], dict[str, set[str]]]:
+    """Which file defines each chunk name, and which names each file uses."""
     owner: dict[str, str] = {}
-    for path in sorted(NOWEB.glob("*.nw")):
-        lines = path.read_text().splitlines(keepends=True)
-        i = 0
-        while i < len(lines):
-            m = CHUNK_START.match(lines[i])
-            if not m:
-                i += 1
-                continue
-            name = m.group(1)
-            if owner.setdefault(name, path.name) != path.name:
-                raise SystemExit(
-                    f"chunk <<{name}>> is defined in both "
-                    f"{owner[name]} and {path.name}; rename one"
-                )
-            i += 1
-            body: list[str] = []
-            while i < len(lines) and not CHUNK_END.match(lines[i]):
-                body.append(lines[i])
-                i += 1
-            chunks[name] = "".join(body)
-            if i < len(lines):
-                i += 1
-    return chunks
+    uses: dict[str, set[str]] = {}
+    for fname, text in texts.items():
+        messages: list[str] = []
+        raw = text.encode("utf-8", "surrogateescape").decode("latin-1")
+        stream = nnw.markup(raw, fname, messages=messages)
+        if messages:
+            raise SystemExit("\n".join(messages))
+        uses[fname] = set()
+        for line in stream.splitlines():
+            kind, _, name = line.partition(" ")
+            name = name.encode("latin-1").decode("utf-8", "surrogateescape")
+            if kind == "@use":
+                uses[fname].add(name)
+            elif kind == "@defn":
+                # Every chapter shares one set of chunk names. A name
+                # defined in two files would join two unrelated bodies,
+                # so refuse it.
+                if owner.setdefault(name, fname) != fname:
+                    raise SystemExit(
+                        f"chunk <<{name}>> is defined in both "
+                        f"{owner[name]} and {fname}; rename one"
+                    )
+    return owner, uses
 
 
-def expand(name: str, chunks: dict[str, str], stack: tuple[str, ...] = ()) -> str:
-    if name in stack:
-        cycle = " -> ".join((*stack, name))
-        raise SystemExit(f"chunk cycle: {cycle}")
-    if name not in chunks:
-        raise SystemExit(f"missing chunk <<{name}>>")
-    body = chunks[name]
-
-    def repl(match: re.Match) -> str:
-        if match.group(0) == "@<<":
-            return "<<"
-        return expand(match.group(1).strip(), chunks, stack + (name,))
-
-    return REF.sub(repl, body)
+def needed(fname: str, owner: dict[str, str],
+           uses: dict[str, set[str]]) -> list[str]:
+    # A file and every file defining a chunk it reaches. Tangling just
+    # these gives what tangling the whole book would, much faster.
+    files, todo = [fname], [fname]
+    while todo:
+        for name in uses[todo.pop()]:
+            other = owner.get(name)
+            if other and other not in files:
+                files.append(other)
+                todo.append(other)
+    return files
 
 
 def safe_path(rel: str) -> Path:
@@ -76,18 +78,28 @@ def safe_path(rel: str) -> Path:
 
 
 def main() -> None:
-    chunks = load_chunks()
+    texts = {p.name: read(p) for p in sorted(NOWEB.glob("*.nw"))}
+    owner, uses = scan(texts)
     written = 0
-    for name, _body in sorted(chunks.items()):
+    for name, fname in sorted(owner.items()):
         if not name.startswith("project:"):
             continue
-        rel = name[len("project:") :]
+        rel = name[len("project:"):]
         dest = safe_path(rel)
+        sources = [(texts[f], f) for f in needed(fname, owner, uses)]
+        # An undefined or cyclic chunk is an error, never a gap in a file.
+        messages: list[str] = []
+        try:
+            text, status = nnw.tangle_tabs(sources, name, 8, messages)
+        except nnw.TangleError as err:
+            raise SystemExit(f"{fname}: <<{name}>>: {err}")
+        if status or messages:
+            raise SystemExit("\n".join(f"{fname}: <<{name}>>: {m}"
+                                       for m in messages))
         dest.parent.mkdir(parents=True, exist_ok=True)
-        text = expand(name, chunks)
-        if text and not text.endswith("\n"):
-            text += "\n"
-        dest.write_text(text)
+        with open(dest, "w", encoding="utf-8", errors="surrogateescape",
+                  newline="") as fh:
+            fh.write(text)
         written += 1
         print(f"  {rel}")
     print(f"tangled {written} files")

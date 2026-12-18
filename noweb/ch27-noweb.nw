@@ -320,10 +320,12 @@ quiz, cookbook, and project file in this chapter, because nothing
 uses them; each one is a root.
 
 The book has a tangler of its own, \texttt{tools/tangle.py}.
-\texttt{make tangle} runs it. It reads every chapter at once, finds
-each chunk whose name starts with \texttt{project:}, and writes it to
-the path in its name. It is about a hundred lines long and handles
-only what the book's lab files need.
+\texttt{make tangle} runs it. It reads every chapter, finds each
+chunk whose name starts with \texttt{project:}, and writes it to the
+path in its name. It does no tangling itself: it hands each file to
+nnw, so every lab file comes out exactly as \texttt{notangle -t8}
+would write it. Its own job, in about a hundred lines, is choosing
+the files and refusing mistakes.
 
 <<cookbook:weave-tangle>>=
 {
@@ -374,14 +376,9 @@ $ cd labs/ch27-noweb/projects/complete
 
 None of these test files has an \texttt{@} line. Each chunk ends where
 the next one begins, which is legal noweb and keeps the files short.
-Each file ends by starting an empty chunk called
-$\langle$\emph{end}$\rangle$ that nothing uses. It is there because of
-a habit of the book's own tangler, \texttt{tools/tangle.py}: when it
-pastes a chunk in on a line of its own, it leaves a blank line after
-it, and the tests are pasted into the lab that way. Without
-$\langle$\emph{end}$\rangle$, that blank line would land in each
-file's last chunk and change the answers. With it, the extra blank
-line is the body of a chunk nobody tangles.
+The last chunk ends where the file does. Each test file in the lab is
+tangled from the chunk printed here, so what you read and what you
+run are the same bytes.
 
 \subsection{Indentation}
 
@@ -399,7 +396,6 @@ def greet(name):
 line = "hello, " + name
 
 print(line)
-@<<end>>=
 @
 
 <<text:out-whole>>=
@@ -430,7 +426,6 @@ colors = [@<<colors>>]
 "red",
 "green",
 "blue",
-@<<end>>=
 @
 
 <<text:out-midline>>=
@@ -453,7 +448,6 @@ Two references on one line.
 @<<a>>=
 x
 y
-@<<end>>=
 @
 
 Try it before you read on. The first use is in column 0, so it writes
@@ -506,7 +500,6 @@ x =	@<<pair>>
 @<<pair>>=
 (1,
  2)
-@<<end>>=
 @
 
 <<text:out-tabs>>=
@@ -544,8 +537,8 @@ hello: hello.c
 The option is \texttt{-t} followed by the tab width. A bare
 \texttt{-t} with no number does not keep tabs: \texttt{notangle} and
 nnw both treat it as the default. The book's \texttt{tools/tangle.py}
-copies lines exactly as they are, tabs included, which is why the
-Makefiles in the labs of Chapter~\ref{ch:build} work.
+always tangles the way \texttt{-t8} does, which is why the Makefiles
+in the labs of Chapter~\ref{ch:build} work.
 
 <<quiz:noweb-tabs>>=
 {
@@ -572,7 +565,6 @@ the time that is what you meant. In this line of C, it is not:
 Two left brackets, then two right ones.
 @<<*>>=
 y = (x @<< 4) >> 2;
-@<<end>>=
 @
 
 <<text:out-shift>>=
@@ -594,7 +586,6 @@ An escaped pair of angle brackets is not a reference.
 @<<*>>=
 std::cout @@<< "x = " @@<< x @@<< "\n";
 y = (x @@<< 4) >> 2;
-@<<end>>=
 @
 
 <<text:out-escape>>=
@@ -617,7 +608,6 @@ print(sys.argv, os.getcwd())
 import sys
 @<<imports>>=
 import os
-@<<end>>=
 @
 
 <<text:out-concat>>=
@@ -648,7 +638,6 @@ a starts
 @<<b>>=
 b uses a:
 @<<a>>
-@<<end>>=
 @
 
 <<text:out-cycle>>=
@@ -667,7 +656,6 @@ A reference to a chunk nobody defined.
 before
 @<<missing>>
 after
-@<<end>>=
 @
 
 <<text:out-undefined>>=
@@ -728,13 +716,15 @@ $ echo $?
 1
 @
 
-Inside one chapter, \texttt{tools/tangle.py} still accepts a repeated
-name, and still keeps only the last body, where \texttt{notangle}
-would join them; the book's chapters simply do not repeat names.
-Across chapters a repeated name is almost always an accident, so the
-tool refuses it, and whoever wrote the second chunk renames it. A loud failure at
-\texttt{make} time costs a minute. A silent wrong file costs whatever
-happens when someone trusts it.
+Inside one chapter, a repeated name is the feature from earlier in
+this section, and \texttt{tools/tangle.py} joins the bodies, as
+\texttt{notangle} does. Across chapters a repeated name is almost
+always an accident, so the tool refuses it, and whoever wrote the
+second chunk renames it. In the same spirit it stops on an undefined
+chunk or a cycle, where \texttt{notangle} would still write a file
+with a hole in it. A loud failure at \texttt{make} time costs a
+minute. A silent wrong file costs whatever happens when someone
+trusts it.
 
 \maxim{A name that means two things will one day mean the wrong one.}
 
@@ -800,8 +790,8 @@ becomes. \texttt{make} runs all of it except the slides, which are
   \texttt{main.tex}, which holds the preamble and includes every
   chapter.
 \item \textbf{The labs.} \texttt{make tangle} runs
-  \texttt{tools/tangle.py}, which writes every \texttt{project:}
-  chunk to its path.
+  \texttt{tools/tangle.py}, which has nnw tangle every
+  \texttt{project:} chunk, keeping tabs, and writes it to its path.
 \item \textbf{The notebooks.} \texttt{tools/nw2nb.py} turns the prose
   into Markdown cells, the runnable chunks into code cells, and each
   quiz into a widget.
@@ -1174,7 +1164,6 @@ tanglers must stop with status 3:
 No chunk is called *.
 @<<main.c>>=
 int main(void) { return 0; }
-@<<end>>=
 @
 
 <<project:labs/ch27-noweb/README.md>>=
@@ -1504,7 +1493,7 @@ collects it with his other essays on the subject.
     \item \texttt{noweave -latex -delay} writes \LaTeX; \texttt{pdflatex} writes the PDF.
     \item \texttt{notangle -Rname} writes one root; \texttt{noroots} lists the roots.
     \item No noweb? \texttt{python3 tools/nnw.py} \texttt{weave}, \texttt{tangle}, \texttt{roots}, \texttt{check}.
-    \item \texttt{make tangle} runs \texttt{tools/tangle.py}: every \texttt{project:} chunk.
+    \item \texttt{make tangle} runs \texttt{tools/tangle.py}: nnw, as \texttt{-t8}, on every \texttt{project:} chunk.
   \end{itemize}
 \end{frame}
 \begin{frame}{What a tangler gets right}
