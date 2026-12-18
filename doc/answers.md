@@ -131,6 +131,35 @@ prerequisites."
 Also: data science "might benefit from a real 'moneyball' analysis of
 real data from the Oakland A's."
 
+## Ch38 AI: why the 2010s took off, a GPU perspective (2026-12-18)
+
+In the author's words: "For many decades microprocessors had delivered
+steady, predictable gains in capability and performance due to Moore's
+Law and Dennard Scaling, but by the end of the first decade of the
+2000s the performance increases we had grown accustomed to seeing
+every 12-18 months were coming fewer and far between. While many had
+seen this coming (most notably, Ray Kurzweil in his 1999 book "The Age
+of Spiritual Machines: When Computers Exceed Human Intelligence")
+NVIDIA made very significant, costly, and disruptive investments in
+adapting its application-specific graphics processors to
+general-purpose parallel processors starting with the NV50 Tesla
+architecture, the CUDA software layer, and engagement with the C++
+standards committee which made GPUs the natural place for
+performance-intensive programming to gravitate to. By 2008 NVIDIA chips
+started showing up in the Top-100 supercomputer list and by 2020 NVIDIA
+GPU designs powered 75%-80% of the world's fastest computers. I think
+the most significant difference between GPUs and other parallel
+processing architectures was that GPUs had a much lower barrier to
+entry. A graduate student could research parallel algorithms on their
+laptop and observe 100x speed-ups, and (very importantly) could iterate
+faster at substantially lower cost than the traditional model of
+paying for time on a large supercomputer. It was within this context
+that it was possible for graduate students Alex Krizhevsky and Ilya
+Sutskever and their Ph.D. advisor Geoffrey Hinton to build AlexNet and
+deploy it onto two NVIDIA consumer graphics cards and completely
+disrupt the 2012 ImageNet competition by cutting the error rate in half
+as opposed to the +3% to 4% improvements seen in prior years."
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of

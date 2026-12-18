@@ -419,7 +419,12 @@ outside their domain, and at living up to the hype. Neural networks
 had the opposite problem in the 1980s: the right idea, and nothing
 large enough to run it on.
 
-% WORKBENCH: the author's view on why the 2010s took off (GPU perspective) goes here
+<<workbench:ai-gpu-perspective>>=
+{
+  "title": "why the 2010s took off, from inside a GPU company",
+  "body": "For many decades microprocessors had delivered steady, predictable gains in capability and performance, thanks to Moore's Law and Dennard scaling. But by the end of the first decade of the 2000s, the performance increases we had grown accustomed to seeing every 12 to 18 months were coming fewer and farther between. Many had seen this coming, most notably Ray Kurzweil, in his 1999 book The Age of Spiritual Machines: When Computers Exceed Human Intelligence.\n\nNVIDIA made very significant, costly, and disruptive investments in adapting its application-specific graphics processors into general-purpose parallel processors, starting with the NV50 Tesla architecture, the CUDA software layer, and engagement with the C++ standards committee. That made GPUs the natural place for performance-intensive programming to gravitate to. By 2008 NVIDIA chips started showing up in the top 100 of the supercomputer list, and by 2020 NVIDIA GPU designs powered 75 to 80 percent of the world's fastest computers.\n\nI think the most significant difference between GPUs and other parallel processing architectures was that GPUs had a much lower barrier to entry. A graduate student could research parallel algorithms on their laptop and observe 100x speed-ups, and, very importantly, could iterate faster and at substantially lower cost than the traditional model of paying for time on a large supercomputer.\n\nIt was within this context that it was possible for graduate students Alex Krizhevsky and Ilya Sutskever and their Ph.D. advisor Geoffrey Hinton to build AlexNet, deploy it onto two NVIDIA consumer graphics cards, and completely disrupt the 2012 ImageNet competition by cutting the error rate in half, as opposed to the 3 to 4 percent improvements seen in prior years."
+}
+@
 
 \maxim{Methods that learn from data got better as computers got faster; methods that depended on people writing rules did not.}
 
