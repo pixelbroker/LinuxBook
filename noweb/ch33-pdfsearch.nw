@@ -4,109 +4,976 @@
 \presentationlink{33}
 
 % ===================================================================
-\section{Search the files you are allowed to keep}
+\section{Search the PDFs you have}
 % ===================================================================
 
-A search engine, at the size of this chapter, is a pile of text and
-a word. \texttt{pdftotext} turns a PDF you already have into that
-text. The search itself is a loop over the lines. The interesting
-rule is the one about where a file is allowed to come from.
+By the end of a school year you have a folder of PDFs: class notes,
+handouts, worksheets, the manual for a calculator, a few papers
+about ray tracing you found interesting. Somewhere in there is the
+page that explains shadows. Your file manager can search file names,
+and a PDF viewer can search one file at a time. This chapter builds
+a program that searches all of them at once and lists the best
+pages first, with the page number and a line from the page:
 
-Project Gutenberg publishes books whose copyright has expired, and
-says so. arXiv is where authors post papers they have the right to
-post, including a lot of the graphics literature around ray tracing
-and modeling. Those two hosts are the allowlist. A magazine such as
-Game Developer is still in copyright. So are most papers that were
-not posted by their authors. This tool will not fetch an arbitrary
-host. If you own a PDF, it is already on disk, and
-\texttt{pdftotext} is how you search it. You add a host to the list
-only when you have the right to save what that host serves.
+<<text:pdf-preview>>=
+$ python3 search.py query shadow
+0.142  raytracing.pdf page 2
+       eye ray hit, send a shadow ray toward the
+@
+
+That is a \emph{search engine}, the same kind of program as the one
+in a web browser's search box, at the size of one folder. It has
+three parts, and this chapter builds each:
+
+\begin{enumerate}
+\item \textbf{Extract.} A PDF is not a text file. The Poppler
+  program \texttt{pdftotext} reads one and writes out the words,
+  page by page.
+\item \textbf{Index.} Reading every page for every search would be
+  slow. An \emph{inverted index} lists, for each word, the pages it
+  is on, the way the index at the back of a book does. It is built
+  once and saved to a file.
+\item \textbf{Rank.} A word such as \emph{the} is on every page and
+  tells you nothing; a word such as \emph{shadow} is on a few and
+  tells you a lot. \emph{TF-IDF} turns that idea into a score for
+  each page.
+\end{enumerate}
+
+\subsection{Whose PDFs}
+
+You may search any PDF you are allowed to have: one you bought, one
+your teacher handed out, one an author posted for anyone to read,
+one you made. Searching your own copy makes no new copy for anyone
+else, so it raises no copyright question at all. Copyright is about
+\emph{copying and redistributing}: giving other people copies. What
+you must not do with someone else's PDF is put it where others can
+get it, in a public Git repository, a shared drive, a web site, or a
+group chat, unless its license says you may. The same goes for what
+this program makes from it: the extracted text, and the index,
+which contains the text of every page. Keep them on your own
+machine, next to the PDFs they came from.
+
+Where a file came from matters too. A copy from the publisher, your
+school, or the author is one you may have. A copy someone uploaded
+without permission is not, and running a search engine over it does
+not change that.
+
+That is also why this book does not ship anyone's PDFs with the
+lab. Instead, the lab writes its own small PDFs, from text written
+for this chapter, so every reader has the same files and the same
+results. If you want bigger, real documents to practice on, Project
+Gutenberg (\url{https://www.gutenberg.org/}) publishes books whose
+copyright has expired, and many papers on arXiv
+(\url{https://arxiv.org/}) carry a license that lets anyone share
+them; each paper's page says which. Download them for yourself, and
+do not commit them to the book's repository or yours.
+
+\maxim{Search anything you may read; share only what you may give away.}
+
+<<quiz:pdf-share>>=
+{
+  "question": "You indexed a textbook PDF your school gave you. Which of these needs the copyright holder's permission?",
+  "choices": [
+    "Running search.py query on it at home",
+    "Indexing it again after you add more PDFs",
+    "Pushing index.json to a public GitHub repository",
+    "Reading the snippet the program prints"
+  ],
+  "answer": 2,
+  "hint": "Which of these gives a copy to someone else?",
+  "context": "Searching your own copy copies nothing for anyone. The index holds the text of every page, so publishing it publishes the book, which is redistribution, whatever file format it is in."
+}
+@
+
+% ===================================================================
+\section{From PDF to text}
+% ===================================================================
 
 <<package:poppler>>=
 {
-  "name": "Poppler",
+  "name": "Poppler utilities",
   "install": "sudo apt install poppler-utils",
   "home": "https://poppler.freedesktop.org/",
   "docs": "https://manpages.debian.org/pdftotext",
-  "tour": "https://poppler.freedesktop.org/",
-  "note": "pdftotext reads a PDF you already have and writes a text file. The lab searches that kind of text. It does not download anything.",
+  "tour": "https://manpages.debian.org/pdfinfo",
+  "note": "Poppler is the PDF library behind many Linux PDF viewers. The package adds command-line tools: pdftotext writes a PDF's text, pdfinfo prints its page count and size, and pdftoppm turns pages into images. None of them uses the network.",
   "fedora": "sudo dnf install poppler-utils"
 }
 @
 
-<<py:pdf-search>>=
-from urllib.parse import urlparse
+A PDF file is a description of how to draw each page: put this
+letter in this font at this position, draw this line, place this
+picture. The words are in there, but as instructions for drawing
+them, often out of reading order and sometimes split into single
+letters. \texttt{pdftotext} works out which letters belong
+together and writes plain text.
 
-ALLOWED = {
-    "www.gutenberg.org",
-    "gutenberg.org",
-    "arxiv.org",
-    "export.arxiv.org",
+\subsection{Making PDFs to search}
+
+The lab's PDFs come from \texttt{makepdfs.py}, which writes three
+short sets of notes, on ray tracing, 3D modeling, and the shell,
+as PDFs of two or three pages each. You could make them with
+LaTeX, from Chapter~\ref{ch:tex}, or with a word processor. Making
+them with about sixty lines of Python shows you what is inside one.
+
+<<pyfrag:pdf-notes>>=
+NOTES = {
+    "raytracing.pdf": [
+        """Ray tracing notes, page one
+A ray tracer makes a picture one pixel at a
+time. For each pixel, send a ray from the eye
+through the screen. Find the first object the
+ray hits. A sphere is the easiest object to
+test, because the test is one quadratic
+equation. The color of the pixel is the color
+of the sphere there.""",
+        """Ray tracing notes, page two
+Shadows are one more ray. From the point the
+eye ray hit, send a shadow ray toward the
+light. If the shadow ray hits another object
+first, the point is in shadow, and only the
+ambient light reaches it. A sphere casts a
+round shadow on the floor below it.""",
+        """Ray tracing notes, page three
+Reflection is a new ray from the hit point,
+bounced like a ball off a wall. Limit the
+depth, or two mirrors facing each other will
+keep the program busy forever.""",
+    ],
+    "modeling.pdf": [
+        """Modeling notes, page one
+A model is a list of vertices and a list of
+triangles. Each triangle names three vertices.
+A cube needs eight vertices and twelve
+triangles.""",
+        """Modeling notes, page two
+A sphere in a modeler is many small triangles.
+More triangles look rounder and draw slower.
+The normal at each vertex tells the renderer
+which way the surface faces.""",
+    ],
+    "shells.pdf": [
+        """Shell notes, page one
+The shell reads a line, splits it into words,
+and runs the program named by the first word.
+A pipe sends the output of one program to the
+input of the next.""",
+        """Shell notes, page two
+A script is a file of shell commands. The
+first line names the shell that runs it.
+set -eu stops the script at the first error
+or the first unset variable.""",
+    ],
 }
+@
 
-def allowed(url):
-    return urlparse(url).hostname in ALLOWED
+A PDF file is a list of numbered \emph{objects}, each between
+\texttt{N 0 obj} and \texttt{endobj}: a catalog that says where the
+list of pages is, the list of pages, a font, and for each page a
+page object and a \emph{content stream}, the drawing instructions.
+In a content stream, \texttt{BT} and \texttt{ET} begin and end
+text, \texttt{/F1 12 Tf} picks font 1 at 12 points, \texttt{72 720
+Td} moves to a point one inch from the left and ten from the
+bottom, \texttt{(...) Tj} draws a string, and \texttt{T*} moves to
+the next line. At the end comes a table of where each object starts,
+in bytes from the start of the file, so a reader can jump straight
+to any object. \texttt{make\_pdf} writes exactly that.
 
-def search(text, needle):
-    hits = []
-    for number, line in enumerate(text.splitlines(), 1):
-        if needle.lower() in line.lower():
-            hits.append(number)
-    return hits
+<<pyfrag:pdf-makepdf>>=
+def escape(line):
+    """Backslash what a PDF string treats specially."""
+    for c in "\\()":
+        line = line.replace(c, "\\" + c)
+    return line
 
-def _demo():
-    sample = "A ray hits a sphere.\n"
-    sample += "The modeler stores a triangle.\n"
-    print(search(sample, "sphere"))
-    print(allowed("https://www.gutenberg.org/"))
-    print(allowed("https://arxiv.org/"))
-    print(allowed("https://example.com/magazine.pdf"))
+def page_stream(text):
+    """The drawing commands for one page of text."""
+    ops = ["BT", "/F1 12 Tf", "16 TL", "72 720 Td"]
+    for line in text.splitlines():
+        ops.append(f"({escape(line)}) Tj T*")
+    ops.append("ET")
+    return "\n".join(ops).encode("ascii")
+
+def make_pdf(pages):
+    """The bytes of a PDF with one page per string."""
+    objects = [b"", b"",
+               b"@<< /Type /Font /Subtype /Type1"
+               b" /BaseFont /Helvetica >>"]
+    kids = []
+    for text in pages:
+        stream = page_stream(text)
+        objects.append(
+            b"@<< /Length %d >>\nstream\n" % len(stream)
+            + stream + b"\nendstream")
+        objects.append(
+            b"@<< /Type /Page /Parent 2 0 R"
+            b" /MediaBox [0 0 612 792] /Resources"
+            b" @<< /Font @<< /F1 3 0 R >> >>"
+            b" /Contents %d 0 R >>" % len(objects))
+        kids.append(len(objects))
+    objects[0] = b"@<< /Type /Catalog /Pages 2 0 R >>"
+    refs = " ".join(f"{k} 0 R" for k in kids).encode()
+    objects[1] = (b"@<< /Type /Pages /Kids [" + refs
+                  + b"] /Count %d >>" % len(kids))
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number
+        out += body + b"\nendobj\n"
+    xref = len(out)
+    count = len(objects) + 1
+    out += b"xref\n0 %d\n" % count
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += b"trailer\n"
+    out += b"@<< /Size %d /Root 1 0 R >>\n" % count
+    out += b"startxref\n%d\n%%%%EOF\n" % xref
+    return bytes(out)
+
+def main():
+    folder = Path("pdfs")
+    folder.mkdir(exist_ok=True)
+    for name, pages in NOTES.items():
+        (folder / name).write_bytes(make_pdf(pages))
+        print(f"wrote pdfs/{name}, {len(pages)} pages")
 
 if __name__ == "__main__":
-    _demo()
+    main()
 @
 
-The Gutenberg URL and the arXiv URL are allowed. The magazine host
-is not, because example.com stands in for a site this book will not
-fetch from. Nothing in the cell opens a connection. A later function
-can download, and it refuses first.
+Object 1 is the catalog, 2 the page list, 3 the font, and each page
+adds two more: its content stream, then the page object that points
+to it with \texttt{N 0 R}, a \emph{reference} to object N. In the
+cross-reference table, each entry is exactly twenty bytes, ten
+digits of offset, a space, five digits, a space, a letter, and two
+characters of line end, because readers find entries by arithmetic.
+That is why the format string ends in a space before
+\texttt{\textbackslash n}. Helvetica is one of the fourteen fonts
+every PDF reader must have built in, so the file needs no font
+data. A real PDF from a word processor has compressed streams,
+embedded fonts, and pictures, but the same skeleton.
 
-<<py:pdf-fetch>>=
-from urllib.parse import urlparse
+Run it, then ask Poppler about the result:
 
-ALLOWED = {
-    "www.gutenberg.org",
-    "gutenberg.org",
-    "arxiv.org",
-    "export.arxiv.org",
+<<bash:pdf-make>>=
+cd labs/ch33-pdfsearch/projects/complete
+python3 makepdfs.py
+pdfinfo pdfs/raytracing.pdf | grep -E 'Pages|Page size'
+head -c 300 pdfs/raytracing.pdf; echo
+@
+
+<<text:pdf-make-out>>=
+wrote pdfs/raytracing.pdf, 3 pages
+wrote pdfs/modeling.pdf, 2 pages
+wrote pdfs/shells.pdf, 2 pages
+Pages:           3
+Page size:       612 x 792 pts (letter)
+%PDF-1.4
+1 0 obj
+@<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+@<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+@<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+@<< /Length 410 >>
+stream
+BT
+/F1 12 Tf
+16 TL
+72 720 Td
+(Ray tracing notes, page one) Tj T*
+(A ra
+@
+
+\texttt{head -c 300} shows the first 300 bytes: the header, the
+catalog, the page list naming the three page objects, the font,
+and the start of the first page's drawing instructions.
+
+\subsection{pdftotext}
+
+\texttt{pdftotext FILE.pdf OUT.txt} writes the text to a file;
+\texttt{-} as the output name writes it to standard output instead.
+\texttt{-layout} keeps the words where they were on the page, with
+spaces, so that two columns stay side by side instead of being run
+together in an order that may not be right; for searching by page
+and showing a line from it, that is what you want. Between pages,
+\texttt{pdftotext} writes a \emph{form feed}, the control character
+\texttt{\textbackslash f} (number 12) that once told a printer to
+start a new sheet. Splitting on it gives one string per page.
+
+<<bash:pdf-totext>>=
+cd labs/ch33-pdfsearch/projects/complete
+pdftotext -layout pdfs/modeling.pdf - | cat -A
+@
+
+<<text:pdf-totext-out>>=
+Modeling notes, page one$
+A model is a list of vertices and a list of$
+triangles. Each triangle names three vertices.$
+A cube needs eight vertices and twelve$
+triangles.$
+^LModeling notes, page two$
+A sphere in a modeler is many small triangles.$
+More triangles look rounder and draw slower.$
+The normal at each vertex tells the renderer$
+which way the surface faces.$
+^L
+@
+
+\texttt{cat -A} shows invisible characters: \texttt{\$} at each line
+end, and \texttt{\^{}L} for the form feed, which is Control-L. Each
+page's text ends with a newline and then a form feed, so the form
+feed shows up at the start of the next page's first line. The last
+page ends with one too, so splitting gives an empty last piece,
+which is not a page.
+
+\texttt{pdf\_pages} runs \texttt{pdftotext} with
+\texttt{subprocess.run}, as Chapter~\ref{ch:python} did with other
+programs. \texttt{capture\_output=True} and \texttt{text=True} give
+back its output as a string. If Poppler is not installed,
+\texttt{shutil.which} finds no \texttt{pdftotext} on the
+\texttt{PATH}, and the program says which package to install,
+rather than failing with a Python traceback.
+
+<<py:pdf-imports>>=
+import argparse
+import json
+import math
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+@
+
+<<py:pdf-pages>>=
+def pdf_pages(path):
+    """The text of each page of a PDF."""
+    if shutil.which("pdftotext") is None:
+        raise SystemExit("search.py: no pdftotext;"
+                         " install poppler-utils")
+    result = subprocess.run(
+        ["pdftotext", "-layout", str(path), "-"],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        why = result.stderr.strip()
+        raise ValueError(f"{path}: {why}")
+    pages = result.stdout.split("\f")
+    if pages and not pages[-1].strip():
+        pages.pop()
+    return pages
+@
+
+A scanned document, a photograph of each page, has no text for
+\texttt{pdftotext} to find, and the program will index it as empty
+pages. Turning pictures of letters into text is \emph{optical
+character recognition}, OCR; the \texttt{ocrmypdf} package adds a
+text layer to a scanned PDF, after which this program can search
+it.
+
+% ===================================================================
+\section{Words}
+% ===================================================================
+
+A search engine compares words, so it must decide what a word is.
+This one says: a run of letters and digits, folded to lower case.
+\texttt{re.findall} returns every match of a pattern, and
+\texttt{[a-z0-9]+} is one or more letters or digits, so the
+punctuation and spaces between them are dropped.
+
+<<py:pdf-words>>=
+def words(text):
+    """The words of a text, lowercased."""
+    return re.findall(r"[a-z0-9]+", text.lower())
+@
+
+<<py:pdf-try-words>>=
+print(words("A ray hits a SPHERE; set -eu stops it."))
+@
+
+<<text:pdf-try-words-out>>=
+['a', 'ray', 'hits', 'a', 'sphere', 'set', 'eu', 'stops', 'it']
+@
+
+Every choice here is a trade. \texttt{set -eu} becomes two words,
+\texttt{set} and \texttt{eu}, so a search for \texttt{-eu} finds it
+by \texttt{eu}. \emph{Triangle} and \emph{triangles} are different
+words, so a search for one misses the other; real search engines
+\emph{stem} words, cutting them back to a common root, and that is
+one of this chapter's exercises. Letters outside a to z, such as
+the \emph{é} in \emph{café}, split a word in two with this
+pattern; \texttt{[\textbackslash w]+} would keep them, at the cost
+of also keeping underscores.
+
+% ===================================================================
+\section{The inverted index}
+% ===================================================================
+
+The obvious way to search is to read every page and look for the
+word. For seven pages that is fine. For a folder of a hundred
+textbooks, tens of thousands of pages, running \texttt{pdftotext}
+on all of them for each search would take minutes. So the program
+does that work once, and saves the result in a form that answers
+``which pages have this word?'' at once.
+
+A \emph{forward index} would list, for each page, the words on it.
+An \emph{inverted index} turns that around: for each word, the pages
+it is on. The index at the back of a book is one. Here, for each
+word, it also records how many times the word appears on each page,
+which the ranking will need. A page is named by a number, its
+position in the list of all pages; that list keeps the file name,
+the page number in the file, the page's word count, and its text,
+for showing a line from it later.
+
+<<py:pdf-index>>=
+def build_index(pdfs, reader=pdf_pages):
+    """For each word, the pages it is on, how often."""
+    index = {"pages": [], "postings": {}}
+    postings = index["postings"]
+    for pdf in pdfs:
+        for number, text in enumerate(reader(pdf), 1):
+            page_id = len(index["pages"])
+            found = words(text)
+            index["pages"].append(
+                {"file": Path(pdf).name,
+                 "page": number,
+                 "words": len(found), "text": text})
+            counts = {}
+            for word in found:
+                counts[word] = counts.get(word, 0) + 1
+            for word, count in counts.items():
+                entry = [page_id, count]
+                postings.setdefault(word, [])
+                postings[word].append(entry)
+    return index
+
+def save_index(index, path):
+    text = json.dumps(index)
+    Path(path).write_text(text, encoding="utf-8")
+
+def load_index(path):
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise SystemExit(f"search.py: no {path};"
+                         " run search.py index first")
+    return json.loads(text)
+@
+
+The list of pages for one word is called its \emph{postings},
+and each entry
+\texttt{[page\_id, count]} is a \emph{posting}.
+\texttt{counts.get(word, 0) + 1} counts each word on the page, and
+\texttt{setdefault(word, [])} gives the word an empty postings list
+if this is the first page with that word, and leaves it alone
+otherwise; then the posting is appended.
+
+\texttt{build\_index} takes the function that reads a PDF as a
+parameter, \texttt{reader}, with \texttt{pdf\_pages} as the default.
+The reason is the same as the \texttt{fetch} of
+Chapter~\ref{ch:collection} and the \texttt{reader} of
+Chapter~\ref{ch:cards}: a test, or this chapter, can hand it pages
+of text directly, without making PDFs. Here are three tiny
+``documents'' of one page each, given as a dictionary from name to
+pages; the dictionary's \texttt{get} method is the reader.
+
+<<py:pdf-tiny>>=
+TINY = {
+    "a.pdf": ["the ray hits the sphere"],
+    "b.pdf": ["the sphere casts a shadow"],
+    "c.pdf": ["the shell runs the program"],
+}
+names = ["a.pdf", "b.pdf", "c.pdf"]
+tiny = build_index(names, TINY.get)
+for word in ["the", "sphere", "shadow"]:
+    print(word, tiny["postings"][word])
+print(tiny["pages"][1])
+@
+
+<<text:pdf-tiny-out>>=
+the [[0, 2], [1, 1], [2, 2]]
+sphere [[0, 1], [1, 1]]
+shadow [[1, 1]]
+{'file': 'b.pdf', 'page': 1, 'words': 5, 'text': 'the sphere casts a shadow'}
+@
+
+\texttt{the} is on all three pages, twice on the first and third;
+\texttt{sphere} on pages 0 and 1; \texttt{shadow} only on page 1.
+The index is saved as JSON, as the flashcards' boxes were. It holds
+the text of every page, which is why it is as private as the PDFs
+themselves.
+
+<<quiz:pdf-inverted>>=
+{
+  "question": "What does an inverted index let the program do without reading any PDF again?",
+  "choices": [
+    "Recover a PDF's pictures",
+    "Look up a word and get the pages it is on, with how often it appears",
+    "Search PDFs it has never seen",
+    "Find words that are not on any page"
+  ],
+  "answer": 1,
+  "hint": "It maps each word to its postings.",
+  "context": "Building the index reads every page once. After that, a query is a few dictionary lookups, however many pages there are. A PDF added later is not searched until you index again."
+}
+@
+
+% ===================================================================
+\section{Ranking with TF-IDF}
+% ===================================================================
+
+Finding the pages that have a word is half the job. The other half
+is the order. Search for \texttt{sphere shadow} and three of the
+seven pages match. Which should come first?
+
+Two ideas answer that, and their product is \emph{TF-IDF}, a
+ranking used since the 1970s and still the starting point of most
+search engines.
+
+\textbf{Term frequency.} A page that uses a word more, for its
+length, is more about it. The \emph{term frequency} of a word on a
+page is how many times it appears divided by how many words the page
+has:
+\[
+\mathrm{tf}(w, p) = \frac{\text{times } w \text{ is on } p}{\text{words on } p}.
+\]
+Dividing by the length keeps a long page from winning just by being
+long.
+
+\textbf{Inverse document frequency.} A word on every page is no help
+in choosing among them, and a word on one page is a strong clue. If
+there are $N$ pages and the word is on $n$ of them, its \emph{inverse
+document frequency} is
+\[
+\mathrm{idf}(w) = \log\frac{N}{n}.
+\]
+A word on every page has $N/n = 1$ and $\log 1 = 0$: it counts for
+nothing. The rarer the word, the bigger the number. The logarithm
+keeps a very rare word from swamping everything else: a word on 1
+page in 1000 counts about 6.9, and on 1 in 10, about 2.3, not a
+hundred times more. Python's \texttt{math.log} is the natural
+logarithm; any base ranks the pages in the same order.
+
+A page's score for a query is the sum, over the query's words, of
+$\mathrm{tf} \times \mathrm{idf}$.
+
+\subsection{A worked example}
+
+Take the three tiny pages from the last section, five words each,
+and the query \texttt{sphere shadow}. There are $N = 3$ pages.
+
+\begin{center}
+\begin{tabular}{lccc}
+word & on pages & $n$ & idf $= \ln(3/n)$\\
+\hline
+\texttt{the}    & a, b, c & 3 & $\ln 1 = 0$\\
+\texttt{sphere} & a, b    & 2 & $\ln 1.5 = 0.405$\\
+\texttt{shadow} & b       & 1 & $\ln 3 = 1.099$\\
+\end{tabular}
+\end{center}
+
+Each of the query words appears once on a page of five words, so
+wherever it appears its tf is $1/5 = 0.2$.
+
+\begin{center}
+\begin{tabular}{lccc}
+page & \texttt{sphere} & \texttt{shadow} & score\\
+\hline
+a & $0.2 \times 0.405 = 0.081$ & --- & 0.081\\
+b & $0.2 \times 0.405 = 0.081$ & $0.2 \times 1.099 = 0.220$ & 0.301\\
+c & --- & --- & 0\\
+\end{tabular}
+\end{center}
+
+Page b comes first: it has both words, and one of them is rare.
+Page a is second, and page c does not match at all. A query for
+\texttt{the} scores 0 on every page, because \texttt{the} is on all
+of them, so the program reports no match rather than three equally
+useless ones.
+
+\subsection{The code}
+
+<<py:pdf-tfidf>>=
+def idf(index, word):
+    """Inverse document frequency: rare words count."""
+    pages = len(index["postings"].get(word, []))
+    if pages == 0:
+        return 0.0
+    return math.log(len(index["pages"]) / pages)
+
+def score(index, query):
+    """TF-IDF score of each page with a query word."""
+    scores = {}
+    for word in words(query):
+        weight = idf(index, word)
+        for page_id, count in index["postings"].get(
+                word, []):
+            size = index["pages"][page_id]["words"]
+            tf = count / size
+            scores[page_id] = (scores.get(page_id, 0.0)
+                               + tf * weight)
+    return scores
+
+def rank(index, query, top=5):
+    """The best pages, as (score, page_id)."""
+    scores = score(index, query)
+    best = sorted(scores.items(),
+                  key=lambda item: (-item[1], item[0]))
+    return [(s, page_id)
+            for page_id, s in best[:top] if s > 0]
+@
+
+\texttt{score} walks only the postings of the query's words, never
+the pages that do not contain any of them: that is what the inverted
+index is for. \texttt{rank} sorts by score, highest first; the
+\texttt{key} is a pair, minus the score and then the page number,
+so pages with equal scores come out in a fixed order. It keeps the
+best \texttt{top} and drops any with a score of 0. Check the code
+against the table:
+
+<<py:pdf-try-tfidf>>=
+for word in ["the", "sphere", "shadow"]:
+    print(word, round(idf(tiny, word), 3))
+for page_id, s in score(tiny, "sphere shadow").items():
+    print("page", "abc"[page_id], round(s, 3))
+print(rank(tiny, "the"))
+@
+
+<<text:pdf-try-tfidf-out>>=
+the 0.0
+sphere 0.405
+shadow 1.099
+page a 0.081
+page b 0.301
+[]
+@
+
+The numbers are the table's. When code and a hand calculation
+agree on a small case, you can trust the code on a large one, where
+no hand calculation is possible; the tests keep this example.
+
+<<quiz:pdf-idf>>=
+{
+  "question": "A word appears on every page of the index. What does it add to a page's TF-IDF score?",
+  "choices": [
+    "The most, because it is the most common word",
+    "One point per time it appears",
+    "It makes the score negative",
+    "Nothing: its idf is log(N/N) = 0"
+  ],
+  "answer": 3,
+  "hint": "How many pages are left out if you choose by that word?",
+  "context": "Inverse document frequency measures how much a word narrows the search. A word on every page narrows it not at all, so its weight is zero however often it appears. That is why the and a need no special stop list here."
+}
+@
+
+% ===================================================================
+\section{Showing the result}
+% ===================================================================
+
+A page number and a score do not tell you whether the page is the
+one you want. A line from the page, around the word, usually does.
+That line is called a \emph{snippet}.
+
+\texttt{search} finds the lines of a text that contain a word or a
+phrase, as whole words: \texttt{(?<!\textbackslash w)} and
+\texttt{(?!\textbackslash w)} in the pattern mean ``not right after,
+and not right before, a letter or digit,'' so \texttt{ray} matches
+in \emph{a ray} but not in \emph{array}. \texttt{re.escape} makes
+any punctuation in the phrase match itself, and
+\texttt{re.IGNORECASE} ignores capitals. It returns line numbers
+counted from 1, as \texttt{grep -n} does. \texttt{snippet} takes the
+first line that has one of the query's words, squeezes the spaces
+that \texttt{-layout} put in, and if the line is long, cuts it to
+about \texttt{width} characters around the word, at spaces, with
+\texttt{...} where it cut.
+
+<<py:pdf-search>>=
+def search(text, needle):
+    """Numbers, from 1, of lines with needle in."""
+    pattern = re.compile(
+        r"(?<!\w)" + re.escape(needle) + r"(?!\w)",
+        re.IGNORECASE)
+    lines = text.splitlines()
+    return [n for n, line in enumerate(lines, 1)
+            if pattern.search(line)]
+
+def snippet(text, query, width=50):
+    """The first line with a query word, cut short."""
+    lines = text.splitlines()
+    for word in words(query):
+        hits = search(text, word)
+        if not hits:
+            continue
+        line = " ".join(lines[hits[0] - 1].split())
+        at = line.lower().find(word)
+        start = max(0, at - width // 2)
+        if start > 0:
+            start = line.rfind(" ", 0, start) + 1
+        piece = line[start:start + width]
+        if start + width < len(line):
+            piece = piece[:piece.rfind(" ")] + " ..."
+        if start > 0:
+            piece = "... " + piece
+        return piece
+    return ""
+@
+
+<<py:pdf-try-snippet>>=
+page = "Notes\nThe shell starts programs.\nan array\n"
+print(search(page, "the shell"))
+print(search(page, "ray"))
+print(snippet(page, "programs"))
+long = "word " * 20 + "sphere " + "word " * 20
+print(snippet(long, "sphere", width=40))
+@
+
+<<text:pdf-try-snippet-out>>=
+[2]
+[]
+The shell starts programs.
+... word word word word sphere word word ...
+@
+
+The phrase \texttt{the shell} is on line 2, \texttt{ray} is on no
+line as a word of its own, and a long line is cut at spaces around
+\emph{sphere}.
+
+% ===================================================================
+\section{The command line}
+% ===================================================================
+
+\texttt{search.py} has two subcommands. \texttt{index} reads the
+PDFs you name and writes the index; \texttt{query} reads the index
+and prints the best pages. \texttt{--index} names the index file,
+\texttt{index.json} in the current directory unless you say
+otherwise, so you can keep one index per folder or one for
+everything.
+
+<<py:pdf-main>>=
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Search the PDFs you have.")
+    parser.add_argument(
+        "--index", default="index.json",
+        help="the index file (default index.json)")
+    sub = parser.add_subparsers(dest="command",
+                                required=True)
+    build = sub.add_parser("index", help="read PDFs")
+    build.add_argument("pdfs", nargs="+")
+    ask = sub.add_parser("query", help="find pages")
+    ask.add_argument("words", nargs="+")
+    ask.add_argument("--top", type=int, default=5)
+    args = parser.parse_args(argv)
+
+    if args.command == "index":
+        try:
+            index = build_index(args.pdfs)
+        except ValueError as err:
+            print(f"search.py: {err}", file=sys.stderr)
+            return 1
+        save_index(index, args.index)
+        print(f"{args.index}: {len(args.pdfs)} files,"
+              f" {len(index['pages'])} pages,"
+              f" {len(index['postings'])} words")
+        return 0
+    index = load_index(args.index)
+    query = " ".join(args.words)
+    results = rank(index, query, args.top)
+    if not results:
+        print("no pages match")
+        return 1
+    for s, page_id in results:
+        page = index["pages"][page_id]
+        where = f"{page['file']} page {page['page']}"
+        print(f"{s:.3f}  {where}")
+        print(f"       {snippet(page['text'], query)}")
+    return 0
+@
+
+<<pyfrag:pdf-entry>>=
+if __name__ == "__main__":
+    raise SystemExit(main())
+@
+
+\texttt{nargs="+"} means one or more: \texttt{index} takes any
+number of PDFs, so the shell's glob \texttt{pdfs/*.pdf}, from
+Chapter~\ref{ch:files}, hands it all of them. \texttt{query} takes
+one or more words and joins them back into one query, so you need no
+quotes. A query with no match exits with status 1, like
+\texttt{grep}, so a script can tell.
+
+<<bash:pdf-run>>=
+cd labs/ch33-pdfsearch/projects/complete
+python3 search.py index pdfs/*.pdf
+python3 search.py query shadow
+python3 search.py query sphere shadow
+python3 search.py query notes
+python3 search.py query triangle
+@
+
+<<text:pdf-run-out>>=
+index.json: 3 files, 7 pages, 127 words
+0.142  raytracing.pdf page 2
+       eye ray hit, send a shadow ray toward the
+0.157  raytracing.pdf page 2
+       ambient light reaches it. A sphere casts a
+0.027  raytracing.pdf page 1
+       ray hits. A sphere is the easiest object to
+0.026  modeling.pdf page 2
+       A sphere in a modeler is many small triangles.
+no pages match
+0.067  modeling.pdf page 1
+       triangles. Each triangle names three vertices.
+@
+
+\texttt{shadow} appears four times on page 2 of the ray-tracing
+notes and nowhere else. The snippet is the first line with
+\emph{shadow} as a word of its own; the line above it starts with
+\emph{Shadows}, which to this program is a different word. For
+\texttt{sphere shadow}, that page leads by far, since it has both
+words and the rarer one four times; the two other pages that mention
+a sphere follow, far behind. The snippet now shows the
+\emph{sphere} line, because the snippet looks for the query's words
+in order. \texttt{notes} matches nothing: every page starts with a
+heading such as \emph{Ray tracing notes, page two}, so
+\texttt{notes} is on all seven pages and its idf is 0. \texttt{triangle} finds the first modeling page, but
+not the second, which says only \emph{triangles}: the stemming
+problem from the section on words, in practice.
+
+To search your own PDFs, index the folder they are in, with
+\texttt{--index} pointing somewhere outside any Git repository you
+share:
+
+<<cookbook:pdf-search>>=
+{
+  "title": "Search a folder of your own PDFs",
+  "steps": [
+    "sudo apt install poppler-utils",
+    "cd labs/ch33-pdfsearch/projects/complete",
+    "python3 search.py --index ~/pdf-index.json index ~/Documents/*.pdf",
+    "python3 search.py --index ~/pdf-index.json query photosynthesis"
+  ],
+  "note": "Index again after you add PDFs; the index is a snapshot. It holds the text of every page, so keep it as private as the PDFs. A scanned PDF has no text until ocrmypdf adds a text layer."
+}
+@
+
+% ===================================================================
+\section{Testing it}
+% ===================================================================
+
+Most of the tests use the tiny pages and need no PDFs and no
+Poppler. The worked example is a test, so a change that breaks the
+arithmetic fails at once. The last test makes the real PDFs in a
+temporary directory and indexes them; it needs \texttt{pdftotext},
+and \texttt{pytest.mark.skipif} skips it, with a reason, on a
+machine without it, instead of failing.
+
+<<pyfrag:pdf-tests>>=
+import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import search
+
+HERE = Path(__file__).resolve().parent
+TINY = {
+    "a.pdf": ["the ray hits the sphere"],
+    "b.pdf": ["the sphere casts a shadow"],
+    "c.pdf": ["the shell runs the program"],
 }
 
-def fetch(url):
-    host = urlparse(url).hostname
-    if host not in ALLOWED:
-        raise ValueError("host is not allowed")
-    return url
+def tiny_index():
+    names = ["a.pdf", "b.pdf", "c.pdf"]
+    return search.build_index(names, TINY.get)
 
-try:
-    fetch("https://example.com/magazine.pdf")
-    print("accepted")
-except ValueError:
-    print("rejected")
+def test_words():
+    assert search.words("A ray, a RAY; 2 rays.") == [
+        "a", "ray", "a", "ray", "2", "rays"]
+
+def test_inverted_index():
+    postings = tiny_index()["postings"]
+    assert postings["sphere"] == [[0, 1], [1, 1]]
+    assert postings["the"] == [[0, 2], [1, 1], [2, 2]]
+
+def test_tf_idf_worked_example():
+    index = tiny_index()
+    assert search.idf(index, "the") == 0.0
+    shadow_idf = search.idf(index, "shadow")
+    assert shadow_idf == pytest.approx(math.log(3))
+    scores = search.score(index, "sphere shadow")
+    sphere = 0.2 * math.log(3 / 2)
+    shadow = 0.2 * math.log(3)
+    assert scores[0] == pytest.approx(sphere)
+    assert scores[1] == pytest.approx(sphere + shadow)
+    assert 2 not in scores
+
+def test_rank_puts_the_rare_word_first():
+    index = tiny_index()
+    best = search.rank(index, "sphere shadow")
+    assert [page for _score, page in best] == [1, 0]
+    assert search.rank(index, "the") == []
+
+def test_search_finds_whole_words():
+    text = "Chapter 2. The shell\nThe shell.\nan array"
+    assert search.search(text, "the shell") == [1, 2]
+    assert search.search(text, "ray") == []
+
+def test_snippet():
+    text = "one\nA ray hits it.\n"
+    found = search.snippet(text, "hits")
+    assert found == "A ray hits it."
+
+@pytest.mark.skipif(shutil.which("pdftotext") is None,
+                    reason="needs pdftotext")
+def test_real_pdfs(tmp_path):
+    make = [sys.executable, HERE / "makepdfs.py"]
+    subprocess.run(make, cwd=tmp_path, check=True,
+                   capture_output=True)
+    pdfs = sorted((tmp_path / "pdfs").glob("*.pdf"))
+    assert [p.name for p in pdfs] == [
+        "modeling.pdf", "raytracing.pdf", "shells.pdf"]
+    assert len(search.pdf_pages(pdfs[1])) == 3
+    index = search.build_index(pdfs)
+    assert len(index["pages"]) == 7
+    best = search.rank(index, "shadow")[0][1]
+    page = index["pages"][best]
+    assert page["file"] == "raytracing.pdf"
+    assert page["page"] == 2
 @
 
-\texttt{fetch} returns the URL when the host is allowed and raises
-otherwise. It does not call the network. Wiring it to a real
-download is a one-line change you make when you mean to save that
-file, using a tool you already have:
+<<bash:pdf-pytest>>=
+cd labs/ch33-pdfsearch/projects/complete
+python3 -m pytest -q
+@
 
-<<cookbook:fetch-allowed>>=
+<<text:pdf-pytest-out>>=
+.......                                                                  [100%]
+7 passed in 0.31s
+@
+
+<<quiz:pdf-skip>>=
 {
-  "title": "Save a file from an allowed host",
-  "steps": [
-    "curl -O https://www.gutenberg.org/cache/epub/1342/pg1342.txt",
-    "pdftotext owned.pdf owned.txt"
+  "question": "Why is test_real_pdfs marked skipif when pdftotext is missing, instead of left to fail?",
+  "choices": [
+    "A missing tool is not a bug in search.py; skipping says so, and the other tests still check the code",
+    "Because pytest cannot run subprocess",
+    "Because the real PDFs are copyrighted",
+    "So the test passes even when the ranking is wrong"
   ],
-  "note": "curl is for a Gutenberg or arXiv URL you decided to keep. pdftotext is for a PDF already on disk, including a magazine issue you own. The allowlist does not grow to cover a site you do not have the right to copy from."
+  "answer": 0,
+  "hint": "What would a red test on a machine without Poppler tell you about your code?",
+  "context": "pytest reports skipped tests separately, with the reason, so you know something was not checked. The tests that use the tiny pages run everywhere, and they are the ones that check TF-IDF."
 }
 @
 
@@ -114,68 +981,207 @@ file, using a tool you already have:
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch33-pdfsearch}{Allow Gutenberg and arXiv, refuse any other host, and find the line about a sphere.}
+\notebooklink{ch33-pdfsearch}{Score pages with TF-IDF, and check the worked example.}
 
-The complete program allows Gutenberg and arXiv, refuses any other
-host, and finds the line that mentions a sphere. The started
-\texttt{allowed} returns True for every URL. Make it check the host.
+The complete program is everything in this chapter. In the started
+copy, \texttt{score} adds up how many times each query word appears
+on a page, with no term frequency and no inverse document frequency,
+so long pages and common words win. Every command runs, but the
+ranking tests fail. Write TF-IDF.
 
 <<project:labs/ch33-pdfsearch/README.md>>=
-# Lab: an allowlist, then a search
+# Lab: rank pages with TF-IDF
 
-    python3 labs/ch33-pdfsearch/projects/complete/search.py
+    cd labs/ch33-pdfsearch/projects/complete
+    python3 makepdfs.py
+    python3 search.py index pdfs/*.pdf
+    python3 search.py query sphere shadow
+    python3 -m pytest -q
 
-Finish allowed in projects/started/search.py.
-A magazine host should print False. A Gutenberg host should print True.
+makepdfs.py writes three small PDFs of notes into pdfs/.
+search.py needs pdftotext: sudo apt install poppler-utils.
+
+In projects/started, score() adds raw counts, and the ranking
+tests fail. Make score() add tf * idf for each query word,
+where tf is the word's count on the page divided by the page's
+word count, and idf is idf(index, word):
+
+    cd labs/ch33-pdfsearch/projects/started
+    python3 -m pytest -q
+
+Then index PDFs you own. Keep the index out of any repository
+you share: it contains the text of every page.
 
 Notebook: `notebooks/ch33-pdfsearch.ipynb`.
 @
 
+<<pyfrag:pdf-tfidf-started>>=
+def idf(index, word):
+    """Inverse document frequency: rare words count."""
+    pages = len(index["postings"].get(word, []))
+    if pages == 0:
+        return 0.0
+    return math.log(len(index["pages"]) / pages)
+
+def score(index, query):
+    """TF-IDF score of each page with a query word."""
+    scores = {}
+    for word in words(query):
+        for page_id, count in index["postings"].get(
+                word, []):
+            # TODO: add tf * idf(index, word), where tf
+            # is count divided by the page's "words".
+            scores[page_id] = (scores.get(page_id, 0.0)
+                               + count)
+    return scores
+
+def rank(index, query, top=5):
+    """The best pages, as (score, page_id)."""
+    scores = score(index, query)
+    best = sorted(scores.items(),
+                  key=lambda item: (-item[1], item[0]))
+    return [(s, page_id)
+            for page_id, s in best[:top] if s > 0]
+@
+
 <<project:labs/ch33-pdfsearch/projects/complete/search.py>>=
+#!/usr/bin/env python3
+"""search.py: index the PDFs you have; find pages by words."""
+<<py:pdf-imports>>
+
+<<py:pdf-pages>>
+
+<<py:pdf-words>>
+
+<<py:pdf-index>>
+
+<<py:pdf-tfidf>>
+
 <<py:pdf-search>>
+
+<<py:pdf-main>>
+
+<<pyfrag:pdf-entry>>
 @
 
 <<project:labs/ch33-pdfsearch/projects/started/search.py>>=
-from urllib.parse import urlparse
+#!/usr/bin/env python3
+"""search.py: index the PDFs you have; find pages by words."""
+<<py:pdf-imports>>
 
-ALLOWED = {
-    "www.gutenberg.org",
-    "gutenberg.org",
-    "arxiv.org",
-    "export.arxiv.org",
-}
+<<py:pdf-pages>>
 
-def allowed(url):
-    # TODO: True only when the hostname is in ALLOWED.
-    return True
+<<py:pdf-words>>
 
-def search(text, needle):
-    hits = []
-    for number, line in enumerate(text.splitlines(), 1):
-        if needle.lower() in line.lower():
-            hits.append(number)
-    return hits
+<<py:pdf-index>>
 
-print(allowed("https://www.gutenberg.org/"))
-print(allowed("https://example.com/magazine.pdf"))
+<<pyfrag:pdf-tfidf-started>>
+
+<<py:pdf-search>>
+
+<<py:pdf-main>>
+
+<<pyfrag:pdf-entry>>
+@
+
+<<project:labs/ch33-pdfsearch/projects/complete/makepdfs.py>>=
+#!/usr/bin/env python3
+"""makepdfs.py: write three small PDFs of notes into pdfs/."""
+from pathlib import Path
+
+<<pyfrag:pdf-notes>>
+
+<<pyfrag:pdf-makepdf>>
+@
+
+<<project:labs/ch33-pdfsearch/projects/started/makepdfs.py>>=
+<<project:labs/ch33-pdfsearch/projects/complete/makepdfs.py>>
+@
+
+<<project:labs/ch33-pdfsearch/projects/complete/test_search.py>>=
+<<pyfrag:pdf-tests>>
+@
+
+<<project:labs/ch33-pdfsearch/projects/started/test_search.py>>=
+<<pyfrag:pdf-tests>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch38-host>>=
+<<quiz:pdf-tf>>=
 {
-  "question": "You want to search a stack of graphics papers and a magazine you like. What is the tool willing to fetch?",
+  "question": "Why does term frequency divide a word's count by the number of words on the page?",
   "choices": [
-    "Any URL, because a search engine is supposed to be complete",
-    "Gutenberg and arXiv. A PDF you already own is searched with pdftotext, not downloaded again from a random host",
-    "Only files whose names end in a capital PDF",
-    "Nothing. pdftotext opens the network itself"
+    "So the score is always between 0 and 1 for the whole query",
+    "So a long page does not win just by being long",
+    "Because pdftotext counts words twice",
+    "So that common words score zero"
   ],
   "answer": 1,
-  "hint": "The allowlist is the permission. Owning a file is a different permission, and it starts on disk.",
-  "context": "Project Gutenberg and arXiv are the worked examples because the site itself is offering the file. A magazine issue and a paper the authors did not post are not on the list. Search the copy you have."
+  "hint": "Compare a word used three times on a short page and three times in a whole chapter.",
+  "context": "Three mentions on a page of forty words is a page about that word; three mentions in a page of four thousand may be a passing remark. Making common words score zero is idf's job, not tf's."
+}
+@
+
+<<quiz:pdf-formfeed>>=
+{
+  "question": "How does pdf_pages know where one page ends and the next begins?",
+  "choices": [
+    "Every page is exactly 66 lines",
+    "It runs pdfinfo first and divides the text evenly",
+    "pdftotext writes a form feed character between pages, and the text is split on it",
+    "PDF text has a blank line between pages"
+  ],
+  "answer": 2,
+  "hint": "cat -A showed it as ^L.",
+  "context": "The form feed, character 12, once told a printer to start a new sheet. pdftotext ends each page with one, so the last piece after splitting is empty and is dropped."
+}
+@
+
+<<quiz:pdf-stem>>=
+{
+  "question": "A search for triangle misses a page that says only triangles. What would fix that?",
+  "choices": [
+    "Stemming: reducing words to a common root before indexing and before searching",
+    "A higher idf for triangle",
+    "pdftotext -layout",
+    "Searching with capital letters"
+  ],
+  "answer": 0,
+  "hint": "The index sees two different words.",
+  "context": "words() keeps every word exactly as written, lowercased. A stemmer maps triangles, triangle, and triangular to one key, at the risk of joining words that only look related. It must be applied the same way to the pages and to the query."
+}
+@
+
+<<quiz:pdf-reindex>>=
+{
+  "question": "You add five PDFs to your folder and run a query. Are they searched?",
+  "choices": [
+    "Yes, query reads the folder each time",
+    "Yes, pdftotext watches the folder",
+    "Only their first pages",
+    "Not until you run search.py index again; the index is a snapshot"
+  ],
+  "answer": 3,
+  "hint": "What does query read?",
+  "context": "query reads only index.json. That is what makes it fast, and it is the price: the index knows the PDFs as they were when you built it. Real search engines re-index changed files on a schedule."
+}
+@
+
+<<quiz:pdf-whose>>=
+{
+  "question": "Which of these is a copyright problem?",
+  "choices": [
+    "Indexing PDFs your teacher gave the class",
+    "Searching a paper you downloaded from its author's page",
+    "Emailing a classmate the text pdftotext extracted from a textbook you bought",
+    "Making your own PDFs with makepdfs.py and searching them"
+  ],
+  "answer": 2,
+  "hint": "Which one gives someone else a copy?",
+  "context": "Extracted text is still the book. Searching what you may have is fine; giving copies to others, in any format, needs the copyright holder's permission or a license that allows it."
 }
 @
 
@@ -183,38 +1189,81 @@ print(allowed("https://example.com/magazine.pdf"))
 \section{For more information}
 % ===================================================================
 
-Project Gutenberg's own site explains which books it carries.
-arXiv's help pages explain what authors put there.
-\texttt{man pdftotext} is the whole of the PDF side of this
-chapter. Chapter~\ref{ch:tutor} imports \texttt{search} and
-\texttt{allowed} and calls them when a tutor needs a chapter of a
-textbook you already turned into text.
+This program has the shape of every search engine: extract, index,
+rank, show. Each part can grow. Stem words, with a few rules of
+your own or the Porter stemmer. Search for a phrase by storing word
+positions in the postings, not just counts. Index only the files
+that changed since last time, by saving each file's modification
+time. Keep the index in SQLite, from Chapter~\ref{ch:collection},
+whose FTS5 extension is a full-text index with a ranking much like
+this one built in. Chapter~\ref{ch:tutor} imports this program's
+\texttt{search} and uses it to find the chapter of a textbook, and
+the sentence to study, inside text that \texttt{pdftotext} wrote.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://www.gutenberg.org/}
-\item \url{https://arxiv.org/}
-\item \url{https://poppler.freedesktop.org/}
+\item Poppler, the \texttt{pdftotext}(1) and \texttt{pdfinfo}(1) manual pages. \url{https://manpages.debian.org/pdftotext}
+\item Adobe, \emph{PDF Reference}, sixth edition (PDF 1.7), chapters 3 (syntax) and 5 (text). \url{https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.7old.pdf}
+\item Karen Sp\"arck Jones, ``A statistical interpretation of term specificity and its application in retrieval,'' \emph{Journal of Documentation} 28 (1972), the paper that introduced inverse document frequency.
+\item Christopher D. Manning, Prabhakar Raghavan, and Hinrich Sch\"utze, \emph{Introduction to Information Retrieval} (Cambridge, 2008), chapters 1 and 6, free online. \url{https://nlp.stanford.edu/IR-book/}
+\item SQLite, ``FTS5 Extension.'' \url{https://www.sqlite.org/fts5.html}
+\item OCRmyPDF. \url{https://ocrmypdf.readthedocs.io/}
+\item U.S. Copyright Office, ``What is Copyright?'' \url{https://www.copyright.gov/what-is-copyright/}
+\item Project Gutenberg. \url{https://www.gutenberg.org/}; arXiv licenses. \url{https://info.arxiv.org/help/license/index.html}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Allowlist.} The set of hosts the fetch is willing to use. In this chapter that set is Gutenberg and arXiv.
-\paragraph{pdftotext.} The Poppler program that writes a text file from a PDF already on disk.
+\paragraph{Search engine.} A program that finds the documents, or pages, that best match a query, usually through an index built in advance.
+\paragraph{pdftotext.} The Poppler program that writes the text of a PDF, with a form feed between pages.
+\paragraph{Form feed.} The control character number 12, shown as \texttt{\^{}L}, that marks a page break.
+\paragraph{Content stream.} The part of a PDF page that holds its drawing instructions, including the text.
+\paragraph{Inverted index.} A table from each word to the documents or pages it appears in, with how often.
+\paragraph{Postings.} A word's list of entries in an inverted index, one per page that contains it.
+\paragraph{Term frequency (tf).} How often a word appears on a page, divided by the number of words on the page.
+\paragraph{Inverse document frequency (idf).} The logarithm of the number of pages divided by the number of pages that contain a word; zero for a word on every page.
+\paragraph{TF-IDF.} A page's score for a query: the sum over the query's words of tf times idf.
+\paragraph{Snippet.} A line from a result page, around a query word, shown so you can tell whether it is the page you want.
+\paragraph{Stemming.} Reducing words to a common root, so that \emph{triangle} and \emph{triangles} match.
+\paragraph{OCR.} Optical character recognition: turning pictures of letters, as in a scanned page, into text.
+\paragraph{Redistribution.} Giving copies of a work to other people. It, not reading or searching your own copy, is what copyright restricts.
 
 <<beamer:ch33>>=
 \title{Project: PDF search engine}
-\subtitle{Search what you may keep}
+\subtitle{Extract, index, rank, show}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Text, then a host check}
+\begin{frame}{Whose PDFs}
   \begin{itemize}
-    \item pdftotext turns a PDF you have into lines. The search is a loop.
-    \item Fetch from Gutenberg and arXiv. Do not add a host you have no right to copy from.
+    \item Search anything you may have: bought, handed out, posted by its author, your own.
+    \item Copyright restricts giving copies away, not searching your own copy.
+    \item The extracted text and the index are copies too. Keep them private.
+    \item The lab makes its own PDFs, so nothing borrowed is shipped.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Extract and index}
+  \begin{itemize}
+    \item \texttt{pdftotext -layout FILE -}: text, a form feed after each page.
+    \item Words: runs of letters and digits, lowercased.
+    \item Inverted index: word $\to$ [(page, count), \ldots], saved as JSON.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Rank with TF-IDF}
+  \begin{itemize}
+    \item tf = count on the page / words on the page.
+    \item idf = $\log(N / n)$: zero for a word on every page.
+    \item Score = sum of tf $\times$ idf over the query's words.
+    \item Three pages, \texttt{sphere shadow}: b 0.301, a 0.081, c 0.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Show, and test}
+  \begin{itemize}
+    \item A snippet: the first line with a query word, cut at spaces.
+    \item The worked example is a test; the PDF test skips without Poppler.
   \end{itemize}
 \end{frame}
 \end{document}

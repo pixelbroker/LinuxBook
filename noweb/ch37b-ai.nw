@@ -1,0 +1,2653 @@
+@ \chapter{Artificial intelligence: the booms, the winters, and how it works}
+\label{ch:ai}
+
+\presentationlink{37b}
+
+% ===================================================================
+\section{A story from fifteen million numbers}
+% ===================================================================
+
+Before any history, run something. This chapter's lab has a script
+that downloads a small C program and a 60-megabyte file of numbers,
+checks that the file is exactly the one this book was tested with,
+and asks the program to continue a sentence. From the lab folder:
+
+<<bashfrag:ai-first-run>>=
+cd labs/ch37b-ai/projects/complete
+sh get-llama2c.sh
+@
+
+The last thing it prints is a story. This one came from the run this
+chapter was tested with:
+
+<<text:ai-first-story>>=
+One day, Lily found a big jar in the garage. It was a mysterious jar. She wanted to see what was inside. She opened the jar and saw many things. There were shoes, a ball, a hat, and a feather. She liked the feather. It was soft and pretty.
+She took the feather out of the jar and put it on her finger. It was too big for her. She looked at the feather and smiled. She liked the feather. She wanted to make it bigger. She took a new leaf from the jar
+@
+
+Nobody wrote that story, and nobody wrote rules about jars, garages,
+or feathers. The program, \texttt{run.c}, is about a thousand lines
+of plain C that do arithmetic: multiply, add, take an exponential,
+pick a random number. The file holds about fifteen million numbers,
+the model's \emph{weights}, and the arithmetic with them produces one
+piece of a word at a time. It is a \emph{language model}, the same
+kind of thing as the chatbots you have heard of, built the same way,
+and about ten thousand times smaller than GPT-3. It runs on a laptop with no
+graphics card, without Python, in a second or two.
+
+By the end of this chapter you will be able to say what every step of
+that arithmetic does and where the fifteen million numbers came from.
+On the way you will write two small neural networks of your own in C
+and watch one fail and one succeed at the same problem, a failure
+that once helped stall a whole field. First, though, the history,
+because the idea is much older than the chatbots, and most of the
+road to them was dead ends. Chapter~\ref{ch:agents}, the next one, is
+about \emph{using} these models as tools, safely. This one is about
+what they are.
+
+% ===================================================================
+\section{Seventy years of booms and winters}
+\label{sec:ai-history}
+% ===================================================================
+
+\emph{Artificial intelligence} (AI) is the attempt to make computers
+do things that would need intelligence if a person did them:
+reasoning, recognizing a face, understanding a sentence, playing a
+game well. The history of the field is unusually bumpy. Twice it
+promised more than it could deliver, money flowed in, results did not
+match the promises, and the money flowed back out. People call the
+lean years that followed \emph{AI winters}.
+Figure~\ref{fig:ai-timeline} is the map.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, x=1.35mm, y=1mm]
+  % winters, shaded; edges are approximate
+  \fill[black!12] (1974,-9) rectangle (1980,1.5);
+  \fill[black!12] (1987,-9) rectangle (1993,1.5);
+  \node at (1977,-7) {winter};
+  \node at (1990,-7) {winter};
+  \draw[thick] (1950,0) -- (2025,0);
+  \foreach \y in {1950,1960,...,2020}
+    \draw (\y,-1) -- (\y,1) node[pos=0, below=1pt] {\tiny\y};
+  \foreach \y/\t in {1956/Dartmouth, 1958/perceptron,
+                     1969/\emph{Perceptrons}, 1973/Lighthill report,
+                     1980/XCON at DEC, 1982/Fifth Generation,
+                     1986/backpropagation, 1998/LeNet-5,
+                     2009/ImageNet, 2012/AlexNet,
+                     2017/transformer, 2022/ChatGPT} {
+    \fill (\y,0) circle (0.7pt);
+    \node[rotate=80, anchor=west, inner sep=0.5pt, font=\tiny\sffamily]
+      at (\y,1.2) {\t};
+  }
+\end{tikzpicture}
+\caption{The events in this section. The shaded stretches are the
+two AI winters; historians draw their edges differently, so treat
+the dates as rough.}
+\label{fig:ai-timeline}
+\end{figure}
+
+\subsection{Dartmouth, 1956: a name and a promise}
+
+On August~31, 1955, four researchers wrote a funding proposal: John
+McCarthy of Dartmouth College, Marvin Minsky of Harvard, Nathaniel
+Rochester of IBM, and Claude Shannon of Bell Telephone Laboratories,
+the founder of information theory. They asked
+for ``a 2 month, 10 man study of artificial intelligence'' at
+Dartmouth the next summer. That proposal is the first known use of
+the phrase, which McCarthy chose. Its central sentence set the tone
+for the next seventy years:
+
+\begin{quote}\small
+The study is to proceed on the basis of the conjecture that every
+aspect of learning or any other feature of intelligence can in
+principle be so precisely described that a machine can be made to
+simulate it.
+\end{quote}
+
+They also wrote that ``a significant advance can be made in one or
+more of these problems if a carefully selected group of scientists
+work on it together for a summer.'' The workshop ran for about eight
+weeks in the summer of 1956. It did not produce the advance in a
+summer, but it gave the field its name, its first community, and a
+habit it has never entirely lost: predicting that the hard part is
+nearly done.
+
+Most early AI was \emph{symbolic}: programs that manipulated symbols
+by rules a person wrote, proving theorems, solving puzzles, and
+playing checkers by searching through possible moves. A second
+tradition tried to imitate the brain instead.
+
+\subsection{The perceptron, and the first hype}
+
+Frank Rosenblatt, a psychologist at the Cornell Aeronautical
+Laboratory, described the \emph{perceptron} in a 1957 report and a
+1958 paper in \emph{Psychological Review}: a simplified model of a
+nerve cell that could \emph{learn} from examples, by adjusting the
+strength of its connections whenever it made a mistake. In July 1958
+the U.S.~Navy's Office of Naval Research demonstrated it in
+Washington, simulated on an IBM~704 computer. After fifty trials it
+had learned to tell punched cards marked on the left from cards
+marked on the right.
+
+The press went further than the demonstration. The \emph{New York
+Times} story of July~8, 1958, headlined ``New Navy Device Learns By
+Doing,'' began: ``The Navy revealed the embryo of an electronic
+computer today that it expects will be able to walk, talk, see,
+write, reproduce itself and be conscious of its existence.'' A
+purpose-built machine followed, the Mark~I Perceptron, whose ``eye''
+was a 20-by-20 grid of 400 light sensors wired to adjustable
+connections. It is now in the Smithsonian's National Museum of
+American History. You will build the perceptron's learning rule
+yourself in Section~\ref{sec:ai-neuron}; it is a dozen lines of C.
+
+\subsection{\emph{Perceptrons}, 1969, and the first winter}
+
+In 1969 Marvin Minsky and Seymour Papert of MIT published a book
+called \emph{Perceptrons}, a careful mathematical study of what a
+single layer of perceptrons could and could not compute. Among the
+things it could not: tell whether an odd or even number of its inputs
+were on (\emph{parity}), whose smallest case is the two-input
+function XOR, ``one or the other but not both.'' The book was right,
+and you will see the reason for XOR in a few lines of algebra later
+in this chapter. Networks with more layers could compute such things,
+but nobody yet knew how to make them learn. The book is often blamed
+for the decline of neural-network research in the 1970s; historians
+argue about how much it was the cause and how much it was the
+occasion. Rosenblatt died in a boating accident on Chesapeake Bay on
+July~11, 1971, his 43rd birthday, and the neural-network tradition
+lost its most energetic advocate.
+
+Symbolic AI had its own trouble. Programs that worked on toy problems
+failed on real ones, because the number of possibilities to search
+grows explosively with the size of the problem. In the United
+States, a 1966 report from the National Research Council's ALPAC
+committee concluded that machine translation was slower, less
+accurate, and more expensive than human translators, and funding for
+it largely dried up. A 1969 law, the Mansfield Amendment, required
+U.S.~military research money to have a ``direct and apparent
+relationship to a specific military function,'' which made open-ended
+research harder to fund through the Defense Department's research
+agency, ARPA (later DARPA), which had paid for much of American AI
+research.
+
+In Britain the blow was a single report. The Science Research Council
+asked the mathematician Sir James Lighthill to survey the field; his
+\emph{Artificial Intelligence: A General Survey}, written in 1972 and
+published in 1973, concluded that outside a few narrow areas the
+field had not delivered what it promised, and named the
+\emph{combinatorial explosion} as the reason general methods failed on
+real problems. In May 1973 he debated Donald Michie, John McCarthy,
+and Richard Gregory at the Royal Institution in London for a BBC
+television series. Government support for AI research in Britain was
+cut sharply; Michie's laboratory at Edinburgh was reduced to almost
+nobody. That slump, on both sides of the Atlantic, is the
+\emph{first AI winter}.
+
+\subsection{The 1980s boom: expert systems}
+
+AI came back by aiming lower. An \emph{expert system} captured the
+knowledge of human specialists in one narrow area as hundreds or
+thousands of \emph{if--then rules}, and an \emph{inference engine}
+chained the rules together to reach a conclusion. The rules were
+written by hand, by \emph{knowledge engineers} who interviewed the
+experts.
+
+MYCIN, built at Stanford in the 1970s as Edward Shortliffe's doctoral
+work, identified the bacteria causing a blood or brain infection and
+recommended antibiotics, using a few hundred rules. In a blinded
+evaluation published in 1979, outside experts judging ten meningitis
+cases rated MYCIN's treatment acceptable 65\% of the time, while five
+Stanford infectious-disease specialists scored between 42.5\% and
+62.5\% on the same cases. MYCIN was never used to treat patients: the
+doctor had to type in answers to its questions, the computers of the
+day did not fit into a hospital ward, and nobody had settled who was
+responsible if it was wrong.
+
+The commercial success was R1, later called XCON, written by John
+McDermott of Carnegie Mellon University for Digital Equipment
+Corporation (DEC) and in use from 1980. A VAX computer was sold as a
+long list of parts, and getting every cable, cabinet, and board in a
+customer's order right was slow, expert work. R1 configured VAX-11/780
+orders. It began with 772 rules; by the end of the decade the system
+had about ten thousand. It worked, DEC relied on it, and its success
+set off a gold rush.
+
+Companies built expert systems for everything, and a hardware
+industry grew up to run them. Most AI programs of the day were
+written in Lisp, a language from McCarthy's group, and two companies
+spun out of MIT's AI Laboratory to build \emph{Lisp machines},
+workstations designed to run Lisp fast: Lisp Machines Inc.\ (LMI),
+founded in 1979 by Richard Greenblatt, and Symbolics, incorporated in
+1980. (On March~15, 1985, symbolics.com became the first registered
+\texttt{.com} domain name.) In 1982 Japan's Ministry of International
+Trade and Industry launched the \emph{Fifth Generation Computer
+Systems} project, run by a new institute, ICOT: a ten-year national
+effort, at a cost of about 54 billion yen, to build massively parallel
+computers for \emph{logic programming}, in which a program is a set
+of facts and rules, in the style of the language Prolog. Alarmed,
+other countries answered: DARPA's Strategic Computing Initiative in
+the United States (1983--1993), the Alvey Programme in Britain, and
+the industry consortium MCC in Texas.
+
+\subsection{The bust, and the second winter}
+
+The boom ended quickly. In 1987 the market for Lisp machines
+collapsed: general-purpose workstations from Sun and others, running
+Unix, the family of systems Linux belongs to, had become fast enough to run Lisp well, for far less money. LMI went
+bankrupt in 1987; Symbolics hung on until it filed for bankruptcy in
+1993. The Fifth Generation project ended in 1992, having advanced
+parallel logic programming but nowhere near its goal of machines that
+could converse and reason, and its special-purpose computers found
+few uses outside the project.
+
+The expert systems themselves ran into the limits of hand-written
+knowledge. They were \emph{brittle}: inside their narrow area they
+could be excellent, but a case slightly outside it got a confident,
+wrong answer, because the system did not know what it did not know.
+They were expensive to keep up: every new product, regulation, or
+exception meant a knowledge engineer writing and testing new rules
+that could interact with thousands of old ones. And they did not \emph{learn}; everything
+they knew, someone had typed in. Funding agencies and companies that
+had been promised thinking machines got rule engines, and from the
+late 1980s into the 1990s money for anything labeled AI became scarce
+again: the \emph{second AI winter}. Many researchers stopped calling
+their work AI at all.
+
+\subsection{What kept going quietly}
+
+The idea that won in the end was being worked out during the bust.
+In October 1986, David Rumelhart, Geoffrey Hinton, and Ronald
+Williams published ``Learning representations by back-propagating
+errors'' in \emph{Nature}. \emph{Backpropagation} was the missing rule
+for training networks with hidden layers, the ones that can compute
+XOR: it uses calculus to work out how much each connection, however
+deep in the network, contributed to an error. The mathematics had
+been found earlier, by Seppo Linnainmaa in a 1970 master's thesis on
+computing derivatives and by Paul Werbos in his 1974 doctoral thesis,
+but the 1986 paper showed that networks trained this way learned
+useful internal features, and it made the method famous. You will
+derive it for a tiny network in Section~\ref{sec:ai-backprop}.
+
+At Bell Labs, Yann LeCun and his colleagues trained networks with
+backpropagation to read handwritten ZIP codes (1989). Their
+\emph{convolutional} networks reused the same small set of weights
+at every position in the image, the way your eye recognizes a stroke
+wherever it appears on the page. By 1998 the system, LeNet-5, was
+deployed commercially and, in the paper's words, read ``several
+million checks per day.'' The same paper described MNIST, 70{,}000
+images of handwritten digits (60{,}000 for training and 10{,}000 for
+testing), 28 by 28 pixels each, which became the ``hello, world'' of
+machine learning. Meanwhile statistical methods quietly took over
+speech recognition, spam filtering, and translation: programs that
+learned probabilities from data rather than following rules someone
+wrote. The networks of the 1990s worked, but on small problems, and
+on most benchmarks other methods did as well with less fuss.
+
+\subsection{The 2010s: data, GPUs, and AlexNet}
+
+In 2009 Fei-Fei Li's group presented \emph{ImageNet}, a database of
+labeled photographs organized by the categories of the WordNet
+dictionary: 3.2 million images at the time of the paper, labeled by
+people paid per task through Amazon's Mechanical Turk service. It
+later grew past 14 million. From 2010 an annual competition, the
+ImageNet Large Scale Visual Recognition Challenge, asked programs to
+sort about 1.2 million training images into 1{,}000 categories and
+then label images they had never seen.
+
+In 2012 a team from the University of Toronto, Alex Krizhevsky, Ilya
+Sutskever, and Geoffrey Hinton, entered a deep convolutional network
+now called AlexNet: 60 million weights and 650{,}000 neurons, trained
+for five to six days on two NVIDIA GTX~580 graphics cards with 3~GB
+of memory each. Its top-5 error (how often the right answer was not
+among its five best guesses) was 15.3\%; the second-best entry's was
+26.2\%. A gap like that is rare in a mature competition, and within a
+few years nearly every entry was a deep network. The Computer
+History Museum released AlexNet's original source code in 2025.
+
+\emph{Deep learning}, training networks with many layers by
+backpropagation on large data with GPUs, then spread to speech,
+translation, and games. In 2019 the Association for Computing
+Machinery gave its Turing Award, computing's highest honor, to
+Yoshua Bengio, Geoffrey Hinton, and Yann LeCun for it, and in 2024
+John Hopfield and Hinton shared the Nobel Prize in Physics ``for
+foundational discoveries and inventions that enable machine learning
+with artificial neural networks.''
+
+\subsection{Attention, and the language models}
+
+In June 2017 eight researchers, most of them at Google, posted
+``Attention Is All You Need,'' which introduced the
+\emph{transformer}. Earlier language networks read a sentence one word
+at a time, in order, which is slow to train. A transformer looks at
+all the words at once and learns which ones each word should pay
+attention to, so the work splits into many independent pieces, the
+shape GPUs are good at. Their largest translation model trained in
+three and a half days on one machine with eight GPUs.
+
+OpenAI used the transformer for \emph{generative pre-training}: train
+a network on a huge amount of text to do one thing, predict the next
+piece of text, and it picks up grammar, facts, and some ability to
+reason along the way. GPT (2018) had 117 million weights; GPT-2
+(2019), 1.5 billion; GPT-3 (2020), 175 billion. ChatGPT, a GPT model
+further trained to follow instructions in a conversation, was
+released on November~30, 2022, and an analyst estimate based on web
+traffic put it at about 100 million monthly users two months later.
+The model you ran at the start of this chapter has the same design,
+at 15 million weights; Section~\ref{sec:ai-transformer} takes it
+apart.
+
+<<quiz:ai-perceptron-press>>=
+{
+  "question": "In July 1958 the Navy demonstrated Rosenblatt's perceptron. What had it actually learned to do?",
+  "choices": [
+    "Read typed English aloud",
+    "Tell punched cards marked on the left from cards marked on the right, after fifty trials",
+    "Translate Russian into English",
+    "Play checkers well enough to beat its inventor"
+  ],
+  "answer": 1,
+  "hint": "The newspaper described what the Navy expected, not what it saw.",
+  "context": "The demonstration was a simulation on an IBM 704 that learned a simple left-or-right distinction. The New York Times story spoke of a machine that would walk, talk, and be conscious of its existence. The gap between the two is the pattern of every AI boom."
+}
+@
+
+% ===================================================================
+\section{Why the 1980s failed and the 2010s worked}
+\label{sec:ai-why}
+% ===================================================================
+
+Here is the question this history raises. People in the 1980s were
+not foolish, and the money was real. Why did that boom end in a
+winter, while the one that began around 2012 produced programs that
+can write stories and code? Four things changed, and they depend on
+each other.
+
+\paragraph{Compute.} A neural network is mostly multiplication: every
+weight is multiplied by an input, every time, for every example. The
+graphics processors built for games do exactly this kind of work, the
+same small calculation on thousands of numbers at once
+(Section~\ref{ch:gpuarch} describes how). AlexNet's two gaming cards
+did, in about a week, arithmetic that would have kept a 1980s
+workstation busy for longer than a human lifetime.
+Backpropagation in 1986 was the right method; it was run on machines
+millions of times too slow to show what it could do.
+
+\paragraph{Data.} A network learns from examples, and it needs a great
+many. In the 1980s there was no source of a million labeled
+photographs or billions of sentences. By 2010 the World Wide Web had
+put enormous amounts of text and images within reach of anyone who
+could download them, and people could be paid through services like
+Mechanical Turk to label them, which is how ImageNet was built. Language models are
+trained on text gathered from the web, from books, and from code.
+
+\paragraph{Methods that learn.} An expert system was only as good as
+the rules someone wrote, and each new rule cost an expert's and an
+engineer's time. A neural network's ``rules'' are its weights, and
+the computer sets them by itself from data. So its cost grows with
+computing time, which kept getting cheaper, instead of with expert
+time, which did not. Rich Sutton summed up the field's experience in
+a 2019 essay, ``The Bitter Lesson'': ``The biggest lesson that can be
+read from 70 years of AI research is that general methods that
+leverage computation are ultimately the most effective, and by a
+large margin.'' Researchers had repeatedly built their own knowledge
+into programs, which helped in the short run, and had repeatedly been
+overtaken by simpler methods that used more computation. The
+remaining tricks, such as better ways to start the weights, the
+residual connections of Section~\ref{sec:ai-transformer}, and the
+transformer's design, mattered because they let those methods use
+more data and more computation without falling apart.
+
+\paragraph{Money and expectations.} Both booms ran on promises. The
+1980s promised thinking machines and delivered narrow rule engines,
+on expensive special hardware, built for a market that vanished when
+cheaper general-purpose computers caught up. The 2010s boom began
+the other way around: with a measured result, AlexNet's error rate on
+a public benchmark anyone could check, running on hardware that a
+huge games market had already made cheap. The money followed results
+instead of preceding them, and the results kept arriving as models
+grew. Whether the expectations have run ahead of the results again is
+a fair question, and you should keep asking it.
+
+Be fair to the 1980s. Expert systems did work, in narrow areas, and
+some ran for years: MYCIN matched specialists on its test cases and
+XCON configured DEC's computers through the decade. Many of their
+ideas, rules and search and logic, are still inside today's software,
+just no longer called AI. They failed at \emph{scale}: at the cost of
+writing and maintaining knowledge by hand, at stepping one inch
+outside their domain, and at living up to the hype. Neural networks
+had the opposite problem in the 1980s: the right idea, and nothing
+large enough to run it on.
+
+% WORKBENCH: the author's view on why the 2010s took off (GPU perspective) goes here
+
+\maxim{Methods that learn from data got better as computers got faster; methods that depended on people writing rules did not.}
+
+<<quiz:ai-why>>=
+{
+  "question": "Which best explains why neural networks succeeded in the 2010s and not in the 1980s?",
+  "choices": [
+    "Backpropagation was invented in 2012",
+    "Networks in the 1980s were written in Lisp, which is too slow",
+    "GPUs gave far more computation, the web supplied far more data, and learning from data scaled where hand-written rules did not",
+    "Expert systems were proved mathematically impossible in 1987"
+  ],
+  "answer": 2,
+  "hint": "The method was published in 1986. What was missing?",
+  "context": "Backpropagation was popularized in 1986, and convolutional networks read checks in the 1990s. What changed was scale: graphics processors that do millions of multiplications at once, datasets like ImageNet built from the web, and a method whose cost grows with computer time rather than expert time."
+}
+@
+
+% ===================================================================
+\section{One neuron}
+\label{sec:ai-neuron}
+% ===================================================================
+
+Now the machinery, from the bottom. Everything in the story generator
+is built from one small idea repeated millions of times, and the idea
+fits in a line.
+
+An artificial \emph{neuron} takes some numbers in, multiplies each by
+its own \emph{weight}, adds them up with one more number called the
+\emph{bias}, and passes the total through an \emph{activation
+function} that decides what comes out. With two inputs $x_1$ and
+$x_2$, weights $w_1$ and $w_2$, and bias $b$:
+\[
+  z = w_1 x_1 + w_2 x_2 + b, \qquad
+  \text{output} = f(z).
+\]
+The sum $z$ is the \emph{weighted sum}. Rosenblatt's perceptron used
+the simplest activation there is, a \emph{step}: output 1 if $z > 0$
+and 0 otherwise. The neuron fires or it does not. The weights are
+what it knows; a weight near zero means ``ignore this input,'' a big
+positive one means ``this input pushes me to fire,'' and a negative
+one means ``this input holds me back.'' The bias sets how easily it
+fires at all.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth,
+    every node/.style={inner sep=2pt}]
+  \node (x1) at (0,0.8) {$x_1$};
+  \node (x2) at (0,-0.8) {$x_2$};
+  \node (one) at (0,-1.8) {1};
+  \node[draw, circle, minimum size=9mm] (sum) at (2.6,0) {$\Sigma$};
+  \node[draw, rectangle, minimum width=10mm, minimum height=7mm]
+      (step) at (4.4,0) {};
+  \draw (4.05,-0.2) -- (4.4,-0.2) -- (4.4,0.2) -- (4.75,0.2);
+  \node (y) at (6.0,0) {output};
+  \draw[->] (x1) -- node[above, sloped] {$w_1$} (sum);
+  \draw[->] (x2) -- node[above, sloped] {$w_2$} (sum);
+  \draw[->] (one) -- node[below, sloped] {$b$} (sum);
+  \draw[->] (sum) -- node[above] {$z$} (step);
+  \draw[->] (step) -- (y);
+  \node[below=1mm of step] {step};
+\end{tikzpicture}
+\caption{One neuron. Each input is multiplied by its weight, the
+bias is added (it is the weight on an input that is always 1), and
+the step turns the sum $z$ into 0 or 1. In \texttt{perceptron.c} the
+weights are \texttt{w[0]}, \texttt{w[1]}, and the bias \texttt{w[2]}.}
+\label{fig:ai-neuron}
+\end{figure}
+
+The inputs in this section are bits, 0 or 1, and the job is to
+compute a logic gate. AND is 1 only when both inputs are 1; OR is 1
+when either is; XOR, \emph{exclusive or}, is 1 when exactly one is.
+(Chapter~\ref{ch:logic} builds these gates from transistors.) Here
+is the whole neuron in C, with the four input rows:
+
+<<cfrag:ai-perceptron-fire>>=
+/* perceptron.c: the perceptron rule on AND, OR, XOR */
+#include <stdio.h>
+
+#define EPOCHS 20
+
+static const int X[4][2] =
+    {{0, 0}, {0, 1}, {1, 0}, {1, 1}};
+
+struct gate {
+    const char *name;
+    int target[4];      /* right answer for each row */
+};
+
+/* The neuron: a weighted sum, then a step. */
+static int fire(const int w[3], const int x[2])
+{
+    int z = w[0] * x[0] + w[1] * x[1] + w[2];
+    return z > 0 ? 1 : 0;
+}
+@
+
+\subsection{The perceptron learning rule}
+
+Nobody chooses the weights. The perceptron starts with all of them
+at zero and learns them from examples, one row at a time, with a rule
+you can say in a sentence: \emph{if the answer was wrong, move each
+weight in the direction that would have made it less wrong, by the
+input that weight is attached to.} Written out, with $t$ the right
+answer (the \emph{target}) and $y$ the neuron's output:
+\[
+  \text{error} = t - y, \qquad
+  w_i \leftarrow w_i + \text{error}\cdot x_i, \qquad
+  b \leftarrow b + \text{error}.
+\]
+If the neuron said 0 and should have said 1, the error is $+1$ and
+every weight on an input that was 1 goes up, so the sum is bigger
+next time. If it said 1 and should have said 0, they go down. If it
+was right, nothing changes. One pass over all four rows is an
+\emph{epoch}. Training stops when an epoch has no mistakes.
+
+<<cfrag:ai-perceptron-train>>=
+static void train(const struct gate *g)
+{
+    int w[3] = {0, 0, 0};           /* w1, w2, bias */
+    int seen[EPOCHS + 1][3];
+
+    printf("%s\n", g->name);
+    for (int epoch = 1; epoch <= EPOCHS; epoch++) {
+        int mistakes = 0;
+        for (int i = 0; i < 4; i++) {
+            int err = g->target[i] - fire(w, X[i]);
+            if (err != 0) {     /* the rule */
+                mistakes++;
+                w[0] += err * X[i][0];
+                w[1] += err * X[i][1];
+                w[2] += err;
+            }
+        }
+        printf("  epoch %2d: mistakes %d  "
+               "w1=%2d w2=%2d b=%2d\n",
+               epoch, mistakes, w[0], w[1], w[2]);
+        if (mistakes == 0) {
+            printf("  learned it:");
+            for (int i = 0; i < 4; i++)
+                printf("  %d%d->%d", X[i][0], X[i][1],
+                       fire(w, X[i]));
+            printf("\n");
+            return;
+        }
+        for (int e = 1; e < epoch; e++)    /* a cycle? */
+            if (seen[e][0] == w[0] && seen[e][1] == w[1]
+                && seen[e][2] == w[2]) {
+                printf("  same weights as epoch %d: "
+                       "it will cycle forever\n", e);
+                return;
+            }
+        seen[epoch][0] = w[0];
+        seen[epoch][1] = w[1];
+        seen[epoch][2] = w[2];
+    }
+    printf("  gave up after %d epochs\n", EPOCHS);
+}
+@
+
+The rule cannot tell you when a problem is hopeless, so the end of
+the epoch loop in \texttt{train} watches for it. Training is deterministic: the
+same weights at the start of an epoch always lead to the same epoch.
+So if the weights at the end of an epoch are ones already seen, and
+there were mistakes, the program is in a loop it will never leave,
+and it says so.
+
+<<cfrag:ai-perceptron-main>>=
+int main(void)
+{
+    const struct gate gates[] = {
+        {"AND", {0, 0, 0, 1}},
+        {"OR",  {0, 1, 1, 1}},
+        {"XOR", {0, 1, 1, 0}},
+    };
+    for (int i = 0; i < 3; i++)
+        train(&gates[i]);
+    return 0;
+}
+@
+
+Build it and run it from the lab folder (the section on the lab,
+Section~\ref{sec:ai-lab}, has the \texttt{Makefile}):
+
+<<bashfrag:ai-run-perceptron>>=
+cd labs/ch37b-ai/projects/complete
+make
+./perceptron
+@
+
+<<text:ai-perceptron-out>>=
+AND
+  epoch  1: mistakes 1  w1= 1 w2= 1 b= 1
+  epoch  2: mistakes 3  w1= 2 w2= 1 b= 0
+  epoch  3: mistakes 3  w1= 2 w2= 1 b=-1
+  epoch  4: mistakes 2  w1= 2 w2= 2 b=-1
+  epoch  5: mistakes 1  w1= 2 w2= 1 b=-2
+  epoch  6: mistakes 0  w1= 2 w2= 1 b=-2
+  learned it:  00->0  01->0  10->0  11->1
+OR
+  epoch  1: mistakes 1  w1= 0 w2= 1 b= 1
+  epoch  2: mistakes 2  w1= 1 w2= 1 b= 1
+  epoch  3: mistakes 1  w1= 1 w2= 1 b= 0
+  epoch  4: mistakes 0  w1= 1 w2= 1 b= 0
+  learned it:  00->0  01->1  10->1  11->1
+XOR
+  epoch  1: mistakes 2  w1=-1 w2= 0 b= 0
+  epoch  2: mistakes 3  w1=-1 w2= 0 b= 1
+  epoch  3: mistakes 4  w1=-1 w2= 0 b= 1
+  same weights as epoch 2: it will cycle forever
+@
+
+Read the AND block slowly, because it is the whole idea of machine
+learning in six lines. The weights start at zero, so the neuron says
+0 to everything and is wrong once, on \texttt{11}; all three numbers
+go up by one. Then it fires too often, and they come down. After six
+epochs it has $w_1 = 2$, $w_2 = 1$, $b = -2$, and you can check by
+hand that $2x_1 + x_2 - 2 > 0$ only when both inputs are 1. Nobody
+wrote ``AND'' into those numbers; four examples and a rule did. OR
+takes four epochs.
+
+XOR never gets there. After epoch~3 the weights are back where they
+were after epoch~2, so epoch~4 will be epoch~3 again, forever. That
+is not bad luck, and more epochs would not help. No weights at all
+can do it.
+
+\subsection{Why one neuron cannot learn XOR}
+
+Suppose some $w_1$, $w_2$, $b$ did compute XOR. Write down what each
+row demands:
+\begin{align*}
+  00 \to 0:&\quad b \le 0\\
+  01 \to 1:&\quad w_2 + b > 0\\
+  10 \to 1:&\quad w_1 + b > 0\\
+  11 \to 0:&\quad w_1 + w_2 + b \le 0
+\end{align*}
+Add the middle two: $w_1 + w_2 + 2b > 0$, so
+$w_1 + w_2 + b > -b$. The first line says $-b \ge 0$, so
+$w_1 + w_2 + b > 0$, which is exactly what the last line forbids.
+The four demands contradict each other. No weights exist, so no
+learning rule could find them.
+
+There is a picture behind the algebra. The neuron fires when
+$w_1 x_1 + w_2 x_2 + b > 0$, and the points where that sum is exactly
+zero form a straight line. So a single neuron can only answer
+questions whose yes-points and no-points can be split by one straight
+line: the problem must be \emph{linearly separable}.
+Figure~\ref{fig:ai-xor} shows that AND is, and XOR is not: its two
+yes-points sit on one diagonal and its two no-points on the other,
+and no line puts the pairs on opposite sides. For problems that
+\emph{are} separable, the perceptron rule is guaranteed to find a
+line in a finite number of steps; that is the \emph{perceptron
+convergence theorem}. It promises nothing for the others.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, scale=1.4]
+  \foreach \ox/\name in {0/AND, 2.6/XOR} {
+    \draw[->] (\ox,0) -- (\ox+1.6,0) node[right] {$x_1$};
+    \draw[->] (\ox,0) -- (\ox,1.6) node[above] {$x_2$};
+    \node at (\ox+0.5,-0.45) {\name};
+  }
+  % AND: only (1,1) is yes
+  \fill[white, draw=black] (0,0) circle (2.5pt);
+  \fill[white, draw=black] (1,0) circle (2.5pt);
+  \fill[white, draw=black] (0,1) circle (2.5pt);
+  \fill (1,1) circle (2.5pt);
+  \draw[dashed] (0.25,1.5) -- (1.5,0.25);
+  % XOR: (0,1) and (1,0) are yes
+  \fill[white, draw=black] (2.6,0) circle (2.5pt);
+  \fill (3.6,0) circle (2.5pt);
+  \fill (2.6,1) circle (2.5pt);
+  \fill[white, draw=black] (3.6,1) circle (2.5pt);
+  \node at (3.1,0.5) {?};
+\end{tikzpicture}
+\caption{Black dots are inputs whose answer is 1, white dots are 0.
+One straight line (dashed) separates AND's black dot from its white
+ones. No straight line can separate XOR's.}
+\label{fig:ai-xor}
+\end{figure}
+
+\subsection{Two layers can do it}
+
+XOR is ``OR, but not AND.'' One neuron can compute OR and another can
+compute AND, so feed both into a third. With hand-chosen weights and
+the step activation:
+\begin{align*}
+  h_1 &= \text{step}(x_1 + x_2 - 0.5) &&\text{(OR)}\\
+  h_2 &= \text{step}(x_1 + x_2 - 1.5) &&\text{(AND)}\\
+  y   &= \text{step}(h_1 - h_2 - 0.5) &&\text{(OR and not AND)}
+\end{align*}
+Check a row: for $x_1 = x_2 = 1$, $h_1 = 1$ and $h_2 = 1$, so
+$y = \text{step}(-0.5) = 0$. The middle neurons are a \emph{hidden
+layer}: you never see their outputs, but they turn the inputs into
+new features, ``at least one'' and ``both,'' in which the problem
+\emph{is} separable by one line. A network of layers like this is a
+\emph{multilayer perceptron}, or MLP.
+
+Minsky and Papert knew this. The trouble in 1969 was not that
+two-layer networks could not compute XOR; it was that nobody had a
+good rule for \emph{learning} the hidden layer's weights. The
+perceptron rule needs to know each neuron's error, and a hidden
+neuron has no target of its own. The answer, which took until the
+1980s to catch on, needs two changes: an activation with a slope,
+and calculus.
+
+<<quiz:ai-xor>>=
+{
+  "question": "Why couldn't a single perceptron learn XOR?",
+  "choices": [
+    "It needed more epochs; 20 is too few",
+    "Its learning rate was too large, so it overshot",
+    "One neuron splits yes from no with one straight line, and no line splits XOR's points",
+    "XOR needs negative inputs, and the inputs were 0 and 1"
+  ],
+  "answer": 2,
+  "hint": "Look at the four inequalities, or at the picture of the four dots.",
+  "context": "The four conditions XOR places on w1, w2, and b contradict each other, so no weights exist. Training longer, or with a different step size, cannot find what is not there. The perceptron convergence theorem only promises success when a separating line exists."
+}
+@
+
+% ===================================================================
+\section{Learning by following the slope}
+\label{sec:ai-backprop}
+% ===================================================================
+
+\subsection{A smooth neuron}
+
+A step has no useful slope: nudge $z$ a little and the output either
+does not change at all or jumps. Replace it with the \emph{sigmoid},
+an S-shaped curve that goes smoothly from 0 to 1:
+\[
+  \sigma(z) = \frac{1}{1 + e^{-z}}.
+\]
+For large negative $z$ it is nearly 0, for large positive $z$ nearly
+1, and $\sigma(0) = 0.5$. Its output can be read as ``how sure the
+neuron is that the answer is 1.'' Its derivative, the slope of the
+curve, has a tidy form that you can check by differentiating
+(Chapter~\ref{ch:math} does derivatives with SymPy):
+\[
+  \sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \sigma(z)\,\bigl(1 - \sigma(z)\bigr).
+\]
+That is convenient: once you have computed the output $s = \sigma(z)$,
+the slope there is just $s(1-s)$.
+
+\subsection{The network}
+
+The lab's network has two inputs, two hidden neurons, and one output:
+a 2-2-1 network, drawn in Figure~\ref{fig:ai-mlp}. The names are the
+ones in \texttt{mlp.c}, and since C counts from zero, so do they.
+Hidden neuron $j$ (0 or 1) computes
+\[
+  a_j = w_{j0} x_0 + w_{j1} x_1 + b_j, \qquad h_j = \sigma(a_j),
+\]
+and the output neuron computes
+\[
+  z = v_0 h_0 + v_1 h_1 + c, \qquad y = \sigma(z).
+\]
+That is nine numbers to learn: four $w$, two $b$, two $v$, and $c$.
+Computing $y$ from $x$ this way, layer by layer, is the
+\emph{forward pass}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth,
+    neuron/.style={draw, circle, minimum size=8mm}]
+  \node[neuron] (x0) at (0,0.9) {$x_0$};
+  \node[neuron] (x1) at (0,-0.9) {$x_1$};
+  \node[neuron] (h0) at (2.8,0.9) {$h_0$};
+  \node[neuron] (h1) at (2.8,-0.9) {$h_1$};
+  \node[neuron] (y) at (5.4,0) {$y$};
+  \draw[->] (x0) -- node[above, pos=0.3] {$w_{00}$} (h0);
+  \draw[->] (x1) -- node[below, pos=0.3] {$w_{11}$} (h1);
+  \draw[->] (x0) -- node[above, pos=0.22, sloped] {$w_{10}$} (h1);
+  \draw[->] (x1) -- node[below, pos=0.22, sloped] {$w_{01}$} (h0);
+  \draw[->] (h0) -- node[above] {$v_0$} (y);
+  \draw[->] (h1) -- node[below] {$v_1$} (y);
+  \node[above=0mm of h0] {$+b_0$};
+  \node[below=0mm of h1] {$+b_1$};
+  \node[above=0mm of y] {$+c$};
+  \node at (0,-2.0) {input};
+  \node at (2.8,-2.0) {hidden, \texttt{w[j][i]}, \texttt{b[j]}};
+  \node at (5.4,-2.0) {output, \texttt{v[j]}, \texttt{c}};
+\end{tikzpicture}
+\caption{The 2-2-1 network in \texttt{mlp.c}. Every arrow is a weight;
+every circle after the inputs is a sigmoid neuron that adds its
+bias.}
+\label{fig:ai-mlp}
+\end{figure}
+
+<<cfrag:ai-mlp-head>>=
+/* mlp.c: a 2-2-1 network learns XOR by backprop */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define H 2                 /* hidden neurons */
+#define RATE 0.5            /* learning rate */
+#define STEPS 20000         /* descent steps */
+
+static const double X[4][2] =
+    {{0, 0}, {0, 1}, {1, 0}, {1, 1}};
+static const double T[4] = {0, 1, 1, 0};     /* XOR */
+
+struct net {
+    double w[H][2], b[H];   /* input -> hidden */
+    double v[H], c;         /* hidden -> output */
+};
+
+/* xorshift64: the same numbers on every machine */
+static unsigned long long state;
+static double uniform(void)     /* in [-1, 1) */
+{
+    state ^= state @<< 13;
+    state ^= state >> 7;
+    state ^= state @<< 17;
+    /* the top 53 bits, as a fraction in [0, 1) */
+    double u = (state >> 11) / 9007199254740992.0;
+    return 2 * u - 1;
+}
+
+static double sigmoid(double z)
+{
+    return 1.0 / (1.0 + exp(-z));
+}
+@
+
+The weights start as random numbers between $-1$ and $1$. If they all
+started equal, the two hidden neurons would compute the same thing and
+receive the same corrections forever, and the network would have one
+hidden neuron in two copies; randomness breaks the tie. The program
+makes its own random numbers with \emph{xorshift}, a few shifts and
+exclusive-ors of a 64-bit integer, instead of the C library's
+\texttt{rand}, whose numbers differ between systems. The starting
+integer is the \emph{seed}. The same seed gives the same weights,
+the same training, and the same output on every machine, which is
+what lets this book print the output and you check it.
+
+<<cfrag:ai-mlp-forward>>=
+static double forward(const struct net *n,
+                      const double x[2], double h[H])
+{
+    double z = n->c;
+    for (int j = 0; j < H; j++) {
+        double a = n->w[j][0] * x[0] + n->w[j][1] * x[1]
+                   + n->b[j];
+        h[j] = sigmoid(a);
+        z += n->v[j] * h[j];
+    }
+    return sigmoid(z);
+}
+
+/* L = sum over the four rows of (y - t)^2 / 2 */
+static double loss(const struct net *n)
+{
+    double h[H], sum = 0;
+    for (int i = 0; i < 4; i++) {
+        double e = forward(n, X[i], h) - T[i];
+        sum += e * e / 2;
+    }
+    return sum;
+}
+@
+
+\subsection{Loss, and walking downhill}
+
+To improve, the network needs one number that says how wrong it is.
+That number is the \emph{loss}. This one is the \emph{squared error},
+half the square of the miss, added up over the four rows:
+\[
+  L = \sum_{\text{rows}} \tfrac12 (y - t)^2.
+\]
+It is 0 when every answer is exactly right and grows as answers miss;
+squaring makes a miss in either direction count, and makes big misses
+count a lot. The half is only there to cancel a 2 in a moment.
+
+Now imagine the loss as a landscape. Each of the nine weights is a
+direction you can walk in, and the loss is the height of the ground.
+Training is walking downhill. The \emph{gradient} is the list of
+slopes, one per weight: $\partial L / \partial w$ (``the partial
+derivative of $L$ with respect to $w$'') says how much the loss rises
+when you nudge $w$ up a little and hold everything else still.
+\emph{Gradient descent} takes a small step against every slope at
+once:
+\[
+  w \leftarrow w - \eta \,\frac{\partial L}{\partial w}
+\]
+for every weight $w$, where $\eta$ (the Greek letter eta) is the
+\emph{learning rate}, \texttt{RATE} in the program. Too small and
+training crawls; too big and each step overshoots the valley. All
+that remains is to compute the nine slopes.
+
+\subsection{Backpropagation, derived}
+
+You could measure each slope by nudging each weight and running the
+network again. That costs one extra forward pass per weight: fine for
+nine, hopeless for the fifteen million in the story model.
+\emph{Backpropagation} gets all of them from one forward pass and one
+backward pass, using the \emph{chain rule}: when $L$ depends on $y$,
+which depends on $z$, the slope of $L$ with respect to $z$ is the
+product of the slopes along the way,
+\[
+  \frac{\partial L}{\partial z} = \frac{\partial L}{\partial y}\cdot\frac{\partial y}{\partial z}.
+\]
+A change in $z$ moves $y$ by $\partial y/\partial z$ times as much,
+and that change in $y$ moves $L$ by $\partial L/\partial y$ times as
+much. Follow it through the network for one row, from the end back
+to the start.
+
+\paragraph{The output.} $L = \frac12(y-t)^2$, so
+$\partial L/\partial y = y - t$: the miss itself, which is why the
+half was there. And $y = \sigma(z)$, so $\partial y/\partial z = y(1-y)$.
+Call their product $\delta$ (delta):
+\[
+  \delta = \frac{\partial L}{\partial z} = (y - t)\,y\,(1 - y).
+\]
+
+\paragraph{The output weights.} $z = v_0 h_0 + v_1 h_1 + c$. Nudge
+$v_j$ and $z$ moves by $h_j$ times as much; nudge $c$ and $z$ moves by
+the same amount. So
+\[
+  \frac{\partial L}{\partial v_j} = \delta\, h_j, \qquad
+  \frac{\partial L}{\partial c} = \delta.
+\]
+
+\paragraph{Into the hidden layer.} This is the step the perceptron
+rule could not take. Hidden neuron $j$ has no target, but it does
+have an effect: $z$ moves by $v_j$ for each unit $h_j$ moves, and
+$h_j = \sigma(a_j)$ moves by $h_j(1-h_j)$ for each unit $a_j$ moves.
+Chain them:
+\[
+  \frac{\partial L}{\partial a_j}
+  = \delta \cdot v_j \cdot h_j (1 - h_j).
+\]
+That is the hidden neuron's share of the blame: the output's error,
+sent back along the weight that connects them, scaled by how
+sensitive the neuron was. The error \emph{propagates backward}, which
+gives the method its name.
+
+\paragraph{The hidden weights.} $a_j = w_{j0} x_0 + w_{j1} x_1 + b_j$,
+the same shape as $z$, so
+\[
+  \frac{\partial L}{\partial w_{ji}} = \frac{\partial L}{\partial a_j}\, x_i, \qquad
+  \frac{\partial L}{\partial b_j} = \frac{\partial L}{\partial a_j}.
+\]
+
+The loss is a sum over the four rows, and the slope of a sum is the
+sum of the slopes, so the program adds up each row's contribution.
+In C, \texttt{dz} is $\delta$ and \texttt{da} is
+$\partial L/\partial a_j$; each line is one equation above.
+
+<<cfrag:ai-mlp-backward>>=
+/* dL/d(every weight) into g, summed over the rows */
+static void backward(const struct net *n, struct net *g)
+{
+    memset(g, 0, sizeof *g);
+    for (int i = 0; i < 4; i++) {
+        double h[H];
+        double y = forward(n, X[i], h);
+        /* dz is dL/dz; da, below, is dL/da_j */
+        double dz = (y - T[i]) * y * (1 - y);
+        g->c += dz;
+        for (int j = 0; j < H; j++) {
+            g->v[j] += dz * h[j];
+            double da = dz * n->v[j] * h[j] * (1 - h[j]);
+            g->w[j][0] += da * X[i][0];
+            g->w[j][1] += da * X[i][1];
+            g->b[j] += da;
+        }
+    }
+}
+@
+
+\texttt{backward} fills a second \texttt{struct net}, \texttt{g},
+with the slopes instead of the weights, so every weight and its slope
+sit in the same place in two structs.
+
+\subsection{Checking a gradient}
+
+A wrong derivative is the classic backpropagation bug, and it is
+sneaky: the program still runs, the loss may even fall for a while,
+and the network just learns badly. So check it against the slow way.
+Nudge one weight up by a tiny $\varepsilon$, measure the loss, nudge
+it down, measure again, and divide:
+\[
+  \frac{\partial L}{\partial w} \approx \frac{L(w+\varepsilon) - L(w-\varepsilon)}{2\varepsilon}.
+\]
+That is the definition of a derivative with a small number in place
+of a limit. If backpropagation agrees with it for every weight, the
+algebra is right.
+
+<<cfrag:ai-mlp-check>>=
+/* Weight number k, counting w, then b, then v, then c. */
+#define NW (4 * H + 1)
+static double *param(struct net *n, int k)
+{
+    if (k < 2 * H)
+        return &n->w[k / 2][k % 2];
+    k -= 2 * H;
+    if (k < H)
+        return &n->b[k];
+    k -= H;
+    if (k < H)
+        return &n->v[k];
+    return &n->c;
+}
+
+/* Compare backward() with slopes measured by nudging. */
+static void check(struct net *n)
+{
+    struct net g;
+    backward(n, &g);
+    double worst = 0;
+    for (int k = 0; k < NW; k++) {
+        double *p = param(n, k), keep = *p, eps = 1e-6;
+        *p = keep + eps;
+        double up = loss(n);
+        *p = keep - eps;
+        double down = loss(n);
+        *p = keep;
+        double slope = (up - down) / (2 * eps);
+        double mine = *param(&g, k);
+        double diff = fabs(slope - mine);
+        printf("  weight %d: backprop %+.6f"
+               "  measured %+.6f\n", k, mine, slope);
+        if (diff > worst)
+            worst = diff;
+    }
+    printf("largest difference %.1e: %s\n", worst,
+           worst < 1e-6 ? "the gradient is right"
+                        : "WRONG");
+}
+@
+
+\texttt{param} numbers the nine weights so that a loop can visit
+them: 0--3 are the $w$s, 4--5 the $b$s, 6--7 the $v$s, and 8 is $c$.
+The main program sets the seed from the command line (1 if you give
+none), fills the weights with random numbers, and then either checks
+the gradient or trains, printing the loss every 2000 steps:
+
+<<cfrag:ai-mlp-main>>=
+int main(int argc, char **argv)
+{
+    int gradcheck = 0;
+    state = 1;                          /* the seed */
+    for (int a = 1; a < argc; a++) {
+        if (strcmp(argv[a], "--check") == 0)
+            gradcheck = 1;
+        else
+            state = strtoull(argv[a], NULL, 10);
+    }
+    if (state == 0)
+        state = 1;  /* xorshift is stuck at 0 */
+    struct net n, g;
+    for (int k = 0; k < NW; k++)
+        *param(&n, k) = uniform();
+    if (gradcheck) {
+        check(&n);
+        return 0;
+    }
+    for (int step = 0; step <= STEPS; step++) {
+        if (step % 2000 == 0)
+            printf("step %5d  loss %.6f\n", step,
+                   loss(&n));
+        backward(&n, &g);
+        for (int k = 0; k < NW; k++)
+            *param(&n, k) -= RATE * *param(&g, k);
+    }
+    double h[H];
+    for (int i = 0; i < 4; i++) {
+        double y = forward(&n, X[i], h);
+        printf("%g XOR %g = %g   network says %.3f\n",
+               X[i][0], X[i][1], T[i], y);
+    }
+    return 0;
+}
+@
+
+First the check, then the training:
+
+<<bashfrag:ai-run-check>>=
+./mlp --check
+@
+
+<<text:ai-check-out>>=
+  weight 0: backprop -0.000229  measured -0.000229
+  weight 1: backprop -0.000208  measured -0.000208
+  weight 2: backprop -0.001112  measured -0.001112
+  weight 3: backprop +0.002498  measured +0.002498
+  weight 4: backprop +0.004686  measured +0.004686
+  weight 5: backprop +0.009624  measured +0.009624
+  weight 6: backprop +0.043633  measured +0.043633
+  weight 7: backprop +0.091176  measured +0.091176
+  weight 8: backprop +0.115414  measured +0.115414
+largest difference 4.3e-11: the gradient is right
+@
+
+<<bashfrag:ai-run-mlp>>=
+./mlp
+@
+
+<<text:ai-mlp-out>>=
+step     0  loss 0.531386
+step  2000  loss 0.338942
+step  4000  loss 0.335535
+step  6000  loss 0.334615
+step  8000  loss 0.334158
+step 10000  loss 0.333804
+step 12000  loss 0.333121
+step 14000  loss 0.010425
+step 16000  loss 0.001994
+step 18000  loss 0.001091
+step 20000  loss 0.000749
+0 XOR 0 = 0   network says 0.016
+0 XOR 1 = 1   network says 0.980
+1 XOR 0 = 1   network says 0.980
+1 XOR 1 = 0   network says 0.021
+@
+
+The two columns agree to six places, and the largest difference is
+about $10^{-11}$, which is rounding. Then the network learns XOR:
+every answer is within 0.03 of the target. Look at how it got there.
+For twelve thousand steps the loss barely moves, from 0.339 to 0.333.
+Then, between steps 12{,}000 and 14{,}000, it falls off a cliff. The
+weights spent that time crossing a nearly flat stretch of the
+landscape, where the slopes are tiny and every step is small, until
+the hidden neurons happened to specialize, roughly into an OR and an
+AND, and the ground dropped away. Long plateaus and sudden drops are
+normal in training, at every size.
+
+Not every start ends well:
+
+<<bashfrag:ai-run-seed2>>=
+./mlp 2 | tail -5
+@
+
+<<text:ai-seed2-out>>=
+step 20000  loss 0.250372
+0 XOR 0 = 0   network says 0.012
+0 XOR 1 = 1   network says 0.990
+1 XOR 0 = 1   network says 0.500
+1 XOR 1 = 0   network says 0.500
+@
+
+\texttt{tail -5} keeps the last five lines. With seed 2 the loss fell
+quickly at first and then stopped near 0.25. The network gets
+\texttt{00} and \texttt{01} right and
+then gives up on the other two, answering 0.5 to both: the best it
+can do without telling them apart. The loss settles at 0.25, which is
+$2 \times \frac12 \times 0.5^2$, and stays. This is a \emph{local
+minimum}: a valley that is not the lowest one, where every direction
+is uphill, so gradient descent has nowhere to go. Two hidden neurons
+are barely enough for XOR, and some starting points lead into these
+valleys. Bigger networks have far fewer of them, which is one of the
+reasons modern networks are so large; changing \texttt{H} to 4 is an
+exercise in the lab.
+
+\maxim{A network does not know anything you did not show it; it only finds weights that make the loss small on the examples it saw.}
+
+<<quiz:ai-hidden>>=
+{
+  "question": "In backward(), why is the hidden neuron's slope dz * v[j] * h[j] * (1 - h[j])?",
+  "choices": [
+    "Because a hidden neuron has its own target, and this is its error",
+    "The chain rule: dz, times v[j] (how z moves with h_j), times h_j(1 - h_j) (how h_j moves with a_j)",
+    "It is the perceptron rule, error times input",
+    "It is a number chosen by experiment that happens to work"
+  ],
+  "answer": 1,
+  "hint": "Trace one nudge of a_j forward to the loss.",
+  "context": "A hidden neuron has no target. Its share of the blame comes from the output's slope, sent back along the weight v_j and scaled by the sigmoid's slope at h_j. The --check option confirms the algebra against measured slopes."
+}
+@
+
+% ===================================================================
+\section{The transformer, plainly}
+\label{sec:ai-transformer}
+% ===================================================================
+
+The story generator from the start of the chapter is a
+\emph{transformer}, the design from ``Attention Is All You Need,''
+and it is made of the same parts as \texttt{mlp.c}: weighted sums,
+activations, and weights learned by gradient descent and
+backpropagation. There are more of them, arranged more cleverly, but
+nothing in it is a new kind of thing. This section walks through one
+\emph{forward pass}, from a word in to a guess at the next word out,
+in the order the computer does it. Figure~\ref{fig:ai-transformer} is
+the map, labeled with the names in \texttt{run.c}.
+
+The code excerpts in this section are a few lines at a time, with
+their indentation removed, from
+\texttt{run.c} in Andrej Karpathy's \emph{llama2.c}, at commit
+\texttt{350e04f}, copyright 2023 Andrej Karpathy and used under the
+MIT License (the full notice is in the references). The lab's script
+downloads the whole file; open it next to this section. The model
+the lab runs, \texttt{stories15M.bin}, is a small model in the shape
+of Meta's Llama~2, trained by Karpathy on \emph{TinyStories}, a
+collection of short, simple stories written by a larger model for
+exactly this kind of experiment.
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth,
+    box/.style={draw, rounded corners=2pt, minimum width=48mm,
+      minimum height=6mm, align=center},
+    op/.style={draw, circle, inner sep=0.5pt, minimum size=4mm}]
+  \node[box] (tok) at (0,0) {token id, such as 365 for ``\textvisiblespace L''};
+  \node[box] (emb) at (0,-1.0)
+    {row of \texttt{token\_embedding\_table}\\$\to$ \texttt{x}, 288 numbers};
+  \node[box] (n1) at (0,-2.3) {\texttt{rmsnorm} $\to$ \texttt{xb}};
+  \node[box] (qkv) at (0,-3.2)
+    {\texttt{matmul} by \texttt{wq}, \texttt{wk}, \texttt{wv} $\to$\\
+     \texttt{q}, \texttt{k}, \texttt{v}; RoPE turns \texttt{q}, \texttt{k}};
+  \node[box] (att) at (0,-4.3)
+    {attention, 6 heads of 48 numbers,\\over \texttt{key\_cache}
+     and \texttt{value\_cache}};
+  \node[box] (wo) at (0,-5.3) {\texttt{matmul} by \texttt{wo} $\to$ \texttt{xb2}};
+  \node[op] (add1) at (0,-6.0) {$+$};
+  \node[box] (n2) at (0,-6.7) {\texttt{rmsnorm} $\to$ \texttt{xb}};
+  \node[box] (ffn) at (0,-7.7)
+    {\texttt{w1}, \texttt{w3} widen to 768; SwiGLU;\\\texttt{w2} narrows to 288};
+  \node[op] (add2) at (0,-8.6) {$+$};
+  \node[box] (nf) at (0,-9.6) {final \texttt{rmsnorm}};
+  \node[box] (cls) at (0,-10.4)
+    {\texttt{matmul} by \texttt{wcls} $\to$ 32{,}000 \texttt{logits}};
+  \node[box] (smp) at (0,-11.2)
+    {divide by temperature, \texttt{softmax}, sample};
+  \node[box] (next) at (0,-12.0) {next token id};
+  \foreach \a/\b in {tok/emb, emb/n1, n1/qkv, qkv/att, att/wo,
+                     wo/add1, add1/n2, n2/ffn, ffn/add2, add2/nf,
+                     nf/cls, cls/smp, smp/next}
+    \draw[->] (\a) -- (\b);
+  % residual paths
+  \draw[->, thick] (0,-1.75) -- (-3.1,-1.75) -- (-3.1,-6.0) -- (add1.west);
+  \draw[->, thick] (0,-6.33) -- (-2.8,-6.33) -- (-2.8,-8.6) -- (add2.west);
+  \node[rotate=90, anchor=north, inner sep=2pt]
+    at (-3.1,-3.9) {residual: \texttt{x += xb2}};
+  \node[rotate=90, anchor=north, inner sep=2pt]
+    at (-2.8,-7.45) {residual: \texttt{x += xb}};
+  % layer bracket
+  \draw[dashed] (-3.6,-1.55) rectangle (2.75,-9.05);
+  \node[anchor=west, align=left] at (2.85,-5.3)
+    {one layer,\\repeated\\6 times\\(\texttt{n\_layers})};
+  \node[anchor=west] at (0.1,-1.65) {\texttt{x}};
+\end{tikzpicture}
+\caption{One forward pass of \texttt{stories15M.bin} through
+\texttt{forward()} in \texttt{run.c}. The thick lines are the
+residual connections: each block's output is added to \texttt{x}
+rather than replacing it. The dashed box is one layer; the model
+runs six, each with its own weights.}
+\label{fig:ai-transformer}
+\end{figure}
+
+\subsection{Tokens and the tokenizer}
+
+A model works on numbers, so text is first cut into pieces called
+\emph{tokens}, and each token is given a number, its \emph{token id}.
+A token can be a whole common word, a piece of a word, a single
+letter, or a punctuation mark. In this model's vocabulary `` One''
+and `` day,'' each with the space in front of it, are one token
+apiece, while ``Lily'' is two, `` L'' and ``ily.'' The list of all
+the tokens a model knows is its \emph{vocabulary}. This model's has
+32{,}000, the same as Llama~2's.
+
+The program that does the cutting is the \emph{tokenizer}. Llama~2's
+is built with \emph{byte pair encoding} (BPE): start from single
+characters, and repeatedly glue together the pair of neighbors that
+the vocabulary rates highest, until no pair can be glued.
+\texttt{encode} in \texttt{run.c} does exactly that, about forty
+lines of C. Splitting into word pieces means no word is ever unknown,
+since anything can be spelled out in smaller pieces, while common
+words still cost only one token. The model reads tokens, not letters,
+which is why language models are oddly bad at counting the letters in
+a word. In the lab you will make \texttt{run} print the tokens of a
+prompt.
+
+\subsection{Embeddings}
+
+The first thing \texttt{forward} does is look the token up in a
+table:
+
+<<cfrag:ai-runc-embed>>=
+// copy the token embedding into x
+float* content_row = w->token_embedding_table + token * dim;
+memcpy(x, content_row, dim*sizeof(*x));
+@
+
+The \emph{embedding table} has one row per token, and each row is a
+list of \texttt{dim} numbers, 288 in this model. That row is the
+token's \emph{embedding}: a point in a 288-dimensional space. The
+numbers start random and are learned like every other weight, and
+training tends to put tokens used in similar ways near each other, so
+`` cat'' and `` dog'' end up closer than `` cat'' and `` the.'' From
+here on the model never sees the token id again, only the list
+\texttt{x}, which every layer reads and adds to. You can think of
+\texttt{x} as the model's working notes about this one position in
+the text. (A list of numbers like this is a \emph{vector}; computing
+a weighted sum of a vector for each row of a table is multiplying by
+a \emph{matrix}, which is what \texttt{matmul} does.)
+
+<<cfrag:ai-runc-matmul>>=
+void matmul(float* xout, float* x, float* w, int n, int d) {
+    // W (d,n) @ x (n,) -> xout (d,)
+    // by far the most amount of time is spent inside this little function
+@
+
+That comment is the reason Chapter~\ref{ch:gpuarch}'s hardware
+matters here. Each output of \texttt{matmul} is one neuron's weighted
+sum, all of them independent of each other: the same small program on
+many numbers at once, which is exactly the shape of work a GPU is
+built for.
+
+\subsection{Attention}
+
+Here is the problem attention solves. In ``The cat sat on the mat
+because it was tired,'' the right notes for ``it'' depend on
+``cat,'' several words back. Each position needs a way to look at the
+earlier positions and pull in what is relevant. \emph{Attention} does
+it with three vectors per position, each made from the position's
+\texttt{x} by its own learned matrix:
+\begin{description}
+\item[Query, $q$:] what this position is looking for.
+\item[Key, $k$:] what this position offers, to be matched against
+  queries.
+\item[Value, $v$:] what this position hands over if it is chosen.
+\end{description}
+The match between a query and a key is their \emph{dot product},
+multiply matching entries and add them up: large when the two point
+the same way. A position compares its query with the key of every
+position up to and including itself, turns those scores into weights
+that add up to 1 with \emph{softmax}, and takes the weighted average
+of the values. That average is what attention returns.
+
+Softmax turns any list of scores into positive weights that add to
+1: raise $e$ to each score and divide by the total,
+\[
+  \operatorname{softmax}(s)_i = \frac{e^{s_i}}{\sum_j e^{s_j}}.
+\]
+A score a few points higher than the others gets almost all the
+weight, which is where the name comes from: it is a soft version of
+picking the maximum.
+
+\paragraph{A worked example.} Take three tokens, ``The cat sat,''
+with tiny two-number embeddings, and $2\times2$ matrices for the
+query, key, and value. These numbers are made up so you can check
+them by hand; in the real model they are learned and there are 288 of
+them per vector. \texttt{attention.c} in the lab computes it:
+
+<<cfrag:ai-attention-setup>>=
+/* attention.c: one attention head over three tokens,
+   then softmax with a temperature. */
+#include <math.h>
+#include <stdio.h>
+
+#define N 3                 /* tokens */
+#define D 2                 /* numbers per vector */
+
+static const char *tok[N] = {"The", "cat", "sat"};
+static const double x[N][D] = {{1, 0}, {0, 1}, {1, 1}};
+static const double Wq[D][D] = {{1, 0}, {1, 2}};
+static const double Wk[D][D] = {{2, 0}, {0, 1}};
+static const double Wv[D][D] = {{1, 0}, {0, 3}};
+
+/* out = in times W, for a row vector in */
+static void times(double out[D], const double in[D],
+                  const double W[D][D])
+{
+    for (int j = 0; j < D; j++) {
+        out[j] = 0;
+        for (int i = 0; i < D; i++)
+            out[j] += in[i] * W[i][j];
+    }
+}
+
+static void softmax(double *a, int n)
+{
+    double max = a[0], sum = 0;
+    for (int i = 1; i < n; i++)
+        if (a[i] > max)
+            max = a[i];
+    for (int i = 0; i < n; i++)
+        sum += a[i] = exp(a[i] - max);
+    for (int i = 0; i < n; i++)
+        a[i] /= sum;
+}
+@
+
+Subtracting the largest score before taking $e$ to the power changes
+nothing in the result, since it divides the top and bottom by the
+same amount, but it keeps $e^{s}$ from overflowing when scores are
+large. \texttt{run.c}'s \texttt{softmax} does the same. Then, for each
+token in turn, score it against itself and every earlier token,
+divide by $\sqrt{D}$, softmax, and average the values:
+
+<<cfrag:ai-attention-main>>=
+int main(void)
+{
+    double q[N][D], k[N][D], v[N][D];
+    for (int t = 0; t < N; t++) {
+        times(q[t], x[t], Wq);
+        times(k[t], x[t], Wk);
+        times(v[t], x[t], Wv);
+        printf("%-3s  q=(%g,%g)  k=(%g,%g)  v=(%g,%g)\n",
+               tok[t], q[t][0], q[t][1], k[t][0], k[t][1],
+               v[t][0], v[t][1]);
+    }
+    for (int t = 0; t < N; t++) {   /* t looks back */
+        double a[N], out[D] = {0, 0};
+        for (int s = 0; s <= t; s++)
+            a[s] = (q[t][0] * k[s][0] + q[t][1] * k[s][1])
+                   / sqrt(D);
+        printf("%-3s  scores ", tok[t]);
+        for (int s = 0; s <= t; s++)
+            printf(" %5.3f", a[s]);
+        softmax(a, t + 1);
+        printf("\n     weights");
+        for (int s = 0; s <= t; s++) {
+            printf(" %5.3f", a[s]);
+            out[0] += a[s] * v[s][0];
+            out[1] += a[s] * v[s][1];
+        }
+        printf("  out (%.3f, %.3f)\n", out[0], out[1]);
+    }
+<<cfrag:ai-attention-temperature>>
+    return 0;
+}
+@
+
+<<text:ai-attention-out>>=
+The  q=(1,0)  k=(2,0)  v=(1,0)
+cat  q=(1,2)  k=(0,1)  v=(0,3)
+sat  q=(2,2)  k=(2,1)  v=(1,3)
+The  scores  1.414
+     weights 1.000  out (1.000, 0.000)
+cat  scores  1.414 1.414
+     weights 0.500 0.500  out (0.500, 1.500)
+sat  scores  2.828 1.414 4.243
+     weights 0.187 0.045 0.768  out (0.955, 2.440)
+T=0.5  mat 0.865 sofa 0.117 roof 0.016 moon 0.002
+T=1.0  mat 0.644 sofa 0.237 roof 0.087 moon 0.032
+T=2.0  mat 0.455 sofa 0.276 roof 0.167 moon 0.102
+@
+
+Check the last row by hand. ``sat'' has $x = (1,1)$, so its query is
+$x W_q = (1\cdot1 + 1\cdot1,\ 1\cdot0 + 1\cdot2) = (2, 2)$. Its dot
+products with the three keys are $2\cdot2 + 2\cdot0 = 4$,
+$2\cdot0 + 2\cdot1 = 2$, and $2\cdot2 + 2\cdot1 = 6$; divided by
+$\sqrt2 \approx 1.414$ they are 2.828, 1.414, and 4.243. Softmax:
+$e^{2.828} \approx 16.9$, $e^{1.414} \approx 4.11$,
+$e^{4.243} \approx 69.6$, total 90.6, so the weights are 0.187,
+0.045, and 0.768. ``sat'' attends mostly to itself, a little to
+``The,'' and hardly at all to ``cat.'' Its output is
+$0.187\,(1,0) + 0.045\,(0,3) + 0.768\,(1,3) = (0.955, 2.440)$.
+
+\begin{marginfigure}
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, >=Stealth]
+  \node[draw, rounded corners=2pt] (a) at (0,0) {The};
+  \node[draw, rounded corners=2pt] (b) at (1.3,0) {cat};
+  \node[draw, rounded corners=2pt] (c) at (2.6,0) {sat};
+  \draw[->, line width=0.187*4pt] (c.north) to[bend right=55]
+     node[above] {0.187} (a.north);
+  \draw[->, line width=0.4pt] (c.north) to[bend right=40]
+     node[pos=0.55, below] {0.045} (b.north);
+  \draw[->, line width=0.768*4pt] (c.south) to[loop below, looseness=6]
+     node[below] {0.768} (c.south);
+\end{tikzpicture}
+\caption{Where ``sat'' looks in the worked example. Line width shows
+the attention weight.}
+\end{marginfigure}
+
+Two details matter. The division by $\sqrt{D}$, the square root of
+the vector length, keeps dot products of long vectors from growing so
+large that softmax puts all the weight on one position; it is the
+``scaled'' in \emph{scaled dot-product attention}. And each token
+looks only at itself and \emph{earlier} tokens. ``The'' cannot see
+``cat.'' A model that will be asked to predict the next word must not
+be allowed to peek at it, so attention is \emph{causal}: position $t$
+uses positions 0 to $t$. Here is the same calculation in
+\texttt{run.c}, for one head:
+
+<<cfrag:ai-runc-scores>>=
+for (int t = 0; t <= pos; t++) {
+    // get the key vector for this head and at this timestep
+    float* k = s->key_cache + loff + t * kv_dim + (h / kv_mul) * head_size;
+    // calculate the attention score as the dot product of q and k
+    float score = 0.0f;
+    for (int i = 0; i < head_size; i++) {
+        score += q[i] * k[i];
+    }
+    score /= sqrtf(head_size);
+    // save the score to the attention buffer
+    att[t] = score;
+}
+
+// softmax the scores to get attention weights, from 0..pos inclusively
+softmax(att, pos + 1);
+@
+
+followed by a loop that adds up \texttt{att[t]} times each earlier
+value. The loop over \texttt{t <= pos} is the causal rule.
+\texttt{key\_cache} and \texttt{value\_cache} hold the keys and
+values of every earlier position, saved as each one went by, so the
+model never recomputes them; this \emph{KV cache} is why generating
+each new token costs one forward pass, not one per token so far.
+(Chapter~\ref{ch:agents} saves and reloads a KV cache to resume a
+conversation.)
+
+The 2017 transformer told each position where it was by adding a
+pattern of sines and cosines to the embedding. Llama uses
+\emph{rotary position embedding} (RoPE) instead: before the scores,
+it turns each pair of numbers in $q$ and $k$ by an angle that grows
+with the position, so that the dot product depends on how far apart
+two tokens are. Without one or the other, attention could not tell
+``dog bites man'' from ``man bites dog.''
+
+\subsection{Multi-head attention}
+
+One set of queries and keys can only look for one kind of thing at a
+time. \emph{Multi-head attention} runs several attentions side by
+side, each on its own slice of $q$, $k$, and $v$. This model has 6
+\emph{heads} of 48 numbers each ($6 \times 48 = 288$). One head might
+learn to look for the subject of the sentence, another for the
+previous word, another for an opening quotation mark; nobody assigns
+those jobs, and many heads do things nobody has named. In
+\texttt{run.c} the heads are the loop \texttt{for (h = 0; h <
+n\_heads; h++)}, each with \texttt{q = s->q + h * head\_size}. Their
+six outputs sit side by side in \texttt{xb}, and one more matrix,
+\texttt{wo}, mixes them back into 288 numbers.
+
+\subsection{The feed-forward layer}
+
+After attention has gathered information from other positions, each
+position thinks about it alone. The \emph{feed-forward} layer is a
+two-layer network, a bigger cousin of \texttt{mlp.c}, applied to each
+position separately: widen from 288 numbers to 768 with \texttt{w1},
+apply an activation, and narrow back to 288 with \texttt{w2}. Llama's
+version, \emph{SwiGLU}, computes the wide layer twice, with
+\texttt{w1} and \texttt{w3}, passes one through a smooth activation
+(SiLU, $z\,\sigma(z)$, which uses the same sigmoid as \texttt{mlp.c})
+and multiplies by the other (one comment line is left out
+here):
+
+<<cfrag:ai-runc-swiglu>>=
+for (int i = 0; i < hidden_dim; i++) {
+    float val = s->hb[i];
+    val *= (1.0f / (1.0f + expf(-val)));
+    // elementwise multiply with w3(x)
+    val *= s->hb2[i];
+    s->hb[i] = val;
+}
+@
+
+Two-thirds of each layer's weights are here, and a good deal of what
+the model ``knows'' about the world seems to be stored in them.
+
+\subsection{Residual connections and normalization}
+
+Look again at the thick lines in Figure~\ref{fig:ai-transformer}.
+Attention does not replace \texttt{x}; its output is \emph{added} to
+it:
+
+<<cfrag:ai-runc-residual>>=
+// residual connection back into x
+for (int i = 0; i < dim; i++) {
+    x[i] += s->xb2[i];
+}
+@
+
+That is a \emph{residual connection}, and the feed-forward layer has
+one too. Each block only has to learn a correction to \texttt{x}, not
+a whole new \texttt{x}, and during backpropagation the slope can flow
+straight down the additions to the earliest layers without being
+multiplied by every block on the way. Before residual connections,
+very deep networks were notoriously hard to train, because the
+slopes reaching the first layers became vanishingly small.
+
+Before each block, the vector is \emph{normalized}: rescaled so its
+numbers have a typical size of about 1, so that no layer is swamped
+by huge inputs or starved by tiny ones. Llama uses \emph{RMSNorm},
+dividing by the root of the mean of the squares, then multiplying
+each entry by a learned weight:
+
+<<cfrag:ai-runc-rmsnorm>>=
+float ss = 0.0f;
+for (int j = 0; j < size; j++) {
+    ss += x[j] * x[j];
+}
+ss /= size;
+ss += 1e-5f;
+ss = 1.0f / sqrtf(ss);
+@
+
+(The original transformer used \emph{layer normalization}, which also
+subtracts the mean, and normalized after each block rather than
+before.)
+
+\subsection{The stack}
+
+Normalize, attend, add; normalize, feed forward, add. That is one
+\emph{layer}, or \emph{transformer block}. The model is the same
+block repeated with different weights: 6 times here, 32 times in the
+smallest Llama~2, and more in larger models. The early layers tend to
+handle spelling and grammar, later ones meaning, though the division
+is blurry. The lab script reads the model's shape from the first 28
+bytes of the file:
+
+<<text:ai-shape>>=
+dim=288 hidden_dim=768 layers=6 heads=6 kv_heads=6 vocab=32000 seq_len=256
+@
+
+\texttt{seq\_len} is the \emph{context length}: the model can attend
+over at most 256 tokens. Add up the weights and you get 15{,}191{,}712
+numbers: 9{,}216{,}000 in the embedding table ($32{,}000 \times 288$)
+and 995{,}904 in each of the six layers. At four bytes each, that is
+the 60~MB file. The ``15M'' in its name is that count.
+
+\subsection{Next-token prediction}
+
+After the last layer, a final RMSNorm, and then one more matrix turns
+\texttt{x} into 32{,}000 numbers, one per token in the vocabulary:
+
+<<cfrag:ai-runc-logits>>=
+// final rmsnorm
+rmsnorm(x, x, w->rms_final_weight, dim);
+
+// classifier into logits
+matmul(s->logits, x, w->wcls, p->dim, p->vocab_size);
+@
+
+These are the \emph{logits}, the model's raw scores for what the
+\emph{next} token should be. (In this model \texttt{wcls} is the
+embedding table itself, reused.) That is all a language model does:
+given the tokens so far, score every possible next token. Softmax
+turns the scores into probabilities. Then the program picks one,
+prints it, feeds it back in as the next input, and goes again. Every
+word of the story at the start of the chapter came out of this loop,
+one token at a time; nothing in it plans the end of a sentence before
+it gets there.
+
+\paragraph{Sampling and temperature.} Always taking the most likely
+token, \emph{greedy decoding}, is repetitive. Instead,
+\texttt{sample} draws a token at random with the model's
+probabilities, after dividing every logit by the \emph{temperature}:
+
+<<cfrag:ai-runc-sample>>=
+// apply the temperature to the logits
+for (int q=0; q<sampler->vocab_size; q++) { logits[q] /= sampler->temperature; }
+// apply softmax to the logits to get the probabilities for next token
+softmax(logits, sampler->vocab_size);
+// flip a (float) coin (this is our source of entropy for sampling)
+float coin = random_f32(&sampler->rng_state);
+@
+
+The coin comes from xorshift, the same generator as \texttt{mlp.c},
+which is why a fixed seed gives a fixed story. The end of
+\texttt{attention.c} shows what temperature does to four made-up
+logits for the word after ``The cat sat on the'':
+
+<<cfrag:ai-attention-temperature>>=
+    const char *word[4] = {"mat", "sofa", "roof", "moon"};
+    const double logit[4] = {2.0, 1.0, 0.0, -1.0};
+    for (double temp = 0.5; temp <= 2.0; temp *= 2) {
+        double p[4];
+        for (int i = 0; i < 4; i++)
+            p[i] = logit[i] / temp;
+        softmax(p, 4);
+        printf("T=%.1f ", temp);
+        for (int i = 0; i < 4; i++)
+            printf(" %s %.3f", word[i], p[i]);
+        printf("\n");
+    }
+@
+
+Those are the last three lines of the output above. At $T = 0.5$ the
+logits are doubled before softmax, so the gaps between them double
+and ``mat'' gets 87\% of the probability: cautious, predictable text.
+At $T = 2$ they are halved, and even ``moon'' gets 10\%: more
+surprising text, and more nonsense. Temperature 0 means greedy.
+\texttt{run} also does \emph{top-p} sampling by default: it keeps
+only the most likely tokens whose probabilities add up to 0.9 and
+draws among those, so a very unlikely token can never be picked.
+
+\paragraph{Training.} Where do the fifteen million weights come
+from? From the same loop as \texttt{mlp.c}, at scale. Take a stretch
+of real text, run the forward pass at every position, and score how
+much probability the model gave to the token that really came next.
+The loss is the \emph{cross-entropy}, $-\log p$ of the right token: 0
+if the model was certain and right, large if it gave the right token
+little chance. Backpropagation gives the slope of that loss for every
+weight, and gradient descent nudges them all. Do that for many
+millions of tokens of stories and the weights become a model of how
+stories go. Nobody writes a rule about Lily or jars; the rules, such
+as they are, are in the weights.
+
+\maxim{A language model scores every possible next token; everything else is that, repeated.}
+
+<<quiz:ai-attention>>=
+{
+  "question": "In the worked example, why can't the token \"The\" attend to \"cat\"?",
+  "choices": [
+    "Because its query and cat's key have a dot product of zero",
+    "Attention is causal: a position sees only itself and earlier positions",
+    "Because softmax always gives the first token a weight of 1",
+    "Because the two tokens are in different heads"
+  ],
+  "answer": 1,
+  "hint": "Look at the loop bound in run.c: t <= pos.",
+  "context": "The scores are computed only for positions 0 through pos. For the first token that is one score, and softmax of one number is 1. It is not about the dot product: the dot product of The's query (1,0) with cat's key (0,1) is zero, but it is never computed."
+}
+@
+
+<<quiz:ai-temperature>>=
+{
+  "question": "You run the story model with -t 0.2 and then with -t 1.5. What should you expect?",
+  "choices": [
+    "The same story, since the seed is the same",
+    "At 0.2, safe, repetitive text; at 1.5, wilder text that soon stops making sense",
+    "At 0.2, faster generation; at 1.5, slower",
+    "At 0.2, more creative text, since a lower temperature lets more tokens through"
+  ],
+  "answer": 1,
+  "hint": "Dividing the logits by a small number makes the gaps between them bigger.",
+  "context": "Temperature rescales the logits before softmax. Below 1 it sharpens the distribution toward the top choice; above 1 it flattens it, giving unlikely tokens a real chance. The seed fixes the coin flips, not the probabilities they are compared with, so the stories differ."
+}
+@
+
+% ===================================================================
+\section{Lab}
+\label{sec:ai-lab}
+% ===================================================================
+
+\notebooklink{ch37b-ai}{Finish the hidden-layer gradient in mlp.c, check it, and run the story model.}
+
+The lab is in \texttt{labs/ch37b-ai}. Run \texttt{make labs} at the
+top of the book's repository first, as in earlier chapters, to write
+the files. It has two parts: the programs you read in this chapter,
+which are this book's own code, and a script that fetches
+Karpathy's \texttt{llama2.c}, which is not. Nothing from
+\texttt{llama2.c} is in this book's repository: the script clones it
+at a fixed commit and downloads the model into the lab folder, which
+Git ignores. All you need is a C compiler and \texttt{make}
+(Chapter~\ref{ch:cpp}), \texttt{git} (Chapter~\ref{ch:git}), and
+\texttt{curl}. No Python.
+
+\subsection{Your own networks}
+
+\texttt{projects/complete} has \texttt{perceptron.c},
+\texttt{mlp.c}, and \texttt{attention.c}, exactly as printed in this
+chapter, and a \texttt{Makefile} that builds all three with warnings
+on and the math library linked:
+
+<<make:ai-makefile>>=
+CC = cc
+CFLAGS = -std=c11 -O2 -Wall -Wextra
+PROGS = perceptron mlp attention
+
+all: $(PROGS)
+
+%: %.c
+	$(CC) $(CFLAGS) -o $@ $< -lm
+
+clean:
+	rm -f $(PROGS)
+@
+
+\texttt{projects/started} has the same files, except that in
+\texttt{mlp.c} the hidden layer's slope is a \texttt{TODO}:
+
+<<cfrag:ai-mlp-todo>>=
+            double da = 0;  /* TODO: dL/da_j */
+@
+
+With \texttt{da} stuck at zero, the hidden weights never change.
+The output neuron still learns, but only to make the best of two
+hidden neurons that stay as random as they started, and that is not
+enough for XOR:
+
+<<bashfrag:ai-run-started>>=
+cd labs/ch37b-ai/projects/started
+make
+./mlp | tail -5
+./mlp --check
+@
+
+<<text:ai-started-out>>=
+step 20000  loss 0.489828
+0 XOR 0 = 0   network says 0.411
+0 XOR 1 = 1   network says 0.471
+1 XOR 0 = 1   network says 0.559
+1 XOR 1 = 0   network says 0.579
+  weight 0: backprop +0.000000  measured -0.000229
+  weight 1: backprop +0.000000  measured -0.000208
+  weight 2: backprop +0.000000  measured -0.001112
+  weight 3: backprop +0.000000  measured +0.002498
+  weight 4: backprop +0.000000  measured +0.004686
+  weight 5: backprop +0.000000  measured +0.009624
+  weight 6: backprop +0.043633  measured +0.043633
+  weight 7: backprop +0.091176  measured +0.091176
+  weight 8: backprop +0.115414  measured +0.115414
+largest difference 9.6e-03: WRONG
+@
+
+After 20{,}000 steps the loss is still 0.49 (it started at 0.53),
+every answer is near 0.5, and the check says
+exactly what is wrong: weights 0 to 5, the hidden layer's, have a
+slope of zero according to \texttt{backward}, and a real slope when
+measured. Weights 6 to 8 are right.
+
+\paragraph{Your turn.}
+\begin{enumerate}
+\item Replace the \texttt{0} with the expression for
+  $\partial L/\partial a_j$ from Section~\ref{sec:ai-backprop}.
+  \texttt{make} and run \texttt{./mlp --check} until it says
+  \texttt{the gradient is right}, then \texttt{./mlp}: the last four
+  lines should match the complete version's.
+\item Count the local minima. This loop trains from twenty seeds and
+  prints the final loss of each:
+  \begin{verbatim}
+for s in $(seq 1 20); do
+    ./mlp $s | grep 'step 20000'
+done
+  \end{verbatim}
+  With \texttt{H} 2, three of the twenty end with a loss above 0.1
+  on the test machine. Change \texttt{H} to 3 and then 4 at the top
+  of \texttt{mlp.c} and run it again. (One got stuck with 3, and none
+  with 4.) Why might extra hidden neurons help, when two are enough
+  in principle?
+\item Change \texttt{RATE} to 0.05 and to 5. What happens to the
+  plateau with seed 1?
+\item Give \texttt{perceptron.c} a fourth gate, NAND (``not AND,''
+  targets 1, 1, 1, 0). Will it learn it? Decide before you run it,
+  using the picture in Figure~\ref{fig:ai-xor}.
+\item In \texttt{attention.c}, change ``sat'''s embedding from
+  \texttt{\{1, 1\}} to \texttt{\{0, 2\}}. Predict which word it will
+  attend to most, then run it.
+\end{enumerate}
+
+\subsection{The story model: llama2.c}
+
+\texttt{get-llama2c.sh} is in \texttt{projects/complete}. It does six
+things, and stops at the first one that fails (\texttt{set -eu}, as
+in Chapter~\ref{ch:git}):
+
+<<bashfrag:ai-get-llama2c>>=
+#!/bin/sh
+# get-llama2c.sh: fetch Andrej Karpathy's llama2.c
+# (MIT License) at a pinned commit, build run.c,
+# download the 15M-parameter TinyStories model, check
+# its SHA-256, and generate one story. Everything
+# lands in ./llama2.c, which git ignores.
+set -eu
+
+REPO=https://github.com/karpathy/llama2.c
+COMMIT=350e04fe35433e6d2941dce5a1f53308f87058eb
+HF=https://huggingface.co/karpathy/tinyllamas
+REV=0bd21da7698eaf29a0d7de3992de8a46ef624add
+MODEL=$HF/resolve/$REV/stories15M.bin
+SHA256=cd590644d963867a2b6e5a1107f51fad\
+663c41d79c149fbecbbb1f95fa81f49a
+
+cd "$(dirname "$0")"
+if [ ! -d llama2.c ]; then
+    git clone --quiet "$REPO" llama2.c
+fi
+cd llama2.c
+git -c advice.detachedHead=false checkout --quiet "$COMMIT"
+echo "llama2.c at $(git rev-parse --short HEAD)"
+${CC:-cc} -O3 -o run run.c -lm
+echo "built ./run"
+
+if [ ! -f stories15M.bin ]; then
+    curl -fL --retry 3 -sS -o stories15M.part "$MODEL"
+    mv stories15M.part stories15M.bin
+fi
+echo "$SHA256  stories15M.bin" | sha256sum -c -
+
+# The file starts with seven 32-bit integers:
+# the model's shape.
+set -- $(od -A n -t d4 -N 28 stories15M.bin)
+echo "dim=$1 hidden_dim=$2 layers=$3" \
+     "heads=$4 kv_heads=$5 vocab=$6 seq_len=$7"
+
+./run stories15M.bin -s 42 -t 0.8 -n 120 \
+    -i "One day, Lily found a"
+@
+
+It clones the repository, then checks out one exact commit, so that
+the \texttt{run.c} you build is the one this chapter quotes even if
+the project changes later. It builds \texttt{run} with full
+optimization. It downloads the model from Hugging Face, a site that
+hosts models and datasets, from one fixed revision. It checks the
+download's SHA-256, a fingerprint of the file's bytes
+(Chapter~\ref{ch:install} used one to check a Linux download), and
+refuses to go on if a single byte differs. It prints the model's shape
+from the file's first 28 bytes, using \texttt{od}, which dumps bytes
+as numbers. And it generates: seed 42, temperature 0.8, 120 tokens
+counting the prompt. Run a second time, it skips the clone and the
+download. The full output:
+
+<<text:ai-get-llama2c-out>>=
+llama2.c at 350e04f
+built ./run
+stories15M.bin: OK
+dim=288 hidden_dim=768 layers=6 heads=6 kv_heads=6 vocab=32000 seq_len=256
+One day, Lily found a big jar in the garage. It was a mysterious jar. She wanted to see what was inside. She opened the jar and saw many things. There were shoes, a ball, a hat, and a feather. She liked the feather. It was soft and pretty.
+She took the feather out of the jar and put it on her finger. It was too big for her. She looked at the feather and smiled. She liked the feather. She wanted to make it bigger. She took a new leaf from the jar
+achieved tok/s: 108.083560
+@
+
+The story ends mid-word because 120 tokens ran out, not because the
+model finished a thought. The last line goes to standard error and
+says how fast it ran; yours will differ. The same seed, the same
+settings, and the same machine give the same story. A different
+processor or compiler can round a few calculations differently, and
+since every token depends on the ones before, one different digit
+early on can change the rest of the story.
+
+\paragraph{Temperature.} Inside \texttt{llama2.c}, try the same
+prompt at other temperatures. \texttt{-t 0} is greedy: no randomness
+at all, so the seed does not matter.
+
+<<bashfrag:ai-temps>>=
+cd llama2.c
+./run stories15M.bin -t 0 -n 60 -i "One day, Lily found a"
+./run stories15M.bin -s 42 -t 1.5 -p 1 -n 60 \
+    -i "One day, Lily found a"
+@
+
+<<text:ai-temps-out>>=
+One day, Lily found a big box in her room. She was very happy. She wanted to see what was inside the box. She opened it and saw many things. She saw a shiny necklace, a shiny bracelet, and a big box of crayons.
+One day, Lily found a lot of ice. She admired it and wanted to play with it all day. But, when she stood up with it she felt sad. Sun was also regular, like suns once. She wanted new friends, too!
+Lily's big brother
+@
+
+The greedy story is safe and plain. At 1.5, with top-p switched off
+(\texttt{-p 1}), the unlikely tokens get their chance, and the story
+comes apart within a sentence or two.
+
+\paragraph{Seeing the tokens.} \texttt{run.c} never shows you its
+tokens, but it is your copy now. In \texttt{generate}, find the line
+that calls \texttt{encode}, and add these lines right after it:
+
+<<cfrag:ai-print-tokens>>=
+for (int i = 0; i < num_prompt_tokens; i++)
+    fprintf(stderr, "%d [%s]\n", prompt_tokens[i],
+            tokenizer->vocab[prompt_tokens[i]]);
+@
+
+Rebuild with the same \texttt{cc} command the script used, and run
+with \texttt{-n 1}, which stops after the first token. The prompt
+becomes:
+
+<<text:ai-tokens-out>>=
+1 [
+<s>
+]
+3118 [ One]
+2462 [ day]
+29892 [,]
+365 [ L]
+2354 [ily]
+1476 [ found]
+263 [ a]
+@
+
+Token 1 is the special \emph{beginning of sequence} token that
+\texttt{generate} puts first; the vocabulary stores it as
+\texttt{<s>} between two newlines, which is why it prints on three
+lines. Most words are one token each, with the space in front as part
+of the token, and the comma is a token of its own. ``Lily'' is two,
+`` L'' and ``ily,'' and with the prompt ``The spaceship's engine
+failed,'' ``spaceship's'' comes out as four: `` spaces,'' ``hip,''
+an apostrophe, and ``s.'' Try your own name. \texttt{git diff} in \texttt{llama2.c} shows your change,
+and \texttt{git checkout run.c} puts the file back.
+
+\paragraph{Your turn.}
+\begin{enumerate}
+\item Find each excerpt from Section~\ref{sec:ai-transformer} in
+  \texttt{run.c} and match it to a box in
+  Figure~\ref{fig:ai-transformer}.
+\item Start a story with \texttt{-i} and your own first sentence. The
+  model has read only simple children's stories. What does it do
+  with ``The spaceship's engine failed''?
+\item \texttt{README.md} in \texttt{llama2.c} lists
+  larger models, \texttt{stories42M.bin} and
+  \texttt{stories110M.bin}. Download one, check its SHA-256 with
+  \texttt{sha256sum}, and compare the stories and the speed.
+\end{enumerate}
+
+\subsection{Stretch: training a GPT in C with llm.c}
+
+\texttt{run.c} only runs a model. Karpathy's later project,
+\emph{llm.c} (also MIT-licensed), trains one: \texttt{train\_gpt2.c}
+is a reference implementation of GPT-2 in about a thousand lines of
+C, with the forward pass, the backward pass for every layer, and the
+AdamW optimizer, a refinement of gradient descent, all written out.
+It is the backpropagation of Section~\ref{sec:ai-backprop}, done for
+a transformer. On a CPU it is slow, so its demonstration starts from
+GPT-2's released 124-million-weight model and fine-tunes it on a
+small file of Shakespeare for 40 steps, then writes a short sample.
+
+This part is optional, and it is big: the model is a 498~MB
+download, the program needs a few gigabytes of memory, and 40 steps
+take several minutes. It needs no Python: \texttt{llm.c}'s ``starter
+pack'' on Hugging Face has the weights and the Shakespeare text
+already converted to the files \texttt{train\_gpt2.c} reads. (Python,
+with PyTorch, is needed only if you want to make those files yourself
+from the originals.) \texttt{get-llmc.sh}, next to
+\texttt{get-llama2c.sh}, clones \texttt{llm.c} at a fixed commit,
+fetches just the four files the CPU program needs, checks each one,
+builds, and trains:
+
+<<bashfrag:ai-run-llmc>>=
+cd labs/ch37b-ai/projects/complete
+sh get-llmc.sh
+@
+
+It works like \texttt{get-llama2c.sh}, with a SHA-256 for each of
+the four files, and runs the program with \texttt{OMP\_NUM\_THREADS}
+set to the number of processor cores \texttt{nproc} reports, so that
+it uses all of them. Read it before you run it. After the checks, it
+prints the model's shape and size (124{,}475{,}904 weights), and then
+one line per training step, with a check on text it is not trained on
+every ten steps and a sample every twenty. This is the run on the
+test machine; each \texttt{...} marks lines left out:
+
+<<text:ai-llmc-out>>=
+llm.c at f1e2ace
+gpt2_124M.bin: OK
+gpt2_tokenizer.bin: OK
+dev/data/tinyshakespeare/tiny_shakespeare_train.bin: OK
+dev/data/tinyshakespeare/tiny_shakespeare_val.bin: OK
+built ./train_gpt2
+...
+num_parameters: 124475904
+val loss 5.325509
+step 0: train loss 4.677755 (took 5864.141252 ms)
+step 1: train loss 5.191418 (took 4115.622211 ms)
+step 2: train loss 4.438500 (took 3966.275336 ms)
+...
+step 9: train loss 4.391659 (took 5225.825794 ms)
+val loss 4.416363
+...
+step 19: train loss 4.552131 (took 5191.446086 ms)
+val loss 4.329643
+...
+step 29: train loss 4.539074 (took 5600.425961 ms)
+val loss 4.300614
+...
+step 39: train loss 3.902512 (took 6980.840712 ms)
+val loss 4.292075
+generating:
+---
+OSS ANNITS:
+Those of royal and royal class will all prenup White Richard and his Castle lines at great difficulty.
+Complies, on an argument, tempted to court
+
+<|endoftext|>KING EDWARD VII:
+Till, at large, the Lord of York now.
+
+<|endoftext|>KING VINCENT
+---
+step 40: train loss 3.952902 (took 12648.167505 ms)
+@
+
+The losses are the cross-entropy from
+Section~\ref{sec:ai-transformer}. The training loss jumps around,
+because each step sees only four short pieces of the play; the
+\emph{validation loss}, measured on Shakespeare the model never
+trains on, is the honest one, and it falls steadily, from 5.33 to
+4.29, as the model adjusts to a kind of English it saw little of
+before. The sample is not good Shakespeare, but it is laid out like a
+play, with speakers' names in capitals; \texttt{<|endoftext|>} is
+GPT-2's marker for the end of one document. Each step took four to
+seven seconds on the test machine, a laptop running Debian in a
+container with 14 cores. A GPU runs the same step many times
+faster, which is what \texttt{llm.c}'s CUDA version is for. Each step there is a forward pass, a backward pass, and an
+update, over four sequences of 64 tokens, for 124 million weights. The
+same loop trained the fifteen million weights of the story model, and,
+with far more machines, every large language model.
+
+<<project:labs/ch37b-ai/projects/complete/Makefile>>=
+<<make:ai-makefile>>
+@
+
+<<project:labs/ch37b-ai/projects/started/Makefile>>=
+<<make:ai-makefile>>
+@
+
+<<project:labs/ch37b-ai/projects/complete/perceptron.c>>=
+<<cfrag:ai-perceptron-fire>>
+<<cfrag:ai-perceptron-train>>
+<<cfrag:ai-perceptron-main>>
+@
+
+<<project:labs/ch37b-ai/projects/started/perceptron.c>>=
+<<cfrag:ai-perceptron-fire>>
+<<cfrag:ai-perceptron-train>>
+<<cfrag:ai-perceptron-main>>
+@
+
+<<project:labs/ch37b-ai/projects/complete/mlp.c>>=
+<<cfrag:ai-mlp-head>>
+<<cfrag:ai-mlp-forward>>
+<<cfrag:ai-mlp-backward>>
+<<cfrag:ai-mlp-check>>
+<<cfrag:ai-mlp-main>>
+@
+
+<<project:labs/ch37b-ai/projects/started/mlp.c>>=
+<<cfrag:ai-mlp-head>>
+<<cfrag:ai-mlp-forward>>
+/* dL/d(every weight) into g, summed over the rows */
+static void backward(const struct net *n, struct net *g)
+{
+    memset(g, 0, sizeof *g);
+    for (int i = 0; i < 4; i++) {
+        double h[H];
+        double y = forward(n, X[i], h);
+        /* dz is dL/dz; da, below, is dL/da_j */
+        double dz = (y - T[i]) * y * (1 - y);
+        g->c += dz;
+        for (int j = 0; j < H; j++) {
+            g->v[j] += dz * h[j];
+            double da = 0;  /* TODO: dL/da_j */
+            g->w[j][0] += da * X[i][0];
+            g->w[j][1] += da * X[i][1];
+            g->b[j] += da;
+        }
+    }
+}
+
+<<cfrag:ai-mlp-check>>
+<<cfrag:ai-mlp-main>>
+@
+
+<<project:labs/ch37b-ai/projects/complete/attention.c>>=
+<<cfrag:ai-attention-setup>>
+<<cfrag:ai-attention-main>>
+@
+
+<<project:labs/ch37b-ai/projects/started/attention.c>>=
+<<cfrag:ai-attention-setup>>
+<<cfrag:ai-attention-main>>
+@
+
+<<project:labs/ch37b-ai/projects/complete/get-llama2c.sh>>=
+<<bashfrag:ai-get-llama2c>>
+@
+
+<<project:labs/ch37b-ai/projects/complete/get-llmc.sh>>=
+#!/bin/sh
+# get-llmc.sh: fetch Andrej Karpathy's llm.c (MIT
+# License) at a pinned commit, download GPT-2 124M and
+# Tiny Shakespeare from its starter pack, check their
+# SHA-256, build train_gpt2, and train. About 500 MB
+# lands in ./llm.c, which git ignores.
+set -eu
+
+REPO=https://github.com/karpathy/llm.c
+COMMIT=f1e2ace651495b74ae22d45d1723443fd00ecd3a
+HF=https://huggingface.co/datasets/karpathy
+REV=3f334304c1d7897581792d5e982ed7f86b69f468
+B=$HF/llmc-starter-pack/resolve/$REV
+
+cd "$(dirname "$0")"
+if [ ! -d llm.c ]; then
+    git clone --quiet "$REPO" llm.c
+fi
+cd llm.c
+git -c advice.detachedHead=false checkout --quiet "$COMMIT"
+echo "llm.c at $(git rev-parse --short HEAD)"
+
+fetch() {   # fetch PATH SHA256
+    if [ ! -f "$1" ]; then
+        mkdir -p "$(dirname "$1")"
+        curl -fL --retry 3 -sS -o "$1.part" \
+            "$B/${1##*/}"
+        mv "$1.part" "$1"
+    fi
+    echo "$2  $1" | sha256sum -c -
+}
+D=dev/data/tinyshakespeare
+fetch gpt2_124M.bin \
+3da8b207584030bcdcd207cf7a99952e\
+3421dce92da218b351071857511bf162
+fetch gpt2_tokenizer.bin \
+6f3abc21e444e4e8300e225f4e03da48\
+ea121cf17e30f67009b8dad7a66c2f13
+fetch $D/tiny_shakespeare_train.bin \
+8a70606be574040c26d225694f5f9759\
+973b419852d22f7fe5c118e1b359dcc8
+fetch $D/tiny_shakespeare_val.bin \
+fe99db720dc7c83e694806d4e047a952\
+909411da1daccde4ccc2e55f40882a62
+
+if ! make train_gpt2 > make.log 2>&1; then
+    tail make.log
+    exit 1
+fi
+echo "built ./train_gpt2"
+OMP_NUM_THREADS=$(nproc) ./train_gpt2
+@
+
+<<project:labs/ch37b-ai/README.md>>=
+# Lab: neural networks in C, and a transformer you can read
+
+From the top of the repository, after `make labs`:
+
+    cd labs/ch37b-ai/projects/complete
+    make
+    ./perceptron        # AND and OR learn; XOR cycles forever
+    ./mlp --check       # backprop agrees with measured slopes
+    ./mlp               # a 2-2-1 network learns XOR
+    ./mlp 2             # ...or gets stuck in a local minimum
+    ./attention         # one head of attention, by hand
+
+In `projects/started/mlp.c` the hidden layer's slope `da` is a
+TODO, so XOR does not learn and `./mlp --check` says WRONG.
+Fill it in from the chapter's derivation.
+
+The story model:
+
+    cd labs/ch37b-ai/projects/complete
+    sh get-llama2c.sh
+    sh get-llmc.sh      # optional: about 500 MB; trains GPT-2
+
+clones https://github.com/karpathy/llama2.c at commit
+350e04fe35433e6d2941dce5a1f53308f87058eb into `llama2.c/`,
+builds `run`, downloads `stories15M.bin` (60,816,028 bytes)
+from https://huggingface.co/karpathy/tinyllamas, checks its
+SHA-256 (cd590644d963867a2b6e5a1107f51fad663c41d79c149fbecbbb1f95fa81f49a),
+and generates a story. llama2.c and the tinyllamas models are
+(c) 2023 Andrej Karpathy, MIT License; none of it is in this
+repository. Needs a C compiler, make, git, curl, and
+sha256sum (GNU coreutils).
+
+Notebook: `notebooks/ch37b-ai.ipynb`.
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ai-ch-xor>>=
+{
+  "question": "Why couldn't a single perceptron learn XOR, while a network with one hidden layer could?",
+  "choices": [
+    "The single perceptron was not trained for enough epochs",
+    "One neuron draws one line; hidden neurons make new features (OR, AND) that one line can split",
+    "XOR needs more than two inputs",
+    "The hidden layer adds randomness, which a single neuron lacks"
+  ],
+  "answer": 1,
+  "hint": "Remember the four inequalities and the hand-built OR-and-not-AND network.",
+  "context": "A step neuron fires on one side of a line. XOR's yes-points are on one diagonal and its no-points on the other, so no line works. Two hidden neurons computing 'at least one' and 'both' turn the problem into one a single output neuron can solve. Backpropagation is how such hidden features are learned instead of chosen by hand."
+}
+@
+
+<<quiz:ai-ch-winter>>=
+{
+  "question": "Which was NOT one of the reasons the 1980s expert-system boom ended?",
+  "choices": [
+    "Hand-written rules were expensive to write and to keep up to date",
+    "The systems were brittle just outside their narrow area",
+    "Cheaper general-purpose workstations made Lisp machines unnecessary",
+    "Expert systems never worked on any real problem"
+  ],
+  "answer": 3,
+  "hint": "Think of XCON at DEC and MYCIN's blinded evaluation.",
+  "context": "Expert systems did work in narrow areas: MYCIN matched specialists on its test cases, and XCON configured DEC's orders for years. The failures were of scale and cost: knowledge typed in by hand, systems that did not know what they did not know, special hardware undercut by Unix workstations, and promises far larger than the results."
+}
+@
+
+<<quiz:ai-ch-check>>=
+{
+  "question": "Your backward() compiles, and the loss falls slowly but never gets near zero on XOR. What is the most useful next step?",
+  "choices": [
+    "Train for ten times as many steps",
+    "Raise the learning rate until it works",
+    "Compare backward()'s slopes with slopes measured by nudging each weight, as ./mlp --check does",
+    "Switch from the sigmoid to a step function"
+  ],
+  "answer": 2,
+  "hint": "A wrong derivative still lets a program run.",
+  "context": "A gradient check finds wrong derivatives directly: each slope from backpropagation should match (L(w+e) - L(w-e)) / 2e to many decimal places. More steps or a bigger rate hides the bug instead of finding it, and a step function has no slope at all."
+}
+@
+
+<<quiz:ai-ch-qkv>>=
+{
+  "question": "In attention, what are the query, key, and value of a position?",
+  "choices": [
+    "Three copies of the token's embedding",
+    "What it looks for, what it offers to be matched, and what it hands over if chosen",
+    "The token id, its position, and its probability",
+    "The inputs, the weights, and the bias of one neuron"
+  ],
+  "answer": 1,
+  "hint": "Which two are compared by a dot product, and which one is averaged?",
+  "context": "Each position multiplies its vector by three learned matrices. A query is compared with every earlier key by a dot product; softmax turns the scores into weights; the output is the weighted average of the values. In the worked example, sat's query (2,2) matched its own key best, so its own value got weight 0.768."
+}
+@
+
+<<quiz:ai-ch-residual>>=
+{
+  "question": "In run.c, after attention, the code does x[i] += s->xb2[i] instead of x[i] = s->xb2[i]. What does that addition do?",
+  "choices": [
+    "It averages two attention heads",
+    "A residual connection: the block adds a correction to x instead of replacing it",
+    "It applies the temperature",
+    "It normalizes x so its numbers have size about 1"
+  ],
+  "answer": 1,
+  "hint": "Follow the thick lines in the transformer figure.",
+  "context": "Each block in a transformer writes into x by adding to it. A block that has nothing useful to say can output nearly zero and leave x alone. During backpropagation the derivative of an addition is 1, so the slope reaches the first layers undiminished, which is what made very deep networks trainable."
+}
+@
+
+% ===================================================================
+\section{For more information}
+% ===================================================================
+
+For the history, Nils Nilsson's \emph{The Quest for Artificial
+Intelligence} was written by a researcher who was there for most of
+it, and his publisher and Stanford have made it free to read online.
+The Dartmouth proposal is short and worth reading in full, if only to
+see how sure its authors were. Lighthill's report is online at the
+Chilton Computing archive, with the replies it provoked. Rich
+Sutton's ``The Bitter Lesson'' is one page.
+
+For how networks work, Michael Nielsen's free online book
+\emph{Neural Networks and Deep Learning} derives backpropagation the
+way this chapter did, at greater length, and Grant Sanderson's
+3Blue1Brown videos on neural networks and on transformers draw the
+pictures this chapter could only describe. Andrej Karpathy's video
+series ``Neural Networks: Zero to Hero'' builds a backpropagation
+engine, and then a small GPT, from scratch, in Python; you now know
+what each piece is for. Jay Alammar's ``The Illustrated Transformer''
+is a careful picture-by-picture walk through the 2017 design.
+
+Read the papers too. ``Attention Is All You Need'' is fifteen pages,
+and after this chapter most of it will make sense. The AlexNet paper
+is shorter and readable, and so is the 1986 backpropagation paper.
+Karpathy's \texttt{llama2.c} and \texttt{llm.c} are written to be
+read; start with \texttt{run.c}'s \texttt{forward}, then
+\texttt{train\_gpt2.c}'s backward functions, each of which is a
+chain-rule derivation like the one in this chapter, for one kind of
+layer.
+
+\subsection{References}
+
+\begin{itemize}
+\item J.~McCarthy, M.~L.~Minsky, N.~Rochester, and C.~E.~Shannon,
+  ``A Proposal for the Dartmouth Summer Research Project on
+  Artificial Intelligence,'' August~31, 1955.
+  \url{http://www-formal.stanford.edu/jmc/history/dartmouth/dartmouth.html}
+\item F.~Rosenblatt, ``The Perceptron: A Probabilistic Model for
+  Information Storage and Organization in the Brain.''
+  \emph{Psychological Review} 65, no.~6 (1958): 386--408.
+\item ``New Navy Device Learns by Doing.'' \emph{The New York Times},
+  July~8, 1958 (UPI).
+\item Melanie Lefkowitz, ``Professor's perceptron paved the way for
+  AI -- 60 years too soon.'' \emph{Cornell Chronicle},
+  September~25, 2019.
+  \url{https://news.cornell.edu/stories/2019/09/professors-perceptron-paved-way-ai-60-years-too-soon}
+\item Marvin Minsky and Seymour Papert, \emph{Perceptrons: An
+  Introduction to Computational Geometry}. MIT Press, 1969; expanded
+  edition 1988.
+\item ALPAC, \emph{Language and Machines: Computers in Translation
+  and Linguistics}. National Academy of Sciences, National Research
+  Council, 1966.
+\item Sir James Lighthill, ``Artificial Intelligence: A General
+  Survey,'' in \emph{Artificial Intelligence: a paper symposium}.
+  Science Research Council, 1973.
+  \url{https://www.chilton-computing.org.uk/inf/literature/reports/lighthill_report/p001.htm}
+\item AIAI, University of Edinburgh, ``The Lighthill Debate (1973).''
+  \url{https://www.aiai.ed.ac.uk/events/lighthill1973/}
+\item Allison Marsh, ``Freddy the Robot and the British AI Winter.''
+  \emph{IEEE Spectrum}, April~30, 2025.
+  \url{https://spectrum.ieee.org/freddy-robot-british-ai-winter}
+\item V.~L.~Yu, L.~M.~Fagan, S.~M.~Wraith, W.~J.~Clancey,
+  A.~C.~Scott, J.~Hannigan, R.~L.~Blum, B.~G.~Buchanan, and
+  S.~N.~Cohen, ``Antimicrobial Selection by a Computer: A Blinded
+  Evaluation by Infectious Disease Experts.'' \emph{JAMA} 242, no.~12
+  (1979): 1279--1282.
+\item John McDermott, ``R1: An Expert in the Computer Systems
+  Domain.'' \emph{Proceedings of AAAI-80}, 1980.
+  \url{https://cdn.aaai.org/AAAI/1980/AAAI80-076.pdf}
+\item Virginia E.~Barker, Dennis E.~O'Connor, Judith Bachant, and
+  Elliot Soloway, ``Expert Systems for
+  Configuration at Digital: XCON and Beyond.''
+  \emph{Communications of the ACM} 32, no.~3 (1989): 298--318.
+\item Information Processing Society of Japan, Computer Museum,
+  ``Fifth Generation Computer Systems (FGCS).''
+  \url{https://museum.ipsj.or.jp/en/computer/other/0002.html}
+\item Alex Roland and Philip Shiman, \emph{Strategic Computing: DARPA
+  and the Quest for Machine Intelligence, 1983--1993}. MIT Press,
+  2002.
+\item Nils J.~Nilsson, \emph{The Quest for Artificial Intelligence: A
+  History of Ideas and Achievements}. Cambridge University Press,
+  2010. \url{https://ai.stanford.edu/~nilsson/QAI/qai.pdf}
+\item D.~E.~Rumelhart, G.~E.~Hinton, and R.~J.~Williams, ``Learning
+  Representations by Back-Propagating Errors.'' \emph{Nature} 323
+  (October~9, 1986): 533--536.
+  \url{https://doi.org/10.1038/323533a0}
+\item Seppo Linnainmaa, ``The Representation of the Cumulative
+  Rounding Error of an Algorithm as a Taylor Expansion of the Local
+  Rounding Errors.'' Master's thesis, University of Helsinki, 1970.
+\item Paul J.~Werbos, ``Beyond Regression: New Tools for Prediction
+  and Analysis in the Behavioral Sciences.'' PhD thesis, Harvard
+  University, 1974.
+\item Y.~LeCun and others, ``Backpropagation Applied to Handwritten
+  Zip Code Recognition.'' \emph{Neural Computation} 1, no.~4 (1989):
+  541--551.
+\item Y.~LeCun, L.~Bottou, Y.~Bengio, and P.~Haffner, ``Gradient-Based
+  Learning Applied to Document Recognition.'' \emph{Proceedings of
+  the IEEE} 86, no.~11 (1998): 2278--2324.
+\item J.~Deng, W.~Dong, R.~Socher, L.-J.~Li, K.~Li, and L.~Fei-Fei,
+  ``ImageNet: A Large-Scale Hierarchical Image Database.''
+  CVPR 2009.
+\item O.~Russakovsky and others, ``ImageNet Large Scale Visual
+  Recognition Challenge.'' \emph{International Journal of Computer
+  Vision}, 2015. \url{https://arxiv.org/abs/1409.0575}
+\item A.~Krizhevsky, I.~Sutskever, and G.~E.~Hinton, ``ImageNet
+  Classification with Deep Convolutional Neural Networks.''
+  NIPS 2012.
+  \url{https://papers.nips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf}
+\item Computer History Museum, ``CHM Makes AlexNet Source Code
+  Available to the Public,'' March~20, 2025.
+  \url{https://github.com/computerhistory/AlexNet-Source-Code}
+\item A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones,
+  A.~N.~Gomez, \L.~Kaiser, and I.~Polosukhin, ``Attention Is All You
+  Need.'' NIPS 2017. \url{https://arxiv.org/abs/1706.03762}
+\item A.~Radford, K.~Narasimhan, T.~Salimans, and I.~Sutskever,
+  ``Improving Language Understanding by Generative Pre-Training.''
+  OpenAI, 2018. \url{https://openai.com/index/language-unsupervised/}
+\item A.~Radford and others, ``Language Models are Unsupervised
+  Multitask Learners.'' OpenAI, 2019.
+  \url{https://openai.com/index/better-language-models/}
+\item T.~B.~Brown and others, ``Language Models are Few-Shot
+  Learners.'' 2020. \url{https://arxiv.org/abs/2005.14165}
+\item OpenAI, ``Introducing ChatGPT,'' November~30, 2022.
+  \url{https://openai.com/index/chatgpt/}
+\item Krystal Hu, ``ChatGPT sets record for fastest-growing user
+  base -- analyst note.'' Reuters, February~1, 2023.
+\item Rich Sutton, ``The Bitter Lesson,'' March~13, 2019.
+  \url{http://www.incompleteideas.net/IncIdeas/BitterLesson.html}
+\item ACM, ``Fathers of the Deep Learning Revolution Receive the ACM
+  A.M.~Turing Award,'' March~27, 2019.
+  \url{https://www.eurekalert.org/news-releases/508417}
+\item The Royal Swedish Academy of Sciences, ``The Nobel Prize in
+  Physics 2024,'' press release, October~8, 2024.
+  \url{https://www.nobelprize.org/prizes/physics/2024/press-release/}
+\item H.~Touvron and others, ``Llama 2: Open Foundation and
+  Fine-Tuned Chat Models.'' 2023.
+  \url{https://arxiv.org/abs/2307.09288}
+\item R.~Eldan and Y.~Li, ``TinyStories: How Small Can Language
+  Models Be and Still Speak Coherent English?'' 2023.
+  \url{https://arxiv.org/abs/2305.07759}
+\item Andrej Karpathy, \emph{llama2.c}, commit \texttt{350e04f}
+  (May~29, 2024). \url{https://github.com/karpathy/llama2.c}.
+  Model: \texttt{stories15M.bin} from
+  \url{https://huggingface.co/karpathy/tinyllamas}, revision
+  \texttt{0bd21da}, 60{,}816{,}028 bytes, SHA-256
+  \texttt{cd590644d963867a2b6e5a1107f51fad}\allowbreak
+  \texttt{663c41d79c149fbecbbb1f95fa81f49a}.
+\item Andrej Karpathy, \emph{llm.c}, commit \texttt{f1e2ace}
+  (May~10, 2025). \url{https://github.com/karpathy/llm.c}. Starter
+  pack: \url{https://huggingface.co/datasets/karpathy/llmc-starter-pack},
+  revision \texttt{3f33430}.
+\item The excerpts of \texttt{run.c} in this chapter are from
+  \emph{llama2.c}, used under the MIT License: ``Copyright (c) 2023
+  Andrej. Permission is hereby granted, free of charge, to any person
+  obtaining a copy of this software and associated documentation
+  files (the `Software'), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge,
+  publish, distribute, sublicense, and/or sell copies of the Software,
+  and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions: The above copyright notice and
+  this permission notice shall be included in all copies or
+  substantial portions of the Software. THE SOFTWARE IS PROVIDED `AS
+  IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+  PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+  OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+  OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.''
+\item Michael Nielsen, \emph{Neural Networks and Deep Learning}.
+  \url{http://neuralnetworksanddeeplearning.com/}
+\item Grant Sanderson (3Blue1Brown), \emph{Neural Networks}.
+  \url{https://www.3blue1brown.com/topics/neural-networks}
+\item Andrej Karpathy, \emph{Neural Networks: Zero to Hero}.
+  \url{https://karpathy.ai/zero-to-hero.html}
+\item Jay Alammar, ``The Illustrated Transformer.''
+  \url{https://jalammar.github.io/illustrated-transformer/}
+\item Chapter~\ref{ch:math}, Chapter~\ref{ch:cpp},
+  Chapter~\ref{ch:logic}, Section~\ref{ch:gpuarch}, and
+  Chapter~\ref{ch:agents}.
+\end{itemize}
+
+\subsection{Glossary}
+
+\paragraph{Activation function.} The function a neuron applies to its weighted sum, such as a step or a sigmoid. Without one, layers of neurons would add up to a single weighted sum.
+\paragraph{AI winter.} A period of reduced funding and interest in artificial intelligence after a boom failed to deliver what it promised; there were two, in the 1970s and from the late 1980s.
+\paragraph{Attention.} The transformer's way of letting each position gather information from earlier positions: a weighted average of their values, weighted by how well its query matches their keys.
+\paragraph{Backpropagation.} Computing the slope of the loss with respect to every weight, by applying the chain rule from the output back toward the input.
+\paragraph{Bias.} A neuron's extra number, added to the weighted sum; it sets how easily the neuron fires.
+\paragraph{Chain rule.} The rule that the slope through a chain of functions is the product of the slopes of the links.
+\paragraph{Convolutional network.} A network for images that applies the same small set of weights at every position in the picture.
+\paragraph{Cross-entropy.} The usual loss for predicting the next token: minus the logarithm of the probability the model gave to the right one.
+\paragraph{Embedding.} The learned vector that stands for a token; the row of the embedding table for that token.
+\paragraph{Expert system.} A program that captures specialists' knowledge in one narrow area as hand-written if--then rules.
+\paragraph{Feed-forward layer.} The part of a transformer block that applies a small two-layer network to each position separately.
+\paragraph{Gradient.} The list of slopes of the loss, one for each weight.
+\paragraph{Gradient descent.} Training by repeatedly moving every weight a small step against its slope.
+\paragraph{Hidden layer.} A layer of neurons between the input and the output, whose outputs you do not see directly.
+\paragraph{KV cache.} The saved keys and values of earlier positions, so that generating a token needs one forward pass.
+\paragraph{Learning rate.} The size of the step in gradient descent.
+\paragraph{Linearly separable.} Of a yes-or-no problem: one straight line (or flat plane) can split the yes-points from the no-points.
+\paragraph{Local minimum.} A low point of the loss that is not the lowest, where every small step goes uphill.
+\paragraph{Logits.} A model's raw scores, one per possible next token, before softmax.
+\paragraph{Loss.} One number that measures how wrong a network's answers are; training makes it small.
+\paragraph{Multilayer perceptron (MLP).} A network of layers of neurons, each layer feeding the next.
+\paragraph{Neuron.} In a network, a unit that computes a weighted sum of its inputs plus a bias and passes it through an activation function.
+\paragraph{Perceptron.} Rosenblatt's learning neuron with a step activation, and the rule that trains it from its mistakes.
+\paragraph{Query, key, value.} The three vectors attention makes for each position: what it looks for, what it offers, and what it hands over.
+\paragraph{Residual connection.} Adding a block's output to its input instead of replacing it.
+\paragraph{Sigmoid.} The S-shaped function $1/(1+e^{-z})$, from 0 to 1, whose slope is $\sigma(1-\sigma)$.
+\paragraph{Softmax.} Turning a list of scores into positive weights that add up to 1, by exponentiating and dividing by the total.
+\paragraph{Temperature.} The number the logits are divided by before softmax; low is cautious, high is adventurous, 0 is greedy.
+\paragraph{Token.} A piece of text, often a word or part of a word, that a language model reads and writes as one unit, with a number called its token id.
+\paragraph{Transformer.} The network design from ``Attention Is All You Need'': a stack of blocks of attention and feed-forward layers, with residual connections and normalization.
+\paragraph{Weight.} A learned number that multiplies one input of a neuron.
+\paragraph{XOR.} Exclusive or: 1 when exactly one of two inputs is 1.
+
+<<beamer:ch37b>>=
+\title{Artificial intelligence}
+\subtitle{The booms, the winters, and how it works}
+\author{A Young Person's Guide To Development In Linux}
+\begin{document}
+\begin{frame}
+  \titlepage
+  \note{Start by running get-llama2c.sh: a story from fifteen
+    million numbers and a thousand lines of C.}
+\end{frame}
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item Seventy years of booms and winters
+    \item Why the 1980s failed and the 2010s worked
+    \item One neuron: the perceptron, and XOR
+    \item Two layers, loss, gradient descent, backpropagation
+    \item The transformer, through \texttt{run.c}
+    \item Lab: \texttt{perceptron.c}, \texttt{mlp.c}, \texttt{llama2.c}
+  \end{enumerate}
+\end{frame}
+\begin{frame}{The first boom and winter}
+  \begin{itemize}
+    \item 1956: Dartmouth names the field.
+    \item 1958: the perceptron; the press promises a conscious machine.
+    \item 1969: \emph{Perceptrons}: one layer cannot compute parity (XOR).
+    \item 1973: Lighthill report; UK and US funding cut.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The second boom and winter}
+  \begin{itemize}
+    \item Expert systems: MYCIN (antibiotics), XCON at DEC (772 rules, later about 10,000).
+    \item Lisp machines: Symbolics, LMI. Japan's Fifth Generation, 1982--1992.
+    \item 1987: Lisp machines undercut by Unix workstations.
+    \item Brittle, costly to maintain, never learned.
+  \end{itemize}
+\end{frame}
+\begin{frame}{What kept going, and the 2010s}
+  \begin{itemize}
+    \item 1986: backpropagation popularized (Rumelhart, Hinton, Williams).
+    \item 1989--1998: LeCun's convolutional nets read checks.
+    \item 2009: ImageNet. 2012: AlexNet, two GTX 580s, 15.3\% vs 26.2\%.
+    \item 2017: the transformer. 2018--2022: GPT to ChatGPT.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Why it worked the second time}
+  \begin{itemize}
+    \item Compute: GPUs do the multiplications in parallel.
+    \item Data: the web, and labeled sets like ImageNet.
+    \item Methods that learn: cost grows with computer time, not expert time.
+    \item Money followed measured results.
+  \end{itemize}
+  \note{Methods that learn from data got better as computers got
+    faster; methods that depended on people writing rules did not.}
+\end{frame}
+\begin{frame}{One neuron cannot do XOR}
+  \begin{itemize}
+    \item Neuron: $z = w_1x_1 + w_2x_2 + b$, fire if $z > 0$.
+    \item AND learns in 6 epochs; OR in 4; XOR cycles forever.
+    \item $b \le 0$, $w_2+b>0$, $w_1+b>0$, $w_1+w_2+b\le0$: contradiction.
+    \item A hidden layer (OR, AND) makes it separable.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Backpropagation}
+  \begin{itemize}
+    \item Loss $L = \sum \frac12(y-t)^2$; step $w \leftarrow w - \eta\,\partial L/\partial w$.
+    \item $\delta = (y-t)\,y(1-y)$; $\partial L/\partial v_j = \delta h_j$.
+    \item $\partial L/\partial a_j = \delta\, v_j\, h_j(1-h_j)$: blame sent backward.
+    \item \texttt{./mlp --check}: backprop matches measured slopes.
+    \item Plateau, then a cliff; seed 2: a local minimum.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The transformer}
+  \begin{itemize}
+    \item Tokens (32,000) $\to$ embeddings (288 numbers).
+    \item Attention: $q\cdot k/\sqrt{d}$, softmax, average of $v$; causal.
+    \item 6 heads; feed-forward (SwiGLU); residuals; RMSNorm; 6 layers.
+    \item Logits $\to$ temperature $\to$ softmax $\to$ sample $\to$ repeat.
+  \end{itemize}
+  \note{A language model scores every possible next token; everything
+    else is that, repeated.}
+\end{frame}
+\begin{frame}{Lab}
+  \begin{itemize}
+    \item \texttt{make}; \texttt{./perceptron}; \texttt{./mlp}; \texttt{./attention}.
+    \item Started: fill in \texttt{da}, the hidden layer's slope.
+    \item \texttt{get-llama2c.sh}: pinned commit, SHA-256, a story.
+    \item Stretch: \texttt{get-llmc.sh} fine-tunes GPT-2 on Shakespeare, in C.
+  \end{itemize}
+\end{frame}
+\end{document}
+@

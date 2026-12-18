@@ -27,6 +27,10 @@ William P. Newhall, Jr. (initials WPN), Digital Antiquities, LLC.
   container (bash 5, zsh, tcsh, util-linux `script`, GNU coreutils) with
   the repo at `/book` and a home that exists only in the container.
   Linux is the target; the Mac's bash, `date`, `sed`, and `script` differ.
+- Never put the author's email address, name, or any personal detail in
+  a network request (User-Agent headers, API keys, query strings) or in
+  code that does. Identify programs as the book does, e.g.
+  `LinuxBook-shelf/1.0 (+https://github.com/pixelbroker/LinuxBook)`.
 - Never touch the real home directory in tests: no `~/Status`,
   `~/.plan`, or dotfiles. On the Mac use `HOME=/private/tmp/fakehome`.
 

@@ -4,130 +4,1527 @@
 \presentationlink{32}
 
 % ===================================================================
-\section{One table, two kinds of thing}
+\section{A shelf that answers questions}
 % ===================================================================
 
-A shelf holds books and CDs. The database does not need two
-programs. It needs a table with a kind, a title, and a year, and a
-query that can ask for one kind. Chapter~\ref{ch:db} is the
-language this table is written in. This chapter is the shelf.
+Somewhere in your house there is a shelf of books and a stack of
+CDs, yours or your family's. Does anybody know what is on it? Do you
+own a second copy of something? Which of the books did you lend to a
+friend? A list in a notebook goes stale, and a spreadsheet, as
+Chapter~\ref{ch:sheets} showed, happily accepts the same album typed
+three ways. This chapter builds \texttt{shelf.py}, a command-line
+program that keeps your collection in an SQLite database file and
+refuses to let it get messy.
 
-Python's \texttt{sqlite3} module is in the standard library. The
-\texttt{sqlite3} command, from Chapter~\ref{ch:db}, is the shell to
-use when you want to look at the file outside the program. The lab
-uses \texttt{:memory:}, so it does not leave a file behind.
+You already have the two halves. Chapter~\ref{ch:db} taught SQL on
+SQLite through the \texttt{sqlite3} shell: tables, \texttt{CHECK}
+and \texttt{UNIQUE}, \texttt{STRICT}, and transactions.
+Chapter~\ref{ch:python} showed how a Python program talks to the
+same database with the \texttt{sqlite3} module, and why every value
+goes in through a \texttt{?} placeholder. This chapter puts them
+together into a program a person would actually keep, and adds
+one thing neither chapter had: asking a web service for the details
+of a book, so you can type a number from the back cover instead of
+the title, the author, and the year.
 
-<<py:shelf>>=
-import sqlite3
+When you are done, these will all work:
 
-def open_shelf():
-    con = sqlite3.connect(":memory:")
-    con.execute(
-        "create table items ("
-        "kind text, title text, year integer)"
-    )
-    return con
-
-def add_item(con, kind, title, year):
-    con.execute(
-        "insert into items (kind, title, year) "
-        "values (?, ?, ?)",
-        (kind, title, year),
-    )
-
-def titles_of(con, kind):
-    rows = con.execute(
-        "select title from items where kind = ? "
-        "order by title",
-        (kind,),
-    ).fetchall()
-    return [row[0] for row in rows]
-
-shelf = open_shelf()
-add_item(
-    shelf, "book", "The C Programming Language", 1978
-)
-add_item(shelf, "cd", "Kind of Blue", 1959)
-add_item(shelf, "book", "Mythical Man-Month", 1975)
-print(titles_of(shelf, "book"))
+<<text:shelf-preview>>=
+python3 shelf.py add book --isbn 0-201-83595-9
+python3 shelf.py add cd --title "Kind of Blue" --by "Miles Davis" --year 1959
+python3 shelf.py import collection.csv
+python3 shelf.py search tolkien
+python3 shelf.py list --kind cd
+python3 shelf.py delete 4
+python3 shelf.py export backup.csv
+python3 shelf.py lookup 9780131103627
 @
 
-The question marks are the lesson from the databases chapter, used
-again on purpose. The title is data. It is not part of the
-sentence, so a title with a quote in it cannot change the query.
+Each line runs the program once. The program opens the database
+file, does one thing, and exits. That is the usual shape of a
+Linux command-line tool, and it means you can call it from a script,
+a pipe, or a \texttt{cron} job as easily as by hand.
+
+The program begins with its imports, all from the standard library:
+
+<<py:shelf-imports>>=
+import argparse
+import csv
+import datetime
+import json
+import os
+import re
+import sqlite3
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+@
+
+% ===================================================================
+\section{The schema}
+% ===================================================================
+
+The first decision is what the table looks like, and it is worth
+more thought than the code. A book and a CD are not the same thing,
+but for a shelf they have the same shape: a title, the person who
+made it (an author or an artist), and a year. So there is one table,
+\texttt{item}, with a column \texttt{kind} that says which it is. A
+query for your CDs is one table with a \texttt{WHERE}, and a search
+for ``Davis'' finds Miles Davis's albums and any book about him in
+one pass.
+
+Books have one thing CDs do not: an \emph{ISBN}, the International
+Standard Book Number printed on the back cover and above the
+barcode. It names one edition of one book, worldwide. It is
+optional here, since a CD has none and an old book may have none
+either, but no two items may share one.
+
+<<py:shelf-schema>>=
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS item (
+    id      INTEGER PRIMARY KEY,
+    kind    TEXT NOT NULL
+            CHECK (kind IN ('book', 'cd')),
+    title   TEXT NOT NULL COLLATE NOCASE
+            CHECK (title <> ''),
+    creator TEXT NOT NULL COLLATE NOCASE,
+    year    INTEGER CHECK (year BETWEEN 1400 AND 2100),
+    isbn    TEXT UNIQUE CHECK (length(isbn) = 13),
+    added   TEXT NOT NULL,
+    UNIQUE (kind, title, creator)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS lookup_cache (
+    isbn     TEXT PRIMARY KEY,
+    fetched  TEXT NOT NULL,
+    response TEXT NOT NULL
+) STRICT;
+"""
+
+def open_shelf(path):
+    """Open or create the shelf, and its tables."""
+    con = sqlite3.connect(path)
+    con.executescript(SCHEMA)
+    return con
+@
+
+Read the \texttt{item} table one rule at a time. Every rule is one
+less thing you have to remember, as Chapter~\ref{ch:db} put it.
+
+\begin{description}
+\item[\texttt{id INTEGER PRIMARY KEY}] a number SQLite assigns,
+  1, 2, 3, and so on. It is how you name one row when you delete it.
+\item[\texttt{kind ... CHECK (kind IN ('book', 'cd'))}] the only two
+  kinds. A typo such as \texttt{bok} is refused, not stored.
+\item[\texttt{COLLATE NOCASE}] compares \texttt{Kind of Blue} and
+  \texttt{kind of blue} as equal, for sorting, for searching, and for
+  the uniqueness rule below. A \emph{collation} is a rule for
+  comparing text.
+\item[\texttt{CHECK (title <> '')}] a title cannot be empty.
+\item[\texttt{year ... CHECK (year BETWEEN 1400 AND 2100)}] catches
+  \texttt{959} for \texttt{1959}. The year may be missing
+  (\texttt{NULL}) if you do not know it; a \texttt{CHECK} on a
+  \texttt{NULL} passes, as Chapter~\ref{ch:db} explained.
+\item[\texttt{isbn TEXT UNIQUE CHECK (length(isbn) = 13)}] the program
+  stores every ISBN in its 13-digit form, so the same book cannot get
+  in twice under two spellings. Many rows may have no ISBN at all:
+  \texttt{UNIQUE} does not count \texttt{NULL}s as equal.
+\item[\texttt{UNIQUE (kind, title, creator)}] a rule about three
+  columns together. Two different albums may both be called
+  \emph{Greatest Hits}, and Miles Davis made many albums, but the same
+  title by the same artist is a duplicate. With \texttt{NOCASE}, that
+  includes the same title in different capitals.
+\item[\texttt{STRICT}] a year must be an integer, not text that
+  looks like one.
+\end{description}
+
+The second table, \texttt{lookup\_cache}, holds answers from the
+web service; it is the subject of a later section.
+\texttt{CREATE TABLE IF NOT EXISTS} makes \texttt{open\_shelf} safe to
+call every time: the first run creates the tables, and later runs
+find them and change nothing. \texttt{executescript} runs several
+SQL statements in one call.
+
+Now ask the schema to refuse something. \texttt{":memory:"} is a
+database that lives only as long as the program, as in
+Chapter~\ref{ch:python}, which is what you want for an experiment.
+\texttt{sqlite3.IntegrityError} is the exception the module raises
+when a rule in the schema says no.
+
+<<py:shelf-try-schema>>=
+con = open_shelf(":memory:")
+add = ("INSERT INTO item (kind, title, creator, year,"
+       " added) VALUES (?, ?, ?, ?, '2026-12-17')")
+first = ("cd", "Kind of Blue", "Miles Davis", 1959)
+con.execute(add, first)
+tries = [
+    ("cd", "KIND OF BLUE", "miles davis", 1959),
+    ("tape", "Thriller", "Michael Jackson", 1982),
+    ("cd", "Blue Train", "John Coltrane", 957),
+]
+for bad in tries:
+    try:
+        con.execute(add, bad)
+    except sqlite3.IntegrityError as err:
+        print(err)
+@
+
+<<text:shelf-try-schema-out>>=
+UNIQUE constraint failed: item.kind, item.title, item.creator
+CHECK constraint failed: kind IN ('book', 'cd')
+CHECK constraint failed: year BETWEEN 1400 AND 2100
+@
+
+The same album in capitals, a kind that does not exist, and a year
+missing a digit: three mistakes, three refusals, each naming the
+rule it broke. The program will turn these messages into friendlier
+ones, but it never has to check for them itself.
+
+<<quiz:shelf-nocase>>=
+{
+  "question": "The shelf has the CD Kind of Blue by Miles Davis. Which insert does the schema accept?",
+  "choices": [
+    "A CD called KIND OF BLUE by miles davis",
+    "A CD called Kind of Blue by Miles Davis, with the year 1959",
+    "A book called Kind of Blue by Miles Davis",
+    "A tape called Kind of Blue by Miles Davis"
+  ],
+  "answer": 2,
+  "hint": "The uniqueness rule is on kind, title, and creator together, and the text columns use NOCASE.",
+  "context": "A book with the same title and creator differs in kind, so it is not a duplicate. Capitals do not make a new title under NOCASE, the year is not part of the rule, and tape fails the CHECK on kind."
+}
+@
+
+% ===================================================================
+\section{ISBNs and check digits}
+% ===================================================================
+
+An ISBN comes in two lengths. Books before 2007 printed a 10-digit
+ISBN, such as \texttt{0-201-83595-9}; since then, the 13-digit form,
+such as \texttt{978-0-201-83595-3}, which is the 10-digit one with
+\texttt{978} in front and a new last digit. The hyphens are only
+for reading, and they fall in different places for different
+publishers. The program removes them and stores all 13 digits.
+
+The last digit of an ISBN is a \emph{check digit}: it is computed
+from the others, so that a typing mistake, one wrong digit or two
+neighbors swapped, almost always gives a number that cannot be an
+ISBN. For ISBN-13, multiply the digits alternately by 1 and 3 and
+add them up; the check digit is whatever makes the total a multiple
+of 10. For \texttt{9780131103627}, the book \emph{The C Programming
+Language}:
+
+\begin{center}
+\begin{tabular}{l*{13}{c}}
+digit  & 9 & 7 & 8 & 0 & 1 & 3 & 1 & 1 & 0 & 3 & 6 & 2 & 7\\
+weight & 1 & 3 & 1 & 3 & 1 & 3 & 1 & 3 & 1 & 3 & 1 & 3 & 1\\
+\hline
+product & 9 & 21 & 8 & 0 & 1 & 9 & 1 & 3 & 0 & 9 & 6 & 6 & 7\\
+\end{tabular}
+\end{center}
+
+The products add up to 80, a multiple of 10, so the number is
+valid. Type \texttt{9780131103628} by mistake and the total is 81,
+which is not. ISBN-10 uses weights 10 down to 1 and a multiple of
+11, and since the check digit can then come out as 10, it is written
+\texttt{X}.
+
+<<py:shelf-isbn>>=
+def isbn13_total(digits):
+    """Digits weighted 1, 3, 1, 3, ... and added up."""
+    return sum(int(d) * (3 if i % 2 else 1)
+               for i, d in enumerate(digits))
+
+def isbn10_total(digits):
+    """Digits weighted 10, 9, ... 1, with X for 10."""
+    return sum((10 - i) * (10 if d == "X" else int(d))
+               for i, d in enumerate(digits))
+
+def isbn13(text):
+    """Clean an ISBN-10 or -13; return the ISBN-13."""
+    digits = re.sub(r"[\s-]", "", text).upper()
+    if re.fullmatch(r"\d{9}[\dX]", digits):
+        if isbn10_total(digits) % 11:
+            raise ValueError(
+                f"{text}: wrong ISBN-10 check digit")
+        digits = "978" + digits[:9]
+        digits += str(-isbn13_total(digits) % 10)
+    if not re.fullmatch(r"\d{13}", digits):
+        raise ValueError(
+            f"{text}: an ISBN has 10 or 13 digits")
+    if isbn13_total(digits) % 10:
+        raise ValueError(
+            f"{text}: wrong ISBN-13 check digit")
+    return digits
+@
+
+\texttt{re.sub(r"[\textbackslash s-]", "", text)} deletes every
+space and hyphen, using a regular expression from
+Chapter~\ref{ch:text}. \texttt{re.fullmatch} is true only if the
+pattern matches the whole string: nine digits then a digit or
+\texttt{X} is an ISBN-10, and thirteen digits is an ISBN-13. To turn
+an ISBN-10 into an ISBN-13, the function drops the old check digit,
+puts \texttt{978} in front, and computes the new check digit:
+\texttt{-total \% 10} is the amount that brings the total up to the
+next multiple of 10.
+
+<<py:shelf-try-isbn>>=
+for text in ["978-0-13-110362-7", "0-201-83595-9",
+             "9780131103628", "12345"]:
+    try:
+        print(text, "->", isbn13(text))
+    except ValueError as err:
+        print(err)
+@
+
+<<text:shelf-try-isbn-out>>=
+978-0-13-110362-7 -> 9780131103627
+0-201-83595-9 -> 9780201835953
+9780131103628: wrong ISBN-13 check digit
+12345: an ISBN has 10 or 13 digits
+@
+
+A check digit is not a lookup. It cannot tell you that a valid
+number belongs to a book that exists, only that you did not mistype
+it. That catches the common error before the program asks anyone
+over the network.
+
+\maxim{Catch a mistake where it is made, not three steps later.}
+
+% ===================================================================
+\section{Adding, searching, and deleting}
+% ===================================================================
+
+Each command is a small function that takes the open connection.
+None of them builds SQL by pasting text in; every value goes in
+through a \texttt{?}.
+
+<<py:shelf-items>>=
+INSERT = ("INSERT INTO item"
+          " (kind, title, creator, year, isbn, added)"
+          " VALUES (?, ?, ?, ?, ?, ?)")
+
+def add_item(con, kind, title, creator, year=None,
+             isbn=None):
+    """Insert one item; return its id."""
+    if isbn:
+        isbn = isbn13(isbn)
+    today = datetime.date.today().isoformat()
+    values = (kind, title, creator, year, isbn, today)
+    with con:
+        cur = con.execute(INSERT, values)
+    return cur.lastrowid
+
+def search(con, text, kind=None):
+    """Items with text in the title or creator."""
+    sql = ("SELECT id, kind, title, creator, year,"
+           " isbn FROM item"
+           " WHERE (title LIKE '%' || ? || '%'"
+           "        OR creator LIKE '%' || ? || '%')")
+    params = [text, text]
+    if kind:
+        sql += " AND kind = ?"
+        params.append(kind)
+    sql += " ORDER BY kind, title"
+    return con.execute(sql, params).fetchall()
+
+def list_items(con, kind=None):
+    """Every item, or every item of one kind."""
+    return search(con, "", kind)
+
+def delete_item(con, item_id):
+    """Remove one item by id. True if there was one."""
+    with con:
+        cur = con.execute("DELETE FROM item"
+                          " WHERE id = ?", (item_id,))
+    return cur.rowcount == 1
+@
+
+\texttt{with con:} is a transaction, as in Chapter~\ref{ch:python}:
+it commits when the block ends and rolls back if an exception
+escapes. Without a commit, the row would vanish when the program
+exits. \texttt{cur.lastrowid} is the \texttt{id} SQLite just gave
+the new row, and \texttt{cur.rowcount} is how many rows a statement
+changed, which tells \texttt{delete\_item} whether the id existed.
+
+\texttt{search} uses \texttt{LIKE}, SQL's simple pattern match: in
+a \texttt{LIKE} pattern, \texttt{\%} stands for any run of
+characters, so \texttt{'\%davis\%'} matches any text containing
+\texttt{davis}. \texttt{LIKE} ignores capitals for the letters A to
+Z. The pattern is built inside the SQL with \texttt{||}, SQL's
+operator for joining text, from the \texttt{?} value, so the search
+text is still only a value. One leftover: a \texttt{\%} or
+\texttt{\_} typed into a search acts as a wildcard, which on a shelf
+is harmless. Listing everything is a search for the empty text,
+which every title contains.
+
+The \texttt{kind} filter is added to the SQL only when you ask for
+it, as a fixed piece of SQL the program wrote, with the value still
+behind a \texttt{?}. That is the right way to build a query in
+pieces: the program chooses among SQL fragments it wrote, and only
+values come from outside.
+
+<<py:shelf-try-items>>=
+con = open_shelf(":memory:")
+add_item(con, "book", "The Hobbit", "J. R. R. Tolkien")
+add_item(con, "cd", "Kind of Blue", "Miles Davis")
+gone = add_item(con, "cd", "Blue Train", "Coltrane")
+print(delete_item(con, gone), delete_item(con, gone))
+for row in search(con, "BLUE"):
+    print(row)
+print(list_items(con, "book"))
+@
+
+<<text:shelf-try-items-out>>=
+True False
+(2, 'cd', 'Kind of Blue', 'Miles Davis', None, None)
+[(1, 'book', 'The Hobbit', 'J. R. R. Tolkien', None, None)]
+@
+
+The first delete removes \emph{Blue Train} and returns
+\texttt{True}; the second finds nothing to remove. The search for
+\texttt{BLUE} in capitals finds \emph{Kind of Blue}. Each row comes
+back as a tuple, in the order the \texttt{SELECT} named the
+columns; \texttt{None} is how Python shows an empty
+(\texttt{NULL}) year or ISBN. Neither year was given here.
+
+<<quiz:shelf-like>>=
+{
+  "question": "search runs title LIKE '%' || ? || '%' with the value tolkien. Why is this safe from SQL injection?",
+  "choices": [
+    "LIKE refuses any value containing a quote",
+    "The value goes in through the ? placeholder, and || joins it to the % signs inside SQLite",
+    "The % signs escape the value",
+    "It is not safe; the value is pasted into the SQL"
+  ],
+  "answer": 1,
+  "hint": "Where does the search text appear: in the SQL string or in the tuple of values?",
+  "context": "The SQL text never changes. SQLite builds the pattern from the value at run time. A quote in the search text is just a character to look for."
+}
+@
+
+% ===================================================================
+\section{Importing and exporting CSV}
+% ===================================================================
+
+Nobody types in two hundred CDs one command at a time. You make a
+list in a spreadsheet or a text editor, save it as CSV, and import
+it. CSV, Comma-Separated Values, is the plain text format for tables
+from Chapter~\ref{ch:sheets}: one row per line, commas between the
+cells, and double quotes around any cell that contains a comma.
+The shelf's CSV has a header line naming five columns:
+
+<<project:labs/ch32-collection/projects/complete/collection.csv>>=
+kind,title,creator,year,isbn
+book,The Hobbit,J. R. R. Tolkien,1937,
+book,Hackers,Steven Levy,1984,
+book,The C Programming Language,"Brian W. Kernighan, Dennis M. Ritchie",1988,9780131103627
+cd,Kind of Blue,Miles Davis,1959,
+cd,Abbey Road,The Beatles,1969,
+cd,OK Computer,Radiohead,1997,
+@
+
+The third row's creator has a comma in it, so it is quoted. Python's
+\texttt{csv} module reads and writes quoting correctly; splitting
+lines on commas yourself would cut that name in two.
+
+An import should be all or nothing. If row 150 has a bad ISBN, you
+want to fix the file and run the import again, not to work out which
+149 rows already went in. So the whole import is one transaction:
+any error rolls back every row from that file. A row that is already
+on the shelf is different. It is not a mistake, just something you
+imported before, and the import skips it and counts it. That makes
+importing the same file twice harmless.
+
+<<py:shelf-csv>>=
+FIELDS = ["kind", "title", "creator", "year", "isbn"]
+INSERT_NEW = INSERT + " ON CONFLICT DO NOTHING"
+
+def csv_values(row, today):
+    """The values to insert for one CSV row."""
+    year = row["year"] and int(row["year"])
+    isbn = row["isbn"] and isbn13(row["isbn"])
+    return (row["kind"], row["title"], row["creator"],
+            year or None, isbn or None, today)
+
+def import_csv(con, path):
+    """Add a CSV file's rows in one transaction.
+
+    Returns (added, skipped). A row already on the
+    shelf is skipped. A row that breaks a rule stops
+    the import, and nothing from the file is kept."""
+    added = skipped = 0
+    today = datetime.date.today().isoformat()
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        have = set(reader.fieldnames or [])
+        lacking = [f for f in FIELDS if f not in have]
+        if lacking:
+            raise ValueError(f"{path}: no {lacking[0]}"
+                             " column")
+        try:
+            with con:
+                for row in reader:
+                    where = f"{path}:{reader.line_num}"
+                    values = csv_values(row, today)
+                    cur = con.execute(INSERT_NEW,
+                                      values)
+                    if cur.rowcount:
+                        added += 1
+                    else:
+                        skipped += 1
+        except (ValueError, sqlite3.Error) as err:
+            message = f"{where}: {err}"
+            raise ValueError(message) from None
+    return added, skipped
+
+def export_csv(con, out):
+    """Write every item, in import's columns."""
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(FIELDS)
+    for row in list_items(con):
+        _id, kind, title, creator, year, isbn = row
+        if year is None:
+            year = ""
+        writer.writerow([kind, title, creator, year,
+                         isbn or ""])
+@
+
+\texttt{csv.DictReader} reads the header line and then gives each
+row as a dictionary from column name to text, so
+\texttt{row["title"]} is the title wherever that column is in the
+file. \texttt{reader.line\_num} is the line it just read, for error
+messages. \texttt{csv\_values} turns one row into the six values to
+insert. An empty cell is the empty string, and
+\texttt{row["year"] and int(row["year"])} is the empty string for an
+empty cell and the number otherwise; \texttt{or None} then turns an
+empty value into \texttt{NULL}. A year that is not a number, or an
+ISBN with a wrong check digit, raises \texttt{ValueError} right
+there.
+
+\texttt{ON CONFLICT DO NOTHING} is SQLite's way of saying ``if this
+row would break a \texttt{UNIQUE} rule, skip it quietly.'' The
+statement then changes no rows, so \texttt{cur.rowcount} is 0 and
+the row counts as skipped. \texttt{INSERT\_NEW} is the same
+\texttt{INSERT} as \texttt{add\_item} uses, with that clause on
+the end. It does not cover a \texttt{CHECK}: a kind of
+\texttt{tape} still raises \texttt{IntegrityError}. Either kind of
+error leaves the \texttt{with con:} block, which rolls the
+transaction back, and the outer \texttt{except} adds the file name
+and line to the message. \texttt{sqlite3.Error} is the parent of
+all the module's errors, \texttt{IntegrityError} included.
+\texttt{newline=""} is how the \texttt{csv} module wants files
+opened, so it can handle a quoted cell that contains a line break.
+
+\texttt{export\_csv} writes the same five columns, so an export is a
+file that \texttt{import} can read back: a backup, or a way to move
+your shelf to another computer, or into Calc.
+
+<<py:shelf-try-csv>>=
+import io
+lab = Path("labs/ch32-collection/projects/complete")
+con = open_shelf(":memory:")
+print(import_csv(con, lab / "collection.csv"))
+print(import_csv(con, lab / "collection.csv"))
+out = io.StringIO()
+export_csv(con, out)
+print(out.getvalue(), end="")
+@
+
+<<text:shelf-try-csv-out>>=
+(6, 0)
+(0, 6)
+kind,title,creator,year,isbn
+book,Hackers,Steven Levy,1984,
+book,The C Programming Language,"Brian W. Kernighan, Dennis M. Ritchie",1988,9780131103627
+book,The Hobbit,J. R. R. Tolkien,1937,
+cd,Abbey Road,The Beatles,1969,
+cd,Kind of Blue,Miles Davis,1959,
+cd,OK Computer,Radiohead,1997,
+@
+
+The first import adds all six rows; the second skips all six.
+\texttt{io.StringIO} is a file that lives in memory, handy for
+seeing what would have been written. The export is sorted by kind
+and title, books first.
+
+<<quiz:shelf-import>>=
+{
+  "question": "An import file has 200 rows. Row 150 has an ISBN with a wrong check digit. What is on the shelf afterwards?",
+  "choices": [
+    "Rows 1 to 149",
+    "Every row except 150",
+    "All 200 rows, with row 150's ISBN left empty",
+    "None of the file's rows; the whole import is one transaction and is rolled back"
+  ],
+  "answer": 3,
+  "hint": "Where is the with con: block, and what happens when an exception leaves it?",
+  "context": "The ValueError from isbn13 leaves the with con: block, which rolls back every insert since it began. You fix line 151 of the file (150 rows plus the header) and import again. Rows already on the shelf from an earlier import are skipped, not refused."
+}
+@
+
+% ===================================================================
+\section{Looking a book up by ISBN}
+% ===================================================================
+
+Typing \emph{The Mythical Man-Month: Essays on Software Engineering}
+by Frederick P. Brooks, 1995, is tedious and easy to get slightly
+wrong, and a slightly wrong title defeats the uniqueness rule. The
+ISBN on the back cover is shorter and checks itself. Open Library,
+a project of the Internet Archive, keeps a free catalog of millions
+of books and answers questions about them over the web.
+
+\subsection{A REST API}
+
+An \emph{API}, an application programming interface, is a way for
+one program to ask another for something. A web API is one you ask
+over HTTP, the protocol your browser uses: your program requests a
+URL, and instead of a web page for a person, the answer is data for
+a program, usually JSON. \emph{REST} is the common style of web API
+in which each thing has its own URL and you fetch it with an HTTP
+\texttt{GET}, just as a browser fetches a page. Open Library's books
+API takes the ISBN in the URL:
+
+<<text:shelf-api-url>>=
+https://openlibrary.org/api/books?bibkeys=ISBN:9780131103627&jscmd=data&format=json
+@
+
+Everything after the \texttt{?} is the \emph{query string}: names and
+values joined by \texttt{\&}. \texttt{bibkeys} says which book,
+\texttt{jscmd=data} asks for the details including the authors'
+names, and \texttt{format=json} asks for JSON. You can paste that
+URL into a browser and read the answer yourself. Trimmed to the
+parts this program uses, it is:
+
+<<text:shelf-api-json>>=
+{
+ "ISBN:9780131103627": {
+  "key": "/books/OL2030445M",
+  "title": "The C Programming Language",
+  "authors": [
+   {"name": "Brian W. Kernighan", "url": "..."},
+   {"name": "Dennis MacAlistair Ritchie", "url": "..."}
+  ],
+  "publishers": [{"name": "Prentice Hall"}],
+  "publish_date": "1988"
+ }
+}
+@
+
+If Open Library does not know an ISBN, the answer is the empty
+object \texttt{\{\}}.
+
+\subsection{Being a good client}
+
+Open Library is free, and the people who run it ask a few things of
+programs that use it. Their developer page asks clients not to
+send more than one request per second, or three per second for a
+client that identifies itself; to send a \emph{User-Agent} header,
+the line of an HTTP request that names the program making it, with
+the application's name and a way to contact its author, so they can
+reach you rather than block you if your program misbehaves; and not
+to use the API to download the catalog in bulk, since they publish
+monthly data dumps for that. A program that looks up one book when
+you add it is well inside those limits. The rules are on
+\url{https://openlibrary.org/developers/api}, and they can change;
+read them before you build anything bigger.
+
+The program follows a fourth rule of its own: never ask twice. Each
+answer is stored in the \texttt{lookup\_cache} table, with the ISBN
+and the time it was fetched, and the next lookup of that ISBN reads
+the table instead of the network. A \emph{cache} is a store of
+answers kept so you do not have to ask again. It makes a second
+lookup instant, it works with no network, and it spares Open
+Library a request. An answer of \texttt{\{\}}, ``no such book,'' is
+cached too, so a mistyped but valid ISBN is not looked up every
+time either.
+
+The Internet Archive says that it asserts no new copyright over the
+material in the Open Library database (\url{https://openlibrary.org/developers/licensing}),
+and titles, names, and dates are facts in any case. So the lab ships
+two saved answers, cut down to the fields shown above, for the books
+on these pages, plus one for an ISBN Open Library does not know.
+They let the tests and the examples in this chapter run without a
+network, and give the same output every time. A saved answer is not
+the catalog: if you want more books offline, look them up once and
+the cache keeps them.
+
+\subsection{The code}
+
+\texttt{fetch\_openlibrary} asks the API about one ISBN.
+\texttt{urllib.request} is the standard library's HTTP client.
+A \texttt{Request} carries the URL and the headers;
+\texttt{urlopen} sends it and returns the response, which
+\texttt{read} gives as bytes and \texttt{decode} turns into text.
+\texttt{timeout=15} gives up after fifteen seconds instead of
+waiting forever on a dead network. \texttt{saved\_fetcher} makes a
+function with the same shape that reads a saved answer from a
+folder instead, and \texttt{parse\_book} pulls the title, the
+authors, and the year out of an answer.
+
+<<py:shelf-fetch>>=
+USER_AGENT = ("LinuxBook-shelf/1.0 (+https://"
+              "github.com/pixelbroker/LinuxBook)")
+API = ("https://openlibrary.org/api/books"
+       "?bibkeys=ISBN:{isbn}&jscmd=data&format=json")
+
+def fetch_openlibrary(isbn):
+    """Ask Open Library about one ISBN; return text."""
+    request = urllib.request.Request(
+        API.format(isbn=isbn),
+        headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request,
+                                timeout=15) as reply:
+        return reply.read().decode("utf-8")
+
+def saved_fetcher(folder):
+    """A fetch that reads FOLDER/ISBN.json instead."""
+    def fetch(isbn):
+        path = Path(folder) / f"{isbn}.json"
+        if not path.exists():
+            raise OSError(f"no saved answer {path}")
+        return path.read_text(encoding="utf-8")
+    return fetch
+
+def parse_book(isbn, text):
+    """Title, creator, and year from an answer."""
+    data = json.loads(text).get(f"ISBN:{isbn}")
+    if not data:
+        return None
+    title = data["title"]
+    if data.get("subtitle"):
+        title += ": " + data["subtitle"]
+    authors = data.get("authors", [])
+    names = ", ".join(a["name"] for a in authors)
+    found = re.search(r"\b(1[4-9]|20)\d\d\b",
+                      data.get("publish_date", ""))
+    year = int(found.group()) if found else None
+    return {"title": title,
+            "creator": names or "unknown",
+            "year": year}
+@
+
+The User-Agent names this program and where its source lives,
+which is the contact the API page asks for. If you change the
+program and use it a lot, put your own project's address there.
+Do not put a personal e-mail address in a program you share.
+
+\texttt{publish\_date} is whatever the catalog's librarians typed:
+\texttt{1988}, or \texttt{March 1995}, or \texttt{c1978}. The
+regular expression finds the first four-digit number from 1400 to
+2099 in it. \texttt{\textbackslash b} marks a word boundary, so it
+does not find a year inside a longer number.
+
+\subsection{Ask once}
+
+\texttt{lookup\_isbn} is where the cache is used. It looks in
+\texttt{lookup\_cache} first. On a hit it parses the saved text and
+says the answer came from the cache. On a miss it calls
+\texttt{fetch}, stores the text with the time, and parses it.
+
+<<py:shelf-lookup>>=
+def lookup_isbn(con, isbn, fetch=fetch_openlibrary):
+    """Open Library's answer for an ISBN, asked once.
+
+    Returns (book or None, where): where is "cache"
+    or "fetched"."""
+    isbn = isbn13(isbn)
+    row = con.execute(
+        "SELECT response FROM lookup_cache"
+        " WHERE isbn = ?", (isbn,)).fetchone()
+    if row:
+        return parse_book(isbn, row[0]), "cache"
+    text = fetch(isbn)
+    now = datetime.datetime.now()
+    with con:
+        con.execute(
+            "INSERT OR REPLACE INTO lookup_cache"
+            " (isbn, fetched, response)"
+            " VALUES (?, ?, ?)",
+            (isbn, now.isoformat(timespec="seconds"),
+             text))
+    return parse_book(isbn, text), "fetched"
+@
+
+The function takes \texttt{fetch} as a parameter, with the real
+network function as its default. The program passes
+\texttt{saved\_fetcher} when you run it with \texttt{--saved}, and a
+test passes a function that counts how often it was called. The
+cache stores the answer's text exactly as it arrived, not the parsed
+title and author, so if \texttt{parse\_book} improves later, the
+cached answers are parsed again with the better code.
+
+<<py:shelf-try-lookup>>=
+saved = saved_fetcher(lab / "saved")
+asked = []
+
+def counting(isbn):
+    asked.append(isbn)
+    return saved(isbn)
+
+con = open_shelf(":memory:")
+for isbn in ["0-13-110362-8", "9780131103627",
+             "9799999999990"]:
+    book, where = lookup_isbn(con, isbn, counting)
+    print(where, book["title"] if book else None)
+print(asked)
+@
+
+<<text:shelf-try-lookup-out>>=
+fetched The C Programming Language
+cache The C Programming Language
+fetched None
+['9780131103627', '9799999999990']
+@
+
+The first lookup, by the old ISBN-10, is fetched. The second, by
+the ISBN-13 of the same book, comes from the cache, because both
+spellings become the same 13 digits before the cache is consulted.
+\texttt{9799999999990} is a valid number that names no book, and the
+answer is \texttt{None}. \texttt{asked} shows that the fetch
+function ran twice, not three times.
+
+<<quiz:shelf-cache>>=
+{
+  "question": "You look up the same ISBN on Monday and on Tuesday. How many requests reach Open Library?",
+  "choices": [
+    "One: Tuesday's lookup finds Monday's answer in lookup_cache",
+    "Two: one per day",
+    "None: the check digit is enough to know the title",
+    "One per author of the book"
+  ],
+  "answer": 0,
+  "hint": "What does lookup_isbn do before it calls fetch?",
+  "context": "The cache is a table in the same database file, so it survives between runs. It saves the service a request, saves you the wait, and works on a train with no network. The same holds for an ISBN that turned out to name no book."
+}
+@
+
+% ===================================================================
+\section{The command line}
+% ===================================================================
+
+\texttt{shelf.py} has several commands, each with its own
+arguments, the way \texttt{git} has \texttt{git add} and
+\texttt{git log}. \texttt{argparse} calls these \emph{subcommands}:
+\texttt{add\_subparsers} makes a place for them, and each
+\texttt{add\_parser} declares one, with its own arguments and its
+own \texttt{--help}. Two options come before the command and apply
+to all of them: \texttt{--db} names the database file, and
+\texttt{--saved} reads saved answers from a folder instead of asking
+Open Library.
+
+<<py:shelf-main>>=
+def show(rows):
+    """Print rows as a small table."""
+    for id_, kind, title, creator, year, _isbn in rows:
+        year = "" if year is None else year
+        print(f"{id_:2} {kind:4} {year:4}"
+              f" {creator[:18]:18} {title[:28]}")
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Keep a list of books and CDs.")
+    parser.add_argument(
+        "--db", default=os.environ.get("SHELF_DB",
+                                       "shelf.db"),
+        help="the database file (default shelf.db)")
+    parser.add_argument(
+        "--saved", metavar="FOLDER",
+        help="read saved answers, not the network")
+    sub = parser.add_subparsers(dest="command",
+                                required=True)
+    add = sub.add_parser("add", help="add an item")
+    add.add_argument("kind", choices=["book", "cd"])
+    add.add_argument("--title")
+    add.add_argument("--by", dest="creator",
+                     help="author or artist")
+    add.add_argument("--year", type=int)
+    add.add_argument("--isbn", help="look the rest up")
+    find = sub.add_parser("search", help="find items")
+    find.add_argument("text")
+    find.add_argument("--kind", choices=["book", "cd"])
+    every = sub.add_parser("list", help="list items")
+    every.add_argument("--kind",
+                       choices=["book", "cd"])
+    delete = sub.add_parser("delete", help="remove")
+    delete.add_argument("id", type=int)
+    imp = sub.add_parser("import", help="read a CSV")
+    imp.add_argument("csv")
+    exp = sub.add_parser("export", help="write a CSV")
+    exp.add_argument("csv", help="a file, or - for the"
+                     " screen")
+    look = sub.add_parser("lookup", help="ask about an"
+                          " ISBN")
+    look.add_argument("isbn")
+    args = parser.parse_args(argv)
+
+    if args.saved:
+        fetch = saved_fetcher(args.saved)
+    else:
+        fetch = fetch_openlibrary
+    con = open_shelf(args.db)
+    try:
+        return run(con, args, fetch)
+    except (ValueError, sqlite3.Error) as err:
+        print(f"shelf.py: {err}", file=sys.stderr)
+        return 1
+    except (OSError, urllib.error.URLError) as err:
+        print(f"shelf.py: could not look it up: {err}",
+              file=sys.stderr)
+        return 1
+    finally:
+        con.close()
+@
+
+\texttt{main} sets up and catches errors; \texttt{run} does the
+work. Every error a user can cause, a bad ISBN, a duplicate, a
+missing file, no network, ends as one line on standard error that
+starts with the program's name, and an exit status of 1, the shape
+of an error message from any Linux tool. \texttt{finally} closes the
+database whether the command worked or not. The default database is
+\texttt{shelf.db} in the current directory; set \texttt{SHELF\_DB} in
+your shell's startup file to keep one shelf wherever you are.
+
+<<py:shelf-run>>=
+def run(con, args, fetch):
+    """Carry out one command."""
+    if args.command == "add":
+        add_command(con, args, fetch)
+    elif args.command in ("search", "list"):
+        text = ""
+        if args.command == "search":
+            text = args.text
+        rows = search(con, text, args.kind)
+        show(rows)
+        if not rows:
+            print("nothing found")
+    elif args.command == "delete":
+        if not delete_item(con, args.id):
+            raise ValueError(f"no item {args.id}")
+        print(f"deleted {args.id}")
+    elif args.command == "import":
+        added, skipped = import_csv(con, args.csv)
+        print(f"added {added}, skipped {skipped}"
+              " already on the shelf")
+    elif args.command == "export":
+        if args.csv == "-":
+            export_csv(con, sys.stdout)
+        else:
+            with open(args.csv, "w", newline="",
+                      encoding="utf-8") as out:
+                export_csv(con, out)
+    elif args.command == "lookup":
+        isbn = args.isbn
+        book, where = lookup_isbn(con, isbn, fetch)
+        if book is None:
+            print(f"no book {args.isbn} ({where})")
+            return 1
+        for field in ("title", "creator", "year"):
+            print(book[field])
+        print(f"({where})")
+    return 0
+
+def add_command(con, args, fetch):
+    """add: from the options, or looked up by ISBN."""
+    title, creator = args.title, args.creator
+    year = args.year
+    if args.isbn:
+        isbn = args.isbn
+        book, where = lookup_isbn(con, isbn, fetch)
+        if book is None:
+            raise ValueError(f"no book {args.isbn}")
+        print(f"{where}: {book['title']},"
+              f" {book['creator']}, {book['year']}")
+        title = title or book["title"]
+        creator = creator or book["creator"]
+        year = year or book["year"]
+    if not title or not creator:
+        raise ValueError("add needs --title and --by,"
+                         " or --isbn")
+    try:
+        new = add_item(con, args.kind, title, creator,
+                       year, args.isbn)
+    except sqlite3.IntegrityError:
+        raise ValueError(
+            f"already on the shelf: {title}") from None
+    print(f"added {new}: {title}")
+@
+
+With \texttt{--isbn}, \texttt{add} fills in whatever you did not
+type from the lookup; a \texttt{--title} you give wins over the
+catalog's. A duplicate, whichever rule caught it, comes back as
+``already on the shelf.''
+
+<<pyfrag:shelf-entry>>=
+if __name__ == "__main__":
+    raise SystemExit(main())
+@
+
+\subsection{A session}
+
+Here is the program at work, offline, with the saved answers. The
+\texttt{S} variable saves typing the same start of each command;
+\texttt{\$S} without quotes splits into its words, which is what you
+want here.
+
+<<bash:shelf-session>>=
+cd labs/ch32-collection/projects/complete
+rm -f shelf.db
+S="python3 shelf.py --saved saved"
+$S add book --isbn 0-201-83595-9
+$S add book --isbn 9780201835953
+$S add cd --title "Kind of Blue" --by "Miles Davis" \
+  --year 1959
+$S import collection.csv
+$S list
+$S search blue
+$S delete 3
+$S list --kind cd
+@
+
+<<text:shelf-session-out>>=
+fetched: The Mythical Man-Month: Essays on Software Engineering, Frederick P. Brooks, 1995
+added 1: The Mythical Man-Month: Essays on Software Engineering
+shelf.py: already on the shelf: The Mythical Man-Month: Essays on Software Engineering
+cache: The Mythical Man-Month: Essays on Software Engineering, Frederick P. Brooks, 1995
+added 2: Kind of Blue
+added 5, skipped 1 already on the shelf
+ 4 book 1984 Steven Levy        Hackers
+ 5 book 1988 Brian W. Kernighan The C Programming Language
+ 3 book 1937 J. R. R. Tolkien   The Hobbit
+ 1 book 1995 Frederick P. Brook The Mythical Man-Month: Essa
+ 6 cd   1969 The Beatles        Abbey Road
+ 2 cd   1959 Miles Davis        Kind of Blue
+ 7 cd   1997 Radiohead          OK Computer
+ 2 cd   1959 Miles Davis        Kind of Blue
+deleted 3
+ 6 cd   1969 The Beatles        Abbey Road
+ 2 cd   1959 Miles Davis        Kind of Blue
+ 7 cd   1997 Radiohead          OK Computer
+@
+
+The second \texttt{add} is the same book by its other ISBN. The
+lookup comes from the cache, and the insert is refused, because the
+ISBN is \texttt{UNIQUE}. \emph{Kind of Blue} added by hand and
+\emph{Kind of Blue} in the CSV are the same CD, so the import skips
+it and adds the other five. Deleting number 3 removed
+\emph{The Hobbit}, which you would want to check with
+\texttt{list} before deleting.
+
+A bad file stops the import with the file and line, and nothing
+from it is kept:
+
+<<bash:shelf-bad>>=
+cd labs/ch32-collection/projects/complete
+printf '%s\n' kind,title,creator,year,isbn \
+  'cd,Blue Train,John Coltrane,1957,' \
+  'book,Typo,Some One,2001,9780131103628' > bad.csv
+python3 shelf.py import bad.csv
+echo "status $?"
+python3 shelf.py search coltrane
+@
+
+<<text:shelf-bad-out>>=
+shelf.py: bad.csv:3: 9780131103628: wrong ISBN-13 check digit
+status 1
+nothing found
+@
+
+\subsection{Looking inside}
+
+\texttt{shelf.db} is an ordinary SQLite file, and the
+\texttt{sqlite3} shell from Chapter~\ref{ch:db} opens it. You can
+ask it anything the program does not have a command for:
+
+<<bash:shelf-sqlite>>=
+cd labs/ch32-collection/projects/complete
+sqlite3 -header -column shelf.db <<'END'
+SELECT kind, count(*) AS items, min(year) AS oldest
+  FROM item GROUP BY kind;
+SELECT isbn, fetched, length(response) AS bytes
+  FROM lookup_cache;
+END
+@
+
+<<text:shelf-sqlite-out>>=
+kind  items  oldest
+----  -----  ------
+book  3      1984  
+cd    3      1959  
+isbn           fetched              bytes
+-------------  -------------------  -----
+9780201835953  2026-12-17T16:03:22  487  
+@
+
+\subsection{The real thing}
+
+Everything so far used saved answers. Without \texttt{--saved},
+the program asks Open Library. This is the run that made this
+chapter's output, on a machine connected to the Internet; a
+second run of the same command prints \texttt{(cache)}.
+
+<<bash:shelf-live>>=
+cd labs/ch32-collection/projects/complete
+D=/tmp/live-shelf.db
+python3 shelf.py --db $D lookup 9780131103627
+python3 shelf.py --db $D lookup 9780131103627
+@
+
+<<text:shelf-live-out>>=
+The C Programming Language
+Brian W. Kernighan, Dennis MacAlistair Ritchie
+1988
+(fetched)
+The C Programming Language
+Brian W. Kernighan, Dennis MacAlistair Ritchie
+1988
+(cache)
+@
+
+The live answer and the saved one agree here, but they need not:
+Open Library's records are edited by volunteers, and the title or
+the spelling of a name may change. That is one more reason the tests
+use saved answers. A test should fail when your code changes, not
+when someone improves a library catalog. If the network is down,
+the program says \texttt{could not look it up} and the reason,
+and the rest of the shelf works as before.
+
+<<cookbook:shelf>>=
+{
+  "title": "Keep your shelf",
+  "steps": [
+    "cd labs/ch32-collection/projects/complete",
+    "python3 shelf.py add book --isbn 9780131103627",
+    "python3 shelf.py add cd --title \"Abbey Road\" --by \"The Beatles\" --year 1969",
+    "python3 shelf.py import collection.csv",
+    "python3 shelf.py search beatles",
+    "python3 shelf.py export backup.csv"
+  ],
+  "note": "The shelf is shelf.db in the current directory; --db FILE or SHELF_DB=FILE picks another. --saved saved reads the saved Open Library answers instead of the network. A lookup is cached in the database, so each ISBN is asked about once."
+}
+@
+
+% ===================================================================
+\section{Testing it}
+% ===================================================================
+
+The tests use a database in memory for each test, made by a pytest
+\emph{fixture}: a function marked \texttt{@pytest.fixture} that
+pytest runs before any test that names it as a parameter, handing
+the test its result. Code after \texttt{yield} runs when the test is
+over. No test touches the network: the lookups use the saved
+answers.
+
+<<pyfrag:shelf-tests-head>>=
+import io
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import shelf
+
+HERE = Path(__file__).resolve().parent
+SAVED = HERE / "saved"
+
+@pytest.fixture
+def con():
+    con = shelf.open_shelf(":memory:")
+    yield con
+    con.close()
+@
+
+The import test writes two small CSV files into \texttt{tmp\_path}.
+The first imports cleanly, and importing it again skips both rows.
+The second has a bad ISBN on line 3, and the test checks both that
+the error names that line and that the good row before it was not
+kept:
+
+<<pyfrag:shelf-tests-import>>=
+def test_import_is_all_or_nothing(con, tmp_path):
+    good = tmp_path / "good.csv"
+    good.write_text("kind,title,creator,year,isbn\n"
+                    "cd,Abbey Road,The Beatles,1969,\n"
+                    "book,Hackers,Steven Levy,1984,\n")
+    assert shelf.import_csv(con, good) == (2, 0)
+    assert shelf.import_csv(con, good) == (0, 2)
+    bad = tmp_path / "bad.csv"
+    bad.write_text("kind,title,creator,year,isbn\n"
+                   "cd,Blue Train,John Coltrane,1957,\n"
+                   "book,Typo,Some One,2001,9780131103628\n")
+    with pytest.raises(ValueError, match="bad.csv:3"):
+        shelf.import_csv(con, bad)
+    assert shelf.search(con, "Coltrane") == []
+@
+
+The cache tests use a fetch function that records each call. Two
+lookups of the same book, by its two ISBNs, must fetch once; an
+ISBN that names no book must be remembered too:
+
+<<pyfrag:shelf-tests-cache>>=
+def test_lookup_asks_once(con):
+    asked = []
+    saved = shelf.saved_fetcher(SAVED)
+    def counting(isbn):
+        asked.append(isbn)
+        return saved(isbn)
+    book, where = shelf.lookup_isbn(con, "0131103628", counting)
+    assert book["title"] == "The C Programming Language"
+    assert book["year"] == 1988
+    assert where == "fetched"
+    again = shelf.lookup_isbn(con, "9780131103627", counting)
+    assert again == (book, "cache")
+    assert asked == ["9780131103627"]
+
+def test_unknown_isbn_is_cached_too(con):
+    fetch = shelf.saved_fetcher(SAVED)
+    first = shelf.lookup_isbn(con, "9799999999990", fetch)
+    assert first == (None, "fetched")
+    second = shelf.lookup_isbn(con, "9799999999990", fetch)
+    assert second == (None, "cache")
+@
+
+The other five tests are in the lab's \texttt{test\_shelf.py}.
+They check the ISBN cleaning, the duplicate rules, search and
+delete, that an export imports back, and the whole program, run as
+the shell would run it, against a database in pytest's
+\texttt{tmp\_path}.
+
+<<bash:shelf-pytest>>=
+cd labs/ch32-collection/projects/complete
+python3 -m pytest -q
+@
+
+<<text:shelf-pytest-out>>=
+........                                                                 [100%]
+8 passed in 1.40s
+@
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch32-collection}{Write the query that lists book titles and leaves the CD out.}
+\notebooklink{ch32-collection}{Make the ISBN lookup read the cache before it asks Open Library.}
 
-The complete program prints the two book titles in alphabetical
-order and leaves the CD out. The started \texttt{titles\_of}
-returns an empty list. Write the query.
+The complete program is everything in this chapter. In the started
+copy, \texttt{lookup\_isbn} never reads \texttt{lookup\_cache}: it
+asks every time, and saves every answer, so the table fills up and
+does nothing. The other commands work. Two tests fail. Make
+\texttt{lookup\_isbn} look in the cache first.
 
 <<project:labs/ch32-collection/README.md>>=
-# Lab: the books on the shelf
+# Lab: ask once
 
-    python3 labs/ch32-collection/projects/complete/shelf.py
+    cd labs/ch32-collection/projects/complete
+    python3 shelf.py --saved saved add book --isbn 0-201-83595-9
+    python3 shelf.py import collection.csv
+    python3 shelf.py list
+    python3 -m pytest -q
 
-Finish titles_of in projects/started/shelf.py.
-The list should be the book titles, sorted, and should not include the CD.
+shelf.db is created in the current directory. --saved saved
+reads the saved Open Library answers in saved/ instead of the
+network; leave it off to ask Open Library itself.
+
+In projects/started, lookup_isbn() never reads lookup_cache,
+and two tests fail. Make it look in the cache first, and
+return "cache" when it finds the answer there:
+
+    cd labs/ch32-collection/projects/started
+    python3 -m pytest -q
+
+Then catalog a real shelf. Import a CSV you made in a
+spreadsheet, and export a backup.
 
 Notebook: `notebooks/ch32-collection.ipynb`.
 @
 
+<<pyfrag:shelf-lookup-started>>=
+def lookup_isbn(con, isbn, fetch=fetch_openlibrary):
+    """Open Library's answer for an ISBN, asked once.
+
+    Returns (book or None, where): where is "cache"
+    or "fetched"."""
+    isbn = isbn13(isbn)
+    # TODO: look for this isbn in lookup_cache first.
+    # If it is there, return parse_book(isbn, the
+    # response), "cache", without calling fetch.
+    text = fetch(isbn)
+    now = datetime.datetime.now()
+    with con:
+        con.execute(
+            "INSERT OR REPLACE INTO lookup_cache"
+            " (isbn, fetched, response)"
+            " VALUES (?, ?, ?)",
+            (isbn, now.isoformat(timespec="seconds"),
+             text))
+    return parse_book(isbn, text), "fetched"
+@
+
 <<project:labs/ch32-collection/projects/complete/shelf.py>>=
-<<py:shelf>>
+#!/usr/bin/env python3
+"""shelf.py: keep a list of your books and CDs in SQLite."""
+<<py:shelf-imports>>
+
+<<py:shelf-schema>>
+
+<<py:shelf-isbn>>
+
+<<py:shelf-items>>
+
+<<py:shelf-csv>>
+
+<<py:shelf-fetch>>
+
+<<py:shelf-lookup>>
+
+<<py:shelf-main>>
+
+<<py:shelf-run>>
+
+<<pyfrag:shelf-entry>>
 @
 
 <<project:labs/ch32-collection/projects/started/shelf.py>>=
-import sqlite3
+#!/usr/bin/env python3
+"""shelf.py: keep a list of your books and CDs in SQLite."""
+<<py:shelf-imports>>
 
-def open_shelf():
-    con = sqlite3.connect(":memory:")
-    con.execute(
-        "create table items ("
-        "kind text, title text, year integer)"
-    )
-    return con
+<<py:shelf-schema>>
 
-def add_item(con, kind, title, year):
-    con.execute(
-        "insert into items (kind, title, year) "
-        "values (?, ?, ?)",
-        (kind, title, year),
-    )
+<<py:shelf-isbn>>
 
-def titles_of(con, kind):
-    # TODO: return the titles of that kind, sorted by title.
-    return []
+<<py:shelf-items>>
 
-shelf = open_shelf()
-add_item(
-    shelf, "book", "The C Programming Language", 1978
-)
-add_item(shelf, "cd", "Kind of Blue", 1959)
-add_item(shelf, "book", "Mythical Man-Month", 1975)
-print(titles_of(shelf, "book"))
+<<py:shelf-csv>>
+
+<<py:shelf-fetch>>
+
+<<pyfrag:shelf-lookup-started>>
+
+<<py:shelf-main>>
+
+<<py:shelf-run>>
+
+<<pyfrag:shelf-entry>>
+@
+
+<<project:labs/ch32-collection/projects/complete/test_shelf.py>>=
+<<pyfrag:shelf-tests-head>>
+
+def test_isbn13():
+    assert shelf.isbn13("978-0-13-110362-7") == "9780131103627"
+    assert shelf.isbn13("0-201-83595-9") == "9780201835953"
+    with pytest.raises(ValueError):
+        shelf.isbn13("9780131103628")
+
+def test_duplicates_are_refused(con):
+    shelf.add_item(con, "cd", "Kind of Blue", "Miles Davis")
+    with pytest.raises(sqlite3.IntegrityError):
+        shelf.add_item(con, "cd", "KIND OF BLUE", "miles davis")
+    with pytest.raises(sqlite3.IntegrityError):
+        shelf.add_item(con, "tape", "Thriller", "M. Jackson")
+
+def test_search_and_delete(con):
+    first = shelf.add_item(con, "book", "Hackers", "Steven Levy")
+    shelf.add_item(con, "cd", "Kind of Blue", "Miles Davis")
+    titles = [row[2] for row in shelf.search(con, "LEVY")]
+    assert titles == ["Hackers"]
+    cds = [row[2] for row in shelf.list_items(con, "cd")]
+    assert cds == ["Kind of Blue"]
+    assert shelf.delete_item(con, first)
+    assert not shelf.delete_item(con, first)
+
+def test_export_round_trip(con, tmp_path):
+    shelf.add_item(con, "cd", "OK Computer", "Radiohead", 1997)
+    shelf.add_item(con, "book", "Hackers", "Steven Levy", 1984)
+    out = io.StringIO()
+    shelf.export_csv(con, out)
+    text = out.getvalue()
+    assert text == ("kind,title,creator,year,isbn\n"
+                    "book,Hackers,Steven Levy,1984,\n"
+                    "cd,OK Computer,Radiohead,1997,\n")
+    path = tmp_path / "round.csv"
+    path.write_text(text)
+    again = shelf.open_shelf(":memory:")
+    assert shelf.import_csv(again, path) == (2, 0)
+
+def test_command_line(tmp_path):
+    db = tmp_path / "shelf.db"
+    def run(*words):
+        return subprocess.run(
+            [sys.executable, str(HERE / "shelf.py"),
+             "--db", str(db), "--saved", str(SAVED), *words],
+            capture_output=True, text=True)
+    first = run("add", "book", "--isbn", "0-201-83595-9")
+    assert first.returncode == 0
+    again = run("add", "book", "--isbn", "9780201835953")
+    assert again.returncode == 1
+    assert "already on the shelf" in again.stderr
+    assert "Mythical Man-Month" in run("list").stdout
+
+<<pyfrag:shelf-tests-import>>
+
+<<pyfrag:shelf-tests-cache>>
+@
+
+<<project:labs/ch32-collection/projects/started/test_shelf.py>>=
+<<project:labs/ch32-collection/projects/complete/test_shelf.py>>
+@
+
+<<project:labs/ch32-collection/projects/started/collection.csv>>=
+<<project:labs/ch32-collection/projects/complete/collection.csv>>
+@
+
+The saved answers. The first two are Open Library's answers for
+those ISBNs, fetched in December 2026 and cut down to the fields the
+program reads; the third is the answer for an ISBN it does not know.
+
+<<project:labs/ch32-collection/projects/complete/saved/9780131103627.json>>=
+{
+ "ISBN:9780131103627": {
+  "url": "http://openlibrary.org/books/OL2030445M/The_C_Programming_Language",
+  "key": "/books/OL2030445M",
+  "title": "The C Programming Language",
+  "authors": [
+   {
+    "url": "http://openlibrary.org/authors/OL946967A/Brian_W._Kernighan",
+    "name": "Brian W. Kernighan"
+   },
+   {
+    "url": "http://openlibrary.org/authors/OL3171923A/Dennis_MacAlistair_Ritchie",
+    "name": "Dennis MacAlistair Ritchie"
+   }
+  ],
+  "number_of_pages": 272,
+  "publishers": [
+   {
+    "name": "Prentice Hall"
+   }
+  ],
+  "publish_date": "1988"
+ }
+}
+@
+
+<<project:labs/ch32-collection/projects/complete/saved/9780201835953.json>>=
+{
+ "ISBN:9780201835953": {
+  "url": "http://openlibrary.org/books/OL1110870M/The_Mythical_Man-Month",
+  "key": "/books/OL1110870M",
+  "title": "The Mythical Man-Month",
+  "subtitle": "Essays on Software Engineering",
+  "authors": [
+   {
+    "url": "http://openlibrary.org/authors/OL587176A/Frederick_P._Brooks",
+    "name": "Frederick P. Brooks"
+   }
+  ],
+  "number_of_pages": 322,
+  "publishers": [
+   {
+    "name": "Addison-Wesley Professional"
+   }
+  ],
+  "publish_date": "1995"
+ }
+}
+@
+
+<<project:labs/ch32-collection/projects/complete/saved/9799999999990.json>>=
+{}
+@
+
+<<project:labs/ch32-collection/projects/started/saved/9780131103627.json>>=
+<<project:labs/ch32-collection/projects/complete/saved/9780131103627.json>>
+@
+
+<<project:labs/ch32-collection/projects/started/saved/9780201835953.json>>=
+<<project:labs/ch32-collection/projects/complete/saved/9780201835953.json>>
+@
+
+<<project:labs/ch32-collection/projects/started/saved/9799999999990.json>>=
+<<project:labs/ch32-collection/projects/complete/saved/9799999999990.json>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch37-kind>>=
+<<quiz:shelf-onetable>>=
 {
-  "question": "Why is the kind a column, rather than two tables that the program unions by hand?",
+  "question": "Why does the shelf keep books and CDs in one table with a kind column, rather than two tables?",
   "choices": [
-    "SQLite cannot hold two tables",
-    "A book and a CD are the same shape of fact, and the query selects the kind",
-    "A year cannot be an integer",
-    "The question mark only works in one table"
+    "SQLite allows only one table per file",
+    "They have the same shape for a shelf, so one search covers both and a WHERE on kind separates them",
+    "A CD cannot have a year",
+    "Two tables could not have a UNIQUE rule"
   ],
   "answer": 1,
-  "hint": "kind, title, year. The where clause is the shelf you meant.",
-  "context": "The databases chapter is the language. This chapter is one table a person would actually keep. The question mark keeps the title in the data, where a quote cannot rewrite the query."
+  "hint": "Title, creator, year. What would a search for Davis need with two tables?",
+  "context": "The ISBN is the one column only books use, and it is allowed to be NULL. If books and CDs grew many different columns, separate tables would start to make sense, joined by a query."
+}
+@
+
+<<quiz:shelf-isbn-unique>>=
+{
+  "question": "You add a book by ISBN-10 0-201-83595-9, then try again with ISBN-13 9780201835953. What happens?",
+  "choices": [
+    "Both are added, because the numbers are different",
+    "The second add replaces the first",
+    "The second add is refused: both become 9780201835953, and isbn is UNIQUE",
+    "The check digit is wrong, so neither is added"
+  ],
+  "answer": 2,
+  "hint": "What does isbn13 do before anything is stored?",
+  "context": "Storing one normal form of a value is what lets a UNIQUE rule catch duplicates that are spelled differently. The lookup for the second add comes from the cache, for the same reason."
+}
+@
+
+<<quiz:shelf-useragent>>=
+{
+  "question": "What is the User-Agent header that shelf.py sends to Open Library for?",
+  "choices": [
+    "It names the program and where to reach its author, as Open Library asks of clients",
+    "It logs you in to Open Library",
+    "It makes the answer come back as JSON",
+    "It tells Open Library which ISBN you want"
+  ],
+  "answer": 0,
+  "hint": "Who reads it, and what can they do with it if your program sends too many requests?",
+  "context": "Open Library's developer page asks for a User-Agent with an application name and a contact, and allows identified clients more requests per second. The ISBN is in the URL, and format=json picks JSON."
+}
+@
+
+<<quiz:shelf-saved>>=
+{
+  "question": "Why do the tests read saved answers instead of asking Open Library?",
+  "choices": [
+    "Because Open Library forbids tests",
+    "Because urllib cannot run inside pytest",
+    "Because saved answers are always more correct than live ones",
+    "So they pass with no network and do not fail when volunteers edit a catalog record"
+  ],
+  "answer": 3,
+  "hint": "What should make a test fail?",
+  "context": "A test should fail when your code is wrong. A live service can be down, slow, or changed by its editors, and every test run would add requests. The saved answers are real answers, fetched once and cut down to the fields the program reads."
+}
+@
+
+<<quiz:shelf-exit>>=
+{
+  "question": "shelf.py import bad.csv prints an error and returns status 1. Why does the status matter?",
+  "choices": [
+    "The status is the number of rows imported",
+    "SQLite needs it to roll back",
+    "A script or && can see that the import failed and stop, without reading the message",
+    "It does not; only the message matters"
+  ],
+  "answer": 2,
+  "hint": "The shell scripting chapter used $? and set -e.",
+  "context": "Zero means success to the shell; anything else is failure. A backup script that runs shelf.py export and then copies the file should not copy a file the export never wrote."
 }
 @
 
@@ -135,34 +1532,78 @@ print(titles_of(shelf, "book"))
 \section{For more information}
 % ===================================================================
 
-The SQLite command-line shell is how you inspect a shelf that you
-saved to a file instead of \texttt{:memory:}. The databases chapter
-is the longer treatment of the same language.
+The program is small on purpose, and there is a lot of room to grow
+it. Add a \texttt{lent} table, with an item, a friend's name, and a
+date, and a \texttt{lend} command; a foreign key from
+Chapter~\ref{ch:db} keeps it pointing at a real item. Add a
+\texttt{format} column for vinyl and cassettes. Look up CDs by the
+barcode on the case: MusicBrainz, an open music encyclopedia, has a
+web API for that, with its own rate limit and User-Agent rule.
+Chapter~\ref{ch:webapps} puts a database like this one behind a web
+page, so the shelf can be searched from a phone.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://www.sqlite.org/lang.html}
+\item Open Library, ``Developer Center / APIs,'' including the rate limits and User-Agent request. \url{https://openlibrary.org/developers/api}
+\item Open Library, ``Books API.'' \url{https://openlibrary.org/dev/docs/api/books}
+\item Open Library, ``Licensing.'' \url{https://openlibrary.org/developers/licensing}
+\item SQLite, ``CREATE TABLE,'' including \texttt{UNIQUE}, \texttt{CHECK}, and \texttt{STRICT}. \url{https://www.sqlite.org/lang_createtable.html}
+\item SQLite, ``The ON CONFLICT clause'' and ``UPSERT.'' \url{https://www.sqlite.org/lang_upsert.html}
+\item Python Software Foundation, \texttt{sqlite3}, \texttt{csv}, \texttt{urllib.request}, and \texttt{argparse}. \url{https://docs.python.org/3/library/}
+\item International ISBN Agency, \emph{ISBN Users' Manual}, which defines the check digits. \url{https://www.isbn-international.org/content/isbn-users-manual/29}
+\item MusicBrainz API. \url{https://musicbrainz.org/doc/MusicBrainz_API}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Shelf.} The table in this chapter: one row is a book or a CD, with a title and a year.
-\paragraph{Kind.} The column that says whether the row is a book or a CD. The query filters on it.
+\paragraph{ISBN.} International Standard Book Number: 10 digits before 2007, 13 since, naming one edition of one book. The last digit is a check digit.
+\paragraph{Check digit.} A digit computed from the others, so that a single mistyped digit or two swapped neighbors give a number that cannot be valid.
+\paragraph{Collation.} A rule for comparing text. \texttt{COLLATE NOCASE} treats capital and small letters A to Z as equal.
+\paragraph{API.} Application programming interface: a way for one program to ask another for something. A web API is asked over HTTP.
+\paragraph{REST.} A style of web API in which each thing has its own URL and is fetched with an HTTP \texttt{GET}, usually as JSON.
+\paragraph{Query string.} The part of a URL after the \texttt{?}: names and values joined by \texttt{\&}.
+\paragraph{User-Agent.} The HTTP header that names the program making a request.
+\paragraph{Cache.} A store of answers kept so that the same question need not be asked again.
+\paragraph{Subcommand.} A command word after a program's name that picks what it does, as in \texttt{git log} or \texttt{shelf.py add}.
+\paragraph{Fixture.} In pytest, a function that prepares something a test needs, such as an empty database, and cleans it up afterwards.
 
 <<beamer:ch32>>=
-\title{Project: CD and book collection}
-\subtitle{One table, a kind, a query}
+\title{Project: CD and book collection database}
+\subtitle{A shelf in one SQLite file}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{The shelf is a table}
+\begin{frame}{The schema does the checking}
   \begin{itemize}
-    \item Columns: kind, title, year.
-    \item Ask for the books. The CD stays in the table and out of the answer.
-    \item The question mark is how the title stays data.
+    \item One table: kind, title, creator, year, ISBN.
+    \item \texttt{CHECK} on kind and year; \texttt{COLLATE NOCASE} on text.
+    \item \texttt{UNIQUE (kind, title, creator)} and a \texttt{UNIQUE} ISBN.
+    \item Every value goes in through a \texttt{?}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{ISBNs}
+  \begin{itemize}
+    \item 10 digits before 2007, 13 since; store the 13-digit form.
+    \item ISBN-13 check digit: weights 1, 3, 1, 3, \ldots; total a multiple of 10.
+    \item A check digit catches a typo before anything goes over the network.
+  \end{itemize}
+\end{frame}
+\begin{frame}{CSV in and out}
+  \begin{itemize}
+    \item The whole import is one transaction: one bad row, nothing kept.
+    \item \texttt{ON CONFLICT DO NOTHING} skips rows already on the shelf.
+    \item Export writes the same columns, so it imports back.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Open Library, politely}
+  \begin{itemize}
+    \item A REST API: the ISBN in the URL, JSON back.
+    \item Send a User-Agent; stay under the rate limit; no bulk downloads.
+    \item Cache every answer in the database; ask once.
+    \item Tests use saved answers, so they work offline.
   \end{itemize}
 \end{frame}
 \end{document}

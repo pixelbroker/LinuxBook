@@ -5,6 +5,7 @@
 
 % ===================================================================
 \section{This book is a program}
+\label{sec:noweb-program}
 % ===================================================================
 
 <<package:noweb>>=
@@ -12,22 +13,75 @@
   "name": "noweb",
   "install": "sudo apt install noweb",
   "home": "https://www.cs.tufts.edu/~nr/noweb/",
-  "docs": "https://www.cs.tufts.edu/~nr/noweb/guide.html",
-  "tour": "https://www.cs.tufts.edu/~nr/noweb/onepage.html",
+  "docs": "https://www.cs.tufts.edu/~nr/noweb/FAQ.html",
+  "tour": "https://www.cs.tufts.edu/~nr/noweb/onepage.ps",
   "note": "noweave turns a .nw file into LaTeX. notangle extracts the code. Fedora and RHEL do not package noweb. You do not need it to build this book: when noweave is missing, make runs tools/nnw.py, which writes the same LaTeX."
 }
 @
 
-You have been reading a noweb file. The prose, the shell scripts, the
-C, the quizzes, and the lab files are chunks in \texttt{noweb/*.nw}.
-\texttt{make} runs \texttt{noweave} to produce the chapter you are
-holding, and \texttt{tools/tangle.py}, a small Python program that
-does \texttt{notangle}'s job, to produce the files under
-\texttt{labs/}. A third tool, \texttt{tools/nw2nb.py}, builds the
-notebook. None of those outputs
-is the source. If you fix a bug in a tangled file and do not fix the
-chunk, the next \texttt{make} will erase your fix. That is the
-discipline, and it is the point.
+You have been reading a program. Every page of this book, every
+shell script and C file in the labs, every quiz, and every notebook
+comes from one set of files in \texttt{noweb/}, one file per
+chapter. This chapter is \texttt{noweb/ch27-noweb.nw}. Open it in
+your editor next to this page and you will find the paragraph you
+are reading now, with the code and the quizzes around it.
+
+The idea is called \emph{literate programming}. Donald Knuth named
+it in 1984, in a paper in \emph{The Computer Journal}. His complaint
+was that a program is written in the order a compiler demands:
+declarations before uses, helpers before the function that needs
+them. That is a poor order to explain anything in. Knuth's answer
+was to write the program as an essay for a human reader, in the
+order that makes the ideas clear, and to let a tool pull the code
+out and put it in the order the compiler wants. His system, WEB, had
+two programs: \texttt{WEAVE} made the essay, typeset with \TeX, and
+\texttt{TANGLE} made the Pascal program. Knuth wrote \TeX{} itself
+this way.
+
+\marginphoto{knuth.jpg}{Donald Knuth, who argued in 1984 that a program should be written as an essay that happens to compile.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+WEB worked only with Pascal and only with \TeX. Norman Ramsey's
+\emph{noweb}, from the end of the 1980s, kept the idea and threw
+away almost everything else. A noweb file is documentation with
+named pieces of code in it, and noweb does not care what language
+the code is in. Ramsey's 1994 paper about it is called ``Literate
+programming simplified,'' and that is the right summary. noweb has
+the same two halves as WEB: \texttt{noweave} writes the document,
+and \texttt{notangle} writes the code.
+
+This book needs exactly that. One chapter can hold C, Python, shell,
+SQL, \LaTeX, and JSON quizzes, and they all have to come out in
+three forms: the printed chapter, the lab files you build and run,
+and a Jupyter notebook. If a lab script lived in one file and the
+book printed a copy of it, the two would drift apart the first time
+someone fixed a bug in one and forgot the other. With noweb there is
+only one copy. The book prints it and the lab is made from it.
+
+That gives you one rule. Everything under \texttt{labs/},
+\texttt{chapters/}, and \texttt{notebooks/} is \emph{output}: it is
+written by \texttt{make} from the \texttt{.nw} files. If you find a
+bug in a lab file and fix it there, the fix is gone the next time
+anyone runs \texttt{make}, because \texttt{make} writes the file
+again from the chunk. Fix the bug in the \texttt{.nw} file and run
+\texttt{make}, and the book, the lab, and the notebook all get the
+fix.
+
+\maxim{Fix the chunk, not the file the chunk became.}
+
+<<quiz:source>>=
+{
+  "question": "You fix a bug by editing labs/ch27-noweb/projects/complete/mytangle.py and then run make. What happens to the fix?",
+  "choices": [
+    "make merges it into the noweb file",
+    "make overwrites the file from the chunks in noweb/ch27-noweb.nw",
+    "make refuses to tangle a file that changed",
+    "Python keeps the edited copy because it is newer"
+  ],
+  "answer": 1,
+  "hint": "Which file does the tangler read?",
+  "context": "The .nw file is upstream of everything else. The tangler writes the lab file from the chunks every time, and does not look at what was there before."
+}
+@
 
 noweb is old, and not every distribution packages it. Fedora does
 not. When \texttt{noweave} is missing, \texttt{make} runs
@@ -35,7 +89,9 @@ not. When \texttt{noweave} is missing, \texttt{make} runs
 Python file that reads a \texttt{.nw} file and writes the same bytes
 \texttt{noweave} writes. \texttt{make check-weave} runs both on
 every chapter and compares them, so you do not have to take that on
-trust. nnw tangles too, the way \texttt{notangle} does.
+trust. nnw tangles too, and its tangler follows \texttt{notangle}'s
+rules, including the odd corners in
+Section~\ref{sec:noweb-tangler}.
 
 <<cookbook:nnw>>=
 {
@@ -44,21 +100,125 @@ trust. nnw tangles too, the way \texttt{notangle} does.
     "python3 tools/nnw.py weave -latex -delay noweb/ch27-noweb.nw | head",
     "python3 tools/nnw.py roots noweb/ch27-noweb.nw",
     "python3 tools/nnw.py tangle -Rcfrag:hello-main noweb/ch27-noweb.nw",
+    "python3 tools/nnw.py check noweb/*.nw",
     "make check-weave"
   ],
-  "note": "weave writes LaTeX, as noweave -latex -delay does. roots lists the chunks nothing else uses: the files a tangle can write. tangle -R writes one chunk with everything it includes. check-weave needs noweave installed, since it compares the two."
+  "note": "weave writes LaTeX, as noweave -latex -delay does. roots lists the chunks nothing else uses: the files a tangle can write. tangle -R writes one chunk with everything it includes. check reports undefined chunks and cycles, and prints nothing when there are none. check-weave needs noweave installed, since it compares the two."
 }
 @
 
-\marginphoto{knuth.jpg}{Donald Knuth, who argued in 1984 that a program should be written as an essay that happens to compile.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+% ===================================================================
+\section{Chunks, names, and uses}
+\label{sec:noweb-chunks}
+% ===================================================================
 
-Donald Knuth's WEB tangled a single document into Pascal and into
-\TeX. Norman Ramsey's noweb, from the late 1980s and early 1990s, kept
-the idea and dropped the coupling to one language. A chunk is a name
-and a body. A body may include another chunk by writing its name in
-angle brackets. The essay is the order that helps a reader. The
-tangled file is the order the compiler demands. They are not the same
-order, which is why the tool exists.
+A noweb file is a list of \emph{chunks}. A \emph{documentation
+chunk} is prose, written in \LaTeX{} for this book. A \emph{code
+chunk} has a name and a body. The markup is small enough to fit in
+a table:
+
+<<text:noweb-markup>>=
+new code chunk, called name    @<<name>>=
+use chunk name here            @<<name>>
+documentation again            @
+                               (or @ and a space)
+two angle brackets, as text    @@<<
+an @ at the start of code      @@
+@
+
+That is nearly all of noweb. The line that starts a chunk and the
+line that starts documentation each begin at the left edge, with
+nothing else on them but the name or the \texttt{@}. A code chunk
+runs from its \texttt{=} line to the next line that starts
+documentation, or to the next \texttt{=} line, or to the end of the
+file. Everything before the
+first chunk is documentation. Here is a whole literate program. Type
+it into a file called \texttt{greet.nw}:
+
+<<text:nw-greet>>=
+\documentclass{article}
+\usepackage{noweb}
+\begin{document}
+This program prints a greeting. Everything up to the
+first chunk is documentation.
+
+@<<greet.py>>=
+import sys
+
+@<<print the greeting>>
+@@ The greeting is a chunk of its own, so the prose
+can talk about it here, after the program that uses it.
+
+@<<print the greeting>>=
+name = sys.argv[1] if len(sys.argv) > 1 else "world"
+print("hello, " + name)
+@@
+\end{document}
+@
+
+There are two code chunks, $\langle$\emph{greet.py}$\rangle$ and
+$\langle$\emph{print the greeting}$\rangle$. (In print, noweb sets a
+chunk's name between angle brackets like these, which is how this
+chapter writes them in the prose too.) The first chunk \emph{uses}
+the second: the line that names it says ``put that chunk here.'' The
+essay shows the outline first and the detail after it, which is the
+order you would explain it in. The tangler puts the detail inside
+the outline, which is the order Python needs.
+
+A name can be anything that fits on a line, spaces included, and a
+long descriptive name is the custom: it is what the reader sees in
+the printed program. One name has a job: when you do not say which
+chunk you want, \texttt{notangle} writes the chunk called
+\texttt{*}.
+
+The last two rows of the table are \emph{escapes}. A program
+sometimes needs two angle brackets in a row: C++ prints with them, C
+shifts bits with them, and a shell here-document starts with them.
+Written plainly, noweb may take them for the start of a chunk name.
+An \texttt{@} in front tells noweb they are just text. In the same
+way, a line of code that has to start with \texttt{@} (as
+\texttt{greet.nw}'s own \texttt{@} lines do, inside this chapter's
+source) is written with two, so that noweb does not end the chunk
+there.
+
+<<quiz:noweb-ends>>=
+{
+  "question": "Which of these lines ends a code chunk in a noweb file?",
+  "choices": [
+    "A blank line",
+    "A line that is only @",
+    "A line with a closing brace }",
+    "A line that uses another chunk"
+  ],
+  "answer": 1,
+  "hint": "Look at the table of markup.",
+  "context": "A line that is only @, or that starts with @ and a space, starts documentation again. So does the next chunk's definition line. A blank line is just part of the code."
+}
+@
+
+\subsection{Names in this book}
+
+The book's own tools look at the start of a chunk's name to decide
+what to do with it. A few conventions keep the repository buildable:
+
+\begin{itemize}
+\item \texttt{py:}, \texttt{bash:}, \texttt{c:}, \texttt{cpp:},
+      \texttt{sql:}, and \texttt{js:} are chunks the notebook runs.
+\item \texttt{cfrag:}, \texttt{pyfrag:}, \texttt{shfrag:},
+      \texttt{html:}, \texttt{make:}, and \texttt{text:} are shown
+      and not run.
+\item \texttt{project:} followed by a relative path is a file that
+      \texttt{make tangle} writes, with every chunk it uses filled
+      in. It is left out of the printed book.
+\item \texttt{quiz:}, \texttt{cookbook:}, \texttt{package:}, and
+      \texttt{shell:} hold JSON that becomes a sidebar. A quiz
+      beside the prose is a margin note; the chapter quiz stays on
+      the page.
+\item \texttt{beamer:chNN} is the chapter's slide deck, left out of
+      the book.
+\end{itemize}
+
+Here is the smallest case. This chunk is printed in the book:
 
 <<cfrag:hello-main>>=
 #include <stdio.h>
@@ -69,152 +229,1204 @@ int main(void) {
 }
 @
 
-The chunk above is named in the source. The lab file is that chunk
-and nothing else. Weave places the code where the explanation needs
-it. Tangle places it where the compiler needs it. Here those places
-coincide, which is the right size for a first example.
+In the source it is followed by a \texttt{project:} chunk named
+for the file \texttt{hello.c} in the complete copy of this chapter's
+lab. Its whole body is one line that uses
+$\langle$\emph{cfrag:hello-main}$\rangle$. You do not see that chunk
+here, because the book leaves \texttt{project:} chunks out.
+\texttt{make tangle} writes it as a file, and the file is exactly
+the code above.
 
 <<project:labs/ch27-noweb/projects/complete/hello.c>>=
 <<cfrag:hello-main>>
 @
 
+% ===================================================================
+\section{Weave and tangle}
+\label{sec:noweb-weave-tangle}
+% ===================================================================
+
+\emph{Weaving} makes the document. \texttt{noweave} reads
+\texttt{greet.nw} and writes \LaTeX: the documentation goes through
+as it is, and each code chunk is wrapped in commands from noweb's
+\LaTeX{} package that typeset it with its name. Then
+\texttt{pdflatex}, the program from Chapter~\ref{ch:tex}, turns the
+\LaTeX{} into a PDF. noweb never makes the PDF itself. It is one step
+in a pipeline:
+
+<<text:weave-greet>>=
+$ noweave -latex -delay greet.nw > greet.tex
+$ pdflatex greet.tex
+$ ls greet.*
+greet.aux  greet.log  greet.nw  greet.pdf  greet.tex
+@
+
+\texttt{pdflatex} prints a page of messages; what matters is that it
+ends with \texttt{Output written on greet.pdf (1 page)}. The option
+\texttt{-delay} says that the first documentation chunk is the
+document's own preamble, which is why \texttt{greet.nw} starts with
+\verb|\documentclass| and ends with \verb|\end{document}|. If you do
+not have noweb, \texttt{python3 tools/nnw.py weave -latex -delay
+greet.nw} writes the same \texttt{greet.tex}. The book's chapters
+have no preamble of their own: \texttt{main.tex} has it, and pulls
+in each woven chapter with \verb|\input|.
+
+\emph{Tangling} makes the code. \texttt{notangle -R} names the chunk
+you want, the \emph{root}, and writes it with every chunk it uses
+filled in. To keep the commands short, make an alias for nnw first
+(aliases are in Chapter~\ref{ch:shell}), from the top of the book's
+repository, and then go back to the folder with \texttt{greet.nw}:
+
+<<text:tangle-greet>>=
+$ alias nnw="python3 $PWD/tools/nnw.py"
+$ nnw tangle -Rgreet.py greet.nw > greet.py
+$ cat greet.py
+import sys
+
+name = sys.argv[1] if len(sys.argv) > 1 else "world"
+print("hello, " + name)
+$ python3 greet.py Ada
+hello, Ada
+@
+
+\texttt{notangle -Rgreet.py greet.nw} writes the same file, byte for
+byte. Leave out \texttt{-R} and both look for the chunk called
+\texttt{*}. This file has none, so you get a message, no output, and
+exit status 3:
+
+<<text:tangle-noroot>>=
+$ nnw tangle greet.nw
+The root module @<<*>> was not defined.
+$ echo $?
+3
+@
+
+How do you find the roots? A root is a chunk that no other chunk
+uses. \texttt{noroots} lists them, and so does \texttt{nnw roots}.
+\texttt{nnw check} goes further: it tangles every root and reports
+any chunk that is used and never defined, and any chunk that ends up
+using itself. It prints nothing when the file is clean:
+
+<<text:roots-greet>>=
+$ nnw roots greet.nw
+@<<greet.py>>
+$ nnw check greet.nw
+$ echo $?
+0
+@
+
+Run \texttt{nnw roots noweb/ch27-noweb.nw} and you will see every
+quiz, cookbook, and project file in this chapter, because nothing
+uses them; each one is a root.
+
+The book has a tangler of its own, \texttt{tools/tangle.py}.
+\texttt{make tangle} runs it. It reads every chapter at once, finds
+each chunk whose name starts with \texttt{project:}, and writes it to
+the path in its name. It is about a hundred lines long and handles
+only what the book's lab files need.
+
 <<cookbook:weave-tangle>>=
 {
   "title": "Weave and tangle",
   "steps": [
-    "noweave -latex -delay noweb/ch27-noweb.nw > /tmp/ch08.tex",
-    "make tangle",
-    "gcc -std=c11 -Wall -o /tmp/hello labs/ch27-noweb/projects/complete/hello.c"
+    "noweave -latex -delay greet.nw > greet.tex",
+    "pdflatex greet.tex",
+    "notangle -Rgreet.py greet.nw > greet.py",
+    "noroots greet.nw",
+    "make tangle"
   ],
-  "note": "noweave writes documentation. make tangle writes every project: chunk in the repository. A line that is only @ ends a code chunk. Inside code, @<< is a literal pair of angle brackets, which is how C++ stream code survives."
+  "note": "noweave writes LaTeX and pdflatex makes the PDF. notangle writes one root; noroots lists them. make tangle writes every project: chunk in the book's repository. Each noweb command has an nnw twin: nnw weave, nnw tangle, nnw roots."
+}
+@
+
+<<quiz:noweb-pdf>>=
+{
+  "question": "Which program writes the PDF of this chapter?",
+  "choices": [
+    "notangle",
+    "noweave",
+    "pdflatex",
+    "tools/tangle.py"
+  ],
+  "answer": 2,
+  "hint": "noweave's output is a .tex file.",
+  "context": "noweave (or nnw weave) writes LaTeX, a postprocessing script adds the sidebars, and pdflatex typesets main.tex, which includes every chapter. The tanglers write code, not documents."
 }
 @
 
 % ===================================================================
-\section{What a chunk is for}
+\section{What a tangler has to get right}
+\label{sec:noweb-tangler}
 % ===================================================================
 
-Use a chunk where you would otherwise paste. The word counter in
-Chapter~\ref{ch:cpp} is one chunk, and the file in the lab is a reference to it,
-so the book and the compiler cannot drift. Quizzes and cookbook
-recipes are chunks too. Their bodies are JSON. The weave step
-replaces them with the sidebars. The notebook step turns a quiz into
-a widget and a shell chunk into a cell.
+Tangling sounds like search and replace: find each chunk name, paste
+the chunk in. It is a little more than that, and the details are
+where tanglers disagree. This section runs small examples through
+\texttt{nnw tangle}. \texttt{notangle} prints the same thing for
+every one. The files are in the lab, in
+\texttt{labs/ch27-noweb/projects/complete/tests/} after you run
+\texttt{make tangle}, so you can run them yourself:
 
-A few conventions keep the repository buildable:
+<<text:cd-tests>>=
+$ alias nnw="python3 $PWD/tools/nnw.py"
+$ cd labs/ch27-noweb/projects/complete
+@
 
-\begin{itemize}
-\item \texttt{py:}, \texttt{bash:}, \texttt{c:}, \texttt{cpp:},
-      \texttt{sql:}, and \texttt{js:} are chunks the notebook runs.
-\item \texttt{cfrag:}, \texttt{html:}, \texttt{make:},
-      \texttt{text:}, and \texttt{tex:} are shown and not executed.
-\item \texttt{project:} followed by a relative path is a file.
-      \texttt{tools/tangle.py} expands chunk references inside it.
-\item \texttt{quiz:} beside the prose is a margin note. The chapter quiz stays on the page. \texttt{cookbook:} is a sidebar.
-\item \texttt{beamer:chNN} is the slide deck, omitted from the book.
-\end{itemize}
+None of these test files has an \texttt{@} line. Each chunk ends where
+the next one begins, which is legal noweb and keeps the files short.
+Each file ends by starting an empty chunk called
+$\langle$\emph{end}$\rangle$ that nothing uses. It is there because of
+a habit of the book's own tangler, \texttt{tools/tangle.py}: when it
+pastes a chunk in on a line of its own, it leaves a blank line after
+it, and the tests are pasted into the lab that way. Without
+$\langle$\emph{end}$\rangle$, that blank line would land in each
+file's last chunk and change the answers. With it, the extra blank
+line is the body of a chunk nobody tangles.
 
-Do not put a line that contains only \texttt{@} inside a chunk. That
-line ends the chunk. Do not write a chunk reference in code unless
-you mean to include that chunk. A literal pair of angle brackets is
-written with an \texttt{@} in front of them.
+\subsection{Indentation}
 
-<<quiz:source>>=
+A use that sits alone on its line, indented, indents the whole chunk
+it pulls in. That is what makes noweb usable for Python, where the
+indentation is part of the program:
+
+<<text:nw-whole>>=
+A use alone on its line takes its indentation.
+@<<*>>=
+def greet(name):
+    @<<say hello>>
+    return line
+@<<say hello>>=
+line = "hello, " + name
+
+print(line)
+@<<end>>=
+@
+
+<<text:out-whole>>=
+$ nnw tangle tests/whole.nw
+def greet(name):
+    line = "hello, " + name
+
+    print(line)
+    return line
+@
+
+Every line of $\langle$\emph{say hello}$\rangle$ is indented by four
+spaces, except the blank one. A tangler that put four spaces on the
+blank line too would leave invisible spaces at the end of a line, and
+\texttt{notangle} does not.
+
+\subsection{A use in the middle of a line}
+
+A use does not have to be alone on its line. When it is not, the
+first line of the chunk goes where the name was, and each line after
+that is indented to the \emph{column where the name started}:
+
+<<text:nw-midline>>=
+A reference in the middle of a line.
+@<<*>>=
+colors = [@<<colors>>]
+@<<colors>>=
+"red",
+"green",
+"blue",
+@<<end>>=
+@
+
+<<text:out-midline>>=
+$ nnw tangle tests/midline.nw
+colors = ["red",
+          "green",
+          "blue",]
+@
+
+The name started in column 10 (counting from 0), so the second and
+third lines get ten spaces. The text after the name, \texttt{]},
+follows the last line of the chunk.
+
+Now a puzzle. What does this print?
+
+<<text:nw-twice>>=
+Two references on one line.
+@<<*>>=
+@<<a>>@<<a>>
+@<<a>>=
+x
+y
+@<<end>>=
+@
+
+Try it before you read on. The first use is in column 0, so it writes
+\texttt{x}, a newline, and \texttt{y}. The second use comes right
+after, so its first line, \texttt{x}, lands at the end of
+\texttt{y}. But which column is the second use in? You might say 1,
+because \texttt{y} is one character wide. noweb says 5, because in
+the \emph{source} the second name starts after the five characters
+of the first one. The indentation comes from where you wrote the
+name, not from what the tangler has written so far:
+
+<<text:out-twice>>=
+$ nnw tangle tests/twice.nw
+x
+yx
+     y
+@
+
+That rule has a good reason. You can see the source, so you can
+predict the indentation without running anything, and the layout of
+one chunk does not change because a chunk it uses got longer.
+
+<<quiz:noweb-midline>>=
 {
-  "question": "You fix a bug by editing labs/ch27-noweb/projects/complete/hello.c and then run make. What happens to the fix?",
+  "question": "A chunk holds the lines 'one' and 'two'. A line that is 'n = ' followed by a use of that chunk is tangled. How is 'two' indented?",
   "choices": [
-    "make merges it into the noweb file",
-    "make overwrites the file from the chunk in noweb/ch27-noweb.nw",
-    "make refuses to tangle a file that changed",
-    "The C compiler preserves the edit"
+    "Not at all",
+    "By four spaces, the column where the use started",
+    "By the indentation of the line, which is zero",
+    "By one tab"
   ],
   "answer": 1,
-  "hint": "Which file does tangle read?",
-  "context": "Literate programming is unforgiving in exactly one direction. The essay is upstream of the code. Editors that do not understand this will surprise you once, and then you will stop editing the downstream file."
+  "hint": "'n = ' is four characters long.",
+  "context": "The output is 'n = one', then 'two' under the o of 'one'. Continuation lines are indented to the column where the use was written in the source."
+}
+@
+
+\subsection{Tabs}
+
+Before it does anything else, \texttt{notangle} turns each tab into
+spaces, out to the next multiple of 8 columns. That keeps the column
+rule honest: a tab before a use counts as however many columns it
+really covers. In this file the gap after \texttt{x =} is one tab,
+which reaches column 8:
+
+<<text:nw-tabs>>=
+A tab before a reference counts to the next tab stop.
+@<<*>>=
+x =	@<<pair>>
+@<<pair>>=
+(1,
+ 2)
+@<<end>>=
+@
+
+<<text:out-tabs>>=
+$ nnw tangle tests/tabs.nw
+x =     (1,
+         2)
+@
+
+Usually, turning tabs into spaces does no harm. A Makefile is the
+exception: \texttt{make} requires each command line in a rule to
+start with a real tab (Chapter~\ref{ch:build}). Here is a one-rule
+Makefile in noweb, with a tab before \texttt{cc}. Save it as
+\texttt{mk.nw}, next to any small \texttt{hello.c}:
+
+<<text:nw-makefile>>=
+@<<Makefile>>=
+hello: hello.c
+	cc -o hello hello.c
+@
+
+Tangled the default way, the tab becomes eight spaces, and
+\texttt{make} refuses the file. The option \texttt{-t8} keeps tabs as
+tabs, and indents with tabs every 8 columns too. \texttt{cat -t}
+shows each tab as \verb|^I|:
+
+<<text:out-makefile>>=
+$ nnw tangle -RMakefile mk.nw > Makefile
+$ make
+Makefile:2: *** missing separator (did you mean TAB instead of 8 spaces?).  Stop.
+$ nnw tangle -t8 -RMakefile mk.nw | cat -t
+hello: hello.c
+^Icc -o hello hello.c
+@
+
+The option is \texttt{-t} followed by the tab width. A bare
+\texttt{-t} with no number does not keep tabs: \texttt{notangle} and
+nnw both treat it as the default. The book's \texttt{tools/tangle.py}
+copies lines exactly as they are, tabs included, which is why the
+Makefiles in the labs of Chapter~\ref{ch:build} work.
+
+<<quiz:noweb-tabs>>=
+{
+  "question": "A Makefile tangled with plain notangle fails with 'missing separator'. What fixes it?",
+  "choices": [
+    "notangle -t8, which keeps the tabs",
+    "Indenting the recipe with four spaces instead",
+    "notangle -t, with no number",
+    "Running make -k"
+  ],
+  "answer": 0,
+  "hint": "By default notangle expands tabs to spaces.",
+  "context": "make needs a tab at the start of each recipe line. notangle -tK keeps tabs, with tab stops every K columns. A bare -t is read as the default, which expands them."
+}
+@
+
+\subsection{Escapes}
+
+noweb reads two left angle brackets as the start of a chunk name
+when two right angle brackets follow later on the same line. Most of
+the time that is what you meant. In this line of C, it is not:
+
+<<text:nw-shift>>=
+Two left brackets, then two right ones.
+@<<*>>=
+y = (x @<< 4) >> 2;
+@<<end>>=
+@
+
+<<text:out-shift>>=
+$ nnw tangle tests/shift.nw
+undefined chunk name: @<< 4) >>
+y = (x  2;
+$ echo $?
+2
+@
+
+The tangler took \texttt{ 4) } for the name of a chunk, found no such
+chunk, and left a hole in the line. An \texttt{@} in front of the
+left pair makes it plain text. This book escapes every pair, even
+where noweb would have guessed right, so nobody has to work out
+which ones are safe:
+
+<<text:nw-escape>>=
+An escaped pair of angle brackets is not a reference.
+@<<*>>=
+std::cout @@<< "x = " @@<< x @@<< "\n";
+y = (x @@<< 4) >> 2;
+@<<end>>=
+@
+
+<<text:out-escape>>=
+$ nnw tangle tests/escape.nw
+std::cout @<< "x = " @<< x @<< "\n";
+y = (x @<< 4) >> 2;
+@
+
+\subsection{Repeated definitions}
+
+A name may be defined more than once. The bodies are joined, in the
+order they appear in the file, and the result is one chunk:
+
+<<text:nw-concat>>=
+Two definitions of one name are one chunk, in order.
+@<<*>>=
+@<<imports>>
+print(sys.argv, os.getcwd())
+@<<imports>>=
+import sys
+@<<imports>>=
+import os
+@<<end>>=
+@
+
+<<text:out-concat>>=
+$ nnw tangle tests/concat.nw
+import sys
+import os
+print(sys.argv, os.getcwd())
+@
+
+This is a feature, and an old one. It lets the essay add to a chunk
+when the reason comes up: an import goes next to the paragraph that
+explains why the program needs it, not in a block at the top that
+you have to scroll back to.
+
+\subsection{Cycles and missing chunks}
+
+A chunk that uses itself, directly or through other chunks, would
+expand forever. A chunk that is used but never defined has nothing to
+expand to. A tangler has to notice both, say so, and fail:
+
+<<text:nw-cycle>>=
+A chunk that uses itself, by way of another.
+@<<*>>=
+@<<a>>
+@<<a>>=
+a starts
+@<<b>>
+@<<b>>=
+b uses a:
+@<<a>>
+@<<end>>=
+@
+
+<<text:out-cycle>>=
+$ nnw tangle tests/cycle.nw
+Cyclic code chunks: @<<a>> -> @<<b>> -> @<<a>>
+a starts
+b uses a:
+
+$ echo $?
+2
+@
+
+<<text:nw-undefined>>=
+A reference to a chunk nobody defined.
+@<<*>>=
+before
+@<<missing>>
+after
+@<<end>>=
+@
+
+<<text:out-undefined>>=
+$ nnw tangle tests/undefined.nw
+undefined chunk name: @<<missing>>
+before
+
+after
+$ echo $?
+2
+@
+
+The message goes to standard error and the code to standard output,
+so in a terminal they mix, and the message may print first, as here.
+Both tanglers still write what they can, with the bad use left out,
+and both exit with status 2, so a \texttt{Makefile} or a script that
+checks the status (Chapter~\ref{ch:shell}) stops. The exit statuses
+are part of what \texttt{notangle} promises: 0 for success, 2 for an
+undefined chunk or a cycle, 3 for a root that does not exist, and 1
+when the file itself is malformed. \texttt{nnw check} reports the
+same problems for every root at once, with status 1:
+
+<<text:check-cycle>>=
+$ nnw check tests/cycle.nw
+Cyclic code chunks: @<<a>> -> @<<b>> -> @<<a>>
+$ echo $?
+1
+@
+
+\subsection{One name, one meaning}
+
+Give \texttt{notangle} several files and it treats them as one
+program: a chunk defined in two files is two definitions, joined.
+The book's \texttt{tools/tangle.py} also reads every chapter at
+once, so all the chapters share one set of chunk names. That is how a
+lab can use a chunk printed in an earlier chapter. It is also a trap.
+
+This book fell into it. Two chapters each had a helper chunk with the
+same name, holding the script that checks that chapter's lab, and
+each chapter's \texttt{project:} file used the name, expecting its
+own script. At the time, \texttt{tools/tangle.py} kept only the last
+definition it read, in file-name order. So one lab's
+\texttt{check.sh} quietly became the other chapter's script. Nothing
+failed. The tangle printed its usual list of files. The wrong script
+just sat in the lab until someone ran it and wondered what it was
+testing. (\texttt{notangle} would not have saved anyone either: it
+would have joined the two scripts into one.)
+
+The fix is in \texttt{tools/tangle.py} now. When it finds a name
+defined in two different chapter files, it stops and names both. Here
+it is on two small chapter files made for the purpose, each with a
+chunk called $\langle$\emph{shfrag:check}$\rangle$:
+
+<<text:tangle-dup>>=
+$ python3 tools/tangle.py
+chunk @<<shfrag:check>> is defined in both ch90-first.nw and ch91-second.nw; rename one
+$ echo $?
+1
+@
+
+Inside one chapter, \texttt{tools/tangle.py} still accepts a repeated
+name, and still keeps only the last body, where \texttt{notangle}
+would join them; the book's chapters simply do not repeat names.
+Across chapters a repeated name is almost always an accident, so the
+tool refuses it, and whoever wrote the second chunk renames it. A loud failure at
+\texttt{make} time costs a minute. A silent wrong file costs whatever
+happens when someone trusts it.
+
+\maxim{A name that means two things will one day mean the wrong one.}
+
+<<quiz:noweb-dup>>=
+{
+  "question": "Two chapters each define a chunk with the same name. What does the book's tools/tangle.py do?",
+  "choices": [
+    "Uses the definition from the earlier chapter",
+    "Joins the two bodies, as notangle would",
+    "Stops, and names both files",
+    "Writes both files, one with a suffix"
+  ],
+  "answer": 2,
+  "hint": "Silently picking one is how a lab once got the wrong script.",
+  "context": "All the chapters share one set of names in tools/tangle.py. Across chapters a repeated name is refused, because it is almost always a mistake, and a silent wrong file is worse than a failed build."
 }
 @
 
 % ===================================================================
-\section{Lab}
+\section{How this book is built}
+\label{sec:noweb-build}
 % ===================================================================
 
-\notebooklink{ch27-noweb}{Change the noweb chunk, then tangle and compile, so the program prints the finished line.}
+Here is the whole build, from one chapter file to everything it
+becomes. \texttt{make} runs all of it except the slides, which are
+\texttt{make slides}.
 
-The started file is a program that prints \texttt{TODO}. Change the
-chunk in the noweb source, not the C file, so that it prints the same
-line as the complete program. Then tangle and compile. If you edit
-the C file first, you have learned the failure mode in the quiz.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, font=\scriptsize\sffamily,
+              align=center, inner sep=3pt, text width=22mm},
+  tool/.style={font=\tiny\ttfamily, align=left},
+  arr/.style={-{Stealth}, thick}
+]
+  \node[box, text width=30mm] (nw) at (0,0) {noweb/ch27-noweb.nw};
+  \node[box] (raw) at (-2.4,-1.6) {raw \LaTeX};
+  \node[box] (tex) at (-2.4,-3.0) {chapters/\\ch27-noweb.tex};
+  \node[box] (pdf) at (-2.4,-4.4) {main.pdf};
+  \node[box] (lab) at (3.9,-1.6) {labs/ch27-noweb/};
+  \node[box] (nb) at (3.9,-3.0) {notebooks/\\ch27-noweb.ipynb};
+  \node[box] (sl) at (3.9,-4.4) {presentations/\\chapter\_27.pdf};
+  \draw[arr] (-1.0,-0.3) -- node[tool, left, xshift=-1mm] {noweave or\\nnw weave} (raw.north);
+  \draw[arr] (raw) -- node[tool, right] {postprocess\_tex.py} (tex);
+  \draw[arr] (tex) -- node[tool, right] {pdflatex} (pdf);
+  \draw[thick] (0.6,-0.3) -- (0.6,-4.4);
+  \draw[arr] (0.6,-1.6) -- node[tool, above] {tangle.py} (lab.west);
+  \draw[arr] (0.6,-3.0) -- node[tool, above] {nw2nb.py} (nb.west);
+  \draw[arr] (0.6,-4.4) -- node[tool, above] {build\_slides.py} (sl.west);
+\end{tikzpicture}
+\caption{One chapter file, four kinds of output. The scripts are in \texttt{tools/}.}
+\label{fig:noweb-build}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{The book.} \texttt{make} weaves each chapter with
+  \texttt{noweave}, or with nnw when noweb is missing. Then
+  \texttt{tools/postprocess\_tex.py} edits the \LaTeX: it drops the
+  \texttt{project:} and \texttt{beamer:} chunks, and replaces each
+  \texttt{quiz:}, \texttt{cookbook:}, \texttt{package:},
+  \texttt{shell:}, and \texttt{workbench:} chunk with a sidebar
+  built from its JSON. \texttt{pdflatex} then typesets
+  \texttt{main.tex}, which holds the preamble and includes every
+  chapter.
+\item \textbf{The labs.} \texttt{make tangle} runs
+  \texttt{tools/tangle.py}, which writes every \texttt{project:}
+  chunk to its path.
+\item \textbf{The notebooks.} \texttt{tools/nw2nb.py} turns the prose
+  into Markdown cells, the runnable chunks into code cells, and each
+  quiz into a widget.
+\item \textbf{The slides.} \texttt{make slides} runs
+  \texttt{tools/build\_slides.py}, which takes each chapter's
+  \texttt{beamer:} chunk and builds a deck with the Beamer class
+  (Chapter~\ref{ch:talks}).
+\end{itemize}
+
+\texttt{make check-weave} tests the first arrow: it weaves every
+chapter with both \texttt{noweave} and nnw and checks that the bytes
+are the same.
+
+% ===================================================================
+\section{Lab: write a tangler}
+\label{sec:noweb-lab}
+% ===================================================================
+
+\notebooklink{ch27-noweb}{Finish mytangle.py so it finds chunk uses in the middle of a line, then run check.sh until every case says ok.}
+
+The best way to understand a tool is to write a small one. In this
+lab you finish \texttt{mytangle.py}, a tangler in about a hundred
+lines of Python that does what \texttt{notangle} does for one root:
+chunks, repeated definitions, uses alone on a line and in the middle
+of one, column indentation, tabs, the \texttt{@} escape, cycles, and
+undefined chunks. A script, \texttt{check.sh}, runs your tangler and
+nnw side by side and compares every byte of output, every message,
+and the exit status.
+
+The program is printed here the literate way, in pieces, with the
+explanation in between. Two small pieces are missing from the
+printout: the parts you write.
+
+\subsection{Reading the file}
+
+The program starts with two regular expressions (\texttt{re}, from
+Chapter~\ref{ch:python}). \texttt{DEFN} matches a line that starts a
+chunk. \texttt{TOKEN} matches the two things that can appear inside
+a line of code: an escape, or a use, with the name in group 1.
+
+<<pyfrag:mytangle-head>>=
+#!/usr/bin/env python3
+"""mytangle.py: a small notangle.
+
+    python3 mytangle.py [-Rname] FILE.nw
+
+writes chunk name (by default *) and every chunk it
+uses, the way notangle and nnw tangle do.
+"""
+import re
+import sys
+
+# A line that starts a chunk, and the two things a line
+# of code can hold: an escape, or a use (name in group 1).
+DEFN = re.compile(r"@<<(.+)>>=\s*$")
+TOKEN = re.compile(r"@@<<|@<<(.+?)>>")
+@
+
+\texttt{read\_chunks} walks the file a line at a time and keeps track
+of which chunk it is in, or \texttt{None} in documentation. Tabs are
+expanded first, as \texttt{notangle} does. A repeated name keeps
+adding lines to the same list, which is all it takes to join repeated
+definitions. A code line that starts with two \texttt{@} signs starts
+with one plain \texttt{@}, the last row of the markup table. Each line
+of code is handed to \texttt{parse}, which splits it into pieces of
+text and uses.
+
+<<pyfrag:mytangle-read>>=
+def read_chunks(text):
+    """Map each chunk name to its lines.
+
+    Each line is a list of parts. A name defined twice
+    gets both bodies, one after the other.
+    """
+    chunks, current = {}, None
+    lines = text.expandtabs(8).split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    for line in lines:
+        m = DEFN.match(line)
+        if m:
+            current = m.group(1)
+            chunks.setdefault(current, [])
+        elif line == "@" or line[:2] == "@ ":
+            current = None        # documentation again
+        elif current is not None:
+            if line[:2] == "@@":  # a plain @ first
+                parts = ["@"] + parse(line[2:])
+            else:
+                parts = parse(line)
+            chunks[current].append(parts)
+    return chunks
+@
+
+\subsection{Splitting a line}
+
+In the started copy, \texttt{parse} understands only a use that is
+alone on its line: some spaces, then the name in brackets, then
+nothing. Anything else is text, with each escape turned into a plain
+pair of brackets.
+
+<<pyfrag:mytangle-parse-started>>=
+# A use alone on its line, after some spaces.
+WHOLE = re.compile(r"( *)@<<([^>]+)>>")
+
+
+def parse(line):
+    """Split a line into text and ("use", name)."""
+    m = WHOLE.fullmatch(line)
+    if m:
+        return [m.group(1), ("use", m.group(2))]
+    # TODO: find uses anywhere in the line. Walk
+    # TOKEN.finditer(line), keep the text between
+    # matches, turn each escape @@<< into @<<, and
+    # turn each @<<name>> into ("use", name).
+    return [line.replace("@@<<", "@<<")]
+@
+
+Your \texttt{parse} should return a list such as \texttt{["colors =
+[", ("use", "colors"), "]"]} for the line in
+\texttt{tests/midline.nw}: the text before the use, the use, and the
+text after it, with an empty string where there is no text. Use
+\texttt{TOKEN.finditer}, with \texttt{m.start()} and
+\texttt{m.end()} to find the text between matches.
+
+\subsection{Writing the output}
+
+\texttt{tangle} writes the root, with three helpers. \texttt{emit}
+writes one chunk, given the column its first line starts in. It keeps
+\texttt{col}, the column the \emph{source} line has reached, and
+hands it to \texttt{use} when it meets a use, so the used chunk's
+later lines line up under its first. \texttt{use} reports a cycle if
+the name is already on \texttt{stack}, the list of chunks being
+expanded; reports an undefined chunk if there is no such name; and
+otherwise calls \texttt{emit} for it. Indentation waits in
+\texttt{pending} and \texttt{write} puts it out only when some text
+follows, so blank lines stay blank; \texttt{write("")} before a use
+puts out any indentation still waiting.
+
+<<pyfrag:mytangle-tangle>>=
+def tangle(chunks, root):
+    """Return chunk root's text and the problems."""
+    out, errors, pending = [], [], [0]
+
+    def write(s):
+        if pending[0]:    # indent only before text
+            out.append(" " * pending[0])
+            pending[0] = 0
+        out.append(s)
+
+    def use(ref, col, stack):
+        if ref in stack:
+            loop = stack[stack.index(ref):] + (ref,)
+            shown = ["@<<%s>>" % c for c in loop]
+            errors.append("Cyclic code chunks: "
+                          + " -> ".join(shown))
+        elif ref not in chunks:
+            errors.append(
+                "undefined chunk name: @<<%s>>" % ref)
+        else:
+            emit(ref, col, stack + (ref,))
+
+    def emit(name, indent, stack):
+        for k, parts in enumerate(chunks[name]):
+            if k:         # each line after the first
+                out.append("\n")
+                pending[0] = indent
+            col = indent  # the column we have reached
+            for part in parts:
+                if isinstance(part, str):
+                    if part:
+                        write(part)
+                        col += len(part)
+                    continue
+                write("")
+                use(part[1], col, stack)
+@
+
+Right there, at the end of the loop, is the second \texttt{TODO}.
+After a use, \texttt{col} has to move on, so that a second use on the
+same line starts in its own column. The puzzle in
+Section~\ref{sec:noweb-tangler} tells you by how much. The rest of
+the program finishes the output and reads the command line:
+
+<<pyfrag:mytangle-finish>>=
+    emit(root, 0, (root,))
+    if chunks[root]:
+        out.append("\n")
+    return "".join(out), list(dict.fromkeys(errors))
+
+
+def main(argv):
+    root = "*"
+    if argv and argv[0].startswith("-R"):
+        root = argv.pop(0)[2:]
+    with open(argv[0], encoding="utf-8") as f:
+        chunks = read_chunks(f.read())
+    if root not in chunks:
+        sys.stderr.write("The root module @<<%s>> was"
+                         " not defined.\n" % root)
+        return 3
+    text, errors = tangle(chunks, root)
+    sys.stdout.write(text)
+    for e in errors:
+        print(e, file=sys.stderr)
+    return 2 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+@
+
+\subsection{Checking it}
+
+\texttt{check.sh} finds the repository from its own location, four
+folders up, so it works from either copy of the lab. For each test
+file it runs both tanglers and compares standard output, standard
+error, and the exit status. Then it asks nnw for every root of three
+of the book's chapters, including this one, and compares the two
+tanglers on each. Those chapters hold Makefiles with tabs, shell
+scripts, and this chapter's own \texttt{mytangle.py}, escapes and
+all.
+
+<<shfrag:mytangle-check>>=
+#!/bin/sh
+# check.sh: compare mytangle.py with nnw tangle,
+# which matches notangle. In the lab folder, run:
+#     sh check.sh
+# Each test file, and each root of three of the
+# book's chapters, must give the same output, the
+# same messages, and the same exit status.
+here=$(cd "$(dirname "$0")" && pwd)
+book=$(cd "$here/../../../.." && pwd)
+nnw="$book/tools/nnw.py"
+if [ ! -f "$nnw" ]; then
+    echo "check.sh: cannot find $nnw"
+    exit 2
+fi
+tmp=$(mktemp -d) || exit 2
+trap 'rm -rf "$tmp"' EXIT
+
+# same ROOT FILE: run both tanglers, compare all.
+same() {
+    python3 "$here/mytangle.py" "-R$1" "$2" \
+        >"$tmp/mine" 2>"$tmp/mine.err"
+    echo "exit $?" >>"$tmp/mine.err"
+    python3 "$nnw" tangle "-R$1" "$2" \
+        >"$tmp/nnw" 2>"$tmp/nnw.err"
+    echo "exit $?" >>"$tmp/nnw.err"
+    cmp -s "$tmp/mine" "$tmp/nnw" &&
+        cmp -s "$tmp/mine.err" "$tmp/nnw.err"
+}
+
+fails=0
+for t in "$here"/tests/*.nw; do
+    name=$(basename "$t")
+    if same '*' "$t"; then
+        echo "ok    $name"
+    else
+        echo "FAIL  $name"
+        diff "$tmp/nnw" "$tmp/mine" |
+            sed 's/^/      /' | head -6
+        fails=$((fails + 1))
+    fi
+done
+
+for ch in ch23-build ch25-debugging ch27-noweb; do
+    nw="$book/noweb/$ch.nw"
+    python3 "$nnw" roots "$nw" |
+        sed 's/^@<<\(.*\)>>$/\1/' >"$tmp/roots"
+    n=0 bad=0
+    while IFS= read -r root; do
+        n=$((n + 1))
+        if ! same "$root" "$nw"; then
+            bad=$((bad + 1))
+            echo "      differs: $root"
+        fi
+    done <"$tmp/roots"
+    if [ "$bad" = 0 ]; then
+        echo "ok    $ch.nw ($n roots)"
+    else
+        echo "FAIL  $ch.nw ($bad of $n roots)"
+        fails=$((fails + 1))
+    fi
+done
+if [ "$fails" = 0 ]; then
+    echo "all cases agree with nnw tangle"
+else
+    echo "$fails cases differ"
+    exit 1
+fi
+@
+
+Run it on the started copy first. The cases that need a use in the
+middle of a line fail, and \texttt{check.sh} shows the first lines
+of each difference (\texttt{<} is nnw, \texttt{>} is yours):
+
+<<text:mytangle-started-run>>=
+$ cd labs/ch27-noweb/projects/started
+$ sh check.sh
+ok    concat.nw
+ok    cycle.nw
+ok    escape.nw
+FAIL  midline.nw
+      1,3c1
+      < colors = ["red",
+      <           "green",
+      <           "blue",]
+      ---
+      > colors = [@<<colors>>]
+ok    noroot.nw
+FAIL  shift.nw
+      1c1
+      < y = (x  2;
+      ---
+      > y = (x @<< 4) >> 2;
+FAIL  tabs.nw
+      1,2c1
+      < x =     (1,
+      <          2)
+      ---
+      > x =     @<<pair>>
+FAIL  twice.nw
+      1,3c1
+      < x
+      < yx
+      <      y
+      ---
+      > @<<a>>@<<a>>
+ok    undefined.nw
+ok    whole.nw
+ok    ch23-build.nw (24 roots)
+ok    ch25-debugging.nw (67 roots)
+ok    ch27-noweb.nw (64 roots)
+4 cases differ
+@
+
+Every chapter root passes already, because the book's chapters never
+put a use in the middle of a line. That is why the test files exist:
+the book alone would never show the bug. When your \texttt{parse} and
+the column step are right, every line says \texttt{ok}:
+
+<<text:mytangle-complete-run>>=
+$ sh check.sh
+ok    concat.nw
+ok    cycle.nw
+ok    escape.nw
+ok    midline.nw
+ok    noroot.nw
+ok    shift.nw
+ok    tabs.nw
+ok    twice.nw
+ok    undefined.nw
+ok    whole.nw
+ok    ch23-build.nw (24 roots)
+ok    ch25-debugging.nw (67 roots)
+ok    ch27-noweb.nw (64 roots)
+all cases agree with nnw tangle
+@
+
+If one case still fails, run both tanglers on that file yourself and
+compare the outputs with \texttt{cat -A} on Linux (\texttt{cat -et}
+on a Mac), which marks the end of each line with \texttt{\$} and each
+tab with \verb|^I|, so stray spaces show.
+
+One more test file has no chunk called \texttt{*} at all, so both
+tanglers must stop with status 3:
+
+<<text:nw-noroot>>=
+No chunk is called *.
+@<<main.c>>=
+int main(void) { return 0; }
+@<<end>>=
+@
 
 <<project:labs/ch27-noweb/README.md>>=
-# Lab: change the source, then tangle
+# Lab: write a tangler
+
+`mytangle.py` is a small notangle in Python. The started copy finds
+a chunk use only when it is alone on its line. Finish `parse()` so
+it finds uses anywhere in a line, and the TODO in `emit()` so that a
+second use on one line starts in its own column.
 
     make tangle
-    gcc -std=c11 -Wall -o /tmp/hello \
-        labs/ch27-noweb/projects/complete/hello.c
-    /tmp/hello
+    cd labs/ch27-noweb/projects/started
+    sh check.sh
 
-The started program prints TODO. Edit the noweb chunk that produces
-`projects/started/hello.c`, run `make tangle` again, and compile.
+`check.sh` runs `mytangle.py` and `tools/nnw.py tangle` on every file
+in `tests/`, and on every root of three of the book's chapters, and
+prints `ok` or `FAIL` for each. You are done when every line says
+`ok`. The finished program is in `projects/complete`.
+
+Edit `projects/started/mytangle.py` itself: it is your copy, and the
+book's rule about fixing the chunk is for the book's own files. Copy
+it somewhere safe before you run `make tangle` again, which writes a
+fresh started copy.
 
 Notebook: `notebooks/ch27-noweb.ipynb`.
 @
 
-<<project:labs/ch27-noweb/projects/started/hello.c>>=
-#include <stdio.h>
+<<project:labs/ch27-noweb/projects/complete/mytangle.py>>=
+<<pyfrag:mytangle-head>>
 
-int main(void) {
-    /* TODO: print the same line as the complete program. */
-    puts("TODO");
-    return 0;
-}
+
+<<pyfrag:mytangle-read>>
+
+
+def parse(line):
+    """Split a line into text and ("use", name)."""
+    parts, pos = [], 0
+    for m in TOKEN.finditer(line):
+        parts.append(line[pos:m.start()])
+        if m.group(1) is None:
+            parts.append("@<<")    # the escape
+        else:
+            parts.append(("use", m.group(1)))
+        pos = m.end()
+    parts.append(line[pos:])
+    return parts
+
+
+<<pyfrag:mytangle-tangle>>
+                # Move on by the use as written.
+                col += len("@<<%s>>" % part[1])
+
+<<pyfrag:mytangle-finish>>
+@
+
+<<project:labs/ch27-noweb/projects/started/mytangle.py>>=
+<<pyfrag:mytangle-head>>
+
+
+<<pyfrag:mytangle-read>>
+
+
+<<pyfrag:mytangle-parse-started>>
+
+
+<<pyfrag:mytangle-tangle>>
+                # TODO: move col past the use, as it is
+                # written in the source, so that a second
+                # use on this line gets its own column.
+
+<<pyfrag:mytangle-finish>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/check.sh>>=
+<<shfrag:mytangle-check>>
+@
+
+<<project:labs/ch27-noweb/projects/started/check.sh>>=
+<<shfrag:mytangle-check>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/whole.nw>>=
+<<text:nw-whole>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/whole.nw>>=
+<<text:nw-whole>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/midline.nw>>=
+<<text:nw-midline>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/midline.nw>>=
+<<text:nw-midline>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/twice.nw>>=
+<<text:nw-twice>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/twice.nw>>=
+<<text:nw-twice>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/tabs.nw>>=
+<<text:nw-tabs>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/tabs.nw>>=
+<<text:nw-tabs>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/shift.nw>>=
+<<text:nw-shift>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/shift.nw>>=
+<<text:nw-shift>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/escape.nw>>=
+<<text:nw-escape>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/escape.nw>>=
+<<text:nw-escape>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/concat.nw>>=
+<<text:nw-concat>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/concat.nw>>=
+<<text:nw-concat>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/cycle.nw>>=
+<<text:nw-cycle>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/cycle.nw>>=
+<<text:nw-cycle>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/undefined.nw>>=
+<<text:nw-undefined>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/undefined.nw>>=
+<<text:nw-undefined>>
+@
+
+<<project:labs/ch27-noweb/projects/complete/tests/noroot.nw>>=
+<<text:nw-noroot>>
+@
+
+<<project:labs/ch27-noweb/projects/started/tests/noroot.nw>>=
+<<text:nw-noroot>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch08-order>>=
+<<quiz:noweb-ch-order>>=
 {
   "question": "Why may the order of chunks in the essay differ from the order in the tangled file?",
   "choices": [
     "The compiler reads the PDF",
-    "A reader wants the idea first. A compiler wants declarations and definitions in the order the language requires.",
-    "Noweb cannot preserve order",
-    "Tangle sorts chunks alphabetically"
+    "A reader wants the idea first; a compiler wants the code in the order the language requires",
+    "noweb cannot preserve order",
+    "The tangler sorts chunks alphabetically"
   ],
   "answer": 1,
-  "hint": "The tool exists to let those two orders diverge on purpose.",
-  "context": "Knuth's complaint about ordinary source code was that the compiler's order is a poor teaching order. Noweb does not fix a bad explanation. It stops the explanation and the code from being stored in two places."
+  "hint": "The tool exists to let those two orders differ on purpose.",
+  "context": "Knuth's complaint about ordinary source code was that the compiler's order is a poor teaching order. noweb does not fix a bad explanation. It stops the explanation and the code from being stored in two places."
 }
 @
 
-<<quiz:ch08-angle>>=
+<<quiz:noweb-ch-escape>>=
 {
-  "question": "How do you write a literal opening angle-bracket pair in a noweb code chunk?",
+  "question": "notangle reports an undefined chunk whose name is a piece of a C expression, such as ' 4) '. What do you change in the .nw file?",
   "choices": [
-    "Escape it as @<<",
-    "Double it",
-    "Put it in a comment, which noweb skips",
-    "You cannot; noweb forbids the character"
+    "Put an @ in front of the two left angle brackets",
+    "Double the brackets, so there are four",
+    "Move the line into a comment, which noweb skips",
+    "Nothing: C cannot be written in noweb"
   ],
   "answer": 0,
-  "hint": "The same @ that ends a chunk, placed before the brackets, quotes them.",
-  "context": "This is why the C++ in the C and C++ chapter prints with printf. Stream insertion is full of the character sequence noweb uses for chunk names."
+  "hint": "The character that ends a chunk also quotes the brackets.",
+  "context": "An @ before the pair makes it plain text. notangle and nnw write the brackets without the @, and noweave prints them without it."
 }
 @
 
-<<quiz:ch08-three>>=
+<<quiz:noweb-ch-concat>>=
 {
-  "question": "Which command produces the PDF chapters?",
+  "question": "A file defines the chunk 'imports' twice, first with 'import sys' and later with 'import os'. What does notangle put where 'imports' is used?",
   "choices": [
-    "notangle",
-    "noweave",
-    "the C compiler",
-    "git weave"
+    "Only import os, the last definition",
+    "Only import sys, the first definition",
+    "import sys, then import os",
+    "Nothing; it reports a duplicate name"
+  ],
+  "answer": 2,
+  "hint": "Repeated definitions are a feature of noweb.",
+  "context": "notangle joins the bodies in the order they appear, so an essay can add to a chunk where the reason comes up."
+}
+@
+
+<<quiz:noweb-ch-status>>=
+{
+  "question": "notangle prints 'undefined chunk name' and some output. What is its exit status?",
+  "choices": [
+    "0, because it wrote output",
+    "1",
+    "2",
+    "3"
+  ],
+  "answer": 2,
+  "hint": "3 is kept for a root that does not exist.",
+  "context": "notangle and nnw tangle exit with 2 for an undefined chunk or a cycle, 3 when the root itself is missing, and 1 when the file is malformed. A script can test the status and stop."
+}
+@
+
+<<quiz:noweb-ch-roots>>=
+{
+  "question": "What is a root chunk?",
+  "choices": [
+    "The first chunk in the file",
+    "A chunk that no other chunk uses",
+    "A chunk named after a file",
+    "The chunk with the most uses"
   ],
   "answer": 1,
-  "hint": "One tool writes the essay. The other writes the code.",
-  "context": "Ramsey's noweb is deliberately small. The formatting of this book is kaobook and LaTeX. The formatting of the notebook is a Python script. Noweb's job is the chunk, not the typeface."
+  "hint": "noroots and nnw roots list them.",
+  "context": "Anything that nothing else uses could be the top of a tangle: a program file, a quiz, a slide deck. This book's tools pick the roots they want by the start of the name, such as project:."
+}
+@
+
+<<quiz:noweb-ch-weave>>=
+{
+  "question": "What does noweave -latex -delay write?",
+  "choices": [
+    "A PDF",
+    "LaTeX, with the first documentation chunk used as the preamble",
+    "The program, with the chunks in compiler order",
+    "A Jupyter notebook"
+  ],
+  "answer": 1,
+  "hint": "-delay is about the document's opening lines.",
+  "context": "pdflatex turns the LaTeX into a PDF. In this book the chapters have no preamble of their own; main.tex holds it and includes each woven chapter."
 }
 @
 
@@ -222,32 +1434,50 @@ int main(void) {
 \section{For more information}
 % ===================================================================
 
-Norman Ramsey's one-page guide is the manual this chapter is a
-commentary on:
-\url{https://www.cs.tufts.edu/~nr/noweb/onepage.html}.
-Knuth's original literate-programming paper is the reason the idea
-exists. Ramsey's tool is the one that let a book be about more than
-one language.
+Ramsey's \emph{IEEE Software} paper explains why noweb is as small as
+it is, and his one-page guide (a PostScript file on the noweb home
+page) is the manual this chapter is a commentary on. The manual page
+\texttt{man notangle} covers all three programs and every option.
+Knuth's paper is still worth reading for its argument, even if you
+never write Pascal; his book \emph{Literate Programming} (1992)
+collects it with his other essays on the subject.
 
 \subsection{References}
 
 \begin{itemize}
-\item Norman Ramsey, noweb. \url{https://www.cs.tufts.edu/~nr/noweb/}
-\item Donald Knuth, ``Literate Programming,'' \emph{The Computer Journal}, 1984.
+\item Donald E. Knuth, ``Literate Programming.'' \emph{The Computer
+  Journal} 27(2):97--111, 1984.
+\item Norman Ramsey, ``Literate programming simplified.''
+  \emph{IEEE Software} 11(5):97--105, September 1994.
+\item The noweb home page, with the one-page guide, the FAQ, and
+  example programs. \url{https://www.cs.tufts.edu/~nr/noweb/}
+\item noweb's source code. \url{https://github.com/nrnrnr/noweb}
+\item The manual page: \texttt{man notangle}, which also covers
+  \texttt{noweave} and \texttt{noroots}.
+\item nnw, in this book as \texttt{tools/nnw.py}:
+  \texttt{python3 tools/nnw.py --help}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Chunk.} A named piece of a noweb file, either prose or code. A code chunk ends at a line that is only \texttt{@}.
-\paragraph{Literate programming.} Writing a program so that the explanation and the code are one document, and a tool extracts each.
-\paragraph{notangle.} The noweb program that extracts code. This book uses \texttt{tools/tangle.py} for the same job.
-\paragraph{noweave.} The noweb program that turns the file into documentation, here LaTeX.
-\paragraph{Tangle.} The step that writes the lab files from the chunks.
-\paragraph{Weave.} The step that writes the book from the same chunks.
+\paragraph{Chunk.} A piece of a noweb file: either documentation or a named piece of code.
+\paragraph{Code chunk.} A chunk that starts with a line giving its name in angle brackets and an equals sign, and runs to the next line that starts documentation or another chunk.
+\paragraph{Documentation chunk.} Prose in a noweb file, here in \LaTeX. It starts at a line that is only \texttt{@}, or that starts with \texttt{@} and a space.
+\paragraph{Escape.} A character that makes the next characters plain text; in noweb, an \texttt{@} before a pair of angle brackets that are not a chunk name.
+\paragraph{Literate programming.} Writing a program as an essay for people, in the order that explains it best, and letting a tool pull out the code in the order the compiler needs.
+\paragraph{nnw.} ``Not now web'': one Python file, \texttt{tools/nnw.py}, that weaves and tangles noweb files with the same output as \texttt{noweave} and \texttt{notangle}.
+\paragraph{noroots.} The noweb program that lists the root chunks of a file.
+\paragraph{notangle.} The noweb program that writes code: one root chunk, with every chunk it uses filled in.
+\paragraph{noweave.} The noweb program that turns a \texttt{.nw} file into documentation, here \LaTeX.
+\paragraph{Root chunk.} A code chunk that no other chunk uses: the top of a tangle.
+\paragraph{Tangle.} To write the code from a literate program, putting each used chunk in its place.
+\paragraph{Use.} A chunk's name, in angle brackets, inside another code chunk: ``put that chunk here.'' Also called a reference.
+\paragraph{WEB.} Knuth's literate-programming system of 1984, for Pascal and \TeX.
+\paragraph{Weave.} To write the document from a literate program: the prose, with the code typeset in it.
 
 <<beamer:ch27>>=
 \title{Chapter 27}
-\subtitle{Literate programming}
+\subtitle{Literate programming with noweb}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
@@ -255,16 +1485,48 @@ one language.
 \end{frame}
 \begin{frame}{One source}
   \begin{itemize}
-    \item A chunk is a name and a body. Bodies can include chunks.
-    \item \texttt{noweave} writes the essay. Tangle writes the files.
-    \item Edit the \texttt{.nw} file. The next \texttt{make} rebuilds the rest.
+    \item Knuth, 1984: write the program as an essay; a tool pulls out the code.
+    \item Ramsey's noweb: any language, two programs, \texttt{noweave} and \texttt{notangle}.
+    \item This book: one \texttt{.nw} file per chapter makes the PDF, the labs, the notebook, and these slides.
+    \item Fix the chunk, not the file the chunk became.
   \end{itemize}
 \end{frame}
-\begin{frame}{Names in this book}
+\begin{frame}{Markup}
   \begin{itemize}
-    \item \texttt{py:}, \texttt{bash:}, \texttt{c:} run in the notebook.
-    \item \texttt{project:path} becomes a file under the repository.
-    \item \texttt{@<<} is a literal \texttt{<<}. A line that is only \texttt{@} ends a chunk.
+    \item A name in angle brackets, then \texttt{=}, alone on a line: starts a code chunk.
+    \item The name in angle brackets inside code: use that chunk here.
+    \item A line that is only \texttt{@}: documentation again.
+    \item An \texttt{@} before two angle brackets makes them plain text.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Weave and tangle}
+  \begin{itemize}
+    \item \texttt{noweave -latex -delay} writes \LaTeX; \texttt{pdflatex} writes the PDF.
+    \item \texttt{notangle -Rname} writes one root; \texttt{noroots} lists the roots.
+    \item No noweb? \texttt{python3 tools/nnw.py} \texttt{weave}, \texttt{tangle}, \texttt{roots}, \texttt{check}.
+    \item \texttt{make tangle} runs \texttt{tools/tangle.py}: every \texttt{project:} chunk.
+  \end{itemize}
+\end{frame}
+\begin{frame}{What a tangler gets right}
+  \begin{itemize}
+    \item A use alone on a line indents the whole chunk; blank lines stay blank.
+    \item A use mid-line: later lines line up under the column where the name was written.
+    \item Tabs become spaces unless you say \texttt{-t8}. Makefiles need tabs.
+    \item Repeated definitions join. Cycles and undefined chunks: exit 2. No root: exit 3.
+  \end{itemize}
+\end{frame}
+\begin{frame}{One name, one meaning}
+  \begin{itemize}
+    \item All chapters share one set of chunk names in \texttt{tools/tangle.py}.
+    \item Two chapters once used one name; a lab quietly got the other chapter's script.
+    \item Now \texttt{tangle.py} stops and names both files.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab: mytangle.py}
+  \begin{itemize}
+    \item About a hundred lines of Python that tangle like \texttt{notangle}.
+    \item Started copy: uses alone on a line only. You add uses mid-line and their column.
+    \item \texttt{sh check.sh} compares with nnw on test files and real chapters: every line \texttt{ok}.
   \end{itemize}
 \end{frame}
 \end{document}

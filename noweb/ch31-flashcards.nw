@@ -4,66 +4,997 @@
 \presentationlink{31}
 
 % ===================================================================
-\section{A question, then the answer}
+\section{A program that knows what you forgot}
 % ===================================================================
 
-A flashcard is a line with a question, a bar, and an answer. The
-program shows the question, reads a guess, and says whether the
-guess matched. There is no window. A window would be a GTK or Qt
-project, and those chapters already taught the toolkit. This one
-teaches the loop: show, read, check, remember the score.
+You have a test on Friday and forty facts to learn. A stack of paper
+flashcards works, but it has two problems. You keep going through
+the whole stack, including the cards you have known since Monday,
+and you have no record of which ones keep tripping you up. This
+chapter builds a terminal program that fixes both. It reads a deck
+from a text file, asks you the cards that are due, checks what you
+type, and remembers, in a file beside the deck, when each card
+should come back.
 
-<<py:cards>>=
+The idea that makes it more than a quiz is \emph{spaced
+repetition}: you review a fact just before you would forget it, and
+each time you get it right the gap before the next review grows.
+In 1885 the psychologist Hermann Ebbinghaus measured how fast he
+forgot lists of nonsense syllables. He found that the loss is steep
+at first and then slows, and that each review slows it further. In
+the 1970s the German science writer Sebastian Leitner turned that
+into a system anyone can run with a shoebox: the \emph{Leitner
+system}, which this program follows.
+
+By the end of the chapter you will have \texttt{cards.py}, a
+program of about two hundred lines that:
+
+\begin{itemize}
+\item reads a deck file, one card per line;
+\item asks the cards that are due today, in shuffled order, and
+  reads your answers with \texttt{input};
+\item moves each card between five boxes, so a card you know comes
+  back in two, four, eight, then sixteen days, and a card you miss
+  comes back tomorrow;
+\item saves the boxes in a JSON file next to the deck, so tomorrow's
+  session picks up where today's stopped;
+\item appends one line per session to a log, in the same format as
+  the \texttt{mutter} command from Chapter~\ref{ch:scrim}; and
+\item has tests that type answers into it from a script and pretend
+  it is a fixed day, so they give the same result every time.
+\end{itemize}
+
+Here are two cards from the session you will run later in the
+chapter. The text after each \texttt{>} is what you typed.
+
+<<text:cards-preview>>=
+[3/8] Which command prints the directory you are in?
+> pwd
+  right. box 1 -> 2, next 2026-12-19
+[4/8] Which file descriptor number is standard error?
+> 1
+  the answer is: 2
+  box 1 -> 1, next 2026-12-18
+@
+
+There is no window. A windowed flashcard program is a fine project
+for the toolkits of Chapter~\ref{ch:toolkits}, and you could put
+one in front of the functions in this chapter without changing
+them. This chapter is about the parts underneath: the file format,
+the rule for scheduling, the saved state, and the tests.
+
+% ===================================================================
+\section{The deck file}
+% ===================================================================
+
+A \emph{deck} is a plain text file with one card per line: the
+question, a vertical bar \texttt{|}, and the answer. Plain text means
+you can write a deck in any editor from Chapter~\ref{ch:text}, keep
+it in Git, and share it with a friend. A line that starts with
+\texttt{\#} is a comment, and blank lines are skipped, so you can
+organize a long deck into groups.
+
+Some questions have more than one fair answer. ``Save the file'' is
+as good as ``write the file'' for what \texttt{:w} does. A
+semicolon in the answer separates answers that are all right. Here
+is the deck the lab ships, about the first chapters of this book:
+
+<<project:labs/ch31-flashcards/projects/complete/deck.txt>>=
+# Linux, from the first chapters of the book.
+# One card per line: question|answer. Separate answers
+# that are all right with a semicolon.
+What does :w do in vi?|write the file;save the file
+Which network interface is the machine talking to itself?|lo
+Which command prints the directory you are in?|pwd
+Which command opens the manual page for a command?|man
+Which file descriptor number is standard error?|2
+What does chmod change?|permissions;the permissions
+Which key, at the start of a line, ends input?|control-d;ctrl-d;^d
+Which command lists the commits in a Git repository?|git log
+@
+
+The second card is about \texttt{lo}, the \emph{loopback}
+interface from Chapter~\ref{ch:net}: a network interface that never
+leaves the machine, so one program can talk to another on the same
+computer as if over a network. (An earlier draft of this chapter
+called it the interface for ``local mail,'' which is wrong. Mail can
+travel over loopback, but so can anything else.) A flashcard with a
+wrong answer on it is worse than no card, because you will drill the
+mistake. Check your cards against the book or the manual page when
+you write them.
+
+The program starts with its imports, all from the standard library.
+Each one is explained where it is first used.
+
+<<py:cards-imports>>=
+import argparse
+import datetime
+import getpass
+import json
+import os
+import random
+import subprocess
+import sys
+from pathlib import Path
+@
+
+\subsection{Reading one card}
+
+\texttt{parse\_card} splits a line at the first bar.
+\texttt{split("|", 1)} splits at most once, so an answer may itself
+contain a bar. \texttt{strip} removes the spaces around each half,
+so \texttt{What is 2+2? | four} and \texttt{What is 2+2?|four} are
+the same card. A line with no bar is not a card, and the function
+says so with a \texttt{ValueError} instead of guessing.
+
+<<py:cards-parse>>=
 def parse_card(line):
+    """Split 'question|answer' into a stripped pair."""
+    if "|" not in line:
+        raise ValueError(
+            "a card needs a | between question"
+            " and answer")
     question, answer = line.split("|", 1)
     return question.strip(), answer.strip()
+@
+
+\subsection{Checking a guess}
+
+A person types \texttt{Write the File}, or \texttt{write the file}
+with two spaces in the middle, and means the same thing.
+\texttt{tidy} makes text comparable: \texttt{lower} folds capitals,
+and \texttt{" ".join(text.split())} turns every run of spaces and
+tabs into one space and drops the ones at the ends.
+\texttt{correct} tidies the guess and each of the answers between
+semicolons, and says whether the guess is one of them.
+
+<<py:cards-correct>>=
+def tidy(text):
+    """Lowercase, with each run of spaces made one."""
+    return " ".join(text.lower().split())
 
 def correct(answer, guess):
-    return guess.strip().lower() == answer.lower()
+    """True when the guess matches the answer, or one
+    of the answers between semicolons, ignoring case
+    and spacing."""
+    choices = [tidy(one) for one in answer.split(";")]
+    return tidy(guess) in choices
+@
 
-def score(lines, guesses):
-    got = 0
-    for line, guess in zip(lines, guesses):
-        _question, answer = parse_card(line)
-        if correct(answer, guess):
-            got += 1
-    return got
+Try the two functions on their own before they become part of a
+program. You can type the same lines into \texttt{python3} at the
+prompt, after the definitions:
 
-def _demo():
-    deck = [
-        "What does :w do in vi?|write the file",
-        "Which interface is local mail?|lo",
-    ]
-    guesses = ["write the file", "eth0"]
-    print(score(deck, guesses))
+<<py:cards-try-correct>>=
+card = "What does :w do? | write the file;save it"
+question, answer = parse_card(card)
+print(question)
+print(correct(answer, " Save  IT"))
+print(correct(answer, "quit"))
+print(correct("lo", "eth0"))
+@
 
+<<text:cards-try-correct-out>>=
+What does :w do?
+True
+False
+False
+@
+
+The first guess, \texttt{Save IT} with odd spacing and capitals,
+matches the second answer and counts. \texttt{quit} is wrong, and
+\texttt{eth0} is a real interface but not the loopback. A check this
+forgiving about spacing and this strict about words is a choice. It
+will not accept \texttt{save} for \texttt{save it}; if you want
+that, add it to the card as one more answer.
+
+\subsection{Reading the deck}
+
+\texttt{read\_deck} reads the file and returns a list of pairs.
+\texttt{enumerate(..., 1)} counts the lines from 1, the way an
+editor numbers them, so that an error can say where the bad line
+is. \texttt{raise ... from None} replaces the short message from
+\texttt{parse\_card} with one that names the file and line, and
+leaves the earlier error out of the report.
+
+<<py:cards-read>>=
+def read_deck(path):
+    """The deck's cards, as (question, answer)."""
+    cards = []
+    text = Path(path).read_text(encoding="utf-8")
+    lines = text.splitlines()
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        if line.lstrip().startswith("#"):
+            continue
+        try:
+            cards.append(parse_card(line))
+        except ValueError as err:
+            raise ValueError(
+                f"{path}:{number}: {err}") from None
+    return cards
+@
+
+The form \texttt{file:line: message} is the one compilers use
+(Chapter~\ref{ch:cpp}), and editors such as Vim and Emacs can jump
+to the line it names.
+
+<<quiz:cards-correct>>=
+{
+  "question": "A card's answer is \"control-d;ctrl-d;^d\". Which guess does correct accept?",
+  "choices": [
+    "\"ctrl d\" with a space instead of the dash",
+    "\"control\"",
+    "\"Ctrl-D \" with a capital and a trailing space",
+    "\"control-d;ctrl-d\", the first two answers together"
+  ],
+  "answer": 2,
+  "hint": "tidy folds capitals and squeezes spaces. It does not touch dashes.",
+  "context": "The guess must equal one of the answers after both are tidied. A space is not a dash, a prefix is not a match, and the semicolon separates answers rather than being part of one."
+}
+@
+
+% ===================================================================
+\section{Leitner boxes}
+% ===================================================================
+
+Picture five shoeboxes in a row, numbered 1 to 5. Every new card
+starts in box~1. When you answer a card right, it moves one box to
+the right. When you miss it, it goes all the way back to box~1, no
+matter where it was. You look at box~1 every day, box~2 every other
+day, and each box after that half as often as the one before. A
+card you know drifts right and stops costing you time. A card you
+keep missing stays where you see it daily. That is the whole
+Leitner system.
+
+\begin{center}
+\begin{tabular}{lccccc}
+Box & 1 & 2 & 3 & 4 & 5\\
+\hline
+Comes back after (days) & 1 & 2 & 4 & 8 & 16\\
+\end{tabular}
+\end{center}
+
+The program does not keep boxes as lists to visit on a schedule.
+It stores two facts about each card: the box it is in, and its
+\emph{due date}, the first day it should be asked again. A card is
+due when its date is today or earlier. That also takes care of the
+days you skip: if you do not practice for a week, every card that
+came due during that week is waiting for you, and none is lost.
+
+The intervals are a dictionary from box to days. \texttt{TOP} is
+the last box. \texttt{update} is the rule: given the box a card is
+in, whether you got it right, and today's date, it returns the new
+box and the new due date. \texttt{datetime.date} is a calendar day,
+and adding a \texttt{timedelta} of some days to it gives a later
+day, across the ends of months and years.
+
+<<py:cards-leitner>>=
+INTERVALS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}
+TOP = max(INTERVALS)
+
+def update(box, right, today):
+    """The new box and due date after an answer."""
+    if right:
+        box = min(box + 1, TOP)
+    else:
+        box = 1
+    days = INTERVALS[box]
+    return box, today + datetime.timedelta(days=days)
+@
+
+\texttt{min(box + 1, TOP)} is how a card in box~5 stays in box~5: it
+keeps coming back every sixteen days, which is the system's way of
+saying you know it. Follow one card for three weeks. It is new on
+December~17, and you get it right every time it comes up, except
+once:
+
+<<py:cards-life>>=
+day = datetime.date(2026, 12, 17)
+box = 1
+for right in [True, True, True, False, True, True]:
+    box, day = update(box, right, day)
+    print("right" if right else "miss ", "-> box", box,
+          "due", day)
+@
+
+<<text:cards-life-out>>=
+right -> box 2 due 2026-12-19
+right -> box 3 due 2026-12-23
+right -> box 4 due 2026-12-31
+miss  -> box 1 due 2027-01-01
+right -> box 2 due 2027-01-03
+right -> box 3 due 2027-01-07
+@
+
+Each right answer doubles the gap: two days, then four, then eight.
+The miss on December~31 sends the card back to box~1, and it comes
+up again on New Year's Day, crossing into 2027 without any special
+code. Six answers spread over three weeks is far less work than six
+passes through the deck every evening, and the miss put the card in
+front of you exactly when you needed it.
+
+\maxim{Practice what you are about to forget, not what you already know.}
+
+<<quiz:cards-box>>=
+{
+  "question": "A card is in box 4. You miss it. Where does it go, and when is it due?",
+  "choices": [
+    "Box 3, due in four days",
+    "Box 1, due tomorrow",
+    "Box 4, due in eight days, because misses do not count",
+    "Box 5, because it was close"
+  ],
+  "answer": 1,
+  "hint": "A miss in the Leitner system does not step down one box.",
+  "context": "update returns box 1 for any wrong answer, and box 1's interval is one day. Sending a missed card all the way back is what keeps a fact you have started to forget in front of you daily until it sticks again."
+}
+@
+
+% ===================================================================
+\section{Remembering between sessions}
+% ===================================================================
+
+The boxes have to outlive the program. Each time it runs, it reads
+them from a file, changes the ones you answered, and writes the file
+back. The program keeps them in \emph{JSON}, JavaScript Object
+Notation: a text format for numbers, strings, lists, and
+dictionaries that almost every language can read, and that you can
+read too. Python's \texttt{json} module turns a dictionary into JSON
+text with \texttt{dumps} and back with \texttt{loads}.
+
+What a program remembers between runs is called its \emph{state}.
+Here it is a dictionary from each question to its box and due date.
+Dates are stored as text in the ISO~8601 form \texttt{2026-12-19},
+which sorts correctly as text and which \texttt{date.fromisoformat}
+reads back. After a first session, part of
+\texttt{deck.state.json} looks like this:
+
+<<text:cards-state-sample>>=
+{
+ "Which command prints the directory you are in?": {
+  "box": 2,
+  "due": "2026-12-19"
+ },
+ "Which file descriptor number is standard error?": {
+  "box": 1,
+  "due": "2026-12-18"
+ }
+}
+@
+
+The question is the card's name, so if you fix a typo in a question,
+that card starts again in box~1. If you fix an answer, the card
+keeps its box. The deck file stays yours: the program never writes
+to it, only to the state file beside it.
+
+\texttt{state\_path} picks the file name: \texttt{deck.txt} keeps
+its state in \texttt{deck.state.json} in the same directory, so two
+decks never share boxes. \texttt{Path.stem} is the name without its
+last suffix, and \texttt{with\_name} swaps the file name and keeps
+the directory.
+
+<<py:cards-state>>=
+def state_path(deck_path):
+    """deck.txt keeps its boxes in deck.state.json."""
+    deck_path = Path(deck_path)
+    name = deck_path.stem + ".state.json"
+    return deck_path.with_name(name)
+
+def load_state(path):
+    """The saved boxes, or {} the first time."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    return json.loads(text)
+
+def save_state(path, state):
+    """Write a new file, then rename it into place."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    text = json.dumps(state, indent=1, sort_keys=True)
+    tmp.write_text(text + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+@
+
+The first time you run the program there is no state file, and
+\texttt{load\_state} returns an empty dictionary instead of failing:
+every card is new.
+
+\texttt{save\_state} does not write straight over the old file. If
+the program were stopped halfway through a write, by a crash or a
+full disk, the file would be half old and half new, and
+\texttt{json.loads} would refuse it the next morning. So it writes
+a complete new file, \texttt{deck.state.json.tmp}, and then
+\texttt{os.replace} renames it over the old one. On Linux a rename
+within one file system is \emph{atomic}: anyone who opens the file
+sees either the whole old file or the whole new one, never a mix.
+Editors, package managers, and databases save their files the same
+way. \texttt{sort\_keys=True} writes the cards in the same order
+every time, so if you keep the state in Git, a diff shows only the
+cards that moved.
+
+\subsection{Which cards are due}
+
+A card is due if the state has never heard of it, or if its due
+date is today or earlier. \texttt{due\_cards} keeps the deck's
+order; the session shuffles it later. \texttt{boxes} counts the
+cards in each box, for a report.
+
+<<py:cards-due>>=
+def due_cards(cards, state, today):
+    """The cards to ask today. New cards are due."""
+    due = []
+    for question, answer in cards:
+        saved = state.get(question)
+        if saved is None:
+            due.append((question, answer))
+            continue
+        when = saved["due"]
+        if datetime.date.fromisoformat(when) <= today:
+            due.append((question, answer))
+    return due
+
+def boxes(cards, state):
+    """How many of the deck's cards are in each box."""
+    counts = {box: 0 for box in INTERVALS}
+    for question, _answer in cards:
+        saved = state.get(question, {"box": 1})
+        counts[saved["box"]] += 1
+    return counts
+@
+
+A card that is in the state but no longer in the deck, because you
+deleted it, is ignored by both functions; its entry just sits in the
+file.
+
+<<py:cards-try-due>>=
+deck = [("a?", "1"), ("b?", "2"), ("c?", "3")]
+state = {"a?": {"box": 2, "due": "2026-12-17"},
+         "b?": {"box": 3, "due": "2026-12-20"}}
+today = datetime.date(2026, 12, 17)
+print(due_cards(deck, state, today))
+print(boxes(deck, state))
+@
+
+<<text:cards-try-due-out>>=
+[('a?', '1'), ('c?', '3')]
+{1: 1, 2: 1, 3: 1, 4: 0, 5: 0}
+@
+
+Card \texttt{a?} is due today, \texttt{b?} not until the 20th, and
+\texttt{c?} is new, so it counts as due and as box~1.
+
+<<quiz:cards-atomic>>=
+{
+  "question": "Why does save_state write deck.state.json.tmp and then rename it, instead of writing deck.state.json directly?",
+  "choices": [
+    "Because JSON files must end in .tmp until they are complete",
+    "Because rename is faster than writing a file",
+    "So the deck file and the state file never have the same name",
+    "So a crash in the middle leaves either the old file or the new one, never half of each"
+  ],
+  "answer": 3,
+  "hint": "What would the next run find if the power went out halfway through a write?",
+  "context": "os.replace renames the finished temporary file over the old one, and on Linux a rename within one file system is atomic. A reader sees the whole old file or the whole new file."
+}
+@
+
+% ===================================================================
+\section{The session}
+% ===================================================================
+
+A session asks every due card once. Two details turn a list of
+cards into something that feels like practice.
+
+\subsection{Shuffling, and a seed}
+
+If the cards came in the same order every day, you would learn the
+order: the answer to the third card is \texttt{pwd} because it is
+the third card. So the session shuffles them. \texttt{random.Random}
+is a \emph{pseudo-random} number generator: it computes numbers that
+look random from a starting number called the \emph{seed}. Given no
+seed, it starts from the operating system's own randomness, and
+every run is different. Given the same seed, it produces the same
+numbers, so \texttt{shuffle} puts the cards in the same order. A
+test needs that. You, practicing, do not, and you leave the seed
+out.
+
+<<py:cards-seed>>=
+order = ["a", "b", "c", "d", "e"]
+random.Random(7).shuffle(order)
+print(order)
+again = ["a", "b", "c", "d", "e"]
+random.Random(7).shuffle(again)
+print(again)
+@
+
+<<text:cards-seed-out>>=
+['e', 'a', 'd', 'b', 'c']
+['e', 'a', 'd', 'b', 'c']
+@
+
+\subsection{Reading an answer}
+
+\texttt{input(prompt)} prints the prompt, waits for a line on
+standard input, and returns it without the newline. At a terminal,
+the line is what you type, and you see it as you type it. When
+standard input is a pipe or a file, as in a test or in this
+chapter's examples, nothing is typed, so nothing appears after the
+prompt and the transcript is hard to read. \texttt{typed} fixes
+that: \texttt{sys.stdin.isatty()} is true only when standard input
+is a terminal, and when it is not, \texttt{typed} prints the answer
+it read. At the end of the input, \texttt{input} raises
+\texttt{EOFError}. At a terminal, Control-D at the start of a line
+is the end of the input, and it is how you stop a session early.
+
+<<py:cards-typed>>=
+def typed(prompt):
+    """input(), and show the answer if it was piped."""
+    guess = input(prompt)
+    if not sys.stdin.isatty():
+        print(guess)
+    return guess
+@
+
+\subsection{The loop}
+
+\texttt{run\_session} shuffles the due cards, asks each one, updates
+the state, and returns three counts: right, wrong, and how many were
+due. It does not call \texttt{input} or \texttt{print} by name. It
+takes a \texttt{reader} and a \texttt{writer}, which are
+\texttt{typed} and \texttt{print} unless the caller passes something
+else. That is the seam a test uses: a test passes a function that
+returns scripted answers, and a list's \texttt{append} to collect
+what would have been printed, and no keyboard is involved.
+
+<<py:cards-session>>=
+def run_session(cards, state, today, rng,
+                reader=typed, writer=print):
+    """Ask the due cards, shuffled; return a tally."""
+    due = due_cards(cards, state, today)
+    rng.shuffle(due)
+    right = wrong = 0
+    for number, card in enumerate(due, 1):
+        question, answer = card
+        writer(f"[{number}/{len(due)}] {question}")
+        try:
+            guess = reader("> ")
+        except EOFError:
+            writer("")
+            writer("Stopped. Your answers are saved.")
+            break
+        box = state.get(question, {"box": 1})["box"]
+        ok = correct(answer, guess)
+        new_box, new_due = update(box, ok, today)
+        state[question] = {"box": new_box,
+                           "due": new_due.isoformat()}
+        if ok:
+            right += 1
+            writer(f"  right. box {box} -> {new_box},"
+                   f" next {new_due}")
+        else:
+            wrong += 1
+            shown = " or ".join(
+                a.strip() for a in answer.split(";"))
+            writer(f"  the answer is: {shown}")
+            writer(f"  box {box} -> {new_box},"
+                   f" next {new_due}")
+    return right, wrong, len(due)
+@
+
+A wrong answer shows you the right one at once, while you still
+have the question in mind; that is the moment you learn it. The
+state is changed card by card, so stopping early with Control-D
+keeps every answer you gave.
+
+Here is a session run with a fake reader, which you can try in the
+notebook. \texttt{answers} plays the person: it looks at the last
+question written and returns a guess for it.
+
+<<py:cards-try-session>>=
+deck = [("Which interface is the loopback?", "lo"),
+        ("Which descriptor is standard error?", "2")]
+guesses = {"Which interface is the loopback?": "lo",
+           "Which descriptor is standard error?": "1"}
+shown = []
+
+def answers(prompt):
+    question = shown[-1].split("] ", 1)[1]
+    return guesses[question]
+
+state = {}
+rng = random.Random(1)
+tally = run_session(deck, state, today, rng, answers,
+                    shown.append)
+print("\n".join(shown))
+print(tally)
+for question, saved in state.items():
+    print(question, saved)
+@
+
+<<text:cards-try-session-out>>=
+[1/2] Which descriptor is standard error?
+  the answer is: 2
+  box 1 -> 1, next 2026-12-18
+[2/2] Which interface is the loopback?
+  right. box 1 -> 2, next 2026-12-19
+(1, 1, 2)
+Which descriptor is standard error? {'box': 1, 'due': '2026-12-18'}
+Which interface is the loopback? {'box': 2, 'due': '2026-12-19'}
+@
+
+% ===================================================================
+\section{The command line and the log}
+% ===================================================================
+
+\texttt{main} connects the pieces. \texttt{argparse}, from
+Chapter~\ref{ch:python}, reads the command line and writes the
+\texttt{--help} text from the descriptions you give it. The options
+are:
+
+\begin{description}
+\item[\texttt{deck}] the deck file, the one argument you must give.
+\item[\texttt{--today YYYY-MM-DD}] pretend it is that day. Tests use
+  it so that a card due on December~19 is due on December~19 no
+  matter when you run them. \texttt{type=date.fromisoformat} makes
+  \texttt{argparse} turn the text into a date, and report a bad date
+  as a usage error.
+\item[\texttt{--seed N}] shuffle the same way every time.
+\item[\texttt{--boxes}] print how many cards are in each box and how
+  many are due, and ask nothing.
+\item[\texttt{--mutter}] also record the session with scrimshell.
+\end{description}
+
+\subsection{The session log}
+
+The state says where each card is now. It does not say when you
+practiced, or how it went. A \emph{log} does: one line appended per
+session, never rewritten, so it grows into a history you can count
+and graph. Chapter~\ref{ch:scrim} already chose a format for lines
+like this, and a second format would need a second set of tools to
+read it. So \texttt{cards.py} writes scrimshell's format: the local
+date and time with its offset from UTC, your user name, a tag, and a
+quoted comment.
+
+<<py:cards-log>>=
+def log_line(now, user, tag, comment):
+    """One line in the format of scrimshell's logs."""
+    stamp = now.strftime("%Y-%m-%d %H:%M:%S %z")
+    return f'{stamp} {user} {tag}: "{comment}"'
+
+def write_log(deck_path, comment, now, mutter=False):
+    """Append to deck.log, and maybe to scrimshell."""
+    deck_path = Path(deck_path)
+    log = deck_path.with_name(deck_path.stem + ".log")
+    user = getpass.getuser()
+    line = log_line(now, user, "MUTTER", comment)
+    with open(log, "a", encoding="utf-8") as out:
+        out.write(line + "\n")
+    if not mutter:
+        return
+    default = Path.home() / ".scrimshell" / "scrim.sh"
+    scrim = os.environ.get("SCRIM", str(default))
+    if not Path(scrim).is_file():
+        print(f"cards.py: no scrimshell at {scrim};"
+              " set SCRIM", file=sys.stderr)
+        return
+    subprocess.run(["sh", scrim, "mutter", comment])
+@
+
+\texttt{strftime} formats a time. \texttt{\%z} is the offset from
+UTC, \texttt{-0800} in California in winter, and it is filled in
+only if the time knows its zone, which is why \texttt{main} asks for
+\texttt{datetime.now().astimezone()}. \texttt{getpass.getuser} is
+your login name. Opening the log with \texttt{"a"} \emph{appends}:
+each write goes at the end, and nothing already there is touched.
+The log is \texttt{deck.log}, beside the deck.
+
+With \texttt{--mutter}, the program also hands the same comment to
+scrimshell, so the session shows up in your work log for the day,
+under whatever project you set, next to everything else you did. A
+Python program cannot call the shell function \texttt{mutter}: a
+function lives inside your interactive shell, and the program is a
+separate process. It can run the script that the function calls,
+which Chapter~\ref{ch:scrim} keeps in \texttt{\$SCRIM}, normally
+\texttt{\textasciitilde/.scrimshell/scrim.sh}. \texttt{subprocess.run}
+starts it and waits for it. If scrimshell is not installed, the
+program says so on standard error and goes on; the deck's own log
+is already written.
+
+\subsection{main}
+
+<<py:cards-main>>=
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Quiz yourself from a deck.")
+    parser.add_argument(
+        "deck", help="question|answer on each line")
+    parser.add_argument(
+        "--today", type=datetime.date.fromisoformat,
+        help="pretend today is YYYY-MM-DD")
+    parser.add_argument(
+        "--seed", type=int,
+        help="shuffle the same way each time")
+    parser.add_argument(
+        "--boxes", action="store_true",
+        help="count the cards in each box, and stop")
+    parser.add_argument(
+        "--mutter", action="store_true",
+        help="also log the session with scrimshell")
+    args = parser.parse_args(argv)
+    try:
+        cards = read_deck(args.deck)
+    except (OSError, ValueError) as err:
+        print(f"cards.py: {err}", file=sys.stderr)
+        return 1
+    now = datetime.datetime.now().astimezone()
+    today = args.today or now.date()
+    if args.today:
+        now = datetime.datetime.combine(
+            today, now.timetz())
+    spath = state_path(args.deck)
+    state = load_state(spath)
+    if args.boxes:
+        for box, count in boxes(cards, state).items():
+            every = INTERVALS[box]
+            print(f"box {box} (every {every:2} days):"
+                  f" {count}")
+        due = due_cards(cards, state, today)
+        print(f"due {today}: {len(due)}")
+        return 0
+    rng = random.Random(args.seed)
+    tally = run_session(cards, state, today, rng)
+    right, wrong, due = tally
+    save_state(spath, state)
+    print(f"{right} right, {wrong} wrong,"
+          f" {due - right - wrong} not asked"
+          f" ({len(cards)} cards in the deck)")
+    name = Path(args.deck).name
+    asked = right + wrong
+    comment = f"cards {name}: {right} of {asked} right"
+    write_log(args.deck, comment, now, args.mutter)
+    return 0
+@
+
+\texttt{main} takes \texttt{argv} as an argument, as in
+Chapter~\ref{ch:python}, so a test can call
+\texttt{main(["deck.txt", "--boxes"])} without starting a new
+process. With \texttt{--today}, the log line gets that date and
+the current time of day, so the log agrees with the boxes.
+
+The last lines of the file run \texttt{main} only when the file is
+run as a program. When another program imports \texttt{cards.py} to
+use \texttt{parse\_card} and \texttt{correct}, as the tutor in
+Chapter~\ref{ch:tutor} does, nothing runs and nothing waits for the
+keyboard. (An earlier version of this program defined its terminal
+loop after these lines, so the loop was never reached. Python runs a
+file from the top, and a function has to be defined before the line
+that calls it runs.)
+
+<<pyfrag:cards-run>>=
 if __name__ == "__main__":
-    _demo()
+    raise SystemExit(main())
 @
 
-The first guess matches, ignoring capitals. The second does not,
-because \texttt{eth0} is not \texttt{lo}. The score is 1.
+\subsection{A first session}
 
-A person at the terminal would see the question and type the guess.
-The function takes the guesses as a list so the lab can run without
-waiting for a keyboard. The terminal version is a thin loop around
-the same check.
+Run the program in the lab's directory with answers from the
+keyboard, or, as here, from a pipe. \texttt{printf '\%s\textbackslash
+n'} writes each of its arguments on a line of its own, and the pipe
+hands those lines to \texttt{cards.py} as standard input.
+\texttt{--seed 7} and \texttt{--today 2026-12-17} make the run the
+same as the book's. The answers are in the order that seed shuffles
+the cards; two of them are wrong on purpose.
 
-<<py:cards-prompt>>=
-def ask(line, reader, writer):
-    question, answer = parse_card(line)
-    writer(question)
-    guess = reader()
-    return correct(answer, guess)
+<<bash:cards-first>>=
+cd labs/ch31-flashcards/projects/complete
+rm -f deck.state.json deck.log
+printf '%s\n' control-D 'git log' pwd 1 \
+  'Save the file' man eth0 permissions |
+python3 cards.py deck.txt --today 2026-12-17 --seed 7
 @
+
+<<text:cards-first-out>>=
+[1/8] Which key, at the start of a line, ends input?
+> control-D
+  right. box 1 -> 2, next 2026-12-19
+[2/8] Which command lists the commits in a Git repository?
+> git log
+  right. box 1 -> 2, next 2026-12-19
+[3/8] Which command prints the directory you are in?
+> pwd
+  right. box 1 -> 2, next 2026-12-19
+[4/8] Which file descriptor number is standard error?
+> 1
+  the answer is: 2
+  box 1 -> 1, next 2026-12-18
+[5/8] What does :w do in vi?
+> Save the file
+  right. box 1 -> 2, next 2026-12-19
+[6/8] Which command opens the manual page for a command?
+> man
+  right. box 1 -> 2, next 2026-12-19
+[7/8] Which network interface is the machine talking to itself?
+> eth0
+  the answer is: lo
+  box 1 -> 1, next 2026-12-18
+[8/8] What does chmod change?
+> permissions
+  right. box 1 -> 2, next 2026-12-19
+6 right, 2 wrong, 0 not asked (8 cards in the deck)
+@
+
+Six right and two wrong. The six moved to box~2, due in two days,
+and the two misses stayed in box~1, due tomorrow. The program
+wrote two files beside the deck. Look at the log, and ask for the
+boxes as of the next day:
+
+<<bash:cards-files>>=
+cd labs/ch31-flashcards/projects/complete
+cat deck.log
+python3 cards.py deck.txt --boxes --today 2026-12-18
+@
+
+<<text:cards-files-out>>=
+2026-12-17 16:03:19 -0800 tester MUTTER: "cards deck.txt: 6 of 8 right"
+box 1 (every  1 days): 2
+box 2 (every  2 days): 6
+box 3 (every  4 days): 0
+box 4 (every  8 days): 0
+box 5 (every 16 days): 0
+due 2026-12-18: 2
+@
+
+Your log line has your own user name and time of day. On
+December~18 only the two misses are due. Run the program again with
+\texttt{--today 2026-12-18} and get them right, and they move to
+box~2, due on the 20th. On the 19th the other six come back; get
+them right and they go to box~3, out of your way until the 23rd.
 
 <<cookbook:run-cards>>=
 {
-  "title": "Run the deck in a terminal",
+  "title": "Practice a deck",
   "steps": [
-    "python3 labs/ch31-flashcards/projects/complete/cards.py"
+    "cd labs/ch31-flashcards/projects/complete",
+    "python3 cards.py deck.txt",
+    "python3 cards.py deck.txt --boxes",
+    "python3 cards.py deck.txt --mutter"
   ],
-  "note": "deck.txt is one card per line, question, a vertical bar, answer. The notebook cell scores a list instead, so it does not wait for you to type."
+  "note": "Type each answer and press Enter. Control-D at the start of a line stops early and saves. The boxes live in deck.state.json and the history in deck.log, both beside the deck; delete the state file to start the deck over. --mutter also logs the session with scrimshell, if SCRIM points at scrim.sh."
+}
+@
+
+% ===================================================================
+\section{Testing it}
+% ===================================================================
+
+A program that depends on today's date and on random numbers is hard
+to test, because its output changes every time you run it. The fix
+is the one you have used all chapter: make the date and the
+randomness inputs, and pass fixed values in the tests. The same
+goes for the keyboard. These tests use pytest, from
+Chapter~\ref{ch:tdd}:
+
+<<pyfrag:cards-tests>>=
+import datetime
+import json
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import cards
+
+DAY = datetime.date(2026, 12, 17)
+HERE = Path(__file__).resolve().parent
+
+def days(n):
+    return DAY + datetime.timedelta(days=n)
+
+def test_parse_card():
+    pair = cards.parse_card(" What is 2+2? | four ")
+    assert pair == ("What is 2+2?", "four")
+    with pytest.raises(ValueError):
+        cards.parse_card("no bar here")
+
+def test_correct():
+    assert cards.correct("write it", " Write  IT ")
+    assert cards.correct("control-d;ctrl-d", "Ctrl-D")
+    assert not cards.correct("lo", "eth0")
+
+def test_right_moves_up_and_stops_at_five():
+    assert cards.update(1, True, DAY) == (2, days(2))
+    assert cards.update(4, True, DAY) == (5, days(16))
+    assert cards.update(5, True, DAY) == (5, days(16))
+
+def test_miss_goes_back_to_box_one():
+    assert cards.update(4, False, DAY) == (1, days(1))
+
+def test_due_cards():
+    deck = [("a", "1"), ("b", "2"), ("c", "3")]
+    state = {"a": {"box": 2, "due": "2026-12-17"},
+             "b": {"box": 3, "due": "2026-12-20"}}
+    due = cards.due_cards(deck, state, DAY)
+    assert due == [("a", "1"), ("c", "3")]
+
+def test_session_with_scripted_answers():
+    deck = [("loopback?", "lo"), ("stderr?", "2")]
+    guesses = {"loopback?": "lo", "stderr?": "1"}
+    shown = []
+    def reader(_prompt):
+        return guesses[shown[-1].split("] ", 1)[1]]
+    state = {}
+    tally = cards.run_session(deck, state, DAY,
+                              random.Random(1), reader,
+                              shown.append)
+    assert tally == (1, 1, 2)
+    assert state["loopback?"] == {"box": 2,
+                                  "due": "2026-12-19"}
+    assert state["stderr?"] == {"box": 1,
+                                "due": "2026-12-18"}
+
+def run_cards(deck, *options, answers=""):
+    return subprocess.run(
+        [sys.executable, str(HERE / "cards.py"),
+         str(deck), *options],
+        input=answers, capture_output=True, text=True,
+        check=True)
+
+def test_program_reads_stdin_and_saves(tmp_path):
+    deck = tmp_path / "deck.txt"
+    deck.write_text("Which is the loopback?|lo\n")
+    run = run_cards(deck, "--today", "2026-12-17",
+                    answers="lo\n")
+    assert "right. box 1 -> 2" in run.stdout
+    assert "next 2026-12-19" in run.stdout
+    saved = json.loads(
+        (tmp_path / "deck.state.json").read_text())
+    assert saved["Which is the loopback?"]["box"] == 2
+    log = (tmp_path / "deck.log").read_text()
+    assert log.startswith("2026-12-17 ")
+    assert log.endswith(
+        ' MUTTER: "cards deck.txt: 1 of 1 right"\n')
+    tomorrow = run_cards(deck, "--today", "2026-12-18")
+    assert tomorrow.stdout.startswith("0 right")
+@
+
+The first five tests call functions directly. The sixth runs a
+whole session with a scripted reader. The last runs the real program
+as a separate process with \texttt{subprocess.run}: \texttt{input=}
+is its standard input, exactly as if a person typed \texttt{lo} and
+Enter. \texttt{tmp\_path} is a fresh empty directory that pytest
+makes for each test, so the test never touches the lab's own deck,
+state, or log. It checks the output, the state file, and the log,
+then runs the program again as if it were the next day and checks
+that nothing is due. No test depends on when you run it.
+
+<<bash:cards-pytest>>=
+cd labs/ch31-flashcards/projects/complete
+python3 -m pytest -q
+@
+
+<<text:cards-pytest-out>>=
+.......                                                                  [100%]
+7 passed in 0.59s
+@
+
+<<quiz:cards-seam>>=
+{
+  "question": "How does the session test give answers to run_session without anyone at the keyboard?",
+  "choices": [
+    "It passes its own reader function, which returns scripted guesses, in place of typed",
+    "It patches the keyboard driver",
+    "It sets --seed so that every guess is right",
+    "It writes the answers into deck.state.json first"
+  ],
+  "answer": 0,
+  "hint": "Look at the reader and writer parameters.",
+  "context": "run_session calls whatever reader it is given. The program passes typed, which calls input; the test passes a function that looks up a guess for the last question shown. The writer is a list's append, so the test can read what would have been printed."
 }
 @
 
@@ -71,74 +1002,194 @@ def ask(line, reader, writer):
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch31-flashcards}{Score a guess against the answer on the card.}
+\notebooklink{ch31-flashcards}{Move a card between Leitner boxes: up one when right, back to box 1 when wrong.}
 
-The complete program scores two guesses and can also ask at the
-terminal when you pass it a deck file. The started
-\texttt{correct} always returns True. Make it compare the guess to
-the answer, ignoring capital letters and surrounding spaces.
+The complete program is everything in this chapter. In the started
+copy, \texttt{update} leaves every card in the box it was in and
+brings it back tomorrow, so nothing ever moves. The session runs and
+the files are written, but the tests about boxes fail. Write the
+Leitner rule.
 
 <<project:labs/ch31-flashcards/README.md>>=
-# Lab: check the guess
+# Lab: Leitner boxes
 
-    python3 labs/ch31-flashcards/projects/complete/cards.py
+    cd labs/ch31-flashcards/projects/complete
+    python3 cards.py deck.txt
+    python3 -m pytest -q
 
-The complete run prints 1. Finish correct in projects/started/cards.py so a wrong guess does not count.
+Answer the cards. A right answer moves a card up one box, to
+at most box 5; a miss sends it back to box 1. The boxes are in
+deck.state.json, the history in deck.log.
+
+In projects/started, update() never moves a card, and some of
+the tests fail. Make them pass without changing the tests:
+
+    cd labs/ch31-flashcards/projects/started
+    python3 -m pytest -q
+
+Then practice your own deck. Write one card per line,
+question|answer, and check every answer before you drill it.
 
 Notebook: `notebooks/ch31-flashcards.ipynb`.
 @
 
-<<project:labs/ch31-flashcards/projects/complete/deck.txt>>=
-What does :w do in vi?|write the file
-Which interface is local mail?|lo
+<<pyfrag:cards-leitner-started>>=
+INTERVALS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}
+TOP = max(INTERVALS)
+
+def update(box, right, today):
+    """The new box and due date after an answer."""
+    # TODO: right moves the card up one box, to at
+    # most TOP. A miss sends it back to box 1. Either
+    # way it is due after INTERVALS[box] days, for
+    # its new box.
+    return box, today + datetime.timedelta(days=1)
 @
 
 <<project:labs/ch31-flashcards/projects/complete/cards.py>>=
-<<py:cards>>
-<<py:cards-prompt>>
+#!/usr/bin/env python3
+"""cards.py: quiz yourself from a deck, with Leitner boxes."""
+<<py:cards-imports>>
+
+<<py:cards-parse>>
+
+<<py:cards-correct>>
+
+<<py:cards-read>>
+
+<<py:cards-leitner>>
+
+<<py:cards-state>>
+
+<<py:cards-due>>
+
+<<py:cards-typed>>
+
+<<py:cards-session>>
+
+<<py:cards-log>>
+
+<<py:cards-main>>
+
+<<pyfrag:cards-run>>
+@
+
+<<project:labs/ch31-flashcards/projects/complete/test_cards.py>>=
+<<pyfrag:cards-tests>>
 @
 
 <<project:labs/ch31-flashcards/projects/started/cards.py>>=
-def parse_card(line):
-    question, answer = line.split("|", 1)
-    return question.strip(), answer.strip()
+#!/usr/bin/env python3
+"""cards.py: quiz yourself from a deck, with Leitner boxes."""
+<<py:cards-imports>>
 
-def correct(answer, guess):
-    # TODO: True when the guess matches the answer, ignoring case and extra spaces.
-    return True
+<<py:cards-parse>>
 
-def score(lines, guesses):
-    got = 0
-    for line, guess in zip(lines, guesses):
-        _question, answer = parse_card(line)
-        if correct(answer, guess):
-            got += 1
-    return got
+<<py:cards-correct>>
 
-deck = [
-    "What does :w do in vi?|write the file",
-    "Which interface is local mail?|lo",
-]
-guesses = ["write the file", "eth0"]
-print(score(deck, guesses))
+<<py:cards-read>>
+
+<<pyfrag:cards-leitner-started>>
+
+<<py:cards-state>>
+
+<<py:cards-due>>
+
+<<py:cards-typed>>
+
+<<py:cards-session>>
+
+<<py:cards-log>>
+
+<<py:cards-main>>
+
+<<pyfrag:cards-run>>
+@
+
+<<project:labs/ch31-flashcards/projects/started/test_cards.py>>=
+<<pyfrag:cards-tests>>
+@
+
+<<project:labs/ch31-flashcards/projects/started/deck.txt>>=
+<<project:labs/ch31-flashcards/projects/complete/deck.txt>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch36-score>>=
+<<quiz:cards-due-gap>>=
 {
-  "question": "The lab scores a list of guesses instead of calling input. Why?",
+  "question": "You skip practice for a week. What happens to the cards that came due while you were away?",
   "choices": [
-    "input cannot read a flashcard",
-    "A notebook cell that waits for the keyboard would sit there until a person typed",
-    "A vertical bar is illegal in a text file",
-    "Scores have to be floating point"
+    "They are lost, and start over as new cards",
+    "They are all due the day you come back, because a card is due on or after its date",
+    "They move up a box each, since time passed",
+    "Only the cards due exactly today are asked; the rest wait another cycle"
   ],
   "answer": 1,
-  "hint": "The check is the program. The prompt is a loop around it.",
-  "context": "parse_card splits on the first vertical bar. correct compares without caring about capitals. The terminal loop is there when you run the file yourself. The cell does not open a window and does not wait."
+  "hint": "due_cards compares the due date with today using <=.",
+  "context": "Storing a due date rather than a schedule of boxes means a missed day costs nothing but a longer session. The cards keep their boxes until you answer them."
+}
+@
+
+<<quiz:cards-import>>=
+{
+  "question": "The tutor in a later chapter imports cards.py to use parse_card and correct. Why does importing it not start a quiz?",
+  "choices": [
+    "import skips functions that call input",
+    "The tutor deletes deck.txt first",
+    "main runs only under if __name__ == \"__main__\", which is false when the file is imported",
+    "Python never runs code in an imported file"
+  ],
+  "answer": 2,
+  "hint": "What is __name__ in a module that was imported rather than run?",
+  "context": "Python does run an imported file from top to bottom, which defines the functions. __name__ is the module's name there, not \"__main__\", so the last line does not call main and nothing waits for the keyboard."
+}
+@
+
+<<quiz:cards-fixed>>=
+{
+  "question": "Why do the tests pass --today and a fixed seed or reader?",
+  "choices": [
+    "So the result is the same whatever the day and the order, and a failure means the code changed",
+    "Because datetime.now does not work inside pytest",
+    "Because random.Random cannot shuffle without a seed",
+    "So the tests run faster"
+  ],
+  "answer": 0,
+  "hint": "What would a test of due dates do if it read the real clock?",
+  "context": "A test that depends on the clock or on chance can pass today and fail tomorrow with no change to the code. Making the date and the randomness inputs turns them into things a test can fix."
+}
+@
+
+<<quiz:cards-logfmt>>=
+{
+  "question": "Why does cards.py write its session log in scrimshell's format?",
+  "choices": [
+    "Because Python can only append text in that format",
+    "Because the state file needs it to find the due dates",
+    "Because mutter refuses any other format",
+    "So the tools that already read scrimshell logs can read it too, instead of a second format with its own tools"
+  ],
+  "answer": 3,
+  "hint": "The scrimshell chapter built reports that read those lines.",
+  "context": "One format of date, user, tag, and comment means grep, awk, and the scrimshell reports work on the flashcard log unchanged. --mutter goes further and puts the line in the day's work log."
+}
+@
+
+<<quiz:cards-wrong>>=
+{
+  "question": "You notice a card in your deck has a wrong answer. What should you do?",
+  "choices": [
+    "Keep it, because changing a deck resets every card",
+    "Answer it wrong on purpose so it goes to box 1",
+    "Fix the answer in the deck file; the card keeps its box, and you stop drilling the mistake",
+    "Delete deck.state.json and the log"
+  ],
+  "answer": 2,
+  "hint": "The state is keyed by the question, not the answer.",
+  "context": "A wrong card trains you to give a wrong answer. Editing the answer changes nothing in deck.state.json, because the card's name is its question. Editing the question makes it a new card in box 1."
 }
 @
 
@@ -146,36 +1197,79 @@ print(score(deck, guesses))
 \section{For more information}
 % ===================================================================
 
-The Python tutorial's chapter on reading files is the next piece if
-you want the deck to stay on disk. A windowed version of this
-program is a GTK or Qt exercise, and Chapter~\ref{ch:toolkits} is
-the place for it. Chapter~\ref{ch:tutor} imports \texttt{parse\_card} and
-\texttt{correct} and calls them as tools, so a quiz can be scored
-without a second copy of this check.
+Leitner's boxes are the simplest spaced-repetition schedule. Anki
+and Mnemosyne, both free and packaged for Debian, use schedules
+descended from Piotr Wo\'zniak's SuperMemo, which adjust each card's
+interval by how hard you found it. Once your deck lives in a text
+file, the same file can feed a different scheduler.
+
+Ideas for going further: accept a near miss (one wrong letter) and
+say so; read every deck in a directory and practice all that are
+due; count your right answers per day from \texttt{deck.log} with
+\texttt{awk} or with the SQLite of Chapter~\ref{ch:db}; or put a
+window in front of \texttt{run\_session} with
+Chapter~\ref{ch:toolkits}, passing a reader that waits for a text
+box. Chapter~\ref{ch:tutor} imports \texttt{parse\_card} and
+\texttt{correct} and uses them as tools, so a quiz made from a
+textbook is checked by the same code as your deck.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://docs.python.org/3/tutorial/inputoutput.html}
+\item ``Leitner system.'' Wikipedia. \url{https://en.wikipedia.org/wiki/Leitner_system}
+\item Hermann Ebbinghaus, \emph{Memory: A Contribution to Experimental Psychology} (1885; English translation 1913). Classics in the History of Psychology. \url{https://psychclassics.yorku.ca/Ebbinghaus/index.htm}
+\item Python Software Foundation, the \texttt{json}, \texttt{random}, \texttt{datetime}, \texttt{argparse}, and \texttt{subprocess} modules. \url{https://docs.python.org/3/library/}
+\item Python Software Foundation, \texttt{os.replace}. \url{https://docs.python.org/3/library/os.html\#os.replace}
+\item Anki. \url{https://apps.ankiweb.net/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Deck.} The list of cards. One line is one card: a question, a vertical bar, and an answer.
-\paragraph{Guess.} What the person typed. The check strips spaces and ignores capitals before it compares.
+\paragraph{Deck.} A text file of flashcards, one per line: a question, a vertical bar, and an answer, with semicolons between answers that are all right.
+\paragraph{Spaced repetition.} Reviewing a fact at growing intervals, each time just before you would forget it.
+\paragraph{Leitner system.} A spaced-repetition schedule with numbered boxes: a right answer moves a card up one box, which is reviewed less often; a miss sends it back to the first box.
+\paragraph{Due date.} The first day a card should be asked again. A card is due on that day or any day after it.
+\paragraph{State.} What a program remembers between runs. The flashcard program keeps its state in \texttt{deck.state.json}.
+\paragraph{JSON.} JavaScript Object Notation: a text format for numbers, strings, lists, and dictionaries, read and written by Python's \texttt{json} module.
+\paragraph{Atomic rename.} Replacing a file by renaming a finished new file over it, so a reader sees the whole old file or the whole new one, never a mix.
+\paragraph{Seed.} The starting number of a pseudo-random generator. The same seed gives the same sequence, so a test can shuffle the same way every time.
+\paragraph{Loopback.} The network interface \texttt{lo}, which never leaves the machine; programs on one computer use it to talk to each other.
 
 <<beamer:ch31>>=
 \title{Project: flashcard application}
-\subtitle{Show the question, check the guess}
+\subtitle{A deck, five boxes, and a log}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{The loop is the program}
+\begin{frame}{The deck is a text file}
   \begin{itemize}
-    \item A card is a question, a bar, and an answer.
-    \item Score a list so the lab can run. Ask at the terminal when a person is there.
+    \item One card per line: \texttt{question|answer}.
+    \item Semicolons separate answers that are all right.
+    \item \texttt{correct} ignores capitals and extra spaces, nothing else.
+    \item Check a card's answer before you drill it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Leitner boxes}
+  \begin{itemize}
+    \item Box 1 every day; then every 2, 4, 8, 16 days.
+    \item Right: up one box, at most box 5. Wrong: back to box 1.
+    \item Each card stores a box and a due date. Due means on or before today.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Remember, then record}
+  \begin{itemize}
+    \item The boxes live in \texttt{deck.state.json}, written to a temporary file and renamed.
+    \item Each session appends a line to \texttt{deck.log} in scrimshell's format.
+    \item \texttt{--mutter} hands the same line to scrimshell.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Tests that do not depend on the day}
+  \begin{itemize}
+    \item \texttt{--today} fixes the date. A seed fixes the shuffle.
+    \item The session takes a reader and a writer, so a test types the answers.
+    \item The last test runs the real program with answers on standard input.
   \end{itemize}
 \end{frame}
 \end{document}

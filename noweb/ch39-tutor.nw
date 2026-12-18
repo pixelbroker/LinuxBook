@@ -176,9 +176,6 @@ def main():
         labs / "ch33-pdfsearch"
         / "projects" / "complete" / "search.py"
     )
-    print(pdf.allowed(
-        "https://example.com/textbook.pdf"
-    ))
     syllabus = (base / "syllabus.txt").read_text()
     textbook = (base / "textbook.txt").read_text()
     guess_text = (base / "guesses.txt").read_text()
@@ -433,9 +430,6 @@ def main():
         labs / "ch33-pdfsearch"
         / "projects" / "complete" / "search.py"
     )
-    print(pdf.allowed(
-        "https://example.com/textbook.pdf"
-    ))
     syllabus = (base / "syllabus.txt").read_text()
     textbook = (base / "textbook.txt").read_text()
     guess_text = (base / "guesses.txt").read_text()
