@@ -1,7 +1,7 @@
 @ \chapter{Established corporations, startups, venture capital, equity compensation}
 \label{ch:firms}
 
-\presentationlink{47}
+\presentationlink{48}
 
 % ===================================================================
 \section{Where the job sits}
@@ -61,29 +61,29 @@ question, and this book does not answer it.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch47-companies}{Account for the shares a funding round creates.}
+\notebooklink{ch48-companies}{Account for the shares a funding round creates.}
 
 The complete function prints 0.8 for the example above. The started
 function returns the fraction you held before the round, as a
 percent, and ignores the new shares. Make it account for the shares
 the round created.
 
-<<project:labs/ch47-companies/README.md>>=
+<<project:labs/ch48-companies/README.md>>=
 # Lab: the fraction after a round
 
-    python3 labs/ch47-companies/projects/complete/dilution.py
+    python3 labs/ch48-companies/projects/complete/dilution.py
 
 Finish after_round in projects/started/dilution.py.
 The example should print 0.8.
 
-Notebook: `notebooks/ch47-companies.ipynb`.
+Notebook: `notebooks/ch48-companies.ipynb`.
 @
 
-<<project:labs/ch47-companies/projects/complete/dilution.py>>=
+<<project:labs/ch48-companies/projects/complete/dilution.py>>=
 <<py:dilution>>
 @
 
-<<project:labs/ch47-companies/projects/started/dilution.py>>=
+<<project:labs/ch48-companies/projects/started/dilution.py>>=
 def after_round(owned, existing, sold_fraction):
     # TODO: account for the new shares the round creates.
     return owned / existing
@@ -135,7 +135,7 @@ once those words are familiar.
 \paragraph{Vesting.} The calendar that says when a grant becomes yours. Four years, monthly, after a one-year cliff, is a common shape.
 \paragraph{Venture capital.} Money that buys a fraction of a company, from a fund that hopes a later sale is worth more than that fraction cost.
 
-<<beamer:ch47>>=
+<<beamer:ch48>>=
 \title{Companies and equity}
 \subtitle{A fraction, and what a round does to it}
 \author{A Young Person's Guide To Development In Linux}

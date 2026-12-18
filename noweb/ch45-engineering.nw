@@ -1,7 +1,7 @@
 @ \chapter{Basics of software engineering}
 \label{ch:eng}
 
-\presentationlink{44}
+\presentationlink{45}
 
 % ===================================================================
 \section{A program that more than one person can change}
@@ -456,7 +456,7 @@ Sound, levels, a menu, a network.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch44-engineering}{Write one change note, and add the missing case to the withdraw test plan.}
+\notebooklink{ch45-engineering}{Write one change note, and add the missing case to the withdraw test plan.}
 
 The complete directory holds the shooter paragraph and a test plan
 for \texttt{withdraw}. The started files are forms. Fill the change
@@ -466,7 +466,7 @@ Name the check. Leave the program unimplemented unless the
 paragraph is boring, which is a good sign. Finish the test plan so
 the case of a cost above the cash is on the list.
 
-<<project:labs/ch44-engineering/README.md>>=
+<<project:labs/ch45-engineering/README.md>>=
 # Lab: the decision, and the cases
 
 Read `projects/complete/shooter-design.md`.
@@ -478,14 +478,14 @@ Read `projects/complete/plan.md`.
 Finish `projects/started/plan.md` so a cost above the cash
 is a case, with the cash left unchanged.
 
-Notebook: `notebooks/ch44-engineering.ipynb`.
+Notebook: `notebooks/ch45-engineering.ipynb`.
 @
 
-<<project:labs/ch44-engineering/projects/complete/shooter-design.md>>=
+<<project:labs/ch45-engineering/projects/complete/shooter-design.md>>=
 <<text:shooter-design>>
 @
 
-<<project:labs/ch44-engineering/projects/started/change.md>>=
+<<project:labs/ch45-engineering/projects/started/change.md>>=
 # Change
 
 ## Behavior
@@ -508,11 +508,11 @@ is wrong.
 TODO: one tempting addition you are not making.
 @
 
-<<project:labs/ch44-engineering/projects/complete/plan.md>>=
+<<project:labs/ch45-engineering/projects/complete/plan.md>>=
 <<text:test-plan>>
 @
 
-<<project:labs/ch44-engineering/projects/started/plan.md>>=
+<<project:labs/ch45-engineering/projects/started/plan.md>>=
 # Test plan: withdraw
 
 Cash and cost are integer cents.
@@ -731,7 +731,7 @@ a page, not a product.
 \paragraph{Validation.} The question of whether the specification is the one people needed.
 \paragraph{Verification.} The question of whether the program matches the specification. A passing case is evidence. A proof covers the inputs the property talks about.
 
-<<beamer:ch44>>=
+<<beamer:ch45>>=
 \title{Software engineering}
 \subtitle{Decisions a group can keep}
 \author{A Young Person's Guide To Development In Linux}

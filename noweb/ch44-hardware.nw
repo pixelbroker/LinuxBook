@@ -1,7 +1,7 @@
 @ \chapter{Hardware engineering in Verilog}
 \label{ch:hw}
 
-\presentationlink{43}
+\presentationlink{44}
 
 Chapter~\ref{ch:logic} built an adder out of gates and wrote it as
 Python. The function ran when you called it, then it was gone.
@@ -132,7 +132,7 @@ endmodule
 {
   "title": "Simulate the lab design",
   "steps": [
-    "cd labs/ch43-hardware/projects/complete",
+    "cd labs/ch44-hardware/projects/complete",
     "iverilog -g2012 -s tb -o /tmp/hw *.v",
     "vvp /tmp/hw"
   ],
@@ -770,7 +770,7 @@ count is 0, which is all 256 pairs.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch43-hardware}{Finish the four-bit shift-and-add so every product matches.}
+\notebooklink{ch44-hardware}{Finish the four-bit shift-and-add so every product matches.}
 
 The complete program prints 15, 225, and a mismatch count of 0.
 The started program shifts, and never adds, so the products are 0
@@ -779,11 +779,11 @@ in \texttt{projects/complete/} is the same multiply, and the
 testbench there runs it if \texttt{iverilog} is installed. The
 check you have to turn in is the Python.
 
-<<project:labs/ch43-hardware/README.md>>=
+<<project:labs/ch44-hardware/README.md>>=
 # Lab: shift and add
 
-    python3 labs/ch43-hardware/projects/complete/shift_add.py
-    python3 labs/ch43-hardware/projects/started/shift_add.py
+    python3 labs/ch44-hardware/projects/complete/shift_add.py
+    python3 labs/ch44-hardware/projects/started/shift_add.py
 
 The complete run prints mismatches 0.
 Finish shift_add in projects/started/shift_add.py.
@@ -795,15 +795,15 @@ With Icarus Verilog installed, from projects/complete:
 
 That prints ok when the Verilog matches the same products.
 
-Notebook: `notebooks/ch43-hardware.ipynb`.
+Notebook: `notebooks/ch44-hardware.ipynb`.
 @
 
-<<project:labs/ch43-hardware/projects/complete/shift_add.py>>=
+<<project:labs/ch44-hardware/projects/complete/shift_add.py>>=
 <<py:hw-mul>>
 <<py:hw-mul-report>>
 @
 
-<<project:labs/ch43-hardware/projects/started/shift_add.py>>=
+<<project:labs/ch44-hardware/projects/started/shift_add.py>>=
 def shift_add(a, b):
     acc = 0
     mcand = a & 15
@@ -818,55 +818,55 @@ def shift_add(a, b):
 <<py:hw-mul-report>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/half_adder.v>>=
+<<project:labs/ch44-hardware/projects/complete/half_adder.v>>=
 <<vfrag:hw-half>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/full_adder.v>>=
+<<project:labs/ch44-hardware/projects/complete/full_adder.v>>=
 <<vfrag:hw-full>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/ripple4.v>>=
+<<project:labs/ch44-hardware/projects/complete/ripple4.v>>=
 <<vfrag:hw-ripple>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/alu4.v>>=
+<<project:labs/ch44-hardware/projects/complete/alu4.v>>=
 <<vfrag:hw-alu>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/dff.v>>=
+<<project:labs/ch44-hardware/projects/complete/dff.v>>=
 <<vfrag:hw-dff>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/shift_bad.v>>=
+<<project:labs/ch44-hardware/projects/complete/shift_bad.v>>=
 <<vfrag:hw-shift-bad>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/shift_good.v>>=
+<<project:labs/ch44-hardware/projects/complete/shift_good.v>>=
 <<vfrag:hw-shift-good>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/reg4.v>>=
+<<project:labs/ch44-hardware/projects/complete/reg4.v>>=
 <<vfrag:hw-reg>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/counter4.v>>=
+<<project:labs/ch44-hardware/projects/complete/counter4.v>>=
 <<vfrag:hw-counter>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/traffic.v>>=
+<<project:labs/ch44-hardware/projects/complete/traffic.v>>=
 <<vfrag:hw-traffic>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/uart_tx.v>>=
+<<project:labs/ch44-hardware/projects/complete/uart_tx.v>>=
 <<vfrag:hw-uart>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/mul4.v>>=
+<<project:labs/ch44-hardware/projects/complete/mul4.v>>=
 <<vfrag:hw-mul>>
 @
 
-<<project:labs/ch43-hardware/projects/complete/tb.v>>=
+<<project:labs/ch44-hardware/projects/complete/tb.v>>=
 module tb;
     integer errors;
     reg clk;
@@ -1155,7 +1155,7 @@ is too many.
 \paragraph{RTL.} Register-transfer language. Registers, and the logic between them, which is the Verilog in this chapter.
 \paragraph{Non-blocking assignment.} The \texttt{<=} update in a clocked block. Every right-hand side is read before any left-hand side changes, so a row of flip-flops shifts by one stage per clock.
 
-<<beamer:ch43>>=
+<<beamer:ch44>>=
 \title{Hardware engineering in Verilog}
 \subtitle{The same description, two chips}
 \author{A Young Person's Guide To Development In Linux}

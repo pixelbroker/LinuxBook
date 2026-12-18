@@ -163,32 +163,32 @@ Part A collects design decisions still open. Part B is per chapter.
 - **Ch29.1** A GUI you built, and in what toolkit.
 - **Ch30.1** GNOME, KDE, or something else, and why.
 
-### Ch31–Ch39. Projects, graphics, agents
+### Ch31–Ch40. Projects, graphics, agents
 - **Ch34.1** The first time you put a pixel on a screen from your own
   code.
 - **Ch35.1** A game you wrote, or one you wish you had.
 - **Ch37.1** Ray tracing, rasterizing, and the GPU work you did: what a
   student should understand early.
-- **Ch38.1** How you use AI assistants in your own work now, and where
+- **Ch39.1** How you use AI assistants in your own work now, and where
   you do not trust them.
-- **Ch38.2** A time an assistant was confidently wrong.
+- **Ch39.2** A time an assistant was confidently wrong.
 
-### Ch40–Ch43. Inside the machine
-- **Ch40.1** What working on processors and GPUs taught you that
+### Ch41–Ch44. Inside the machine
+- **Ch41.1** What working on processors and GPUs taught you that
   programmers usually do not know.
-- **Ch42.1** A floating-point bug you have seen in real code.
-- **Ch43.1** Your experience with hardware description languages or
+- **Ch43.1** A floating-point bug you have seen in real code.
+- **Ch44.1** Your experience with hardware description languages or
   hardware teams.
 
-### Ch44–Ch48. Careers
-- **Ch44.1** A code review that changed how you work.
-- **Ch45.1** What you studied, and what you would study now at 15.
-- **Ch46.1** Individual contributor, lead, manager: which you have been,
+### Ch45–Ch49. Careers
+- **Ch45.1** A code review that changed how you work.
+- **Ch46.1** What you studied, and what you would study now at 15.
+- **Ch47.1** Individual contributor, lead, manager: which you have been,
   and what surprised you about each.
-- **Ch47.1** Large company or startup: what you learned from each.
-- **Ch48.1** The best advice you got early, and the advice you would
+- **Ch48.1** Large company or startup: what you learned from each.
+- **Ch49.1** The best advice you got early, and the advice you would
   give.
-- **Ch48.2** A first job or internship story.
+- **Ch49.2** A first job or internship story.
 
 ### Appendices
 - **App.1** Your backup routine, and a restore that worked or did not.

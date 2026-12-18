@@ -1,7 +1,7 @@
 @ \chapter{Boolean logic and integer arithmetic}
 \label{ch:logic}
 
-\presentationlink{41}
+\presentationlink{42}
 
 % ===================================================================
 \section{Two questions a program keeps asking}
@@ -675,7 +675,7 @@ chapter built.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch41-logic}{Finish ripple add so five plus three, in four bits, is eight with no carry.}
+\notebooklink{ch42-logic}{Finish ripple add so five plus three, in four bits, is eight with no carry.}
 
 The complete program prints the checks from this chapter. The
 started program has the gates, the encodings, the half and full
@@ -685,19 +685,19 @@ Finish \texttt{q\_mul} so that the Q4.4 product of 3.5 and 0.5 is
 the encoding of 1.75. The multiply is the Wallace function already
 in the file, followed by a shift of \texttt{frac} bits.
 
-<<project:labs/ch41-logic/README.md>>=
+<<project:labs/ch42-logic/README.md>>=
 # Lab: an adder and a fixed-point product
 
-    python3 labs/ch41-logic/projects/complete/arithmetic.py
+    python3 labs/ch42-logic/projects/complete/arithmetic.py
 
 Finish `ripple_add` and `q_mul` in `projects/started/arithmetic.py`.
 `ripple_add(5, 3, 4)` returns `(8, 0)`.
 `q_mul(to_q(3.5, 4), to_q(0.5, 4), 4)` returns `to_q(1.75, 4)`.
 
-Notebook: `notebooks/ch41-logic.ipynb`.
+Notebook: `notebooks/ch42-logic.ipynb`.
 @
 
-<<project:labs/ch41-logic/projects/complete/arithmetic.py>>=
+<<project:labs/ch42-logic/projects/complete/arithmetic.py>>=
 <<py:nand>>
 <<py:demorgan>>
 <<py:encodings>>
@@ -708,7 +708,7 @@ Notebook: `notebooks/ch41-logic.ipynb`.
 <<py:fixed>>
 @
 
-<<project:labs/ch41-logic/projects/started/arithmetic.py>>=
+<<project:labs/ch42-logic/projects/started/arithmetic.py>>=
 <<py:nand>>
 <<py:demorgan>>
 <<py:encodings>>
@@ -847,7 +847,7 @@ circuits, and Chapter~\ref{ch:hw} writes them in Verilog.
 \paragraph{Wallace tree.} A multiplier that reduces partial-product columns with full adders, every column at once, until two rows remain, then adds those rows with an ordinary adder.
 \paragraph{XOR.} Exclusive or. It is 1 when its inputs differ. It is the sum bit of a half adder.
 
-<<beamer:ch41>>=
+<<beamer:ch42>>=
 \title{Boolean logic and integer arithmetic}
 \subtitle{From one gate to a multiplier}
 \author{A Young Person's Guide To Development In Linux}

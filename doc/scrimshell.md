@@ -204,6 +204,22 @@ Saves and loads are logged (`AGENTSAVE`, `AGENTLOAD`, `KVSAVE`,
 `KVLOAD`), so the record shows when an agent's context was frozen and
 thawed.
 
+### Choices made in the agents chapter's lab
+
+- `scrim.sh` takes the author from `$SCRIM_AUTHOR`, then `$USER`, then
+  `id -un`.
+- The lab's Python helper `scrimlog.py` follows the same logging rule
+  (deepest level, line format, `SCRIM_AUTHOR`) and applies `.redact`.
+- `.redact` files hold Python regular expressions, one per line; a
+  match is replaced with `[REDACTED]`. The book ships a
+  `default.redact`.
+- The llama.cpp layer is `kv.py` (save, load, list, share) with shell
+  functions `kvsave`, `kvload`, `kvlist`, and `kvshare`; `kvload`
+  refuses when the saved metadata (model file and SHA-256,
+  quantization, llama.cpp build) does not match the running server;
+  `kvshare` leaves the cache out unless asked, and refuses the cache
+  when the transcript needed redacting.
+
 ## What may be logged
 
 What goes into a log is controlled by settings, not by trusting

@@ -1,7 +1,7 @@
 @ \chapter{Artificial intelligence: the booms, the winters, and how it works}
 \label{ch:ai}
 
-\presentationlink{37b}
+\presentationlink{38}
 
 % ===================================================================
 \section{A story from fifteen million numbers}
@@ -13,7 +13,7 @@ checks that the file is exactly the one this book was tested with,
 and asks the program to continue a sentence. From the lab folder:
 
 <<bashfrag:ai-first-run>>=
-cd labs/ch37b-ai/projects/complete
+cd labs/ch38-ai/projects/complete
 sh get-llama2c.sh
 @
 
@@ -606,7 +606,7 @@ Build it and run it from the lab folder (the section on the lab,
 Section~\ref{sec:ai-lab}, has the \texttt{Makefile}):
 
 <<bashfrag:ai-run-perceptron>>=
-cd labs/ch37b-ai/projects/complete
+cd labs/ch38-ai/projects/complete
 make
 ./perceptron
 @
@@ -1754,9 +1754,9 @@ as they are, are in the weights.
 \label{sec:ai-lab}
 % ===================================================================
 
-\notebooklink{ch37b-ai}{Finish the hidden-layer gradient in mlp.c, check it, and run the story model.}
+\notebooklink{ch38-ai}{Finish the hidden-layer gradient in mlp.c, check it, and run the story model.}
 
-The lab is in \texttt{labs/ch37b-ai}. Run \texttt{make labs} at the
+The lab is in \texttt{labs/ch38-ai}. Run \texttt{make labs} at the
 top of the book's repository first, as in earlier chapters, to write
 the files. It has two parts: the programs you read in this chapter,
 which are this book's own code, and a script that fetches
@@ -1801,7 +1801,7 @@ hidden neurons that stay as random as they started, and that is not
 enough for XOR:
 
 <<bashfrag:ai-run-started>>=
-cd labs/ch37b-ai/projects/started
+cd labs/ch38-ai/projects/started
 make
 ./mlp | tail -5
 ./mlp --check
@@ -2036,7 +2036,7 @@ fetches just the four files the CPU program needs, checks each one,
 builds, and trains:
 
 <<bashfrag:ai-run-llmc>>=
-cd labs/ch37b-ai/projects/complete
+cd labs/ch38-ai/projects/complete
 sh get-llmc.sh
 @
 
@@ -2104,27 +2104,27 @@ update, over four sequences of 64 tokens, for 124 million weights. The
 same loop trained the fifteen million weights of the story model, and,
 with far more machines, every large language model.
 
-<<project:labs/ch37b-ai/projects/complete/Makefile>>=
+<<project:labs/ch38-ai/projects/complete/Makefile>>=
 <<make:ai-makefile>>
 @
 
-<<project:labs/ch37b-ai/projects/started/Makefile>>=
+<<project:labs/ch38-ai/projects/started/Makefile>>=
 <<make:ai-makefile>>
 @
 
-<<project:labs/ch37b-ai/projects/complete/perceptron.c>>=
+<<project:labs/ch38-ai/projects/complete/perceptron.c>>=
 <<cfrag:ai-perceptron-fire>>
 <<cfrag:ai-perceptron-train>>
 <<cfrag:ai-perceptron-main>>
 @
 
-<<project:labs/ch37b-ai/projects/started/perceptron.c>>=
+<<project:labs/ch38-ai/projects/started/perceptron.c>>=
 <<cfrag:ai-perceptron-fire>>
 <<cfrag:ai-perceptron-train>>
 <<cfrag:ai-perceptron-main>>
 @
 
-<<project:labs/ch37b-ai/projects/complete/mlp.c>>=
+<<project:labs/ch38-ai/projects/complete/mlp.c>>=
 <<cfrag:ai-mlp-head>>
 <<cfrag:ai-mlp-forward>>
 <<cfrag:ai-mlp-backward>>
@@ -2132,7 +2132,7 @@ with far more machines, every large language model.
 <<cfrag:ai-mlp-main>>
 @
 
-<<project:labs/ch37b-ai/projects/started/mlp.c>>=
+<<project:labs/ch38-ai/projects/started/mlp.c>>=
 <<cfrag:ai-mlp-head>>
 <<cfrag:ai-mlp-forward>>
 /* dL/d(every weight) into g, summed over the rows */
@@ -2159,21 +2159,21 @@ static void backward(const struct net *n, struct net *g)
 <<cfrag:ai-mlp-main>>
 @
 
-<<project:labs/ch37b-ai/projects/complete/attention.c>>=
+<<project:labs/ch38-ai/projects/complete/attention.c>>=
 <<cfrag:ai-attention-setup>>
 <<cfrag:ai-attention-main>>
 @
 
-<<project:labs/ch37b-ai/projects/started/attention.c>>=
+<<project:labs/ch38-ai/projects/started/attention.c>>=
 <<cfrag:ai-attention-setup>>
 <<cfrag:ai-attention-main>>
 @
 
-<<project:labs/ch37b-ai/projects/complete/get-llama2c.sh>>=
+<<project:labs/ch38-ai/projects/complete/get-llama2c.sh>>=
 <<bashfrag:ai-get-llama2c>>
 @
 
-<<project:labs/ch37b-ai/projects/complete/get-llmc.sh>>=
+<<project:labs/ch38-ai/projects/complete/get-llmc.sh>>=
 #!/bin/sh
 # get-llmc.sh: fetch Andrej Karpathy's llm.c (MIT
 # License) at a pinned commit, download GPT-2 124M and
@@ -2227,12 +2227,12 @@ echo "built ./train_gpt2"
 OMP_NUM_THREADS=$(nproc) ./train_gpt2
 @
 
-<<project:labs/ch37b-ai/README.md>>=
+<<project:labs/ch38-ai/README.md>>=
 # Lab: neural networks in C, and a transformer you can read
 
 From the top of the repository, after `make labs`:
 
-    cd labs/ch37b-ai/projects/complete
+    cd labs/ch38-ai/projects/complete
     make
     ./perceptron        # AND and OR learn; XOR cycles forever
     ./mlp --check       # backprop agrees with measured slopes
@@ -2246,7 +2246,7 @@ Fill it in from the chapter's derivation.
 
 The story model:
 
-    cd labs/ch37b-ai/projects/complete
+    cd labs/ch38-ai/projects/complete
     sh get-llama2c.sh
     sh get-llmc.sh      # optional: about 500 MB; trains GPT-2
 
@@ -2260,7 +2260,7 @@ and generates a story. llama2.c and the tinyllamas models are
 repository. Needs a C compiler, make, git, curl, and
 sha256sum (GNU coreutils).
 
-Notebook: `notebooks/ch37b-ai.ipynb`.
+Notebook: `notebooks/ch38-ai.ipynb`.
 @
 
 % ===================================================================
@@ -2560,7 +2560,7 @@ layer.
 \paragraph{Weight.} A learned number that multiplies one input of a neuron.
 \paragraph{XOR.} Exclusive or: 1 when exactly one of two inputs is 1.
 
-<<beamer:ch37b>>=
+<<beamer:ch38>>=
 \title{Artificial intelligence}
 \subtitle{The booms, the winters, and how it works}
 \author{A Young Person's Guide To Development In Linux}

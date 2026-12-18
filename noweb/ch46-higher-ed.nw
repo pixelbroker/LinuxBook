@@ -1,7 +1,7 @@
 @ \chapter{Higher education}
 \label{ch:degrees}
 
-\presentationlink{45}
+\presentationlink{46}
 
 % ===================================================================
 \section{Four names, and a file of courses}
@@ -41,7 +41,7 @@ import csv
 from collections import Counter
 from pathlib import Path
 
-path = Path("labs/ch45-higher-ed/projects/complete/curricula.csv")
+path = Path("labs/ch46-higher-ed/projects/complete/curricula.csv")
 if not path.exists():
     print("run make labs, and start from the repository root")
 else:
@@ -58,7 +58,7 @@ else:
 {
   "title": "Count the composite",
   "steps": [
-    "python3 labs/ch45-higher-ed/projects/complete/plan.py"
+    "python3 labs/ch46-higher-ed/projects/complete/plan.py"
   ],
   "note": "plan.py prints the same file grouped by degree, then by undergraduate and master's, then by required and elective. The numbers are a composite, not the checklist of one campus."
 }
@@ -418,7 +418,7 @@ say no.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch45-higher-ed}{Group the courses by degree, undergraduate before master's, required before elective.}
+\notebooklink{ch46-higher-ed}{Group the courses by degree, undergraduate before master's, required before elective.}
 
 The complete program reads the composite and prints each degree,
 undergraduate before master's, required before elective. The started
@@ -431,10 +431,10 @@ take, and one part of this book that already overlaps it. The
 complete directory has Mia's version, as an example of the shape,
 not as the correct answer.
 
-<<project:labs/ch45-higher-ed/README.md>>=
+<<project:labs/ch46-higher-ed/README.md>>=
 # Lab: read a composite curriculum
 
-    python3 labs/ch45-higher-ed/projects/complete/plan.py
+    python3 labs/ch46-higher-ed/projects/complete/plan.py
 
 Finish `projects/started/plan.py` so it groups courses the way
 the complete script does: by degree, then undergraduate before
@@ -446,7 +446,7 @@ example, Mia's, not a required choice.
 The CSV is a composite of common courses. It is not the catalog
 of a particular university.
 
-Notebook: `notebooks/ch45-higher-ed.ipynb`.
+Notebook: `notebooks/ch46-higher-ed.ipynb`.
 @
 
 <<py:plan>>=
@@ -460,7 +460,7 @@ KINDS = ("required", "elective")
 def curricula_path():
     for path in (
         Path("curricula.csv"),
-        Path("labs/ch45-higher-ed/projects/complete/curricula.csv"),
+        Path("labs/ch46-higher-ed/projects/complete/curricula.csv"),
     ):
         if path.exists():
             return path
@@ -497,17 +497,17 @@ if __name__ == "__main__":
     main()
 @
 
-<<project:labs/ch45-higher-ed/projects/complete/plan.py>>=
+<<project:labs/ch46-higher-ed/projects/complete/plan.py>>=
 <<py:plan>>
 @
 
-<<project:labs/ch45-higher-ed/projects/complete/my-plan.txt>>=
+<<project:labs/ch46-higher-ed/projects/complete/my-plan.txt>>=
 degree: CS
 first course: Data structures
 already in this book: C and C++, the ray tracer, and the architecture chapters
 @
 
-<<project:labs/ch45-higher-ed/projects/complete/curricula.csv>>=
+<<project:labs/ch46-higher-ed/projects/complete/curricula.csv>>=
 degree,level,kind,course
 CS,undergraduate,required,Calculus
 CS,undergraduate,required,Discrete mathematics
@@ -591,18 +591,18 @@ Architecture,masters,elective,Memory systems
 Architecture,masters,elective,Compilers
 @
 
-<<project:labs/ch45-higher-ed/projects/started/curricula.csv>>=
-<<project:labs/ch45-higher-ed/projects/complete/curricula.csv>>
+<<project:labs/ch46-higher-ed/projects/started/curricula.csv>>=
+<<project:labs/ch46-higher-ed/projects/complete/curricula.csv>>
 @
 
-<<project:labs/ch45-higher-ed/projects/started/plan.py>>=
+<<project:labs/ch46-higher-ed/projects/started/plan.py>>=
 import csv
 from pathlib import Path
 
 def curricula_path():
     for path in (
         Path("curricula.csv"),
-        Path("labs/ch45-higher-ed/projects/started/curricula.csv"),
+        Path("labs/ch46-higher-ed/projects/started/curricula.csv"),
     ):
         if path.exists():
             return path
@@ -621,7 +621,7 @@ if __name__ == "__main__":
     main()
 @
 
-<<project:labs/ch45-higher-ed/projects/started/my-plan.txt>>=
+<<project:labs/ch46-higher-ed/projects/started/my-plan.txt>>=
 degree: TODO
 first course: TODO
 already in this book: TODO
@@ -731,8 +731,8 @@ Harris and Harris.
 \paragraph{Master's degree.} A year or two of courses beyond the bachelor's, sometimes with a thesis or a practicum. About 30 semester credits is a common size in the United States.
 \paragraph{Prerequisite.} A course the catalog requires you to finish before you start another. The arrows are the real order of the degree.
 
-<<beamer:ch45>>=
-\title{Chapter 45}
+<<beamer:ch46>>=
+\title{Chapter 46}
 \subtitle{Higher education}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}

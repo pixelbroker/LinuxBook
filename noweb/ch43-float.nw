@@ -1,7 +1,7 @@
 @ \chapter{Floating-point numbers}
 \label{ch:float}
 
-\presentationlink{42}
+\presentationlink{43}
 
 % ===================================================================
 \section{Add a dime and two dimes}
@@ -342,7 +342,7 @@ move them to another compiler.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch42-float}{Finish the classifier so the program names zero, subnormal, normal, infinity, and NaN.}
+\notebooklink{ch43-float}{Finish the classifier so the program names zero, subnormal, normal, infinity, and NaN.}
 
 Finish \texttt{kind} so that it reads the fields and returns
 \texttt{zero}, \texttt{subnormal}, \texttt{normal},
@@ -350,10 +350,10 @@ Finish \texttt{kind} so that it reads the fields and returns
 normal, subnormal, zero, infinity, nan, zero. The last is
 \texttt{-0.0}: sign bit 1, every other bit 0, and still zero.
 
-<<project:labs/ch42-float/README.md>>=
+<<project:labs/ch43-float/README.md>>=
 # Lab: name a float from its fields
 
-    python3 labs/ch42-float/projects/complete/classify.py
+    python3 labs/ch43-float/projects/complete/classify.py
 
 Finish `kind` in `projects/started/classify.py`.
 An all-zero exponent and a zero fraction is zero.
@@ -362,10 +362,10 @@ An all-ones exponent (2047) and a zero fraction is infinity.
 An all-ones exponent and any other fraction is nan.
 Anything else is normal.
 
-Notebook: `notebooks/ch42-float.ipynb`.
+Notebook: `notebooks/ch43-float.ipynb`.
 @
 
-<<project:labs/ch42-float/projects/complete/classify.py>>=
+<<project:labs/ch43-float/projects/complete/classify.py>>=
 <<py:float-fields>>
 <<py:float-kind>>
 @
@@ -387,7 +387,7 @@ for value in samples:
     print(value, kind(value))
 @
 
-<<project:labs/ch42-float/projects/started/classify.py>>=
+<<project:labs/ch43-float/projects/started/classify.py>>=
 <<py:float-fields>>
 
 import math
@@ -486,7 +486,7 @@ language a tool can turn into gates.
 \paragraph{Subnormal number.} A nonzero float with an all-zero exponent field and no hidden leading 1, smaller than any ordinary float. Also called denormalized.
 \paragraph{ulp.} A unit in the last place: the gap between a float and the next larger one. It doubles each time the exponent goes up by one.
 
-<<beamer:ch42>>=
+<<beamer:ch43>>=
 \title{Floating-point numbers}
 \subtitle{Scientific notation in base 2}
 \author{A Young Person's Guide To Development In Linux}

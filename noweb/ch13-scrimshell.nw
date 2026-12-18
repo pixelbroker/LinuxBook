@@ -314,16 +314,20 @@ log() {
   level_dir
   now
   mkdir -p "$dir"
-  user=${USER:-$(id -un)}
+  user=${SCRIM_AUTHOR:-${USER:-$(id -un)}}
   echo "$stamp $user $tag: \"$*\"" >> "$dir/$day.log"
 }
 
 @
 
-\texttt{\$\{USER:-\$(id -un)\}} uses \texttt{USER} if it is set and
+\texttt{\$\{SCRIM\_AUTHOR:-\$\{USER:-\$(id -un)\}\}} uses
+\texttt{SCRIM\_AUTHOR} if it is set, then \texttt{USER}, and
 otherwise asks \texttt{id} for the user name, which covers the rare
 program that starts the script without a \texttt{USER} in its
-environment. The \texttt{\textbackslash"} inside the double quotes
+environment. \texttt{SCRIM\_AUTHOR} is how an AI agent signs its
+lines, \texttt{agent:qwen} for example, so a log always shows which
+lines a person wrote and which an agent did; Chapter~\ref{ch:agents}
+puts it to work. The \texttt{\textbackslash"} inside the double quotes
 is a literal double-quote character, so the comment appears in
 quotes in the log.
 

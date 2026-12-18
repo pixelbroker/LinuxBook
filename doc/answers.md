@@ -66,7 +66,7 @@ flow where they generated traces in Windows. "It's not super exciting
 or helpful but it's what comes to mind." (Use in Chapter 24, with a
 pointer from the floating-point chapter.)
 
-## Ch46 Roles (2026-12-17)
+## Ch47 Roles (2026-12-17)
 
 In the author's words: "I made it clear in my career that I didn't
 want to be a manager. I stayed on the individual contributor who
@@ -89,7 +89,7 @@ rise of agentic AI has turned programmers into architects, leads into
 managers, and managers into directors. You need to be more flexible in
 such times."
 
-Ch46.3, what a good one-on-one looks like (2026-12-17), in the
+Ch47.3, what a good one-on-one looks like (2026-12-17), in the
 author's words: "A good one on one should try to minimize surprise and
 astonishment on both sides of the table. The moment something seems
 like it might not go according to plan that should be communicated

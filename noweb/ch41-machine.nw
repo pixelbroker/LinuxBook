@@ -1,7 +1,7 @@
 @ \chapter{How the machine works}
 \label{ch:arch}
 
-\presentationlink{40}
+\presentationlink{41}
 
 % ===================================================================
 \section{What a C program assumes}
@@ -304,7 +304,7 @@ eventually become.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch40-machine}{Add the second stride, finish the ADD instruction, and report whether a warp's lanes disagree.}
+\notebooklink{ch41-machine}{Add the second stride, finish the ADD instruction, and report whether a warp's lanes disagree.}
 
 The lab has three short parts, one for each machine in the chapter.
 Each started file runs as it is and leaves a \texttt{TODO} where
@@ -331,13 +331,13 @@ opcode 3, that pops \(b\), then \(a\), and pushes \(a - b\).
 The program \texttt{[PUSH, 7, PUSH, 2, SUB, HALT]} should leave
 \texttt{[5]}. The order of the two pops is the whole exercise.
 
-<<project:labs/ch40-machine/README.md>>=
+<<project:labs/ch41-machine/README.md>>=
 # Lab: two strides, one add, a split warp
 
 Part 1. Time a dense and a sparse walk over the same array.
 
     gcc -std=c11 -O2 -Wall -o /tmp/stride \
-        labs/ch40-machine/projects/complete/stride.c
+        labs/ch41-machine/projects/complete/stride.c
     /tmp/stride
 
 Finish `projects/started/stride.c` so it also times stride 16.
@@ -345,25 +345,25 @@ Do not treat the times as more precise than the clock you used.
 
 Part 2. Run the stack machine.
 
-    python3 labs/ch40-machine/projects/complete/machine.py
+    python3 labs/ch41-machine/projects/complete/machine.py
 
 Finish ADD in `projects/started/machine.py` so the stack prints [5].
 
 Part 3. Count a split warp.
 
-    python3 labs/ch40-machine/projects/complete/warp.py
+    python3 labs/ch41-machine/projects/complete/warp.py
 
 Finish `issues_both` in `projects/started/warp.py`.
 A warp whose lanes disagree should print True.
 
-Notebook: `notebooks/ch40-machine.ipynb`.
+Notebook: `notebooks/ch41-machine.ipynb`.
 @
 
-<<project:labs/ch40-machine/projects/complete/stride.c>>=
+<<project:labs/ch41-machine/projects/complete/stride.c>>=
 <<c:stride>>
 @
 
-<<project:labs/ch40-machine/projects/started/stride.c>>=
+<<project:labs/ch41-machine/projects/started/stride.c>>=
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -402,11 +402,11 @@ int main(void) {
 }
 @
 
-<<project:labs/ch40-machine/projects/complete/machine.py>>=
+<<project:labs/ch41-machine/projects/complete/machine.py>>=
 <<py:tiny-cpu>>
 @
 
-<<project:labs/ch40-machine/projects/started/machine.py>>=
+<<project:labs/ch41-machine/projects/started/machine.py>>=
 PUSH, ADD, HALT = 1, 2, 0
 
 def run(program):
@@ -430,11 +430,11 @@ def run(program):
 print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
 @
 
-<<project:labs/ch40-machine/projects/complete/warp.py>>=
+<<project:labs/ch41-machine/projects/complete/warp.py>>=
 <<py:warp>>
 @
 
-<<project:labs/ch40-machine/projects/started/warp.py>>=
+<<project:labs/ch41-machine/projects/started/warp.py>>=
 def issues_both(lanes):
     # TODO: True when the lanes do not all take the same path.
     return False
@@ -567,7 +567,7 @@ them.
 \paragraph{Von Neumann machine.} A computer with one memory that holds both the instructions and the data, and a processor that fetches from it. The plan in von Neumann's 1945 draft, and the machine C assumes.
 \paragraph{Warp.} The group of lanes that share an instruction. If they disagree on a branch, both paths are issued.
 
-<<beamer:ch40>>=
+<<beamer:ch41>>=
 \title{How the machine works}
 \subtitle{From a C program to a core and a warp}
 \author{A Young Person's Guide To Development In Linux}

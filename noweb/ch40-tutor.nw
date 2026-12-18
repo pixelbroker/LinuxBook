@@ -1,7 +1,7 @@
 @ \chapter{Project: Agentic Tutor}
 \label{ch:tutor}
 
-\presentationlink{39}
+\presentationlink{40}
 
 % ===================================================================
 \section{A tutor that has to open the book}
@@ -70,7 +70,7 @@ def own_dir():
     here = globals().get("__file__")
     if here:
         return Path(here).resolve().parent
-    return Path("labs/ch39-tutor/projects/complete")
+    return Path("labs/ch40-tutor/projects/complete")
 
 def labs_dir():
     here = globals().get("__file__")
@@ -260,7 +260,7 @@ says the shell starts other programs.
 {
   "title": "Run the tutor on the sample course",
   "steps": [
-    "python3 labs/ch39-tutor/projects/complete/tutor.py"
+    "python3 labs/ch40-tutor/projects/complete/tutor.py"
   ],
   "note": "The first line is False: that host is not on the PDF chapter's allowlist. The score is 1 of 2. The explanation names the shell sentence. To use a textbook you own, run pdftotext on it and replace textbook.txt with that text, keeping a Check line in each chapter you want quizzed."
 }
@@ -270,31 +270,31 @@ says the shell starts other programs.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch39-tutor}{Mark a wrong guess as a miss and point at the chapter sentence.}
+\notebooklink{ch40-tutor}{Mark a wrong guess as a miss and point at the chapter sentence.}
 
 The finished tutor treats a wrong guess as a miss and points at the
 chapter sentence. The started \texttt{review} counts every guess as
 right, so the explanation never runs. Call the flashcard library.
 
-<<project:labs/ch39-tutor/README.md>>=
+<<project:labs/ch40-tutor/README.md>>=
 # Lab: a wrong guess has to miss
 
-    python3 labs/ch39-tutor/projects/complete/tutor.py
+    python3 labs/ch40-tutor/projects/complete/tutor.py
 
 The score is `1 of 2`. The last lines name the shell sentence
 as what to study. The started program prints `2 of 2` and no
 explanation. Finish `review` in `projects/started/tutor.py` so
 it uses the flashcard library's `correct`.
 
-Notebook: `notebooks/ch39-tutor.ipynb`.
+Notebook: `notebooks/ch40-tutor.ipynb`.
 @
 
-<<project:labs/ch39-tutor/projects/complete/syllabus.txt>>=
+<<project:labs/ch40-tutor/projects/complete/syllabus.txt>>=
 1|Files|Chapter 1. Files
 2|The shell|Chapter 2. The shell
 @
 
-<<project:labs/ch39-tutor/projects/complete/textbook.txt>>=
+<<project:labs/ch40-tutor/projects/complete/textbook.txt>>=
 Chapter 1. Files
 A directory is a file that lists names.
 Check: What is a directory? | a file that lists names
@@ -304,28 +304,28 @@ The shell starts other programs.
 Check: What starts other programs? | the shell
 @
 
-<<project:labs/ch39-tutor/projects/complete/guesses.txt>>=
+<<project:labs/ch40-tutor/projects/complete/guesses.txt>>=
 a file that lists names
 the compiler
 @
 
-<<project:labs/ch39-tutor/projects/complete/tutor.py>>=
+<<project:labs/ch40-tutor/projects/complete/tutor.py>>=
 <<py:tutor>>
 @
 
-<<project:labs/ch39-tutor/projects/started/syllabus.txt>>=
-<<project:labs/ch39-tutor/projects/complete/syllabus.txt>>
+<<project:labs/ch40-tutor/projects/started/syllabus.txt>>=
+<<project:labs/ch40-tutor/projects/complete/syllabus.txt>>
 @
 
-<<project:labs/ch39-tutor/projects/started/textbook.txt>>=
-<<project:labs/ch39-tutor/projects/complete/textbook.txt>>
+<<project:labs/ch40-tutor/projects/started/textbook.txt>>=
+<<project:labs/ch40-tutor/projects/complete/textbook.txt>>
 @
 
-<<project:labs/ch39-tutor/projects/started/guesses.txt>>=
-<<project:labs/ch39-tutor/projects/complete/guesses.txt>>
+<<project:labs/ch40-tutor/projects/started/guesses.txt>>=
+<<project:labs/ch40-tutor/projects/complete/guesses.txt>>
 @
 
-<<project:labs/ch39-tutor/projects/started/tutor.py>>=
+<<project:labs/ch40-tutor/projects/started/tutor.py>>=
 import importlib.util
 from pathlib import Path
 
@@ -333,7 +333,7 @@ def own_dir():
     here = globals().get("__file__")
     if here:
         return Path(here).resolve().parent
-    return Path("labs/ch39-tutor/projects/started")
+    return Path("labs/ch40-tutor/projects/started")
 
 def labs_dir():
     here = globals().get("__file__")
@@ -561,7 +561,7 @@ true.
 \paragraph{Syllabus.} In this chapter, a text file of chapter numbers, titles, and the heading to search for in the textbook.
 \paragraph{Tool call.} A name plus arguments. The tutor runs the named function from the flashcard library or the PDF-search library and keeps the result.
 
-<<beamer:ch39>>=
+<<beamer:ch40>>=
 \title{Project: Agentic Tutor}
 \subtitle{Two libraries, one loop}
 \author{A Young Person's Guide To Development In Linux}

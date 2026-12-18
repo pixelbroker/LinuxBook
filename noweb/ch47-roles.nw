@@ -1,7 +1,7 @@
 @ \chapter{On the job: individual contributors, leads, managers, and contractors}
 \label{ch:roles}
 
-\presentationlink{46}
+\presentationlink{47}
 
 % ===================================================================
 \section{Friday, four answers}
@@ -783,7 +783,7 @@ ones you once ruled out.
 \label{sec:roles-lab}
 % ===================================================================
 
-\notebooklink{ch46-roles}{Find the risks: blocked more than two days, or open more than two days with no ENDTASK.}
+\notebooklink{ch47-roles}{Find the risks: blocked more than two days, or open more than two days with no ENDTASK.}
 
 The lab is \texttt{rollup.py}, about two hundred lines of Python
 that roll one week of three people's status up three times:
@@ -1416,7 +1416,7 @@ printed, and Dev says so in his log.
 {
   "title": "Roll up a week, then change it",
   "steps": [
-    "cd labs/ch46-roles/projects/complete",
+    "cd labs/ch47-roles/projects/complete",
     "python3 rollup.py --level up",
     "python3 rollup.py --save /tmp/week",
     "echo '2026-12-11 16:30:00 -0800 dev MUTTER: \"vision: unblocked, mount printed\"' >> /tmp/week/dev.log",
@@ -1501,10 +1501,10 @@ logs straight out of \texttt{\textasciitilde/Status}, as scrimshell's
 \texttt{report} does, so that the task's name comes from its
 directory instead of from a convention in the comment.
 
-<<project:labs/ch46-roles/README.md>>=
+<<project:labs/ch47-roles/README.md>>=
 # Lab: rollup.py, a week of status at three levels
 
-    cd labs/ch46-roles/projects/complete
+    cd labs/ch47-roles/projects/complete
     python3 rollup.py                 # all three levels
     python3 rollup.py --level lead    # just the lead's summary
     python3 rollup.py --save /tmp/week
@@ -1526,10 +1526,10 @@ that two people share. Finish `risks` (look for TODO): a task
 blocked more than two days, and a task open more than two days with
 no ENDTASK.
 
-Notebook: `notebooks/ch46-roles.ipynb`.
+Notebook: `notebooks/ch47-roles.ipynb`.
 @
 
-<<project:labs/ch46-roles/projects/complete/rollup.py>>=
+<<project:labs/ch47-roles/projects/complete/rollup.py>>=
 <<py:rollup-start>>
 
 <<py:rollup-week>>
@@ -1551,7 +1551,7 @@ Notebook: `notebooks/ch46-roles.ipynb`.
 <<pyfrag:rollup-main>>
 @
 
-<<project:labs/ch46-roles/projects/started/rollup.py>>=
+<<project:labs/ch47-roles/projects/started/rollup.py>>=
 <<py:rollup-start>>
 
 <<py:rollup-week>>
@@ -1763,7 +1763,7 @@ the rules for the United States in plain language.
 \paragraph{Verification engineer.} An engineer whose job is showing that a design matches its specification: test plans, test programs, and coverage.
 \paragraph{Work made for hire.} In US copyright law, work an employee creates as part of the job, which the employer owns from the start.
 
-<<beamer:ch46>>=
+<<beamer:ch47>>=
 \title{On the job}
 \subtitle{Individual contributors, leads, managers, and contractors}
 \author{A Young Person's Guide To Development In Linux}
