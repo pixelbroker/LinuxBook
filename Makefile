@@ -11,6 +11,10 @@ ifeq ($(origin NOWEAVE),undefined)
 NOWEAVE := $(if $(shell command -v noweave),noweave -latex -delay,$(NNW_WEAVE))
 endif
 
+# A recipe that fails part-way leaves a half-written target behind, which
+# make would then treat as up to date. Delete it instead.
+.DELETE_ON_ERROR:
+
 .PHONY: all weave tangle build-notebooks pdf slides labs clean check-weave
 
 all: weave tangle build-notebooks pdf

@@ -160,6 +160,12 @@ deploy it onto two NVIDIA consumer graphics cards and completely
 disrupt the 2012 ImageNet competition by cutting the error rate in half
 as opposed to the +3% to 4% improvements seen in prior years."
 
+(Adjusted in the book at the author's request, 2026-12-18: "cutting
+the error rate nearly in half" — AlexNet's 15.3% top-5 error against
+the runner-up's 26.2% — and "by 2020 NVIDIA GPU designs powered most of
+the accelerated supercomputers on that list" instead of "75%-80% of the
+world's fastest computers".)
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
