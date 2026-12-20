@@ -4,205 +4,2161 @@
 \presentationlink{11}
 
 % ===================================================================
-\section{Another machine, on purpose}
+\section{A server of your own}
+\label{sec:net-server}
 % ===================================================================
 
-The programs in this chapter all talk to something that is not the
-file in front of you. \texttt{ssh} runs a shell on another machine.
-\texttt{scp} and \texttt{rsync} copy files there. \texttt{curl} and
-\texttt{wget} fetch a URL. Lynx and Firefox read the web, one in the
-terminal and one in a window. Mail is the same shape with a
-different protocol, and the last section keeps that protocol on this
-machine only.
+Every program in this chapter is one half of a conversation. A
+\emph{server} is a program that waits for someone to talk to it. A
+\emph{client} is a program that starts the conversation, asks for
+something, and reads the answer. Your web browser is a client; the
+machine that sends it a page runs a server. The two halves can be on
+opposite sides of the world, or on the same laptop, and the
+conversation is the same.
+
+So start with both halves on your machine. You need two terminal
+windows. In the first, make a folder with a small web page in it:
+
+<<text:net-make-site>>=
+$ mkdir -p ~/site
+$ cd ~/site
+$ echo '<!doctype html>' > index.html
+$ echo '<title>Hello</title>' >> index.html
+$ echo '<p>Hello from my own server.</p>' >> index.html
+@
+
+Then start Python's built-in web server in that folder. The
+\texttt{8000} is a \emph{port}, a number that says which program on
+the machine a conversation is for, and \texttt{--bind 127.0.0.1}
+says to answer only this machine. Both get a section of their own
+below.
+
+<<text:net-serve-start>>=
+$ python3 -m http.server 8000 --bind 127.0.0.1
+Serving HTTP on 127.0.0.1 port 8000 (http://127.0.0.1:8000/) ...
+@
+
+The server is now waiting, and it does not give you your prompt back.
+That is what a server does. In the second terminal, be the client.
+\texttt{curl} sends a request to a URL and prints the answer:
+
+<<package:curl>>=
+{
+  "name": "curl",
+  "install": "sudo apt install curl",
+  "home": "https://curl.se/",
+  "docs": "https://curl.se/docs/manpage.html",
+  "tour": "https://everything.curl.dev/",
+  "note": "Often installed already: curl --version answers if it is. Everything curl, the third link, is a free book by curl's author.",
+  "fedora": "sudo dnf install curl"
+}
+@
+
+<<text:net-curl-first>>=
+$ curl http://127.0.0.1:8000/
+<!doctype html>
+<title>Hello</title>
+<p>Hello from my own server.</p>
+@
+
+That is your file, and it came over the network rather than straight
+from the disk: \texttt{curl} connected to the server, asked for
+\texttt{/}, and the server sent \texttt{index.html} back. Look at the
+first terminal. The server wrote one line about the request:
+
+<<text:net-serve-log>>=
+127.0.0.1 - - [20/Dec/2026 06:17:13] "GET / HTTP/1.1" 200 -
+@
+
+Read it left to right: the client's address (\texttt{127.0.0.1}, this
+machine), the time, the request (\texttt{GET /}, in version 1.1 of
+the web's protocol, HTTP), and the server's answer, \texttt{200},
+which means ``here it is.'' Open \url{http://127.0.0.1:8000/} in
+Firefox, and a second line appears: the browser is just another
+client. When you are done, press Ctrl-C in the first terminal:
+
+<<text:net-serve-stop>>=
+^C
+Keyboard interrupt received, exiting.
+@
+
+Success looks like this: the page in the second terminal, one log
+line per request in the first, and your prompt back after Ctrl-C.
+
+The rest of the chapter takes that exchange apart. Where is
+\texttt{127.0.0.1}, and how does a name like \texttt{debian.org}
+become a number like it (Sections~\ref{sec:net-addresses}
+and~\ref{sec:net-dns})? What is a port, and who else can reach your
+server (Section~\ref{sec:net-ports})? What did \texttt{curl} and the
+server actually say to each other (Section~\ref{sec:net-http})? Then
+come the tools you will use on real networks: \texttt{ssh} for a
+shell on another machine (Section~\ref{sec:net-ssh}), \texttt{scp}
+and \texttt{rsync} to copy files there (Section~\ref{sec:net-copy}),
+downloaders and browsers (Section~\ref{sec:net-browse}), and the one
+kind of mail worth setting up on your own machine
+(Section~\ref{sec:net-mail}). In the lab you build a web client of
+your own from a raw connection.
+
+Every transcript in this chapter was made inside a throwaway Debian
+container (Appendix~\ref{app:containers}) whose host name is
+\texttt{linuxbox} and whose user is \texttt{ada}. Your addresses,
+names, times, and key fingerprints will be your own.
+
+<<quiz:net-client-server>>=
+{
+  "question": "You run python3 -m http.server in one terminal and curl in another. Which one is the server?",
+  "choices": [
+    "curl, because it sends the request",
+    "python3 -m http.server, because it waits for requests and answers them",
+    "Both, because they run on the same machine",
+    "Neither: a server has to be another computer"
+  ],
+  "answer": 1,
+  "hint": "Which one gave you your prompt back?",
+  "context": "A server waits and answers; a client starts the conversation. Being on the same machine does not change which is which."
+}
+@
+
+% ===================================================================
+\section{Addresses}
+\label{sec:net-addresses}
+% ===================================================================
+
+A network carries \emph{packets}: short runs of bytes, each with a
+label saying where it came from and where it is going. The label uses
+an \emph{IP address}, a number that names one network interface on
+one machine. (IP is the Internet Protocol, the rules for those
+labels.) There are two kinds.
+
+\begin{itemize}
+\item An \textbf{IPv4} address is 32 bits, written as four numbers
+  from 0 to 255 with dots between them: \texttt{192.168.1.20}. There
+  are only about four billion of them, fewer than there are people,
+  and the free ones ran out years ago.
+\item An \textbf{IPv6} address is 128 bits, written as eight groups
+  of hexadecimal digits with colons between them. One run of groups
+  that are all zero may be written \texttt{::}, so
+  \texttt{2606:4700:10::6814:179a} is shorter than it would be. There
+  are enough IPv6 addresses never to run out.
+\end{itemize}
+
+Most machines today have both. One address of each kind is special.
+\texttt{127.0.0.1} in IPv4, and \texttt{::1} in IPv6, mean ``this
+machine.'' A packet sent there never leaves the computer: it goes out
+through a pretend network interface named \texttt{lo}, the
+\emph{loopback} interface, and comes straight back in. The name
+\texttt{localhost} means the same machine. That is why the server in
+the first section was safe: you asked it to answer on
+\texttt{127.0.0.1} only.
+
+\subsection{Your own addresses: ip}
+
+The \texttt{ip} command, from the \texttt{iproute2} package, shows and
+changes the network settings. \texttt{ip addr} lists every interface
+with every address; \texttt{-br} (brief) puts each interface on one
+line, and \texttt{-4} or \texttt{-6} keeps one kind of address:
+
+<<package:iproute2>>=
+{
+  "name": "iproute2 (ip and ss)",
+  "install": "sudo apt install iproute2",
+  "home": "https://git.kernel.org/pub/scm/network/iproute2/iproute2.git/about/",
+  "docs": "https://manpages.debian.org/ip",
+  "tour": "https://manpages.debian.org/ss",
+  "note": "Installed on almost every Linux system. ip replaces the older ifconfig and route, and ss replaces netstat; old guides still use those.",
+  "fedora": "sudo dnf install iproute"
+}
+@
+
+<<text:net-ip-addr>>=
+$ ip -br -4 addr
+lo               UNKNOWN        127.0.0.1/8
+eth0@if283       UP             172.17.0.2/16
+$ ip -br -6 addr
+lo               UNKNOWN        ::1/128
+@
+
+Each line is an interface, its state, and its addresses. \texttt{lo}
+is the loopback. \texttt{eth0} is the container's one network card;
+on a laptop you will see a name like \texttt{wlp2s0} for Wi-Fi or
+\texttt{enp3s0} for an Ethernet socket, usually with IPv6 addresses
+as well. The number after the slash is the \emph{prefix length}: how
+many bits, from the left, name the network rather than the machine.
+\texttt{172.17.0.2/16} is machine \texttt{0.2} on network
+\texttt{172.17}, so the container can reach any \texttt{172.17.x.x}
+directly.
+
+Some IPv4 addresses are \emph{private}: \texttt{10.x.x.x},
+\texttt{172.16.x.x} through \texttt{172.31.x.x}, and
+\texttt{192.168.x.x}. Anyone may use them inside their own network,
+and no router on the internet will carry them. Your home router hands
+out private addresses to everything in the house, and talks to the
+internet on their behalf with one public address of its own. That
+trick, \emph{network address translation} (NAT), is also why a
+computer at home cannot be reached from outside unless someone sets
+the router up to allow it.
+
+How does a packet for some other network find its way?
+\texttt{ip route} shows the rules:
+
+<<text:net-ip-route>>=
+$ ip route
+default via 172.17.0.1 dev eth0
+172.17.0.0/16 dev eth0 proto kernel scope link src 172.17.0.2
+@
+
+Read it from the bottom. Anything for \texttt{172.17.0.0/16} goes
+straight out of \texttt{eth0}. Anything else, the \emph{default}, is
+handed to \texttt{172.17.0.1}, the \emph{gateway}, which passes it on.
+At home the gateway is your router, at an address like
+\texttt{192.168.1.1}.
+
+\subsection{Is it there? ping}
+
+\texttt{ping} sends a tiny packet that asks for an echo, and reports
+how long the echo took to come back. \texttt{-c 3} stops after three;
+without it, ping runs until you press Ctrl-C.
+
+<<package:ping>>=
+{
+  "name": "ping (iputils)",
+  "install": "sudo apt install iputils-ping",
+  "home": "https://github.com/iputils/iputils",
+  "docs": "https://manpages.debian.org/ping",
+  "tour": "https://github.com/iputils/iputils",
+  "note": "Installed on most desktops already.",
+  "fedora": "sudo dnf install iputils"
+}
+@
+
+<<text:net-ping-local>>=
+$ ping -c 3 127.0.0.1
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.029 ms
+64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.033 ms
+64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=0.106 ms
+
+--- 127.0.0.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2060ms
+rtt min/avg/max/mdev = 0.029/0.056/0.106/0.035 ms
+@
+
+A loopback echo takes a few hundredths of a millisecond. To a real
+machine elsewhere it takes longer:
+
+<<text:net-ping-far>>=
+$ ping -c 2 example.com
+PING example.com (104.20.23.154) 56(84) bytes of data.
+64 bytes from 104.20.23.154: icmp_seq=1 ttl=63 time=16.2 ms
+64 bytes from 104.20.23.154: icmp_seq=2 ttl=63 time=22.6 ms
+
+--- example.com ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1002ms
+rtt min/avg/max/mdev = 16.226/19.423/22.621/3.197 ms
+@
+
+Sixteen to twenty-three milliseconds there and back, which is quick:
+light in a glass fiber covers about 200 kilometers in a millisecond.
+When the network seems broken, ping in order: \texttt{127.0.0.1} (is
+networking working at all?), then your gateway from \texttt{ip
+route} (is the Wi-Fi working?), then a machine on the internet. The
+first one that fails tells you where to look. One caution: many
+servers and some school networks drop ping packets on purpose, so a
+silent ping to a big website does not prove it is down. Try
+\texttt{curl} too.
+
+<<quiz:net-loopback>>=
+{
+  "question": "A program sends a packet to 127.0.0.1. Where does it go?",
+  "choices": [
+    "To the home router, which sends it back",
+    "To the first machine on the internet",
+    "Out through the loopback interface lo and straight back into the same machine",
+    "Nowhere: 127.0.0.1 is not a real address"
+  ],
+  "answer": 2,
+  "hint": "Which interface is named for going around in a loop?",
+  "context": "127.0.0.1 and ::1 are this machine. The packet never reaches a cable or the air, so only programs on this machine can use it."
+}
+@
+
+% ===================================================================
+\section{Names: DNS}
+\label{sec:net-dns}
+% ===================================================================
+
+You type \texttt{example.com}, not \texttt{104.20.23.154}. Turning a
+name into an address is \emph{resolving} it, and your machine looks
+in two places.
+
+The first is a file, \texttt{/etc/hosts}, a short list of names this
+machine knows without asking anyone. It always has
+\texttt{localhost}:
+
+<<text:net-etc-hosts>>=
+$ head -2 /etc/hosts
+127.0.0.1       localhost
+::1     localhost ip6-localhost ip6-loopback
+@
+
+The second is the \emph{Domain Name System}, DNS: a worldwide
+directory spread across many servers. Your machine sends the question
+to a \emph{resolver} (usually your router, or a server your internet
+provider runs), and the resolver asks the servers in charge of each
+part of the name until one of them knows the answer.
+
+\texttt{getent hosts} resolves a name the way every program on your
+machine does, file first and then DNS:
+
+<<text:net-getent>>=
+$ getent hosts localhost
+::1             localhost ip6-localhost ip6-loopback
+$ getent hosts example.com
+2606:4700:10::6814:179a example.com
+2606:4700:10::ac42:93f3 example.com
+@
+
+\texttt{getent} prints one line per address, and prefers IPv6 when
+there is one. A big site has several addresses, so that if one
+machine is busy or broken, another answers. To ask DNS itself, and see
+more of the answer, use \texttt{host} or \texttt{dig}:
+
+<<package:dig>>=
+{
+  "name": "dig and host",
+  "install": "sudo apt install bind9-dnsutils",
+  "home": "https://www.isc.org/bind/",
+  "docs": "https://manpages.debian.org/dig",
+  "tour": "https://manpages.debian.org/host",
+  "note": "Older guides say dnsutils, the package's name before Debian 13. getent needs nothing extra: it is part of the C library.",
+  "fedora": "sudo dnf install bind-utils"
+}
+@
+
+<<text:net-host>>=
+$ host example.com
+example.com has address 104.20.23.154
+example.com has address 172.66.147.243
+example.com has IPv6 address 2606:4700:10::6814:179a
+example.com has IPv6 address 2606:4700:10::ac42:93f3
+example.com mail is handled by 0 .
+@
+
+DNS holds more than addresses. Each answer is a \emph{record} with a
+type: an \texttt{A} record is an IPv4 address, \texttt{AAAA} is IPv6,
+and \texttt{MX} names the machine that takes the domain's mail (the
+lone dot here means ``this domain takes no mail''). \texttt{dig} shows
+the raw records. \texttt{+noall +answer} trims its long report to just
+the answer:
+
+<<text:net-dig>>=
+$ dig +noall +answer example.com
+example.com.     212   IN   A   104.20.23.154
+example.com.     212   IN   A   172.66.147.243
+@
+
+The \texttt{212} is the record's \emph{time to live}, in seconds: the
+resolver may keep this answer for that long before asking again.
+That is why, when a website moves to a new address, some people see
+the old one for a while.
+
+\texttt{example.com} is reserved for examples like this one, so it
+will still exist when you read this. Its addresses may not be the
+ones shown here; that is DNS doing its job.
+
+<<quiz:net-dns>>=
+{
+  "question": "getent hosts example.com prints two addresses. What does that mean?",
+  "choices": [
+    "Your machine has two network cards",
+    "The DNS answer is broken; a name has one address",
+    "Several machines answer for example.com, and either address will do",
+    "One address is for the web page and one is for the pictures"
+  ],
+  "answer": 2,
+  "hint": "Big sites do not want one broken machine to take them down.",
+  "context": "A name can have several A and AAAA records. Clients pick one, and if it does not answer, try another."
+}
+@
+
+% ===================================================================
+\section{Ports, TCP, and UDP}
+\label{sec:net-ports}
+% ===================================================================
+
+An address gets a packet to a machine. A \emph{port}, a number from 1
+to 65535, gets it to one program on that machine. A server
+\emph{listens} on a port; a client connects to an address and a port,
+written \texttt{127.0.0.1:8000}. Well-known services have agreed
+ports, so a client knows where to knock: 22 for SSH, 25 for mail
+between servers, 53 for DNS, 80 for HTTP, and 443 for HTTPS. The
+list lives in \texttt{/etc/services}, and Python can read it:
+
+<<py:net-service-ports>>=
+import socket
+
+for name in ["ssh", "smtp", "domain", "http", "https"]:
+    print(name, socket.getservbyname(name, "tcp"))
+@
+
+It prints \texttt{ssh 22}, \texttt{smtp 25}, \texttt{domain 53},
+\texttt{http 80}, and \texttt{https 443}, one to a line. Ports below
+1024 are \emph{privileged}: only root may listen on them. That is why
+your test server used 8000.
+
+A port number belongs to one of two transport protocols.
+\textbf{TCP}, the Transmission Control Protocol, gives the two programs
+a \emph{connection}: a stream of bytes that arrives complete and in
+order, with lost packets sent again for you. The web, SSH, and mail
+all use TCP. \textbf{UDP}, the User Datagram Protocol, just sends
+single packets, with no connection and no promise; a lost one is
+lost. It suits things that are small (a DNS question fits in one
+packet) or that would rather skip a late packet than wait for it, like
+voice calls and games.
+
+\subsection{Who is listening: ss}
+
+\texttt{ss} lists sockets, the ends of network conversations.
+\texttt{-t} means TCP, \texttt{-l} only listening sockets, and
+\texttt{-n} numbers instead of names. Here it is in the container with
+the test server running again, plus an SSH server and a mail server
+(you will meet both later in the chapter):
+
+<<text:net-ss-tln>>=
+$ ss -tln
+State  Recv-Q Send-Q Local Address:Port Peer Address:Port
+LISTEN 0      20         127.0.0.1:25        0.0.0.0:*
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*
+LISTEN 0      5          127.0.0.1:8000      0.0.0.0:*
+LISTEN 0      20             [::1]:25           [::]:*
+LISTEN 0      128             [::]:22           [::]:*
+@
+
+The \texttt{Local Address} column is the important one. It gives not
+only the port but which of the machine's addresses the server listens
+on:
+
+\begin{itemize}
+\item \texttt{127.0.0.1:8000} and \texttt{[::1]:25} are loopback
+  only. Programs on this machine can connect; nothing else can.
+\item \texttt{0.0.0.0:22} and \texttt{[::]:22} mean \emph{every}
+  address this machine has, including the one on your Wi-Fi. Any
+  machine that can reach yours can knock on port 22.
+\end{itemize}
+
+You can see the difference. The container's network address is
+\texttt{172.17.0.2}, and the test server is listening only on the
+loopback:
+
+<<text:net-curl-refused>>=
+$ curl http://172.17.0.2:8000/
+curl: (7) Failed to connect to 172.17.0.2 port 8000 after 0 ms: Could not connect to server
+@
+
+Add \texttt{-p} to see which program owns each socket. Without
+\texttt{sudo}, \texttt{ss} can name only your own processes:
+
+<<text:net-ss-tlnp>>=
+$ ss -tlnp
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      20         127.0.0.1:25        0.0.0.0:*
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*
+LISTEN 0      5          127.0.0.1:8000      0.0.0.0:*    users:(("python3",pid=25,fd=3))
+LISTEN 0      20             [::1]:25           [::]:*
+LISTEN 0      128             [::]:22           [::]:*
+@
+
+Run \texttt{ss -tln} on your own machine now and then, and ask of
+each line: what is this, and should the rest of the network be able
+to reach it? \texttt{sudo ss -tlnp} names every program, and
+\texttt{ss -uln} lists the UDP ones.
+
+Python's server, if you leave out \texttt{--bind}, listens on every
+address, and so do most servers you install unless you tell them
+otherwise. On a home network that may be harmless; on school or
+café Wi-Fi it means strangers can read the folder you served.
+
+\maxim{A server bound to 127.0.0.1 answers only the machine it runs on.}
+
+\subsection{Firewalls}
+
+A \emph{firewall} is a set of rules in the kernel that decides which
+packets may come in or go out, whatever the programs are listening
+for. A typical desktop rule is ``nothing may connect in, except
+replies to connections I started.'' It is a second lock, for when a
+program listens more widely than you meant.
+
+Linux distributions differ here. Fedora runs \texttt{firewalld} from
+the start, and \texttt{sudo firewall-cmd --state} prints
+\texttt{running}. Debian turns no firewall on. Ubuntu ships one
+called \texttt{ufw}, the ``uncomplicated firewall,'' switched off, and
+Debian can install it:
+
+<<package:ufw>>=
+{
+  "name": "A firewall: ufw or firewalld",
+  "install": "sudo apt install ufw",
+  "home": "https://launchpad.net/ufw",
+  "docs": "https://manpages.debian.org/ufw",
+  "tour": "https://firewalld.org/documentation/",
+  "note": "On Debian, sudo ufw enable turns on rules that refuse connections in and allow them out. If you reach this machine over SSH, run sudo ufw allow ssh first. Fedora's firewalld is already running; the third link is its manual.",
+  "fedora": "sudo dnf install firewalld"
+}
+@
+
+<<text:net-ufw-status>>=
+$ sudo ufw status
+Status: inactive
+@
+
+A firewall does not make it fine to run a server you do not need. The
+first fix for an open port is to stop the program, or bind it to
+\texttt{127.0.0.1}.
+
+<<quiz:net-bind>>=
+{
+  "question": "ss -tln shows a line with 0.0.0.0:8000. Who can connect to port 8000?",
+  "choices": [
+    "Nobody: 0.0.0.0 is not an address",
+    "Only programs on this machine",
+    "Any machine that can reach any of this machine's addresses, unless a firewall stops it",
+    "Only the home router"
+  ],
+  "answer": 2,
+  "hint": "0.0.0.0 in a listening socket means every address, not no address.",
+  "context": "127.0.0.1 is loopback only. 0.0.0.0 (and [::] for IPv6) is every interface, including Wi-Fi."
+}
+@
+
+% ===================================================================
+\section{HTTP on the wire}
+\label{sec:net-http}
+% ===================================================================
+
+HTTP, the Hypertext Transfer Protocol, is how browsers and web servers
+talk, and it is plain text. You can read every word. Start the test
+server again in the first terminal, then ask \texttt{curl} to show the
+whole conversation with \texttt{-v} (verbose):
+
+<<text:net-curl-v>>=
+$ curl -v http://127.0.0.1:8000/index.html
+*   Trying 127.0.0.1:8000...
+* Connected to 127.0.0.1 (127.0.0.1) port 8000
+* using HTTP/1.x
+> GET /index.html HTTP/1.1
+> Host: 127.0.0.1:8000
+> User-Agent: curl/8.14.1
+> Accept: */*
+>
+* Request completely sent off
+* HTTP 1.0, assume close after body
+< HTTP/1.0 200 OK
+< Server: SimpleHTTP/0.6 Python/3.13.5
+< Date: Sun, 20 Dec 2026 05:36:17 GMT
+< Content-type: text/html
+< Content-Length: 70
+< Last-Modified: Sun, 20 Dec 2026 05:36:16 GMT
+<
+<!doctype html>
+<title>Hello</title>
+<p>Hello from my own server.</p>
+* shutting down connection #0
+@
+
+Lines starting with \texttt{*} are \texttt{curl} talking to you.
+Lines with \texttt{>} are what it sent, and lines with \texttt{<} are
+what came back.
+
+The \textbf{request} is a \emph{request line} (a method, a path, and
+the protocol version), then \emph{headers}, one \texttt{Name: value}
+per line, then a blank line that says ``I am done.'' \texttt{GET}
+means ``send me this.'' Other methods include \texttt{POST} (``here is
+some data,'' which a form uses) and \texttt{HEAD} (``just the headers,
+please''). The \texttt{Host} header names the site, because one server
+often hosts many. \texttt{User-Agent} names the client program.
+
+The \textbf{response} has the same shape: a \emph{status line} (the
+version, a three-digit status code, and a reason in words), headers,
+a blank line, and then the \emph{body}, here the 70 bytes of
+\texttt{index.html}. \texttt{Content-Length} says how many bytes the
+body has, and \texttt{Content-type} what kind of thing it is, so a
+browser knows to show it as a web page rather than a picture.
+
+Python's little server speaks the older HTTP/1.0, so it closes the
+connection after one answer; a bigger web server would keep it open
+for the next request. To see only the response headers, use
+\texttt{-I}, which sends a \texttt{HEAD} request:
+
+<<text:net-curl-head>>=
+$ curl -I http://127.0.0.1:8000/
+HTTP/1.0 200 OK
+Server: SimpleHTTP/0.6 Python/3.13.5
+Date: Sun, 20 Dec 2026 05:36:17 GMT
+Content-type: text/html
+Content-Length: 70
+Last-Modified: Sun, 20 Dec 2026 05:36:16 GMT
+@
+
+\subsection{Status codes}
+
+The first digit of the status code is its class, and it is often all
+you need:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.62\textwidth}@{}}
+Code & Meaning\\\hline
+\texttt{2xx} & Success. \texttt{200 OK}: here it is.\\
+\texttt{3xx} & Look elsewhere. \texttt{301} and \texttt{302}: it has moved; see the \texttt{Location} header. \texttt{304}: you already have the latest copy.\\
+\texttt{4xx} & The client's mistake. \texttt{400}: I cannot read that request. \texttt{403}: you may not have it. \texttt{404}: there is nothing there.\\
+\texttt{5xx} & The server's mistake. \texttt{500}: the program behind me failed. \texttt{503}: too busy, try later.\\
+\end{tabular}
+\end{center}
+
+\texttt{-i} prints the response headers and then the body. Ask for a
+page that is not there:
+
+<<text:net-curl-404>>=
+$ curl -i http://127.0.0.1:8000/nope.html
+HTTP/1.0 404 File not found
+Server: SimpleHTTP/0.6 Python/3.13.5
+Date: Sun, 20 Dec 2026 05:36:17 GMT
+Connection: close
+Content-Type: text/html;charset=utf-8
+Content-Length: 335
+
+<!DOCTYPE HTML>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Error response</title>
+    </head>
+    <body>
+        <h1>Error response</h1>
+        <p>Error code: 404</p>
+        <p>Message: File not found.</p>
+        <p>Error code explanation: 404 - Nothing matches the given URI.</p>
+    </body>
+</html>
+@
+
+A 404 still has a body: the error page a browser would show. Here is
+a redirect from a real site, the Debian project's:
+
+<<text:net-curl-redirect>>=
+$ curl -sI http://debian.org | grep -iE '^(HTTP|location)'
+HTTP/1.1 302 Found
+location: https://www.debian.org/
+$ curl -sIL http://debian.org | grep -iE '^(HTTP|location)'
+HTTP/1.1 302 Found
+location: https://www.debian.org/
+HTTP/2 200
+@
+
+\texttt{-s} (silent) hides \texttt{curl}'s progress meter, and
+\texttt{-L} follows the \texttt{Location} header to the new address,
+which a browser does without asking. Header names are not
+case-sensitive: \texttt{location} and \texttt{Location} are the same
+header. Notice where it sent you: from \texttt{http://} to
+\texttt{https://}.
+
+\subsection{By hand: nc}
+
+\texttt{curl} is a convenience. Underneath, it opens a TCP connection
+and types. \texttt{nc} (netcat) opens a connection and joins it to
+your terminal, so you can do the typing yourself. HTTP wants each line
+to end with a carriage return and a line feed,
+\texttt{\textbackslash r\textbackslash n}, so let \texttt{printf}
+write the request:
+
+<<package:netcat>>=
+{
+  "name": "netcat (nc)",
+  "install": "sudo apt install netcat-openbsd",
+  "home": "https://man.openbsd.org/nc.1",
+  "docs": "https://manpages.debian.org/nc.openbsd",
+  "tour": "https://man.openbsd.org/nc.1",
+  "note": "Several programs are called nc. This book uses the OpenBSD one on both systems. Fedora also has nmap-ncat, whose options differ a little; the lab's chat.sh works with either.",
+  "fedora": "sudo dnf install netcat"
+}
+@
+
+<<text:net-nc-get>>=
+$ printf 'GET / HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n' | nc 127.0.0.1 8000
+HTTP/1.0 200 OK
+Server: SimpleHTTP/0.6 Python/3.13.5
+Date: Sun, 20 Dec 2026 05:36:17 GMT
+Content-type: text/html
+Content-Length: 70
+Last-Modified: Sun, 20 Dec 2026 05:36:16 GMT
+
+<!doctype html>
+<title>Hello</title>
+<p>Hello from my own server.</p>
+@
+
+There is no magic: that is a web browser's whole conversation, minus
+the drawing. To pull a response apart, a program splits it at the
+first blank line,
+\texttt{\textbackslash r\textbackslash n\textbackslash r\textbackslash n}.
+Before it come the status line and the headers; after it, the body.
+Here is a made-up response taken apart in Python:
+
+<<py:net-split-by-hand>>=
+raw = (b"HTTP/1.0 200 OK\r\n"
+       b"Content-Type: text/plain\r\n"
+       b"Content-Length: 6\r\n"
+       b"\r\n"
+       b"Hello\n")
+head, blank, body = raw.partition(b"\r\n\r\n")
+lines = head.decode("ascii").split("\r\n")
+print(lines[0])
+for line in lines[1:]:
+    print(line.partition(":"))
+print(body)
+@
+
+It prints:
+
+<<text:net-split-output>>=
+HTTP/1.0 200 OK
+('Content-Type', ':', ' text/plain')
+('Content-Length', ':', ' 6')
+b'Hello\n'
+@
+
+\texttt{partition} splits at the \emph{first} colon only, which
+matters: a \texttt{Date} header's value has colons of its own. Notice
+the space left at the front of each value. The lab's web client,
+\texttt{tinyget.py}, starts from exactly this.
+
+\subsection{HTTPS and certificates}
+
+Plain HTTP crosses every router between you and the server as
+readable text, and any of them could read or change it. HTTPS is HTTP
+inside TLS (Transport Layer Security), on port 443. Before any HTTP
+is sent, the server shows a \emph{certificate}: its public key, its
+name, and a range of dates, signed by a \emph{certificate authority}
+that your system already trusts (Debian keeps that list in the
+\texttt{ca-certificates} package). The client checks that the
+signature is good, that the name matches the site you asked for, and
+that the dates have not run out, and then the two sides agree on keys
+that encrypt everything after. So HTTPS gives you two things: nobody
+on the way can read or alter the conversation, and you are talking to
+the site whose name you typed. It does not tell you the site is
+honest. When a check fails, \texttt{curl} stops rather than carrying
+on:
+
+<<text:net-curl-expired>>=
+$ curl https://expired.badssl.com/
+curl: (60) SSL certificate problem: certificate has expired
+More details here: https://curl.se/docs/sslcerts.html
+@
+
+(\texttt{curl} adds a few more lines of explanation.) That site's
+certificate has expired on purpose, for testing. Someday you will be
+tempted to add \texttt{-k}, which tells \texttt{curl} to skip the
+check. That throws away the second of the two things HTTPS gives you.
+Find out why the check failed instead.
+
+<<quiz:net-status>>=
+{
+  "question": "curl -I prints HTTP/1.1 301 Moved Permanently. What should a client do next?",
+  "choices": [
+    "Give up: 3xx codes are errors",
+    "Send the same request to the address in the Location header",
+    "Retry the same URL until it says 200",
+    "Ask DNS for a different address"
+  ],
+  "answer": 1,
+  "hint": "The 3xx class means: look elsewhere.",
+  "context": "A redirect names its new address in Location. curl -L follows it; a browser always does."
+}
+@
+
+% ===================================================================
+\section{SSH: a shell on another machine}
+\label{sec:net-ssh}
+% ===================================================================
+
+\texttt{ssh host} gives you a shell on another machine, encrypted
+like HTTPS, as if you were sitting at its keyboard. You will use it to
+reach a school or work server, a Raspberry Pi with no screen, a
+machine you rent in a data center, or a lab computer
+(Chapter~\ref{ch:ide} edits code on one). The client is
+\texttt{ssh}; the server it talks to is \texttt{sshd}, listening on
+port 22.
+
+The friendliest first host is your own machine, \texttt{ssh
+localhost}, which needs the server installed. On Debian, installing it
+starts it at once, listening on every address, as the \texttt{ss}
+listing in Section~\ref{sec:net-ports} showed; anyone on your network
+can then try passwords against it. So either practice inside a
+container (the lab's \texttt{ssh\_lab.sh} does exactly that), or
+install it, restrict it to this machine with one line in a file of its
+own, and restart it:
 
 <<package:openssh>>=
 {
   "name": "OpenSSH",
-  "install": "sudo apt install openssh-client",
+  "install": "sudo apt install openssh-client openssh-server",
   "home": "https://www.openssh.com/",
-  "docs": "https://manpages.debian.org/ssh",
-  "tour": "https://www.openssh.com/manual.html",
-  "note": "The client is enough to connect out. openssh-server is what lets other machines connect to this one. Do not install the server on a laptop you have not decided should answer the network.",
-  "fedora": "sudo dnf install openssh-clients"
+  "docs": "https://www.openssh.com/manual.html",
+  "tour": "https://manpages.debian.org/ssh",
+  "note": "The client is enough to connect to other machines and is usually installed already. openssh-server lets other machines connect to this one. Debian starts it as soon as it is installed; Fedora waits for sudo systemctl enable --now sshd.",
+  "fedora": "sudo dnf install openssh-clients openssh-server"
 }
 @
 
-\texttt{ssh host} is a shell on that host. The first time, the
-client asks you to accept the host's key. That key is how you know
-the second connection is the same machine. \texttt{ssh-keygen}
-makes a key of your own, and \texttt{ssh-copy-id host} installs the
-public half so later connections do not ask for a password. The
-private half stays on this machine. A lab does not run
-\texttt{ssh-keygen} for you, because it would write into your home
-directory.
+<<text:net-sshd-local>>=
+$ echo 'ListenAddress 127.0.0.1' | sudo tee /etc/ssh/sshd_config.d/local-only.conf
+ListenAddress 127.0.0.1
+$ sudo systemctl restart ssh
+$ ss -tln | grep ':22 '
+LISTEN 0      128        127.0.0.1:22        0.0.0.0:*
+@
 
-<<cookbook:copy-with-rsync>>=
+On Fedora the service is called \texttt{sshd}, not \texttt{ssh}. When
+you no longer want the server at all, \texttt{sudo systemctl disable
+--now ssh.service ssh.socket} stops it and keeps it from starting at
+boot, and \texttt{ss -tln} should then show no \texttt{:22}.
+
+\subsection{A key of your own}
+
+You could log in with your password every time. A \emph{key pair} is
+better. \texttt{ssh-keygen} makes two files: a \emph{private key},
+which stays on your machine and proves who you are, and a
+\emph{public key}, which you copy to every machine you want to log in
+to. What the private key signs, the public key can check, and the
+public key cannot be turned back into the private one, so it is safe
+to give away. Make one:
+
+<<text:net-ssh-keygen>>=
+$ ssh-keygen -t ed25519
+Generating public/private ed25519 key pair.
+Enter file in which to save the key (/home/ada/.ssh/id_ed25519):
+Created directory '/home/ada/.ssh'.
+Enter passphrase for "/home/ada/.ssh/id_ed25519" (empty for no passphrase):
+Enter same passphrase again:
+Your identification has been saved in /home/ada/.ssh/id_ed25519
+Your public key has been saved in /home/ada/.ssh/id_ed25519.pub
+The key fingerprint is:
+SHA256:aekgKmhyyAsZ4p4AqGsdgbZI017HPXV9bxZNm2i4S4k ada@linuxbox
+The key's randomart image is:
++--[ED25519 256]--+
+|              ..o|
+|           ....o=|
+|  o   . . ...o o+|
+|.= o . o =. +   +|
+|O + + o SE.+   o |
+|O= + . +  . .    |
+|X++ .   .  .     |
+|*=o.             |
+|o+               |
++----[SHA256]-----+
+@
+
+Press Enter to accept the file name. Then choose a
+\emph{passphrase}: a sentence only you know, which encrypts the
+private key on disk, so a stolen laptop is not a stolen login. Nothing
+appears as you type it. \texttt{ed25519} is the kind of key; it is
+short, fast, and what current guides recommend. The
+\emph{fingerprint} is a short summary of the public key for comparing
+by eye; the ``randomart'' is the same thing as a picture.
+
+<<text:net-ssh-files>>=
+$ ls -l ~/.ssh
+total 8
+-rw------- 1 ada ada 399 Dec 20 05:36 id_ed25519
+-rw-r--r-- 1 ada ada  94 Dec 20 05:36 id_ed25519.pub
+@
+
+The private key, \texttt{id\_ed25519}, is readable by you alone
+(\texttt{-rw-------}). Never copy it anywhere, paste it into a
+website, or commit it to Git. The \texttt{.pub} file is the one you
+hand out; it is a single line of text.
+
+\subsection{The first connection}
+
+The first time you connect to a machine, \texttt{ssh} has never seen
+it, and says so:
+
+<<text:net-ssh-first>>=
+$ ssh localhost hostname
+The authenticity of host 'localhost (::1)' can't be established.
+ED25519 key fingerprint is SHA256:lsYClRWlB/+yomO99kE+Qbky67yEw6398koxjqlTgoU.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added 'localhost' (ED25519) to the list of known hosts.
+ada@localhost's password:
+linuxbox
+@
+
+Every SSH server has a key pair of its own, the \emph{host key}, and
+that is its fingerprint. Answering \texttt{yes} saves it in
+\texttt{\textasciitilde/.ssh/known\_hosts}. Next time, \texttt{ssh}
+checks that the machine presents the same key, so a different machine
+pretending to be it would be caught. For a real server, compare the
+fingerprint with one you got another way (a school's help page, or
+the owner running \texttt{ssh-keygen -lf
+/etc/ssh/ssh\_host\_ed25519\_key.pub} on the server) before you type
+\texttt{yes}.
+
+After the password, \texttt{ssh} ran the command you gave it,
+\texttt{hostname}, on the other end, printed its output, and came
+home. Leave the command off and you get an interactive shell there
+instead; \texttt{exit} brings you back.
+
+If a known host's key ever changes, \texttt{ssh} refuses to connect
+and prints a warning in capitals that begins \texttt{REMOTE HOST
+IDENTIFICATION HAS CHANGED}. It may be harmless (the machine was
+reinstalled) or not (someone is in the middle). Ask whoever runs the
+machine before you delete the old line from \texttt{known\_hosts}.
+
+Now install your public key on the other end. \texttt{ssh-copy-id}
+logs in with your password one last time and appends the key to
+\texttt{\textasciitilde/.ssh/authorized\_keys} there:
+
+<<text:net-ssh-copy-id>>=
+$ ssh-copy-id localhost
+/usr/bin/ssh-copy-id: INFO: Source of key(s) to be installed: "/home/ada/.ssh/id_ed25519.pub"
+/usr/bin/ssh-copy-id: INFO: attempting to log in with the new key(s), to filter out any that are already installed
+/usr/bin/ssh-copy-id: INFO: 1 key(s) remain to be installed -- if you are prompted now it is to install the new keys
+ada@localhost's password:
+
+Number of key(s) added: 1
+
+Now try logging into the machine, with: "ssh 'localhost'"
+and check to make sure that only the key(s) you wanted were added.
+@
+
+From now on the server asks for your key, not your password. If you
+set a passphrase, \texttt{ssh} asks for that instead:
+
+<<text:net-ssh-passphrase>>=
+$ ssh localhost hostname
+Enter passphrase for key '/home/ada/.ssh/id_ed25519':
+linuxbox
+@
+
+Typing it every time gets old. An \emph{agent} holds the unlocked key
+in memory for your login session. Most Linux desktops start one for
+you, and \texttt{ssh-add} hands it the key once:
+
+<<text:net-ssh-add>>=
+$ ssh-add
+Enter passphrase for /home/ada/.ssh/id_ed25519:
+Identity added: /home/ada/.ssh/id_ed25519 (ada@linuxbox)
+$ ssh localhost hostname
+linuxbox
+@
+
+If \texttt{ssh-add} says it cannot connect to an agent, start one in
+this shell first with \texttt{eval "\$(ssh-agent)"}.
+
+\maxim{The private key stays home; the public key goes wherever you log in.}
+
+\subsection{Names for hosts: \textasciitilde/.ssh/config}
+
+Real hosts have long names, and often a different user name from
+yours. \texttt{\textasciitilde/.ssh/config} gives each a short name.
+Here, in the container, there is a second user, \texttt{grace}, whose
+\texttt{authorized\_keys} holds Ada's public key, and Ada's config
+file says:
+
+<<text:net-ssh-config>>=
+Host lab
+    HostName localhost
+    User grace
+@
+
+<<text:net-ssh-config-use>>=
+$ chmod 600 ~/.ssh/config
+$ ssh lab whoami
+grace
+@
+
+Now \texttt{ssh lab} means \texttt{ssh grace@localhost}, and so does
+\texttt{lab:} in the copy commands of the next section. A real entry
+would have \texttt{HostName} set to something like
+\texttt{login.myschool.edu}, and can also set \texttt{Port} when the
+server is not on 22. \texttt{ssh} refuses a config file that other
+users can write to, hence the \texttt{chmod}.
+
+<<quiz:net-ssh-keys>>=
 {
-  "title": "Copy a directory without surprise",
-  "steps": [
-    "rsync -a projects/ host:projects/",
-    "scp notes.txt host:notes.txt"
+  "question": "Which file do you copy to a server so you can log in to it with your key?",
+  "choices": [
+    "~/.ssh/id_ed25519",
+    "~/.ssh/id_ed25519.pub",
+    "~/.ssh/known_hosts",
+    "/etc/ssh/ssh_host_ed25519_key"
   ],
-  "note": "rsync -a keeps permissions and recurses. A trailing slash on the source means the contents, not the directory itself. scp is one file or one tree, and it is the simpler command when that is all you need."
+  "answer": 1,
+  "hint": "Only one of these is meant to be given away.",
+  "context": "The .pub file goes into the server's ~/.ssh/authorized_keys (ssh-copy-id puts it there). The private key never leaves your machine; known_hosts records servers' keys, not yours."
 }
 @
+
+% ===================================================================
+\section{Copying files: scp and rsync}
+\label{sec:net-copy}
+% ===================================================================
+
+Both commands run over SSH and use the same keys and the same
+\texttt{\textasciitilde/.ssh/config}. A remote path is written
+\texttt{host:path}; a path after the colon that does not start with
+\texttt{/} is relative to your home directory there.
+
+\subsection{scp}
+
+\texttt{scp} copies like \texttt{cp}, and like \texttt{cp} it needs
+\texttt{-r} (recursive) to copy a directory:
+
+<<text:net-scp>>=
+$ scp notes.txt lab:notes.txt
+$ scp projects lab:
+scp: local "projects" is not a regular file
+scp: failed to upload file projects to .
+$ scp -r projects lab:
+$ ssh lab find projects
+projects
+projects/game
+projects/game/game.py
+projects/poem
+projects/poem/poem.txt
+@
+
+In a terminal, \texttt{scp} shows a progress line for each file as it
+copies; otherwise a successful copy prints nothing. Copying the other
+way is the same command with the arguments swapped: \texttt{scp
+lab:notes.txt .}
+
+\subsection{rsync}
+
+\texttt{scp} copies everything, every time. \texttt{rsync} compares
+the two sides first and sends only what changed, which matters for a
+folder of photos or a project you copy back and forth every day. It
+must be installed on both ends.
 
 <<package:rsync>>=
 {
   "name": "rsync",
   "install": "sudo apt install rsync",
   "home": "https://rsync.samba.org/",
-  "docs": "https://manpages.debian.org/rsync",
-  "tour": "https://rsync.samba.org/",
-  "note": "The cell builds the argument list. It does not open a connection.",
+  "docs": "https://download.samba.org/pub/rsync/rsync.1",
+  "tour": "https://rsync.samba.org/examples.html",
+  "note": "rsync has to be installed on the other machine too. It is also the usual tool for backups to another disk.",
   "fedora": "sudo dnf install rsync"
 }
 @
 
-<<py:rsync-cmd>>=
-def rsync_cmd(src, dest):
-    return ["rsync", "-a", src, dest]
+\texttt{-a} (archive) copies directories and keeps permissions and
+times; \texttt{-v} lists what it does. The most useful option of all
+is \texttt{--dry-run} (or \texttt{-n}), which lists what it
+\emph{would} do and does nothing. Since the \texttt{scp}, Ada has
+changed \texttt{poem.txt} and added \texttt{new.txt}:
 
-print(rsync_cmd("projects/", "host:projects/"))
+<<text:net-rsync-dry>>=
+$ rsync -av --dry-run projects/ lab:projects/
+sending incremental file list
+new.txt
+game/
+game/game.py
+poem/
+poem/poem.txt
+
+sent 208 bytes  received 33 bytes  482.00 bytes/sec
+total size is 22  speedup is 0.09 (DRY RUN)
 @
 
-% ===================================================================
-\section{Fetching a page}
-% ===================================================================
+Wait: \texttt{game/game.py} did not change, so why is it listed?
+Because \texttt{scp} did not keep the files' times, so to
+\texttt{rsync} the copies look different from the originals and it
+checks them again. After one real \texttt{rsync -av}, the times
+match, and the next run lists only what you change.
 
-\texttt{curl} and \texttt{wget} both download a URL.
-\texttt{curl -O} writes the remote name. \texttt{wget} does that by
-default. Lynx is a browser in the terminal, useful when you need to
-read a page on a machine with no window. Firefox is the browser with
-the window. None of these four should be started from a notebook
-cell that you then forget: a browser waits, and a download talks to
-the network.
+\textbf{The trailing slash.} \texttt{projects/} means ``the contents
+of \texttt{projects}''; \texttt{projects} without the slash means
+``the directory itself.'' So \texttt{rsync -a projects/ lab:projects/}
+makes the two folders match, while \texttt{rsync -a projects
+lab:projects/} puts a second \texttt{projects} inside the first. A dry
+run shows which one you typed: look at the paths it lists.
 
-<<package:curl>>=
+\textbf{-{}-delete.} By default \texttt{rsync} only adds and updates.
+With \texttt{--delete}, it also deletes, on the receiving side,
+everything that is not on the sending side. That is what you want for
+a mirror, and a disaster if you swap the two arguments or forget a
+slash: it will cheerfully delete the newer copy. Ada deleted
+\texttt{game.py} on her side; here is what \texttt{--delete} would do
+to the other:
+
+<<text:net-rsync-delete>>=
+$ rsync -av --delete --dry-run projects/ lab:projects/
+sending incremental file list
+deleting game/game.py
+game/
+
+sent 175 bytes  received 40 bytes  430.00 bytes/sec
+total size is 13  speedup is 0.06 (DRY RUN)
+@
+
+Read the \texttt{deleting} lines every time. If one surprises you,
+stop.
+
+\maxim{Run rsync with --dry-run first, and read what it would do.}
+
+<<cookbook:copy-with-rsync>>=
 {
-  "name": "curl",
-  "install": "sudo apt install curl wget lynx firefox-esr",
-  "home": "https://curl.se/",
-  "docs": "https://manpages.debian.org/curl",
-  "tour": "https://curl.se/docs/",
-  "note": "firefox-esr is Debian's long-support Firefox. Lynx is the terminal browser. wget is the other downloader. One install line covers the set.",
-  "fedora": "sudo dnf install curl wget lynx firefox"
+  "title": "Copy to another machine",
+  "steps": [
+    "scp notes.txt host:notes.txt",
+    "scp -r projects host:",
+    "rsync -av --dry-run projects/ host:projects/",
+    "rsync -av projects/ host:projects/"
+  ],
+  "note": "scp copies one file, or a directory with -r. rsync -a copies a directory and sends only what changed. A trailing slash on the source means its contents. Dry-run first, and add --delete only when you want the destination to lose what the source does not have."
+}
+@
+
+<<quiz:net-rsync-delete>>=
+{
+  "question": "rsync -av --delete --dry-run notes/ backup:notes/ lists 40 deleting lines you did not expect. What now?",
+  "choices": [
+    "Run it again without --dry-run; dry runs exaggerate",
+    "Stop and find out why: perhaps the arguments are swapped or a slash is missing",
+    "Add -r so the deletes are recursive",
+    "Use scp instead, which is the same but deletes nothing"
+  ],
+  "answer": 1,
+  "hint": "A dry run is a question. The deleting lines are the answer.",
+  "context": "--delete removes from the receiver whatever the sender lacks. Unexpected deletes usually mean you named the wrong side as the source."
 }
 @
 
 % ===================================================================
-\section{Mail, and a server that stays home}
+\section{Downloads and browsers}
+\label{sec:net-browse}
 % ===================================================================
 
-Thunderbird is the mail window. Mutt is the mail program in the
-terminal. Both speak to a server. The server can be a company, or it
-can be this machine, delivering mail to local users and to nobody
-else.
+\texttt{curl} prints what it fetches; add \texttt{-O} to save it under
+its own name, or \texttt{-o name} to choose one. \texttt{wget} saves
+by default, can resume a download that broke off (\texttt{-c}), and
+can copy a whole site:
 
-OpenSMTPD is a mail server small enough to read. The configuration
-that belongs in this book listens on the loopback interface, which
-on Linux is named \texttt{lo}, and delivers local mail. It does not
-relay mail for the rest of the internet. A relay that accepts mail
-from anywhere is how a machine becomes a source of spam. The match
-rule below has no relay action.
-
-<<package:opensmtpd>>=
+<<package:wget>>=
 {
-  "name": "OpenSMTPD",
-  "install": "sudo apt install opensmtpd",
-  "home": "https://www.opensmtpd.org/",
-  "docs": "https://manpages.debian.org/smtpd.conf",
-  "tour": "https://www.opensmtpd.org/",
-  "note": "Read man smtpd.conf before you enable the service. The example listens on lo and delivers local mail. It is not a configuration for a public server.",
-  "fedora": "sudo dnf install opensmtpd"
+  "name": "wget",
+  "install": "sudo apt install wget",
+  "home": "https://www.gnu.org/software/wget/",
+  "docs": "https://www.gnu.org/software/wget/manual/",
+  "tour": "https://manpages.debian.org/wget",
+  "note": "On recent Fedora, dnf install wget gives you wget2, a rewrite that takes the same common options and prints its progress differently.",
+  "fedora": "sudo dnf install wget"
 }
 @
 
-<<text:smtpd-local>>=
-listen on lo
+<<text:net-wget>>=
+$ wget http://127.0.0.1:8000/index.html
+--2026-12-20 06:24:09--  http://127.0.0.1:8000/index.html
+Connecting to 127.0.0.1:8000... connected.
+HTTP request sent, awaiting response... 200 OK
+Length: 70 [text/html]
+Saving to: 'index.html'
 
-action "local" mbox
-match for local action "local"
+index.html        100%[=============>]      70  --.-KB/s    in 0s
+
+2026-12-20 06:24:09 (17.6 MB/s) - 'index.html' saved [70/70]
 @
 
-<<py:local-only>>=
-def local_only(text):
-    has_lo = "listen on lo" in text
-    relays = "relay" in text
-    return has_lo and not relays
+Lynx is a web browser for the terminal: arrow keys move between
+links, Enter follows one, and \texttt{q} quits. It is handy on a
+machine you have reached with \texttt{ssh}, where there is no window
+to open a browser in. \texttt{lynx -dump} prints a page as plain text,
+which shows what a page says once the styling is gone (and roughly
+what a screen reader hears):
 
-sample = "\n".join([
-    "listen on lo",
-    'action "local" mbox',
-    'match for local action "local"',
-    "",
-])
-print(local_only(sample))
+<<package:lynx>>=
+{
+  "name": "Lynx",
+  "install": "sudo apt install lynx",
+  "home": "https://lynx.invisible-island.net/",
+  "docs": "https://lynx.invisible-island.net/lynx_help/Lynx_users_guide.html",
+  "tour": "https://lynx.invisible-island.net/lynx_help/lynx_help_main.html",
+  "note": "Lynx runs no JavaScript, so many modern sites show little or nothing in it.",
+  "fedora": "sudo dnf install lynx"
+}
 @
 
-\texttt{echo hello | mail -s test you} is the send, after a local
-mailer is installed and the address is a user on this machine. If
-that command tries to leave the building, the match rule is wrong.
+<<text:net-lynx>>=
+$ lynx -dump http://127.0.0.1:8000/
+   Hello from my own server.
+@
+
+Firefox is the browser with the window, and it can show you everything
+\texttt{curl -v} did. Press F12 for the developer tools, choose the
+Network tab, and reload the page: every request is listed with its
+status code, and clicking one shows the request and response headers.
+A modern page makes dozens of requests, for its pictures, styles, and
+scripts, and you can watch each one. Chapter~\ref{ch:html} uses these
+tools to build pages.
+
+<<package:firefox>>=
+{
+  "name": "Firefox",
+  "install": "sudo apt install firefox-esr",
+  "home": "https://www.mozilla.org/firefox/",
+  "docs": "https://firefox-source-docs.mozilla.org/devtools-user/",
+  "tour": "https://firefox-source-docs.mozilla.org/devtools-user/network_monitor/",
+  "note": "Debian's Firefox is the Extended Support Release, which takes new features about once a year and security fixes in between. Fedora ships the regular release.",
+  "fedora": "sudo dnf install firefox"
+}
+@
+
+<<quiz:net-lynx>>=
+{
+  "question": "You have logged in to a server with ssh and need to read a web page from there. Which tool fits?",
+  "choices": [
+    "Firefox, which will open on the server's screen",
+    "lynx, a browser that runs inside the terminal",
+    "ping, which shows the page's text",
+    "ss -tln, which lists the pages"
+  ],
+  "answer": 1,
+  "hint": "Over ssh you have a terminal, not a window.",
+  "context": "Lynx, curl, and wget all work in a terminal. A window browser needs a screen, and a server usually has none."
+}
+@
+
+% ===================================================================
+\section{Mail that stays on this machine}
+\label{sec:net-mail}
+% ===================================================================
+
+Your real email lives with a company: Gmail, Outlook, or your
+school's. You read it in a browser, a phone app, or a desktop program
+such as Thunderbird, which talks to the company's servers over IMAP
+(to read) and SMTP (to send). None of that needs anything installed
+on your Linux machine beyond the program you read it with.
+
+There is one kind of mail worth setting up on your own machine:
+\emph{local} mail, from programs on this computer to users on this
+computer. Its main use is \texttt{cron} (Chapter~\ref{ch:files}).
+When a cron job prints anything, cron mails the output to the job's
+owner. With no local mail system, that output, including the error
+that says why last night's backup failed, is thrown away.
+
+Two pieces do the job. A \emph{mail transfer agent} (MTA) accepts
+mail and delivers it to a mailbox file in \texttt{/var/mail}. A
+\emph{mail user agent}, here the command \texttt{mail}, sends and
+reads. On Debian, installing \texttt{bsd-mailx} brings in the Exim
+MTA, which Debian sets up for local delivery only. On Fedora, install
+Postfix and start it; Fedora's Postfix, too, listens only on this
+machine:
+
+<<package:mailx>>=
+{
+  "name": "Local mail: mail and an MTA",
+  "install": "sudo apt install bsd-mailx",
+  "home": "https://www.exim.org/",
+  "docs": "https://manpages.debian.org/bsd-mailx/mail.1.en.html",
+  "tour": "https://www.postfix.org/",
+  "note": "On Debian, bsd-mailx pulls in exim4, set up for local delivery only and listening on 127.0.0.1. If the installer asks, choose local delivery only; not on a network. On Fedora, s-nail provides mail, and sudo systemctl enable --now postfix starts the MTA.",
+  "fedora": "sudo dnf install s-nail postfix"
+}
+@
+
+Debian keeps Exim's settings in a file. The lines that matter say
+``local delivery,'' ``listen on loopback only,'' and ``relay mail for
+nobody'':
+
+<<text:net-exim-conf>>=
+$ grep -E 'configtype|local_interfaces|relay' /etc/exim4/update-exim4.conf.conf
+dc_eximconfig_configtype='local'
+dc_local_interfaces='127.0.0.1 ; ::1'
+dc_relay_domains=''
+dc_relay_nets=''
+@
+
+That last point is the one to keep. A \emph{relay} is a mail server
+that accepts a message in order to pass it on to another server. One
+that relays for anyone who asks becomes a tool for sending spam, and
+its address gets blocked everywhere. Local mail never relays.
+
+Send yourself a message. \texttt{\$USER} is your own user name:
+
+<<text:net-mail-send>>=
+$ echo "hello from the shell" | mail -s test "$USER"
+@
+
+Silence means it was accepted. Now add a cron job with a mistake in
+it, using \texttt{crontab -e} as in Chapter~\ref{ch:files}: it lists a
+folder that does not exist, once a minute. The \texttt{MAILTO} line
+says where cron's mail goes; your own user is the default anyway.
+
+<<text:net-cron-mail>>=
+$ crontab -l
+MAILTO=ada
+* * * * * ls /home/ada/backups
+@
+
+A minute later, run \texttt{mail} with no arguments to read. It lists
+the messages and waits at an \texttt{\&} prompt: type a message's
+number to read it, \texttt{d} to delete it, and \texttt{q} to quit.
+
+<<text:net-mail-read>>=
+$ mail
+Mail version 8.1.2 01/15/2001.  Type ? for help.
+"/var/mail/ada": 2 messages 2 new
+>N  1 ada@localhost      Sun Dec 20 06:24   20/579   test
+ N  2 root@localhost     Sun Dec 20 06:25   25/819   Cron <ada@linuxbox> ls /home/ada/back
+& 2
+Message 2:
+From ada@localhost Sun Dec 20 06:25:01 2026
+From: root@localhost (Cron Daemon)
+To: ada@localhost
+Subject: Cron <ada@linuxbox> ls /home/ada/backups
+X-Cron-Env: <MAILTO=ada>
+X-Cron-Env: <SHELL=/bin/sh>
+X-Cron-Env: <HOME=/home/ada>
+X-Cron-Env: <PATH=/usr/bin:/bin>
+X-Cron-Env: <LOGNAME=ada>
+Date: Sun, 20 Dec 2026 06:25:01 +0000
+
+ls: cannot access '/home/ada/backups': No such file or directory
+
+& d
+& q
+Held 1 message in /var/mail/ada
+@
+
+(Five more headers are left out here.) The cron job's error arrived
+as mail, along with the environment the job ran in, which is often
+the clue: notice that \texttt{PATH} is much shorter than yours.
+Message 1, which you have not read, stays in \texttt{/var/mail/ada};
+messages you have read move to \texttt{\textasciitilde/mbox} when you
+quit.
+
+Remove the broken job with \texttt{crontab -e}, deleting its line.
+(\texttt{crontab -r} also works, but it removes \emph{every} line of
+your crontab, without asking.) Mutt is a fuller mail reader for the
+terminal, but for cron's reports \texttt{mail} is enough.
+
+<<quiz:net-cron-mail>>=
+{
+  "question": "Why install a local mail system on a single Linux machine?",
+  "choices": [
+    "To send email to friends without a mail provider",
+    "So the output of cron jobs, including their errors, reaches you instead of vanishing",
+    "To receive mail from the internet on port 25",
+    "Because ssh needs it to log in"
+  ],
+  "answer": 1,
+  "hint": "Who sends mail to you on your own machine?",
+  "context": "cron mails a job's output to its owner. Debian's exim4 in local mode delivers it to /var/mail and relays nothing; mail reads it."
+}
+@
 
 % ===================================================================
 \section{Lab}
+\label{sec:net-lab}
 % ===================================================================
 
-\notebooklink{ch11-network}{Accept a mail config that listens on lo, and refuse one that relays.}
+\notebooklink{ch11-network}{Serve a folder on 127.0.0.1, chat through netcat, and finish tinyget.py, an HTTP client built on a raw socket.}
 
-The complete check accepts the local configuration and rejects one
-that mentions a relay. The started check always returns True. Make
-it look for \texttt{listen on lo} and refuse the word relay.
+Everything in this lab runs on your own machine, on the loopback
+interface, and nothing listens on any other address. It has three
+parts and an optional fourth. In \texttt{projects/started} the first
+two already work; the third is yours to finish. You need
+\texttt{python3}, \texttt{curl}, \texttt{ss}, and \texttt{nc}.
+
+\textbf{1. Serve a folder.} \texttt{serve\_and\_fetch.sh} does the
+first section of this chapter as a script. It starts
+\texttt{python3 -m http.server} on \texttt{127.0.0.1} for the
+\texttt{site} folder, waits for it to answer, fetches the page with
+\texttt{curl} and compares it with the file, asks for a page that is
+not there and expects 404, checks with \texttt{ss} that the server is
+listening on \texttt{127.0.0.1} only, and stops the server. Read it,
+then do the same by hand in two terminals.
+
+\textbf{2. A chat.} \texttt{nc} can be a server as well as a client.
+In one terminal, listen:
+
+<<text:net-chat-listen>>=
+$ nc -l 127.0.0.1 9000
+@
+
+In a second terminal, connect:
+
+<<text:net-chat-connect>>=
+$ nc 127.0.0.1 9000
+@
+
+Type a line in either window and press Enter, and it appears in the
+other. That is a TCP connection with a person at each end. Ctrl-C in
+either window ends it. \texttt{chat.sh} does the same thing with no
+people: each side sends one line from a file and saves what it
+hears, and the script checks that each side heard the other.
+
+\textbf{3. tinyget.} \texttt{tinyget.py} is a web client in about a
+hundred lines of Python, with nothing outside the standard library. It
+opens a TCP socket, sends a \texttt{GET}, reads the answer, and prints
+the status, the headers, and the body. Here is how it starts. A URL is
+split into host, port, and path; the request is built with
+\texttt{\textbackslash r\textbackslash n} line endings and a blank
+line at the end, as you typed it to \texttt{nc}; and \texttt{fetch}
+reads until the server closes the connection, which an HTTP/1.0 server
+does after its answer:
+
+<<pyfrag:tinyget.py top>>=
+#!/usr/bin/env python3
+"""tinyget.py: fetch one http:// URL over a raw socket.
+
+Usage: python3 tinyget.py http://127.0.0.1:8000/
+
+Prints the status code and reason, one header per
+line, a blank line, and the body. Exits 0 for a
+status below 400, 1 for an error status, and 2 when
+there is no answer to read. Plain HTTP only.
+"""
+import socket
+import sys
+from urllib.parse import urlsplit
+
+AGENT = ("tinyget/1.0 "
+         "(+https://github.com/pixelbroker/LinuxBook)")
+
+
+def parse_url(url):
+    """Split http://host:port/path into its parts."""
+    parts = urlsplit(url)
+    if parts.scheme != "http" or not parts.hostname:
+        raise ValueError("need an http:// URL")
+    path = parts.path or "/"
+    if parts.query:
+        path += "?" + parts.query
+    return parts.hostname, parts.port or 80, path
+
+
+def build_request(host, port, path):
+    """The bytes of a GET request, ending in a blank
+    line. Every line ends with CR LF."""
+    if port != 80:
+        host = f"{host}:{port}"
+    lines = [
+        f"GET {path} HTTP/1.0",
+        f"Host: {host}",
+        f"User-Agent: {AGENT}",
+        "Connection: close",
+        "",
+        "",
+    ]
+    return "\r\n".join(lines).encode("ascii")
+
+
+def fetch(host, port, request):
+    """Send the request and read until the server
+    closes the connection."""
+    address = (host, port)
+    with socket.create_connection(address, 10) as s:
+        s.sendall(request)
+        chunks = []
+        while True:
+            data = s.recv(4096)
+            if not data:
+                break
+            chunks.append(data)
+    return b"".join(chunks)
+
+
+def parse_status(line):
+    """'HTTP/1.0 200 OK' -> ('HTTP/1.0', 200, 'OK')"""
+    version, _, rest = line.partition(" ")
+    code, _, reason = rest.partition(" ")
+    if not version.startswith("HTTP/"):
+        raise ValueError(f"bad status: {line!r}")
+    return version, int(code), reason
+@
+
+\texttt{recv(4096)} returns up to 4096 bytes, whatever has arrived;
+a page usually comes in several pieces, and an empty answer means the
+other side has closed. The rest of the program splits the response at
+the blank line, parses the status line and the headers, and prints
+them:
+
+<<pyfrag:tinyget.py bottom>>=
+def parse_response(raw):
+    """Split raw response bytes into status code,
+    reason, headers, and body."""
+    head, blank, body = raw.partition(b"\r\n\r\n")
+    if not blank:
+        raise ValueError("no blank line after headers")
+    lines = head.decode("iso-8859-1").split("\r\n")
+    _, code, reason = parse_status(lines[0])
+    headers = parse_headers(lines[1:])
+    return code, reason, headers, body
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    try:
+        host, port, path = parse_url(argv[1])
+        request = build_request(host, port, path)
+        raw = fetch(host, port, request)
+        code, reason, headers, body = parse_response(raw)
+    except (OSError, ValueError) as err:
+        print(f"tinyget: {err}", file=sys.stderr)
+        return 2
+    print(code, reason)
+    for name, value in headers.items():
+        print(f"{name}: {value}")
+    print()
+    sys.stdout.flush()
+    sys.stdout.buffer.write(body)
+    return 0 if code < 400 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
+@
+
+The headers are decoded as \texttt{iso-8859-1}, which turns every
+possible byte into some character, so a server that sends a strange
+byte cannot crash the client. The body stays as bytes, because it may
+be a picture.
+
+The missing piece is \texttt{parse\_headers}. In the started copy it
+returns an empty dictionary:
+
+<<pyfrag:tinyget.py headers to write>>=
+def parse_headers(lines):
+    """['Content-Type: text/html', ...] ->
+    {'content-type': 'text/html', ...}"""
+    headers = {}
+    # TODO: for each line, split at the first colon.
+    # The key is the name, stripped and in lowercase;
+    # the value is the rest, stripped. A line with no
+    # colon, or nothing before it, is not a header:
+    # raise ValueError.
+    return headers
+@
+
+Write it. Names are lowercased because header names are not
+case-sensitive, so the caller can always ask for
+\texttt{headers["content-type"]}. Split at the first colon only (look
+back at \texttt{partition} in Section~\ref{sec:net-http}), so that a
+\texttt{Date} keeps the colons in its time. A real client also has to
+handle a header that appears twice, such as \texttt{Set-Cookie}; this
+one lets the last copy win.
+
+\texttt{test\_tinyget.py} checks your work with Python's built-in
+\texttt{unittest}. Five tests call \texttt{parse\_headers} directly.
+Three start a web server inside the test, on \texttt{127.0.0.1} at a
+port the system picks, serving a temporary folder with one file in
+it, and run \texttt{tinyget.py} against it: they check the status
+line, the \texttt{content-type} and \texttt{content-length} lines, the
+body after the blank line, and that a 404 exits with status 1.
+
+\texttt{check.sh} runs all three parts. In the started copy:
+
+<<text:net-check-started>>=
+$ cd labs/ch11-network/projects/started
+$ sh check.sh
+== 1. serve a folder, fetch it with curl
+ok    curl got site/index.html
+ok    a missing page is 404
+ok    listening on 127.0.0.1 only
+== 2. a netcat chat
+ok    a heard: hello from the caller
+ok    b heard: hello from the listener
+== 3. tinyget
+ERROR: test_several_headers
+ERROR: test_spaces_trimmed_and_colons_kept
+FAIL: test_line_without_colon_is_an_error
+FAIL: test_names_are_lowercase
+FAIL: test_200_and_headers
+FAIL: test_404_exits_1
+FAILED (failures=4, errors=2)
+1 of 3 parts failed
+@
+
+A \texttt{FAIL} is a test whose check came out wrong; an
+\texttt{ERROR} is a test that crashed, here with a \texttt{KeyError}
+because the header it looked up is not in the empty dictionary.
+Success is three \texttt{ok} lines for part 1, two for part 2, and
+\texttt{ok    Ran 8 tests in 0.566s: OK} for part 3 (your time will
+differ), then \texttt{0 of 3 parts failed}, and an exit status of 0. Then try your
+client on the server from the first section:
+
+<<text:net-tinyget-run>>=
+$ python3 tinyget.py http://127.0.0.1:8000/
+200 OK
+server: SimpleHTTP/0.6 Python/3.13.5
+date: Sun, 20 Dec 2026 06:24:09 GMT
+content-type: text/html
+content-length: 70
+last-modified: Sun, 20 Dec 2026 06:24:08 GMT
+
+<!doctype html>
+<title>Hello</title>
+<p>Hello from my own server.</p>
+@
+
+\texttt{tinyget} cannot fetch \texttt{https://} pages; that needs
+TLS, which Python's \texttt{ssl} module provides, and is a good next
+step once the headers work.
+
+\textbf{4. Optional: an SSH key login, in a container.}
+\texttt{ssh\_lab.sh} installs the SSH server inside a throwaway Debian
+container, makes a user, starts \texttt{sshd} on \texttt{127.0.0.1}
+with passwords turned off, makes a key, shows the login refused
+before the public key is in \texttt{authorized\_keys}, and logs in
+after. It refuses to run outside a container, because it adds a user
+and starts a server. From the lab's \texttt{projects/complete}
+folder:
+
+<<text:net-ssh-lab>>=
+$ docker run --rm -v "$PWD":/lab debian:stable-slim sh /lab/ssh_lab.sh
+== installing OpenSSH in the container
+== a user, and a server that takes keys only
+== ssh-keygen
+== without the key in authorized_keys
+ada@127.0.0.1: Permission denied (publickey).
+== copy the public half, as ssh-copy-id would
+== with the key
+logged in as ada
+@
+
+With Podman, write \texttt{podman} for \texttt{docker} and
+\texttt{"\$PWD":/lab:Z} for the volume. The script writes the host key
+into \texttt{known\_hosts} from the server's own key file, rather than
+answering \texttt{yes} to a fingerprint it has not checked.
 
 <<project:labs/ch11-network/README.md>>=
-# Lab: local mail stays local
+# Lab: a server, a chat, and a web client of your own
 
-    python3 labs/ch11-network/projects/complete/check_mail.py
+Everything in this lab runs on one machine, on the loopback
+interface (127.0.0.1). Nothing listens on any other address.
 
-Finish local_only in projects/started/check_mail.py.
-A configuration that relays is not the one this chapter is willing to call done.
+You need python3, curl, ss, and nc:
+
+    sudo apt install python3 curl iproute2 netcat-openbsd
+    sudo dnf install python3 curl iproute netcat
+
+From the top of the repository, after `make labs`:
+
+    cd labs/ch11-network/projects/started
+    sh check.sh
+
+1. `serve_and_fetch.sh` serves `site/` with
+   `python3 -m http.server --bind 127.0.0.1`, fetches it with curl,
+   checks that a missing page is 404 and that the server listens on
+   127.0.0.1 only, and stops the server. `sh serve_and_fetch.sh 8080`
+   uses another port.
+2. `chat.sh` is the two-terminal netcat chat, scripted. By hand:
+   `nc -l 127.0.0.1 9000` in one terminal, `nc 127.0.0.1 9000` in
+   another, and type.
+3. `tinyget.py` is an HTTP client on a raw socket. In
+   `projects/started`, `parse_headers` is the TODO. The tests:
+
+       python3 -m unittest -v test_tinyget
+
+   They start their own server on 127.0.0.1 at a free port. To try
+   tinyget by hand, start a server in one terminal
+   (`python3 -m http.server 8000 --bind 127.0.0.1 --directory site`)
+   and in another run `python3 tinyget.py http://127.0.0.1:8000/`.
+
+Success: `sh check.sh` ends with `0 of 3 parts failed`.
+`projects/complete` has the finished `tinyget.py`.
+
+4. Optional: `ssh_lab.sh` logs in with an SSH key, inside a
+   throwaway container only. From `projects/complete`:
+
+       docker run --rm -v "$PWD":/lab debian:stable-slim sh /lab/ssh_lab.sh
+
+   It ends with `logged in as ada`. With Podman, use
+   `podman run --rm -v "$PWD":/lab:Z ...`.
 
 Notebook: `notebooks/ch11-network.ipynb`.
 @
 
-<<project:labs/ch11-network/projects/complete/check_mail.py>>=
-<<py:local-only>>
-bad = "listen on lo\naction \"out\" relay\n"
-print(local_only(bad))
+<<project:labs/ch11-network/projects/complete/tinyget.py>>=
+<<pyfrag:tinyget.py top>>
+
+
+def parse_headers(lines):
+    """['Content-Type: text/html', ...] ->
+    {'content-type': 'text/html', ...}"""
+    headers = {}
+    for line in lines:
+        name, colon, value = line.partition(":")
+        if not colon or not name.strip():
+            raise ValueError(f"not a header: {line!r}")
+        headers[name.strip().lower()] = value.strip()
+    return headers
+
+
+<<pyfrag:tinyget.py bottom>>
 @
 
-<<project:labs/ch11-network/projects/started/check_mail.py>>=
-def local_only(text):
-    # TODO: True only when the text listens on lo and does not relay.
-    return True
+<<project:labs/ch11-network/projects/started/tinyget.py>>=
+<<pyfrag:tinyget.py top>>
 
-sample = "\n".join([
-    "listen on lo",
-    'action "local" mbox',
-    'match for local action "local"',
-    "",
-])
-print(local_only(sample))
-bad = "listen on lo\naction \"out\" relay\n"
-print(local_only(bad))
+
+<<pyfrag:tinyget.py headers to write>>
+
+
+<<pyfrag:tinyget.py bottom>>
+@
+
+<<project:labs/ch11-network/projects/complete/test_tinyget.py>>=
+"""Tests for tinyget.py. Run: python3 -m unittest -v
+
+A web server for the tests runs in this process, on
+127.0.0.1 at a port the system picks, and serves a
+temporary folder. Nothing leaves this machine."""
+import functools
+import http.server
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+import tinyget
+
+HERE = pathlib.Path(__file__).resolve().parent
+TEXT = "Hello from a server on this machine.\n"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class HeaderTests(unittest.TestCase):
+    def test_names_are_lowercase(self):
+        got = tinyget.parse_headers(["Content-Type: text/html"])
+        self.assertEqual(got, {"content-type": "text/html"})
+
+    def test_spaces_trimmed_and_colons_kept(self):
+        got = tinyget.parse_headers(
+            ["Date:   Sun, 20 Dec 2026 05:36:17 GMT  "])
+        self.assertEqual(
+            got["date"], "Sun, 20 Dec 2026 05:36:17 GMT")
+
+    def test_several_headers(self):
+        got = tinyget.parse_headers(
+            ["Server: x", "Content-Length: 12"])
+        self.assertEqual(got["server"], "x")
+        self.assertEqual(got["content-length"], "12")
+
+    def test_no_headers(self):
+        self.assertEqual(tinyget.parse_headers([]), {})
+
+    def test_line_without_colon_is_an_error(self):
+        with self.assertRaises(ValueError):
+            tinyget.parse_headers(["no colon here"])
+
+
+class ServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        site = pathlib.Path(cls.tmp.name)
+        (site / "hello.txt").write_text(TEXT)
+        handler = functools.partial(Quiet, directory=site)
+        cls.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), handler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(
+            target=cls.server.serve_forever,
+            daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.tmp.cleanup()
+
+    def run_tinyget(self, path):
+        url = f"http://127.0.0.1:{self.port}{path}"
+        return subprocess.run(
+            [sys.executable, str(HERE / "tinyget.py"), url],
+            capture_output=True, text=True, timeout=30)
+
+    def test_200_and_headers(self):
+        done = self.run_tinyget("/hello.txt")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        lines = done.stdout.split("\n")
+        self.assertEqual(lines[0], "200 OK")
+        self.assertIn("content-type: text/plain", lines)
+        size = len(TEXT.encode())
+        self.assertIn(f"content-length: {size}", lines)
+
+    def test_body_after_blank_line(self):
+        done = self.run_tinyget("/hello.txt")
+        head, _, body = done.stdout.partition("\n\n")
+        self.assertEqual(body, TEXT)
+
+    def test_404_exits_1(self):
+        done = self.run_tinyget("/missing.txt")
+        self.assertEqual(done.returncode, 1)
+        self.assertTrue(
+            done.stdout.startswith("404 File not found"))
+        self.assertIn("content-type: text/html;charset=utf-8",
+                      done.stdout.split("\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch11-network/projects/started/test_tinyget.py>>=
+<<project:labs/ch11-network/projects/complete/test_tinyget.py>>
+@
+
+<<project:labs/ch11-network/projects/complete/serve_and_fetch.sh>>=
+#!/bin/sh
+# serve_and_fetch.sh: serve site/ on 127.0.0.1 with
+# Python's web server, fetch it with curl, check what
+# came back and where the server listened, and stop
+# the server. Usage: sh serve_and_fetch.sh [PORT]
+set -u
+cd "$(dirname "$0")"
+port=${1:-8000}
+for tool in python3 curl ss; do
+  command -v "$tool" >/dev/null ||
+    { echo "serve_and_fetch.sh needs $tool"; exit 2; }
+done
+tmp=$(mktemp -d)
+python3 -m http.server "$port" --bind 127.0.0.1 \
+  --directory site > "$tmp/server.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null; rm -rf "$tmp"' EXIT
+
+# Wait up to five seconds for the server to answer.
+tries=0
+until curl -s -o /dev/null "http://127.0.0.1:$port/"
+do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 50 ]; then
+    echo "no answer on port $port:"
+    cat "$tmp/server.log"
+    exit 1
+  fi
+  sleep 0.1
+done
+
+status=0
+curl -s -o "$tmp/page.html" "http://127.0.0.1:$port/"
+if [ "$(cat "$tmp/page.html")" = "$(cat site/index.html)" ]
+then
+  echo "ok    curl got site/index.html"
+else
+  echo "FAIL  curl got something else"; status=1
+fi
+code=$(curl -s -o /dev/null -w '%{http_code}' \
+  "http://127.0.0.1:$port/missing.html")
+if [ "$code" = 404 ]; then
+  echo "ok    a missing page is 404"
+else
+  echo "FAIL  a missing page is $code"; status=1
+fi
+listen=$(ss -tln "sport = :$port" | tail -n +2)
+case $listen in
+  *127.0.0.1:$port*)
+    echo "ok    listening on 127.0.0.1 only" ;;
+  *)
+    echo "FAIL  listening on: $listen"; status=1 ;;
+esac
+exit $status
+@
+
+<<project:labs/ch11-network/projects/started/serve_and_fetch.sh>>=
+<<project:labs/ch11-network/projects/complete/serve_and_fetch.sh>>
+@
+
+<<project:labs/ch11-network/projects/complete/chat.sh>>=
+#!/bin/sh
+# chat.sh: the two-terminal netcat chat, scripted.
+# One nc listens on 127.0.0.1, another connects, and
+# each side sends a line to the other.
+# Usage: sh chat.sh [PORT]
+set -u
+port=${1:-9000}
+command -v nc >/dev/null ||
+  { echo "chat.sh needs nc"; exit 2; }
+# At the end of its input, OpenBSD netcat needs -N
+# to tell the other side it is done sending. Fedora's
+# ncat does that without being asked.
+if nc -h 2>&1 | grep -q Ncat; then
+  done_flag=
+else
+  done_flag=-N
+fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+printf 'hello from the listener\n' > "$tmp/a-says"
+printf 'hello from the caller\n' > "$tmp/b-says"
+
+nc -l 127.0.0.1 "$port" < "$tmp/a-says" \
+  > "$tmp/a-heard" &
+listener=$!
+sleep 1
+nc $done_flag 127.0.0.1 "$port" < "$tmp/b-says" \
+  > "$tmp/b-heard"
+wait "$listener"
+
+status=0
+for side in a b; do
+  if [ "$side" = a ]; then other=b; else other=a; fi
+  heard=$(cat "$tmp/$side-heard")
+  if [ "$heard" = "$(cat "$tmp/$other-says")" ]; then
+    echo "ok    $side heard: $heard"
+  else
+    echo "FAIL  $side heard: $heard"
+    status=1
+  fi
+done
+exit $status
+@
+
+<<project:labs/ch11-network/projects/started/chat.sh>>=
+<<project:labs/ch11-network/projects/complete/chat.sh>>
+@
+
+<<project:labs/ch11-network/projects/complete/check.sh>>=
+#!/bin/sh
+# check.sh: run the lab's three parts.
+# Usage: sh check.sh
+set -u
+cd "$(dirname "$0")"
+failed=0
+echo "== 1. serve a folder, fetch it with curl"
+sh serve_and_fetch.sh || failed=$((failed + 1))
+echo "== 2. a netcat chat"
+sh chat.sh || failed=$((failed + 1))
+echo "== 3. tinyget"
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+if python3 -m unittest test_tinyget > "$out" 2>&1; then
+  echo "ok    $(grep '^Ran' "$out"): $(tail -n 1 "$out")"
+else
+  grep -E '^(FAIL|ERROR):' "$out" | sed 's/ (.*//'
+  tail -n 1 "$out"
+  failed=$((failed + 1))
+fi
+echo "$failed of 3 parts failed"
+[ "$failed" = 0 ]
+@
+
+<<project:labs/ch11-network/projects/started/check.sh>>=
+<<project:labs/ch11-network/projects/complete/check.sh>>
+@
+
+<<project:labs/ch11-network/projects/complete/ssh_lab.sh>>=
+#!/bin/sh
+# ssh_lab.sh: log in to this machine with a key, not a
+# password. It adds a user and starts an SSH server,
+# so it runs only inside a throwaway container:
+#   docker run --rm -v "$PWD":/lab debian:stable-slim \
+#     sh /lab/ssh_lab.sh
+set -eu
+if [ ! -e /.dockerenv ] && [ ! -e /run/.containerenv ]
+then
+  echo "ssh_lab.sh: run me in a container (see README)"
+  exit 2
+fi
+echo "== installing OpenSSH in the container"
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get install \
+  -y -qq openssh-client openssh-server > /dev/null
+
+echo "== a user, and a server that takes keys only"
+useradd -m -s /bin/sh ada
+mkdir -p /run/sshd
+/usr/sbin/sshd -o ListenAddress=127.0.0.1 \
+  -o PasswordAuthentication=no
+
+# The server's public host key, read from its own
+# file rather than trusted over the network.
+hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
+
+su ada -c "
+set -eu
+mkdir -m 700 -p ~/.ssh
+echo '== ssh-keygen'
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+echo '127.0.0.1 $hostkey' > ~/.ssh/known_hosts
+echo '== without the key in authorized_keys'
+ssh -o BatchMode=yes 127.0.0.1 true 2>&1 || true
+echo '== copy the public half, as ssh-copy-id would'
+cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+echo '== with the key'
+ssh -o BatchMode=yes 127.0.0.1 'echo logged in as \$(whoami)'
+"
+@
+
+<<project:labs/ch11-network/projects/started/ssh_lab.sh>>=
+<<project:labs/ch11-network/projects/complete/ssh_lab.sh>>
+@
+
+<<project:labs/ch11-network/projects/complete/site/index.html>>=
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Lab site</title></head>
+<body>
+<h1>It works</h1>
+<p>This page came from a server on 127.0.0.1.</p>
+</body>
+</html>
+@
+
+<<project:labs/ch11-network/projects/started/site/index.html>>=
+<<project:labs/ch11-network/projects/complete/site/index.html>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch31-relay>>=
+<<quiz:net-ch-ipv6>>=
 {
-  "question": "Why does the mail configuration in this chapter listen on lo and omit a relay action?",
+  "question": "Which of these is the IPv6 loopback address?",
   "choices": [
-    "Loopback mail is faster to type",
-    "A server that accepts and forwards anyone's mail is a spam source",
-    "Thunderbird cannot read local mail",
-    "scp already relays mail"
+    "127.0.0.1",
+    "::1",
+    "0.0.0.0",
+    "192.168.1.1"
   ],
   "answer": 1,
-  "hint": "lo is this machine. A relay action is an invitation.",
-  "context": "ssh, scp, and rsync copy or run something on a machine you named. curl and wget fetch a URL you named. A mail relay that is not limited will send for people you did not name."
+  "hint": "IPv6 addresses have colons.",
+  "context": "127.0.0.1 is the IPv4 loopback and ::1 the IPv6 one. 0.0.0.0 in a listening socket means every address; 192.168.1.1 is a typical home router."
+}
+@
+
+<<quiz:net-ch-route>>=
+{
+  "question": "ip route prints default via 192.168.1.1 dev wlp2s0. What is 192.168.1.1?",
+  "choices": [
+    "This machine's own address",
+    "The DNS name of the Wi-Fi network",
+    "The gateway: the router that takes every packet with no more specific route",
+    "The address of the nearest web server"
+  ],
+  "answer": 2,
+  "hint": "Default means: anything not covered by another line.",
+  "context": "Packets for the local network go straight out of the interface; everything else goes to the gateway, usually the home router."
+}
+@
+
+<<quiz:net-ch-ttl>>=
+{
+  "question": "dig shows example.com. 212 IN A 104.20.23.154. What is 212?",
+  "choices": [
+    "The port the web server uses",
+    "How many seconds a resolver may keep the answer before asking again",
+    "The number of routers between you and the server",
+    "The record's position in the DNS database"
+  ],
+  "answer": 1,
+  "hint": "DNS answers are kept for a while.",
+  "context": "The time to live (TTL) is in seconds. It is why a site that changes address is not seen at the new one everywhere at once."
+}
+@
+
+<<quiz:net-ch-tcp-udp>>=
+{
+  "question": "Which is true of TCP and not of UDP?",
+  "choices": [
+    "It uses port numbers",
+    "It carries DNS questions",
+    "It gives a connection whose bytes arrive complete and in order, resending lost packets",
+    "It works only on the loopback interface"
+  ],
+  "answer": 2,
+  "hint": "Both use ports. Only one promises delivery.",
+  "context": "TCP carries the web, SSH, and mail. UDP sends single packets with no promise, which suits DNS, voice, and games."
+}
+@
+
+<<quiz:net-ch-headers>>=
+{
+  "question": "In an HTTP response, what separates the headers from the body?",
+  "choices": [
+    "A line that says BODY",
+    "The Content-Length header",
+    "An empty line: CR LF CR LF in the bytes",
+    "Nothing; the body comes first"
+  ],
+  "answer": 2,
+  "hint": "It is where tinyget splits a response.",
+  "context": "Status line, headers, a blank line, then the body. Content-Length says how long the body is, not where it starts."
+}
+@
+
+<<quiz:net-ch-https>>=
+{
+  "question": "curl stops with SSL certificate problem: certificate has expired. What is the right response?",
+  "choices": [
+    "Add -k so curl skips the check",
+    "Use http:// instead",
+    "Find out why the certificate failed, because without the check you cannot tell who you are talking to",
+    "Run curl with sudo"
+  ],
+  "answer": 2,
+  "hint": "HTTPS gives two things. Which does -k throw away?",
+  "context": "The certificate check proves you reached the site you named. Skipping it keeps the encryption but not the proof."
+}
+@
+
+<<quiz:net-ch-scp-r>>=
+{
+  "question": "scp projects host: says local \"projects\" is not a regular file. What is missing?",
+  "choices": [
+    "A trailing slash: projects/",
+    "-r, to copy a directory and everything in it",
+    "The user name, user@host",
+    "--delete"
+  ],
+  "answer": 1,
+  "hint": "cp needs the same option for a directory.",
+  "context": "scp -r projects host: copies the tree. The trailing-slash rule belongs to rsync."
+}
+@
+
+<<quiz:net-ch-host-key>>=
+{
+  "question": "ssh warns REMOTE HOST IDENTIFICATION HAS CHANGED for a server you use every day. What should you do first?",
+  "choices": [
+    "Delete ~/.ssh/known_hosts and connect again",
+    "Ask the server's owner whether its host key changed, before connecting",
+    "Run ssh-keygen to make a new key of your own",
+    "Ignore it; it means your password changed"
+  ],
+  "answer": 1,
+  "hint": "The warning is about the server's key, not yours.",
+  "context": "A changed host key can mean a reinstall, or a machine pretending to be the server. Check another way, then remove only that line."
+}
+@
+
+<<quiz:net-ch-relay>>=
+{
+  "question": "Debian's exim4 in local mode has dc_relay_nets=''. Why does that matter?",
+  "choices": [
+    "It makes local mail faster",
+    "The server passes on mail for nobody, so it cannot be used to send spam",
+    "It turns off cron's mail",
+    "It lets Gmail deliver to /var/mail"
+  ],
+  "answer": 1,
+  "hint": "A relay forwards other people's mail.",
+  "context": "Local mail is delivered to users on this machine only. A server that relays for anyone becomes a spam source and gets its address blocked."
 }
 @
 
@@ -210,45 +2166,139 @@ print(local_only(bad))
 \section{For more information}
 % ===================================================================
 
-The OpenSSH manual is the page for the client. \texttt{man rsync}
-pays for itself the first time a trailing slash surprises you.
-\texttt{man smtpd.conf} is the page to read before the local mail
-example becomes a service you enable.
+Julia Evans's illustrated zines explain DNS, HTTP, and networking
+tools more clearly than anyone, and her free ``Mess With DNS'' site
+lets you make DNS records and watch them resolve. MDN's HTTP pages
+are the reference for status codes and headers. Daniel Stenberg's
+\emph{Everything curl} is the whole of \texttt{curl}, free. For SSH,
+the OpenSSH manual pages are complete and terse; read \texttt{man
+ssh\_config} once, because every option you will want is in it.
+\texttt{man rsync} pays for itself the first time a trailing slash
+surprises you. When you want to see the packets themselves, Wireshark
+draws every one, layer by layer.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://www.openssh.com/}
-\item \url{https://rsync.samba.org/}
-\item \url{https://curl.se/}
-\item \url{https://www.opensmtpd.org/}
+\item Julia Evans, ``Mess With DNS.''
+  \url{https://messwithdns.net/}
+\item Julia Evans, Wizard Zines (networking, DNS, and HTTP).
+  \url{https://wizardzines.com/}
+\item MDN Web Docs, HTTP: an overview, methods, headers, and status
+  codes. \url{https://developer.mozilla.org/en-US/docs/Web/HTTP}
+\item Daniel Stenberg, \emph{Everything curl}.
+  \url{https://everything.curl.dev/}
+\item Python documentation: \texttt{http.server}, \texttt{socket},
+  and \texttt{unittest}. \url{https://docs.python.org/3/library/}
+\item OpenSSH manual pages: \texttt{ssh}, \texttt{ssh-keygen},
+  \texttt{ssh\_config}, \texttt{sshd\_config}.
+  \url{https://www.openssh.com/manual.html}
+\item rsync manual page.
+  \url{https://download.samba.org/pub/rsync/rsync.1}
+\item IANA, ``Service Name and Transport Protocol Port Number
+  Registry.''
+  \url{https://www.iana.org/assignments/service-names-port-numbers/}
+\item RFC 9110, \emph{HTTP Semantics} (methods, status codes, and
+  headers). \url{https://www.rfc-editor.org/rfc/rfc9110}
+\item Debian wiki, ``Exim.'' \url{https://wiki.debian.org/Exim}
+\item Wireshark User's Guide. \url{https://www.wireshark.org/docs/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Host key.} The key a machine presents so you can tell the next connection is the same machine.
-\paragraph{Loopback.} The network interface that points at this machine. On Linux it is named lo.
-\paragraph{Relay.} A mail server accepting a message in order to send it on. An unlimited relay is a machine other people will use to send spam.
-\paragraph{rsync.} A copy program that can send only what changed, and that treats a trailing slash on the source as the contents of the directory.
+\paragraph{Certificate.} A server's public key and name, with dates, signed by a certificate authority the client trusts; HTTPS checks it before sending anything.
+\paragraph{Client.} The program that starts a network conversation and asks for something: \texttt{curl}, a browser, \texttt{ssh}.
+\paragraph{DNS.} The Domain Name System: the worldwide directory that turns names such as \texttt{example.com} into IP addresses.
+\paragraph{Firewall.} Rules in the kernel that decide which packets may come in or go out, whatever programs are listening.
+\paragraph{Gateway.} The router that takes packets for every network this machine has no more specific route to: the \texttt{default} line of \texttt{ip route}.
+\paragraph{Header.} One \texttt{Name: value} line of an HTTP request or response, before the blank line. Names are not case-sensitive.
+\paragraph{Host key.} The key pair an SSH server presents, so the client can tell the next connection is the same machine; clients keep its public half in \texttt{\textasciitilde/.ssh/known\_hosts}.
+\paragraph{HTTP.} The Hypertext Transfer Protocol: a request line or status line, headers, a blank line, and a body, as plain text. HTTPS is HTTP inside TLS.
+\paragraph{IP address.} The number that names a network interface: four dotted numbers for IPv4, groups of hexadecimal digits with colons for IPv6.
+\paragraph{Key pair.} A private key that stays with its owner and a public key that can be given away; what the private key signs, the public key can check.
+\paragraph{localhost.} The name for this machine: \texttt{127.0.0.1} or \texttt{::1}.
+\paragraph{Loopback.} The network interface \texttt{lo}, which never leaves the machine; packets sent to \texttt{127.0.0.1} or \texttt{::1} go out and straight back in.
+\paragraph{MTA.} Mail transfer agent: the server that accepts mail and delivers or forwards it, such as Exim or Postfix.
+\paragraph{NAT.} Network address translation: a router letting many machines with private addresses share one public address.
+\paragraph{Port.} A number from 1 to 65535 that picks out one program's conversations on a machine: 22 for SSH, 80 for HTTP, 443 for HTTPS.
+\paragraph{Relay.} A mail server accepting a message in order to send it on. One that relays for anyone is a spam source.
+\paragraph{rsync.} A copy program that sends only what changed, treats a trailing slash on the source as the directory's contents, and deletes on the receiver only when told to with \texttt{--delete}.
+\paragraph{Server.} A program that waits for clients to connect and answers them, such as \texttt{sshd} or \texttt{python3 -m http.server}.
+\paragraph{Socket.} One end of a network conversation, named by an address and a port; \texttt{ss} lists them.
+\paragraph{Status code.} The three-digit number in an HTTP response's first line: 2xx success, 3xx look elsewhere, 4xx the client's mistake, 5xx the server's.
+\paragraph{TCP.} The Transmission Control Protocol: a connection carrying a stream of bytes that arrive complete and in order.
+\paragraph{UDP.} The User Datagram Protocol: single packets with no connection and no promise of delivery.
 
 <<beamer:ch11>>=
-\title{Network applications}
-\subtitle{Talk to a machine you named}
+\title{Chapter 11}
+\subtitle{Network applications}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Copy and connect}
+\begin{frame}{A server of your own}
   \begin{itemize}
-    \item ssh is a shell on another host. scp and rsync copy files.
-    \item curl and wget fetch a URL. Lynx and Firefox read the web.
+    \item A server waits; a client starts the conversation.
+    \item \texttt{python3 -m http.server 8000 --bind 127.0.0.1}
+    \item \texttt{curl http://127.0.0.1:8000/} in a second terminal.
+    \item The server logs \texttt{"GET / HTTP/1.1" 200}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Addresses and names}
+  \begin{itemize}
+    \item IPv4 \texttt{172.17.0.2}; IPv6 \texttt{2606:4700:10::6814:179a}.
+    \item \texttt{127.0.0.1} and \texttt{::1}: this machine, through \texttt{lo}.
+    \item \texttt{ip -br addr}, \texttt{ip route} (the gateway), \texttt{ping -c 3}.
+    \item DNS: \texttt{getent hosts}, \texttt{host}, \texttt{dig +noall +answer}; TTL in seconds.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Ports}
+  \begin{itemize}
+    \item 22 SSH, 25 SMTP, 53 DNS, 80 HTTP, 443 HTTPS.
+    \item TCP: a reliable stream. UDP: single packets, no promise.
+    \item \texttt{ss -tln}: \texttt{127.0.0.1:8000} is this machine only; \texttt{0.0.0.0:22} is everyone.
+    \item A firewall is a second lock, not a reason to run what you do not need.
+  \end{itemize}
+\end{frame}
+\begin{frame}{HTTP on the wire}
+  \begin{itemize}
+    \item Request line, headers, blank line. Status line, headers, blank line, body.
+    \item \texttt{curl -v}, \texttt{curl -I}, \texttt{curl -i}, \texttt{curl -L}.
+    \item 2xx here it is, 3xx look elsewhere, 4xx the client's mistake, 5xx the server's.
+    \item HTTPS: encrypted, and a certificate proves the name. Do not reach for \texttt{-k}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{SSH}
+  \begin{itemize}
+    \item \texttt{ssh-keygen -t ed25519}, with a passphrase.
+    \item Check the host key's fingerprint, then \texttt{ssh-copy-id host}.
+    \item \texttt{ssh-add} once per session; \texttt{\textasciitilde/.ssh/config} names hosts.
+    \item The private key stays home; the public key goes wherever you log in.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Copying files}
+  \begin{itemize}
+    \item \texttt{scp -r projects host:} for a directory.
+    \item \texttt{rsync -av --dry-run projects/ host:projects/}, then without \texttt{--dry-run}.
+    \item A trailing slash on the source means its contents.
+    \item \texttt{--delete}: read every \texttt{deleting} line first.
   \end{itemize}
 \end{frame}
 \begin{frame}{Mail that stays home}
   \begin{itemize}
-    \item Thunderbird and mutt are clients. OpenSMTPD can be the local server.
-    \item Listen on lo. Do not relay for the rest of the internet.
+    \item cron mails a job's output to its owner.
+    \item Debian: \texttt{bsd-mailx} brings exim4, local delivery only.
+    \item \texttt{echo hi | mail -s test "\$USER"}; read it with \texttt{mail}.
+    \item Never relay mail for anyone else.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab}
+  \begin{itemize}
+    \item Serve a folder on 127.0.0.1 and fetch it with curl.
+    \item A two-terminal chat with \texttt{nc -l 127.0.0.1 9000}.
+    \item \texttt{tinyget.py}: an HTTP client on a raw socket. You write \texttt{parse\_headers}.
+    \item \texttt{sh check.sh}: \texttt{0 of 3 parts failed}.
   \end{itemize}
 \end{frame}
 \end{document}
