@@ -1,11 +1,12 @@
-# The test image plus LibreOffice (Calc, Impress, Base), the SQLite
+# The test image plus LibreOffice (Writer, Calc, Impress, Base), the SQLite
 # ODBC driver, and pandas, for labs that drive office documents.
 # Built only when OFFICE=1 is given to run.sh.
 FROM linuxbook-test
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      libreoffice-calc libreoffice-impress libreoffice-base \
+      libreoffice-calc libreoffice-impress libreoffice-base libreoffice-writer \
+      python3-uno unzip poppler-utils \
       libreoffice-sdbc-hsqldb unixodbc odbcinst libsqliteodbc sqlite3 \
       python3-pandas python3-matplotlib fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*

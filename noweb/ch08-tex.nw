@@ -7,104 +7,582 @@
 \section{What you see is what you mean}
 % ===================================================================
 
-A log is a list of lines. A lab note, a paper, and this book are
-text files too, and the text is instructions to a typesetter. You
-can write the note in vi. The letters on the printed page are where
-a program placed them.
+Maya's math homework this week is the quadratic formula: derive it,
+work an example, make a table of values, and draw the curve. She
+could do it in Writer, from Chapter~\ref{ch:words}, but the
+equation editor there is slow going for a page that is mostly math.
+This chapter writes it the way mathematicians, scientists, and this
+book do: as a text file of instructions, turned into a PDF by a
+program called \LaTeX.
 
-The name for that bargain is WYSIWYM: what you see is what you
-mean. You write the meaning. This line is a section. These words
-are emphasis. These lines are a list. A program decides the
-typeface, the margins, and the position. When a screen shows you
-the document while you type, it shows you that meaning. LyX is the
-editor that uses the phrase. A word processor, in
-Chapter~\ref{ch:words}, shows you the finished page and stores the
-page. People call that WYSIWYG, what you see is what you get. The
-two tools remember different things. This chapter is the one that
-remembers the meaning.
+In a word processor you see the finished page while you type, and
+the file stores that page. In \LaTeX{} you write what the text
+\emph{means}: this line is a section title, these words are
+emphasized, this is an equation, and this is the table it refers
+to. A program decides the typeface, the margins, the numbering, and
+where everything goes. The name for that bargain is WYSIWYM, ``what
+you see is what you mean.'' The heading styles of the last chapter
+were a step in that direction; here the whole document works that
+way, and no file stores a font size by accident.
+
+The bargain pays off in four places. Equations come out the way
+they do in printed math books. Numbers for sections, equations,
+tables, and figures are kept right for you, and so is every
+reference to them. The file is plain text, so it lives in Git
+beside code, and a one-word change is a one-word change in the
+diff. And the look belongs to a \emph{document class}: change the
+class and the same source becomes a different-looking document.
+
+The chapter ends with a lab: Maya's homework, built with one
+command, and a script that reads the build's log for the mistakes
+people make most.
+
+% ===================================================================
+\section{Knuth, Lamport, and Ettrich}
+% ===================================================================
 
 Donald Knuth's motive was a beautiful edition of \emph{The Art of
 Computer Programming}. At the end of the 1970s a new edition was
 going to be typeset by a computer, and he disliked the result enough
 to stop and write the typesetter himself. He was chasing the page,
-and the machine he built places boxes and the stretchable space
-between boxes, which the program calls glue. \TeX{} is a
-programming language. A whole book can be set in raw \TeX. The
-structure then sits inside the placement, the way the structure of
-a large program sits inside one long list of machine instructions.
-The usual way to write is the next layer. WYSIWYM is the name we
-use for the idea underneath: you describe what the document means,
-and a program places it. Knuth did the placing. The name came with
-the editor that shows the meaning on screen.
+and the machine he built places boxes, and the stretchable space
+between boxes, which the program calls glue. \TeX{} (say ``tech'';
+the X is the Greek letter chi) is a programming language. A whole
+book can be set in raw \TeX, but the structure then sits inside the
+placement, the way the structure of a large program sits inside one
+long list of machine instructions.
 
-Leslie Lamport wrote \LaTeX{} in the early 1980s as commands that
-name structure. You say that a line is a section, that a span of
-words is emphasis, that a sequence of lines is a list. A document
-class decides the typeface, the margins, and the numbers. Change
-the class and the same source becomes a different-looking document.
-This book is a \LaTeX{} document. The class is called kaobook. The
+Leslie Lamport wrote \LaTeX{} in the early 1980s as commands, built
+on \TeX, that name structure. You say that a line is a section, that
+a span of words is emphasis, that a sequence of lines is a list. A
+document class decides the typeface, the margins, and the numbers.
+This book is a \LaTeX{} document. Its class is called kaobook. The
 file you would edit, if you were editing the book rather than
 reading it, is a noweb file, and Chapter~\ref{ch:noweb} explains
-that extra layer. The page in front of you was compiled.
+that extra layer.
 
-LyX, begun by Matthias Ettrich in 1995, is WYSIWYM on the screen.
-You want the structure, and you pick it from a menu. The screen
-shows a heading as a heading and a list as a list. The class still
-decides the type and the margins. When you ask for a PDF, LyX
-writes \LaTeX{} and runs the same engine everyone else runs. The
-file it saves is still text. Open it in vi and you will see the
-commands the menus wrote for you. A one-word change stays a
-one-word change in that file, which is why it belongs under version
-control.
+LyX, begun by Matthias Ettrich in 1995, put WYSIWYM on the screen.
+You pick the structure from a menu, the screen shows a heading as a
+heading and an equation as an equation, and LyX writes \LaTeX{} for
+you when you ask for a PDF. It is the program that made the name
+WYSIWYM popular, and it comes at the end of this chapter.
 
-The smallest note is four lines. \texttt{article} is the class for
-a short paper, a lab note, or anything that is not a book. The
-words of the note sit between the begin-document line and the
-end-document line. The section command names a role. The class
-chooses the font.
-
-<<tex:lab-notes>>=
-\documentclass{article}
-\begin{document}
-\section{Lab notes}
-Mia finished level one in 42 seconds.
-\end{document}
-@
-
-<<cookbook:typeset-a-note>>=
-{
-  "title": "Typeset one page",
-  "steps": [
-    "cd labs/ch08-tex/projects/complete",
-    "pdflatex notes.tex"
-  ],
-  "note": "The build writes notes.tex there. You can also type the listing into a file of that name. pdflatex writes notes.pdf, and also notes.aux and notes.log. The PDF is the page. The log is where a mistake is explained, with a line number."
-}
-@
+\TeX{} and \LaTeX{} reach you as a \emph{distribution}: the
+programs, the fonts, and thousands of add-on \emph{packages} in one
+collection. On Linux that collection is \TeX{} Live, and Debian and
+Fedora split it into smaller packages so that you install only what
+you need.
 
 <<package:texlive>>=
 {
   "name": "TeX Live (TeX and LaTeX)",
-  "install": "sudo apt install texlive-latex-recommended",
+  "install": "sudo apt install texlive-latex-recommended texlive-pictures texlive-bibtex-extra biber latexmk",
   "home": "https://www.tug.org/texlive/",
   "docs": "https://www.tug.org/texlive/doc/texlive-en/texlive-en.html",
   "tour": "https://www.learnlatex.org/",
-  "note": "This package is enough for the one-page note. It includes the pdfLaTeX engine and the article class. A beamer talk needs the beamer class, which Debian ships in texlive-latex-recommended; its drawings need TikZ, from texlive-pictures, which texlive-latex-extra pulls in. Building this book needs a larger TeX install, because the class file asks for more fonts and packages.",
-  "fedora": "sudo dnf install texlive-latex"
+  "note": "texlive-latex-recommended brings pdflatex, amsmath, booktabs, and the beamer class; texlive-pictures brings TikZ; texlive-bibtex-extra brings biblatex, which uses the biber program; latexmk runs them all in the right order. texlive-latex-extra, for talks, pulls in texlive-pictures too. On Fedora the parts are separate packages. Building this whole book needs a much larger install.",
+  "fedora": "sudo dnf install texlive-scheme-basic texlive-booktabs texlive-pgf texlive-biblatex biber latexmk"
 }
 @
+
+% ===================================================================
+\section{A first document}
+% ===================================================================
+
+Here is a short set of lab notes from the game team in
+Chapter~\ref{ch:talks}. Type it into a file named
+\texttt{notes.tex} in any editor from Chapter~\ref{ch:text}, or use
+the copy in the lab:
+
+<<tex:lab-notes>>=
+\documentclass{article}
+% Everything after a percent sign is a comment.
+\title{Lab notes}
+\author{Maya}
+
+\begin{document}
+\maketitle
+
+\section{Level times}
+Mia finished level one in 42 seconds. A blank line
+starts a new paragraph.
+
+Times are \emph{wall-clock} seconds, from a phone.
+
+\subsection{What we changed}
+\begin{itemize}
+  \item The jump is 10\% higher.
+  \item The first enemy waits two seconds.
+\end{itemize}
+
+\subsection{Next steps}
+\begin{enumerate}
+  \item Time levels two and three.
+  \item Ask Dev for the frame rate.
+\end{enumerate}
+\end{document}
+@
+
+Read it from the top. A \emph{command} starts with a backslash:
+\texttt{\textbackslash section}, \texttt{\textbackslash emph}. Its
+\emph{argument}, the text it acts on, goes in braces.
+\texttt{\textbackslash documentclass\{article\}} chooses the class:
+\texttt{article} is for anything short that is not a book or a
+letter. The lines between it and
+\texttt{\textbackslash begin\{document\}} are the \emph{preamble},
+settings for the whole document; here, the title and the author.
+Everything between \texttt{\textbackslash begin\{document\}} and
+\texttt{\textbackslash end\{document\}} is the document.
+\texttt{\textbackslash maketitle} prints the title block.
+
+\texttt{\textbackslash section} and \texttt{\textbackslash
+subsection} name the outline, and the class numbers them: 1, 1.1,
+1.2. \texttt{\textbackslash emph} marks emphasis, and the class sets
+it in italic; inside italic text it switches back to upright, which
+\texttt{\textbackslash textit} would not. An \emph{environment} is a
+\texttt{\textbackslash begin\{...\}} and its matching
+\texttt{\textbackslash end\{...\}}. \texttt{itemize} is a bulleted
+list and \texttt{enumerate} a numbered one, and each
+\texttt{\textbackslash item} is one entry.
+
+Spaces and line breaks in the source do not matter: one space or
+ten, one line or two, it is all one space in the output. A blank
+line starts a new paragraph. Ten characters mean something to
+\LaTeX, so to print one you put a backslash before it:
+\texttt{\textbackslash\%} for a percent sign, as in the note, and
+likewise \texttt{\textbackslash\$}, \texttt{\textbackslash\&},
+\texttt{\textbackslash\#}, \texttt{\textbackslash\_},
+\texttt{\textbackslash\{}, and \texttt{\textbackslash\}}. The other
+three, the backslash, \texttt{\textasciitilde}, and
+\texttt{\textasciicircum}, have longer names, which the
+not-so-short introduction in the references lists.
+
+Then build it. \texttt{pdflatex} reads the \texttt{.tex} file and
+writes a PDF beside it. \texttt{-interaction=nonstopmode} tells it
+not to stop and ask you questions when something is wrong, which a
+script needs; it still records every problem in the log. From the
+top of the repository, after \texttt{make labs}:
+
+<<bash:tex-notes>>=
+#!/bin/sh
+cd labs/ch08-tex/projects/complete
+pdflatex -interaction=nonstopmode notes.tex >/dev/null
+ls notes.*
+@
+
+<<text:tex-notes-out>>=
+notes.aux
+notes.log
+notes.pdf
+notes.tex
+@
+
+\texttt{notes.pdf} is the page. \texttt{notes.log} is everything
+\texttt{pdflatex} had to say, including any problems, with line
+numbers. \texttt{notes.aux} is a scratch file that \LaTeX{} writes
+on one run and reads on the next, which matters as soon as the
+document refers to itself.
+
+<<cookbook:typeset-a-note>>=
+{
+  "title": "Typeset a document",
+  "steps": [
+    "pdflatex notes.tex",
+    "latexmk -pdf notes.tex",
+    "latexmk -c"
+  ],
+  "note": "pdflatex runs once. If it stops at a ? prompt, type x and Enter to quit, then read the log. latexmk -pdf runs pdflatex, and biber if the document has a bibliography, as many times as it takes for the references to settle. latexmk -c deletes the scratch files and keeps the PDF."
+}
+@
+
+To use a feature the class does not have, load a \emph{package} in
+the preamble with \texttt{\textbackslash usepackage\{name\}}. The
+homework below loads four: \texttt{amsmath} for equations,
+\texttt{booktabs} for tables, \texttt{tikz} for the drawing, and
+\texttt{biblatex} for the reference list. Each is documented on
+CTAN, the Comprehensive \TeX{} Archive Network, at
+\url{https://ctan.org/pkg/} followed by the package's name, and
+\texttt{texdoc amsmath} opens the same manual if your distribution
+installed the documentation.
+
+<<quiz:tex-preamble>>=
+{
+  "question": "Where does \\usepackage{amsmath} go?",
+  "choices": [
+    "In the preamble, after \\documentclass and before \\begin{document}",
+    "On the first line of the file, before \\documentclass",
+    "Just before the first equation that needs it",
+    "After \\end{document}"
+  ],
+  "answer": 0,
+  "hint": "Settings for the whole document go in one place.",
+  "context": "The preamble chooses packages and sets the title and author. The text of the document goes between \\begin{document} and \\end{document}. Anything after \\end{document} is ignored."
+}
+@
+
+% ===================================================================
+\section{Math mode}
+\label{sec:tex-math}
+% ===================================================================
+
+Math is why many people learn \LaTeX. Inside \emph{math mode}
+letters are set in italic as variables, spacing around $+$ and $=$
+is chosen for you, and a few hundred commands name symbols.
+
+\emph{Inline} math sits in a sentence between dollar signs:
+\texttt{\$y = x\textasciicircum 2 - 2x - 3\$} prints $y = x^2 - 2x
+- 3$. \emph{Display} math gets a line of its own, centered, between
+\texttt{\textbackslash[} and \texttt{\textbackslash]}. The
+\texttt{equation} environment does the same and adds a number at
+the right margin, which a \texttt{\textbackslash label} can name.
+Here are the pieces you need for the quadratic formula.
+
+\begin{description}
+\item[Exponents and subscripts.] \texttt{x\textasciicircum 2} is
+  $x^2$ and \texttt{x\_1} is $x_1$. Only one character is raised or
+  lowered unless you use braces: \texttt{x\textasciicircum\{10\}}
+  is $x^{10}$, and \texttt{x\textasciicircum 10} is $x^10$, which
+  is wrong.
+\item[Fractions.] \texttt{\textbackslash frac\{b\}\{2a\}} is
+  $\frac{b}{2a}$: numerator first, then denominator.
+\item[Roots.] \texttt{\textbackslash sqrt\{b\textasciicircum 2 -
+  4ac\}} is $\sqrt{b^2 - 4ac}$, and
+  \texttt{\textbackslash sqrt[3]\{x\}} is $\sqrt[3]{x}$.
+\item[Greek letters.] \texttt{\textbackslash alpha},
+  \texttt{\textbackslash beta}, \texttt{\textbackslash pi},
+  \texttt{\textbackslash theta}; a capital first letter gives a
+  capital: \texttt{\textbackslash Delta} is $\Delta$.
+\item[Symbols.] \texttt{\textbackslash pm} is $\pm$,
+  \texttt{\textbackslash neq} $\neq$, \texttt{\textbackslash leq}
+  $\leq$, \texttt{\textbackslash cdot} $\cdot$, and
+  \texttt{\textbackslash qquad} a wide space.
+\item[Brackets that grow.] \texttt{\textbackslash left(} and
+  \texttt{\textbackslash right)} make parentheses as tall as what
+  they hold.
+\end{description}
+
+Put together, the formula is
+
+<<tex:tex-quadratic>>=
+\begin{equation}
+  x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+  \label{eq:quadratic}
+\end{equation}
+@
+
+and it prints, with its number at the right in the homework,
+
+\[
+  x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+\]
+
+A derivation is several equations whose equals signs should line
+up. The \texttt{align} environment, from the \texttt{amsmath}
+package, does that: an ampersand marks the point to line up, and
+\texttt{\textbackslash\textbackslash} ends each line. Every line
+gets a number; \texttt{align*} numbers none.
+
+<<tex:tex-align>>=
+\begin{align}
+  x^2 + \frac{b}{a}x &= -\frac{c}{a} \\
+  x^2 + \frac{b}{a}x + \frac{b^2}{4a^2}
+    &= \frac{b^2}{4a^2} - \frac{c}{a} \\
+  \left(x + \frac{b}{2a}\right)^2 &= \frac{b^2 - 4ac}{4a^2}
+\end{align}
+@
+
+\[
+\begin{aligned}
+  x^2 + \frac{b}{a}x &= -\frac{c}{a} \\
+  x^2 + \frac{b}{a}x + \frac{b^2}{4a^2} &= \frac{b^2}{4a^2} - \frac{c}{a} \\
+  \left(x + \frac{b}{2a}\right)^2 &= \frac{b^2 - 4ac}{4a^2}
+\end{aligned}
+\]
+
+Words inside math need \texttt{\textbackslash text\{...\}}, also
+from \texttt{amsmath}: \texttt{\$\textbackslash Delta > 0 \textbackslash
+text\{ means two roots\}\$}. Without it, \LaTeX{} sets
+``means'' as five variables multiplied together, in italic, with no
+spaces.
+
+<<quiz:tex-exponent>>=
+{
+  "question": "Which source prints x to the power 10?",
+  "choices": [
+    "$x^{10}$",
+    "$x^10$",
+    "$x**10$",
+    "x^{10}, with no dollar signs"
+  ],
+  "answer": 0,
+  "hint": "Without braces, ^ raises only the next character.",
+  "context": "$x^10$ prints x squared followed by a 0. Outside math mode, ^ is an error: Missing $ inserted. The ** of Python means nothing to LaTeX."
+}
+@
+
+% ===================================================================
+\section{Tables}
+% ===================================================================
+
+A table in \LaTeX{} is a \texttt{tabular} environment. Its argument
+gives one letter per column: \texttt{l} for left-aligned,
+\texttt{c} centered, \texttt{r} right-aligned. In each row, an
+ampersand separates the cells and \texttt{\textbackslash\textbackslash}
+ends the row, the same marks as in \texttt{align}.
+
+<<tex:tex-table>>=
+\begin{table}[ht]
+  \centering
+  \caption{Values of $y = x^2 - 2x - 3$.}
+  \label{tab:values}
+  \begin{tabular}{rr}
+    \toprule
+    $x$  & $y$  \\
+    \midrule
+    $-2$ & $5$  \\
+    $-1$ & $0$  \\
+    $0$  & $-3$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+@
+
+The three rules come from the \texttt{booktabs} package:
+\texttt{\textbackslash toprule} and \texttt{\textbackslash
+bottomrule} are heavier lines above and below, and
+\texttt{\textbackslash midrule} a light one under the heading row,
+each with a little space around it. Plain \LaTeX{} has
+\texttt{\textbackslash hline} and vertical bars in the column
+letters, but a table reads better with three rules and no boxes,
+which is what \texttt{booktabs} was written to encourage.
+
+The \texttt{table} environment around the \texttt{tabular} makes it
+a \emph{float}, explained in the next section, and gives it a caption
+and a number. Captions go above tables and below figures, by long
+custom.
+
+% ===================================================================
+\section{Figures, labels, and references}
+% ===================================================================
+
+A picture goes in with \texttt{\textbackslash includegraphics}, from
+the \texttt{graphicx} package. It reads PDF, PNG, and JPEG files.
+
+<<tex:tex-figure>>=
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{robot.jpg}
+  \caption{The robot at its first scrimmage.}
+  \label{fig:robot}
+\end{figure}
+@
+
+\texttt{width=0.6\textbackslash textwidth} scales the picture to 60
+percent of the width of the text. The homework draws its figure
+with TikZ, a drawing language inside \LaTeX, instead of loading a
+file; the \texttt{figure} environment around it is the same.
+
+A \texttt{figure} or \texttt{table} is a \emph{float}: \LaTeX{} may
+move it to the top of this page or the next, so that a page is not
+left half empty. \texttt{[ht]} says ``here, if it fits, otherwise
+the top of a page.'' Because a float moves, you never write ``the
+table below.'' You give it a name with \texttt{\textbackslash
+label} and refer to it by that name:
+\texttt{Table\textasciitilde\textbackslash ref\{tab:values\}} prints
+``Table 1,'' and \texttt{\textbackslash eqref\{eq:quadratic\}}, from
+\texttt{amsmath}, prints ``(5)'' with the parentheses an equation
+number wears. The tilde is a space that never breaks, so ``Table''
+and ``1'' stay on one line. Put \texttt{\textbackslash label} after
+\texttt{\textbackslash caption}; the caption is what makes the
+number.
+
+Numbers are worked out as \LaTeX{} goes, so on the first run a
+reference to something later in the document does not know its
+number yet. \LaTeX{} writes the labels to the \texttt{.aux} file
+and prints ``??'' in their place. The second run reads the
+\texttt{.aux} and fills them in. That is why you run
+\texttt{pdflatex} twice, or let \texttt{latexmk} decide.
+
+\maxim{Name it with a label and point to it with a ref; never type a number that LaTeX can keep for you.}
+
+<<quiz:tex-ref>>=
+{
+  "question": "After one run of pdflatex, the PDF says Equation (??). What is the usual reason?",
+  "choices": [
+    "The label's number is written to the .aux file on that run and read on the next; run pdflatex again",
+    "Equation numbers need the booktabs package",
+    "The PDF viewer cannot show equation numbers",
+    "\\eqref only works for tables"
+  ],
+  "answer": 0,
+  "hint": "LaTeX reads the document once, from top to bottom, per run.",
+  "context": "If ?? survives a second run, the label is misspelled or missing, and the log says: Reference `eq:quad' on page 1 undefined. latexmk keeps running until the references settle."
+}
+@
+
+% ===================================================================
+\section{A bibliography}
+% ===================================================================
+
+Sources go in a separate file, a \emph{bibliography database} that
+ends in \texttt{.bib}. Each entry has a type, a key you choose, and
+fields:
+
+<<text:homework-bib>>=
+@@book{katz,
+  author    = {Victor J. Katz},
+  title     = {A History of Mathematics: An Introduction},
+  edition   = {3},
+  publisher = {Addison-Wesley},
+  location  = {Boston},
+  year      = {2009},
+}
+@
+
+The \texttt{biblatex} package reads that file. In the preamble,
+\texttt{\textbackslash usepackage[style=numeric]\{biblatex\}} loads
+it with numbered citations, and
+\texttt{\textbackslash addbibresource\{homework.bib\}} names the
+file. In the text, \texttt{\textbackslash cite\{katz\}} prints
+``[1]''. At the end, \texttt{\textbackslash printbibliography}
+prints the list, with only the entries you cited, sorted and
+formatted by the style. Change \texttt{numeric} to
+\texttt{authoryear} and every citation becomes ``(Katz 2009)'',
+with nothing else edited.
+
+A separate program, \texttt{biber}, does the sorting and
+formatting. The build is therefore pdflatex (which notes what you
+cited), biber (which looks the keys up in the \texttt{.bib} file),
+and pdflatex twice more (which put the list and the numbers in).
+\texttt{latexmk -pdf} runs exactly that sequence for you.
+
+The older way, which you will meet in papers and journal templates,
+is Bib\TeX: \texttt{\textbackslash bibliographystyle\{plain\}} and
+\texttt{\textbackslash bibliography\{homework\}} in the document,
+and the program \texttt{bibtex} instead of \texttt{biber}. It reads
+the same \texttt{.bib} files.
+
+% ===================================================================
+\section{Reading the log}
+\label{sec:tex-log}
+% ===================================================================
+
+Everyone's \LaTeX{} file has mistakes. The skill is reading what
+\texttt{pdflatex} says about them, which it writes to the
+\texttt{.log} file. Here is a file with one misspelled command,
+\texttt{\textbackslash farc} for \texttt{\textbackslash frac}, made
+with a here-document as in Chapter~\ref{ch:db}:
+
+<<bash:tex-oops>>=
+#!/bin/sh
+mkdir -p /tmp/tex && cd /tmp/tex
+cat > oops.tex <<'END'
+\documentclass{article}
+\begin{document}
+The roots are
+$x = \farc{-b \pm \sqrt{b^2 - 4ac}}{2a}$.
+\end{document}
+END
+pdflatex -interaction=nonstopmode oops.tex >/dev/null
+grep -A 2 '^!' oops.log
+@
+
+<<text:tex-oops-out>>=
+! Undefined control sequence.
+l.4 $x = \farc
+              {-b \pm \sqrt{b^2 - 4ac}}{2a}$.
+@
+
+An error in the log starts with an exclamation mark and a short
+message. The line that starts \texttt{l.4} says the error was found
+on line 4 of the file, and it is split at the exact point
+\TeX{} had read to: the end of the first piece is the last thing
+read. Here that is \texttt{\textbackslash farc}, a \emph{control
+sequence}, which is \TeX's name for a command, that nobody defined.
+Fix the spelling and run again. \texttt{grep -A 2} prints each
+matching line and the two after it.
+
+Two messages account for most of the errors a beginner sees:
+
+\begin{description}
+\item[\texttt{Undefined control sequence}.] A misspelled command,
+  or a command from a package you did not load. \texttt{\textbackslash
+  eqref} without \texttt{amsmath} gives this.
+\item[\texttt{Missing \$ inserted}.] Math outside math mode: a
+  \texttt{\textasciicircum}, a \texttt{\_}, or a math command such
+  as \texttt{\textbackslash Delta} in ordinary text. It also comes
+  from an underscore in a file name typed as text; write it
+  \texttt{\textbackslash\_}.
+\end{description}
+
+When there are several errors, fix the first one and build again.
+\TeX{} tries to carry on after an error by guessing, and a wrong
+guess makes more errors further down that are only echoes of the
+first. The lab's started copy shows exactly that.
+
+Some problems are only \emph{warnings}, and the PDF is made anyway.
+Two you should never ignore are ``Reference \ldots undefined'' and
+``Citation \ldots undefined.'' After a full build they mean a
+misspelled label or key, and the PDF shows ``??'' or a bold key
+where a number should be. ``Overfull \textbackslash hbox'' means a
+line sticks out into the margin; it is worth fixing in a final copy.
+
+Run \texttt{pdflatex} without \texttt{-interaction=nonstopmode} and
+it stops at the first error with a \texttt{?} prompt. Type
+\texttt{x} and Enter to quit, or press Enter to let it carry on.
+
+<<quiz:tex-missing-dollar>>=
+{
+  "question": "The log says ! Missing $ inserted. and l.12 The discriminant is \\Delta. What is wrong on line 12?",
+  "choices": [
+    "\\Delta is a math command used outside math mode; write $\\Delta$",
+    "The file needs \\usepackage{greek}",
+    "Line 12 needs a dollar sign at its very start",
+    "\\Delta is misspelled"
+  ],
+  "answer": 0,
+  "hint": "TeX inserted a $ because it found math in ordinary text.",
+  "context": "The error points at the line and the place TeX had read to. A misspelled command would say Undefined control sequence instead."
+}
+@
+
+% ===================================================================
+\section{LyX}
+% ===================================================================
 
 <<package:lyx>>=
 {
   "name": "LyX",
   "install": "sudo apt install lyx",
   "home": "https://www.lyx.org/",
-  "docs": "https://www.lyx.org/",
+  "docs": "https://wiki.lyx.org/",
   "tour": "https://www.lyx.org/",
-  "note": "LyX needs a TeX installation, and the Debian package pulls one in. The tutorials are inside the program, under Help. You pick a section from a menu. LyX writes the LaTeX. The screen shows the structure, which is WYSIWYM.",
+  "note": "LyX needs a TeX installation, and the Debian package recommends one. Its tutorial and user's guide are inside the program, under Help. Its own file, .lyx, is text, and File, Export, LaTeX (pdflatex) writes the .tex file it builds from.",
   "fedora": "sudo dnf install lyx"
 }
 @
+
+LyX is a visual front end to \LaTeX. You choose the document class
+under Document, Settings. The list at the left of the toolbar,
+where Writer shows paragraph styles, shows LyX's: Standard, Section,
+Subsection, Itemize, Enumerate. Pick Section and type, and you see a
+numbered heading. Control-M opens a math box, and inside it you type
+the same commands as in this chapter: \texttt{\textbackslash frac}
+makes a fraction with two boxes to fill, \texttt{\textasciicircum}
+an exponent, and \texttt{\textbackslash alpha} an $\alpha$. Insert,
+Float, Table and Insert, Float, Figure make floats with captions,
+and Insert, Cross-Reference points to a label.
+
+View, PDF (pdflatex) builds the document with the same engine you
+ran by hand, and View, Code Preview Pane shows the \LaTeX{} LyX is
+writing. That pane is the best way to learn \LaTeX{} from LyX: do
+something with the menus, and read the commands it became. When a
+build fails, LyX shows the log's errors in a list, with the same
+messages you met above.
+
+The \texttt{.lyx} file is text, so it goes in Git like a
+\texttt{.tex} file, and File, Export, \LaTeX{} (pdflatex) writes a
+\texttt{.tex} file you can send to someone who does not use LyX.
 
 % ===================================================================
 \section{Presentations with \LaTeX, LyX, and noweb}
@@ -112,11 +590,11 @@ Mia finished level one in 42 seconds.
 % ===================================================================
 
 A talk can be written the same way as the lab note. You name the
-slides and the points. A class places them. The class is called
+slides and the points, and a class places them. The class is called
 beamer. A frame is one slide. This is the section
 Chapter~\ref{ch:talks} points back to. That chapter is about giving
-a good talk, with beamer and with LibreOffice Impress, where you place
-the boxes on the slide yourself.
+a good talk, with beamer and with LibreOffice Impress, where you
+place the boxes on the slide yourself.
 
 The smallest deck is a title slide and one claim. \texttt{beamer}
 is the document class. The titlepage frame prints the title. The
@@ -144,15 +622,14 @@ line on the slide. The slide holds the claim.
     "Save the beamer listing as slides.tex",
     "pdflatex slides.tex"
   ],
-  "note": "This needs the beamer class, in texlive-latex-recommended, and TikZ for drawings; sudo apt install texlive-latex-extra brings both. The one-page note in the lab needs only texlive-latex-recommended."
+  "note": "This needs the beamer class, in texlive-latex-recommended, and TikZ for drawings; sudo apt install texlive-latex-extra brings both, and more packages a talk may want."
 }
 @
 
-In LyX, set the document class to a Beamer presentation. The style
-menu gains a frame. You type the title of the frame and the words,
-and LyX writes the frame environment. Exporting to PDF runs
-pdf\LaTeX, the same engine as the command above. The saved file is
-still the structural commands.
+Everything else in this chapter works in a frame: math, tables,
+figures, and references. In LyX, set the document class to a Beamer
+presentation. The style list gains a frame. You type the title of
+the frame and the words, and LyX writes the frame environment.
 
 This book keeps a short deck in the source of each chapter. The
 chunk is a beamer document, the same shape as the listing, and its
@@ -169,23 +646,110 @@ wanted to leave on the screen.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch08-tex}{Mark the first line as a section, then run pdfLaTeX.}
+\notebooklink{ch08-tex}{Find the error by reading the log, then build the homework with every reference resolved.}
 
-The finished note marks its first line as a section. The started
-note has the sentence, and a comment where the section command
-belongs. Add the command. Then run pdf\LaTeX. The PDF should show
-a heading.
+The lab is Maya's homework: the derivation of the quadratic formula
+in an \texttt{align}, the formula as a numbered equation, a worked
+example that refers to it with \texttt{\textbackslash eqref}, a
+table of values, a TikZ figure of the parabola, and one citation.
+\texttt{projects/complete/} holds the finished
+\texttt{homework.tex}, its \texttt{homework.bib}, and
+\texttt{check.sh}, which builds the PDF and then reads the log the
+way the last section did. \texttt{projects/started/} has the same
+files, with one mistake in the \texttt{.tex}.
+
+\texttt{check.sh} runs \texttt{pdflatex}, \texttt{biber}, and
+\texttt{pdflatex} twice, the sequence from the bibliography section,
+throwing away what they print. Then it looks in the log for lines
+that start with \texttt{!} and prints each one with its
+\texttt{l.} line; it looks for undefined references and citations;
+and it says how many pages the PDF has. The status is 0 only when
+the log is clean, so a script or a Makefile can use it. On the
+finished copy:
+
+<<bash:tex-check>>=
+#!/bin/sh
+cd labs/ch08-tex/projects/complete
+sh check.sh
+@
+
+<<text:tex-check-out>>=
+homework.pdf: 3 pages
+no errors, no undefined references
+@
+
+On the started copy:
+
+<<bash:tex-check-started>>=
+#!/bin/sh
+cd labs/ch08-tex/projects/started
+sh check.sh
+@
+
+<<text:tex-check-started-out>>=
+errors in homework.log:
+  ! Missing $ inserted.
+  l.39 The number under the root, \Delta
+  ! Missing $ inserted.
+  l.40 \emph{discriminant}. When $\Delta
+homework.pdf: 3 pages
+@
+
+Two errors, but one mistake. Find line 39 of the started
+\texttt{homework.tex}, compare it with the message, and fix it; the second error, on line 40, goes away with the first.
+
+The steps:
+
+\begin{enumerate}
+\item Run \texttt{sh check.sh} in \texttt{projects/started}, as
+  above. Open \texttt{homework.log} in an editor, search for the
+  first line that starts with \texttt{!}, and read the lines after it.
+\item Fix the mistake in \texttt{homework.tex} and run
+  \texttt{check.sh} again until it says there are no errors and no
+  undefined references. Open \texttt{homework.pdf}.
+\item Break it on purpose, one way at a time, and read what
+  \texttt{check.sh} says. Put each back before the next.
+  \begin{itemize}
+  \item Misspell \texttt{\textbackslash frac}.
+  \item Change \texttt{eq:quadratic} in the \texttt{\textbackslash
+    eqref} to \texttt{eq:quad}.
+  \item Change \texttt{katz} in the \texttt{\textbackslash cite}
+    to \texttt{katz09}.
+  \item Delete \texttt{\textbackslash usepackage\{amsmath\}}.
+  \end{itemize}
+\item Build it with \texttt{latexmk -pdf homework.tex} instead, and
+  compare the PDF.
+\end{enumerate}
+
+\paragraph{Your turn.} Add a third section to the homework: solve
+$2x^2 + 3x - 2 = 0$ with the quadratic formula, and refer to it as
+\texttt{\textbackslash eqref\{eq:quadratic\}}, add the values of $y$ for $x$ from $-3$
+to $1$ as a second table with a caption and a label, and refer to
+that table in a sentence. Then open \texttt{homework.tex} in LyX
+(File, Import, \LaTeX{} (plain)), look at what LyX makes of it, and
+compare the PDF.
 
 <<project:labs/ch08-tex/README.md>>=
-# Lab: one section
+# Lab: the quadratic formula
+
+Maya's math homework, in LaTeX. Needs pdflatex, amsmath, booktabs,
+TikZ, biblatex, and biber (see the TeX Live sidebar in the chapter).
 
     cd labs/ch08-tex/projects/complete
-    pdflatex notes.tex
+    sh check.sh
 
-That writes notes.pdf. The started file has the sentence and a
-comment where the section command belongs. Add the command, then
-run pdflatex on `projects/started/notes.tex` as well. The PDF
-should show a heading.
+That builds homework.pdf and prints "no errors, no undefined
+references".
+
+    cd ../started
+    sh check.sh
+
+The started copy has one mistake. check.sh prints the errors from
+homework.log, each with its line number (l.NN). Fix the first, build
+again, and repeat until the log is clean. Then try latexmk -pdf.
+
+`projects/complete/notes.tex` is the short lab note from the start
+of the chapter: `pdflatex notes.tex`.
 
 Notebook: `notebooks/ch08-tex.ipynb`.
 @
@@ -194,58 +758,314 @@ Notebook: `notebooks/ch08-tex.ipynb`.
 <<tex:lab-notes>>
 @
 
-<<project:labs/ch08-tex/projects/started/notes.tex>>=
-\documentclass{article}
+<<project:labs/ch08-tex/projects/complete/homework.tex>>=
+\documentclass[11pt]{article}
+\usepackage{amsmath}   % align, \text, \eqref
+\usepackage{booktabs}  % \toprule, \midrule, \bottomrule
+\usepackage{tikz}      % the drawing in Figure 1
+\usepackage[style=numeric]{biblatex}
+\addbibresource{homework.bib}
+\setlength{\belowcaptionskip}{6pt} % room under a table's caption
+
+\title{Homework 7: The Quadratic Formula}
+\author{Maya}
+\date{December 2026}
+
 \begin{document}
-% TODO: mark the next line as a section title.
-Mia finished level one in 42 seconds.
+\maketitle
+
+\section{Completing the square}
+
+Every quadratic equation can be written as
+\begin{equation}
+  ax^2 + bx + c = 0, \qquad a \neq 0.
+  \label{eq:general}
+\end{equation}
+Divide \eqref{eq:general} by $a$, move the constant to the right,
+and add the same number to both sides so that the left side is a
+perfect square. This is \emph{completing the square}, the method
+al-Khwarizmi explained with drawings of squares in the 820s~\cite{katz}:
+\begin{align}
+  x^2 + \frac{b}{a}x &= -\frac{c}{a} \\
+  x^2 + \frac{b}{a}x + \frac{b^2}{4a^2} &= \frac{b^2}{4a^2} - \frac{c}{a} \\
+  \left(x + \frac{b}{2a}\right)^2 &= \frac{b^2 - 4ac}{4a^2}
+\end{align}
+Take the square root of both sides and subtract $\frac{b}{2a}$:
+\begin{equation}
+  x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}.
+  \label{eq:quadratic}
+\end{equation}
+The number under the root, $\Delta = b^2 - 4ac$, is the
+\emph{discriminant}. When $\Delta > 0$ there are two real roots,
+when $\Delta = 0$ one, and when $\Delta < 0$ none.
+
+\section{An example}
+
+Take $y = x^2 - 2x - 3$, so $a = 1$, $b = -2$, and $c = -3$.
+Equation~\eqref{eq:quadratic} gives
+\[
+  x = \frac{2 \pm \sqrt{4 + 12}}{2} = \frac{2 \pm 4}{2},
+\]
+so the roots are $\alpha = 3$ and $\beta = -1$. Their sum,
+$\alpha + \beta = 2$, is $-b/a$, and their product,
+$\alpha\beta = -3$, is $c/a$. Table~\ref{tab:values} lists some
+values of $y$, and Figure~\ref{fig:parabola} draws the curve.
+
+\begin{table}[ht]
+  \centering
+  \caption{Values of $y = x^2 - 2x - 3$.}
+  \label{tab:values}
+  \begin{tabular}{rr}
+    \toprule
+    $x$  & $y$  \\
+    \midrule
+    $-2$ & $5$  \\
+    $-1$ & $0$  \\
+    $0$  & $-3$ \\
+    $1$  & $-4$ \\
+    $2$  & $-3$ \\
+    $3$  & $0$  \\
+    $4$  & $5$  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.5]
+    \draw[->] (-3,0) -- (5,0) node[right] {$x$};
+    \draw[->] (0,-5) -- (0,6) node[above] {$y$};
+    \draw[thick, domain=-2:4, smooth, samples=50]
+      plot (\x, {\x*\x - 2*\x - 3});
+    \fill (-1,0) circle (3pt) node[above left] {$\beta$};
+    \fill (3,0) circle (3pt) node[above right] {$\alpha$};
+  \end{tikzpicture}
+  \caption{The parabola $y = x^2 - 2x - 3$ crosses the $x$-axis
+    at its two roots.}
+  \label{fig:parabola}
+\end{figure}
+
+The lowest point of the parabola is halfway between the roots, at
+$x = -\frac{b}{2a} = 1$, where $y = -4$: the same $\frac{b}{2a}$
+that appeared when we completed the square.
+
+\printbibliography
 \end{document}
+@
+
+<<project:labs/ch08-tex/projects/complete/homework.bib>>=
+<<text:homework-bib>>
+@
+
+<<project:labs/ch08-tex/projects/complete/check.sh>>=
+#!/bin/sh
+# check.sh: build homework.pdf, then read the log the way you would.
+# Run it in the folder that holds the .tex file:  sh check.sh
+doc=${1:-homework}
+build() {
+  pdflatex -interaction=nonstopmode "$doc.tex" >/dev/null
+}
+build
+biber "$doc" >/dev/null || echo "biber failed: read $doc.blg"
+build
+build
+status=0
+if grep -q '^!' "$doc.log"; then
+  echo "errors in $doc.log:"
+  # Each error starts with ! and ends with l.NN, the line it was on.
+  awk '/^!/ { print "  " $0; want = 1; next }
+       want && /^l\.[0-9]/ { print "  " $0; want = 0 }' "$doc.log"
+  status=1
+fi
+if grep -E 'Reference|Citation' "$doc.log" | grep -q 'undefined'; then
+  grep -E "(Reference|Citation) .* undefined" "$doc.log" | sort -u
+  status=1
+fi
+pages=$(sed -n 's/^Output written on .* (\([0-9]*\) pages*,.*/\1/p' "$doc.log")
+echo "$doc.pdf: ${pages:-no} pages"
+[ "$status" = 0 ] && echo "no errors, no undefined references"
+exit $status
+@
+
+<<project:labs/ch08-tex/projects/started/homework.tex>>=
+\documentclass[11pt]{article}
+\usepackage{amsmath}   % align, \text, \eqref
+\usepackage{booktabs}  % \toprule, \midrule, \bottomrule
+\usepackage{tikz}      % the drawing in Figure 1
+\usepackage[style=numeric]{biblatex}
+\addbibresource{homework.bib}
+\setlength{\belowcaptionskip}{6pt} % room under a table's caption
+
+\title{Homework 7: The Quadratic Formula}
+\author{Maya}
+\date{December 2026}
+
+\begin{document}
+% TODO: sh check.sh reports an error. Read homework.log, find the
+% line it names, and fix it.
+\maketitle
+
+\section{Completing the square}
+
+Every quadratic equation can be written as
+\begin{equation}
+  ax^2 + bx + c = 0, \qquad a \neq 0.
+  \label{eq:general}
+\end{equation}
+Divide \eqref{eq:general} by $a$, move the constant to the right,
+and add the same number to both sides so that the left side is a
+perfect square. This is \emph{completing the square}, the method
+al-Khwarizmi explained with drawings of squares in the 820s~\cite{katz}:
+\begin{align}
+  x^2 + \frac{b}{a}x &= -\frac{c}{a} \\
+  x^2 + \frac{b}{a}x + \frac{b^2}{4a^2} &= \frac{b^2}{4a^2} - \frac{c}{a} \\
+  \left(x + \frac{b}{2a}\right)^2 &= \frac{b^2 - 4ac}{4a^2}
+\end{align}
+Take the square root of both sides and subtract $\frac{b}{2a}$:
+\begin{equation}
+  x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}.
+  \label{eq:quadratic}
+\end{equation}
+The number under the root, \Delta = b^2 - 4ac, is the
+\emph{discriminant}. When $\Delta > 0$ there are two real roots,
+when $\Delta = 0$ one, and when $\Delta < 0$ none.
+
+\section{An example}
+
+Take $y = x^2 - 2x - 3$, so $a = 1$, $b = -2$, and $c = -3$.
+Equation~\eqref{eq:quadratic} gives
+\[
+  x = \frac{2 \pm \sqrt{4 + 12}}{2} = \frac{2 \pm 4}{2},
+\]
+so the roots are $\alpha = 3$ and $\beta = -1$. Their sum,
+$\alpha + \beta = 2$, is $-b/a$, and their product,
+$\alpha\beta = -3$, is $c/a$. Table~\ref{tab:values} lists some
+values of $y$, and Figure~\ref{fig:parabola} draws the curve.
+
+\begin{table}[ht]
+  \centering
+  \caption{Values of $y = x^2 - 2x - 3$.}
+  \label{tab:values}
+  \begin{tabular}{rr}
+    \toprule
+    $x$  & $y$  \\
+    \midrule
+    $-2$ & $5$  \\
+    $-1$ & $0$  \\
+    $0$  & $-3$ \\
+    $1$  & $-4$ \\
+    $2$  & $-3$ \\
+    $3$  & $0$  \\
+    $4$  & $5$  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.5]
+    \draw[->] (-3,0) -- (5,0) node[right] {$x$};
+    \draw[->] (0,-5) -- (0,6) node[above] {$y$};
+    \draw[thick, domain=-2:4, smooth, samples=50]
+      plot (\x, {\x*\x - 2*\x - 3});
+    \fill (-1,0) circle (3pt) node[above left] {$\beta$};
+    \fill (3,0) circle (3pt) node[above right] {$\alpha$};
+  \end{tikzpicture}
+  \caption{The parabola $y = x^2 - 2x - 3$ crosses the $x$-axis
+    at its two roots.}
+  \label{fig:parabola}
+\end{figure}
+
+The lowest point of the parabola is halfway between the roots, at
+$x = -\frac{b}{2a} = 1$, where $y = -4$: the same $\frac{b}{2a}$
+that appeared when we completed the square.
+
+\printbibliography
+\end{document}
+@
+
+<<project:labs/ch08-tex/projects/started/homework.bib>>=
+<<text:homework-bib>>
+@
+
+<<project:labs/ch08-tex/projects/started/check.sh>>=
+<<project:labs/ch08-tex/projects/complete/check.sh>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch45-wysiwym>>=
+<<quiz:tex-wysiwym>>=
 {
   "question": "What does WYSIWYM mean for a document?",
   "choices": [
+    "You write what each part is, such as a section or an equation, and a program places it",
     "The file stores a picture of the finished page",
-    "You name the structure, and a program places it",
-    "You draw each letter as a bitmap",
+    "You see the finished page while you type, and the file remembers it",
     "LyX stores the page and refuses to write LaTeX"
   ],
-  "answer": 1,
-  "hint": "A section command names a role. The document class chooses the font.",
-  "context": "Knuth built TeX to place boxes and glue for a beautiful book. Lamport's LaTeX is the layer that names structure. LyX, begun by Matthias Ettrich in 1995, is the editor that shows that structure on screen and calls the idea WYSIWYM."
+  "answer": 0,
+  "hint": "The third choice is the last chapter's bargain, WYSIWYG.",
+  "context": "Knuth built TeX to place boxes and glue for a beautiful book. Lamport's LaTeX names the structure, and a document class decides the look. LyX, begun by Matthias Ettrich in 1995, shows that structure on screen."
 }
 @
 
-<<quiz:ch45-structure>>=
+<<quiz:tex-align>>=
 {
-  "question": "In LaTeX you mark a heading as a section, instead of choosing its font and its position on the page. What did you specify?",
+  "question": "In an align environment, what do & and \\\\ do?",
   "choices": [
-    "The printer's paper size",
-    "The structure. A document class decides how a section looks",
-    "A picture of the heading, the way a word processor stores one",
-    "A shell pipeline that will run when the PDF opens"
+    "& marks the point that lines up from row to row, and \\\\ ends a row",
+    "& means and, and \\\\ prints a backslash",
+    "& starts math mode, and \\\\ ends it",
+    "& numbers the equation, and \\\\ removes the number"
   ],
-  "answer": 1,
-  "hint": "The source names the role of the line. The class file is allowed to change its mind about the type.",
-  "context": "That split is why the same LaTeX source can be restyled by changing the class, and why a one-word edit stays a one-word edit in version control. LyX edits that structure on screen. It writes LaTeX, and pdfLaTeX does the placement."
+  "answer": 0,
+  "hint": "A tabular uses the same two marks.",
+  "context": "align comes from amsmath and numbers each row; align* numbers none. Put & just before the equals sign of each row and the equals signs line up."
 }
 @
 
-<<quiz:ch45-frame>>=
+<<quiz:tex-float>>=
+{
+  "question": "Why do LaTeX writers refer to Table \\ref{tab:values} instead of writing the table below?",
+  "choices": [
+    "A table is a float, which LaTeX may move to another place, and \\ref always gives its current number",
+    "LaTeX cannot print the word below",
+    "\\ref makes the table appear where it is mentioned",
+    "Tables cannot have captions unless they are referenced"
+  ],
+  "answer": 0,
+  "hint": "[ht] means here if it fits.",
+  "context": "Floats move to avoid half-empty pages. The label names the number the caption makes; \\ref and \\eqref print it, and stay right when tables and equations are added."
+}
+@
+
+<<quiz:tex-biber>>=
+{
+  "question": "A document uses biblatex. Which build sequence produces the citation numbers and the reference list?",
+  "choices": [
+    "pdflatex, biber, pdflatex, pdflatex; or latexmk -pdf, which runs them",
+    "biber alone",
+    "pdflatex once",
+    "bibtex, then biber"
+  ],
+  "answer": 0,
+  "hint": "pdflatex records what you cited; another program looks it up.",
+  "context": "The first run writes the cited keys; biber reads the .bib file and writes a sorted list; the next runs put the list and the numbers in. Older documents use BibTeX the same way, with bibtex in place of biber."
+}
+@
+
+<<quiz:tex-frame>>=
 {
   "question": "In a beamer document, what is a frame?",
   "choices": [
-    "A spreadsheet cell",
     "One slide. The class places it",
+    "A float that holds a figure",
     "A Calligra Stage animation",
     "The log file pdflatex writes beside the PDF"
   ],
-  "answer": 1,
+  "answer": 0,
   "hint": "The titlepage frame is the first slide. The next frame environment is the next slide.",
   "context": "LyX can use the Beamer class and still write LaTeX. noweb keeps a beamer chunk beside each chapter of this book. LibreOffice Impress, in the presentations chapter, is the tool where you place the boxes yourself."
 }
@@ -256,17 +1076,25 @@ Mia finished level one in 42 seconds.
 % ===================================================================
 
 The lessons at \url{https://www.learnlatex.org/} are the right next
-hour. After you install LyX, the same kind of lesson is in its Help
-menu. The beamer class manual is the reference for a talk. The
-not-so-short introduction is the book people keep beside them while
-learning \LaTeX.
+hour; each has an example you can edit and build in the browser.
+The not-so-short introduction is the book people keep beside them
+while learning \LaTeX, and its chapter on math lists the symbols
+this chapter left out. The \texttt{amsmath} user's guide covers
+every kind of multi-line equation. After you install LyX, its Help
+menu has a tutorial. Chapter~\ref{ch:noweb} shows how this book's
+source mixes \LaTeX{} with code.
 
 \subsection{References}
 
 \begin{itemize}
 \item Donald E. Knuth, \emph{The \TeX book}, Addison-Wesley, 1984.
-\item Leslie Lamport, \emph{\LaTeX: A Document Preparation System}, Addison-Wesley, 1994.
+\item Leslie Lamport, \emph{\LaTeX: A Document Preparation System}, second edition, Addison-Wesley, 1994.
 \item Tobias Oetiker and others, \emph{The Not So Short Introduction to \LaTeX}. \url{https://tobi.oetiker.ch/lshort/lshort.pdf}
+\item Learn \LaTeX. \url{https://www.learnlatex.org/}
+\item American Mathematical Society, \emph{User's Guide for the amsmath Package}. \url{https://ctan.org/pkg/amsmath}
+\item Simon Fear, \emph{Publication quality tables in \LaTeX} (the booktabs manual). \url{https://ctan.org/pkg/booktabs}
+\item Philip Kime, Moritz Wemheuer, and Philipp Lehman, \emph{The biblatex Package}. \url{https://ctan.org/pkg/biblatex}
+\item Victor J. Katz, \emph{A History of Mathematics: An Introduction}, third edition, Addison-Wesley, 2009. The homework's source for al-Khwarizmi.
 \item The beamer class. \url{https://ctan.org/pkg/beamer}
 \item LyX. \url{https://www.lyx.org/}
 \item Chapter~\ref{ch:words}, Chapter~\ref{ch:talks}, and Chapter~\ref{ch:noweb}.
@@ -274,11 +1102,25 @@ learning \LaTeX.
 
 \subsection{Glossary}
 
+\paragraph{amsmath.} The American Mathematical Society's \LaTeX{} package for equations, with \texttt{align}, \texttt{\textbackslash text}, and \texttt{\textbackslash eqref}.
 \paragraph{beamer.} A \LaTeX{} document class for slides. A frame is one slide. The class places it.
+\paragraph{biber.} The program that reads a \texttt{.bib} file for the \texttt{biblatex} package and sorts and formats the reference list.
+\paragraph{Bib\TeX.} The older bibliography program for \LaTeX, and the format of the \texttt{.bib} files that both it and biber read.
+\paragraph{booktabs.} A \LaTeX{} package for tables with three rules: \texttt{\textbackslash toprule}, \texttt{\textbackslash midrule}, and \texttt{\textbackslash bottomrule}.
+\paragraph{Control sequence.} \TeX's name for a command, such as \texttt{\textbackslash frac}. ``Undefined control sequence'' means a command nobody defined.
+\paragraph{Display math.} An equation set on its own line, between \texttt{\textbackslash[} and \texttt{\textbackslash]} or in an \texttt{equation} environment.
+\paragraph{Document class.} The first choice in a \LaTeX{} file, such as \texttt{article} or \texttt{beamer}. It decides how the structure looks.
+\paragraph{Environment.} A \texttt{\textbackslash begin\{name\}} and its \texttt{\textbackslash end\{name\}}, such as \texttt{itemize} or \texttt{equation}, and what is between them.
+\paragraph{Float.} A table or figure that \LaTeX{} may move to the top of a page so that pages fill well. Refer to it by \texttt{\textbackslash ref}.
+\paragraph{Inline math.} Math inside a sentence, between dollar signs.
 \paragraph{\LaTeX.} Commands, written by Leslie Lamport, that name the structure of a document on top of \TeX. You mark a section or a list. A document class decides how it looks. This book is \LaTeX.
+\paragraph{latexmk.} A program that runs \texttt{pdflatex}, \texttt{biber}, and the rest as many times as a document needs.
 \paragraph{LyX.} A visual editor that writes \LaTeX. The screen shows the structure. The saved file is still text, and the PDF is still produced by \TeX. This is the program that uses the name WYSIWYM.
+\paragraph{Preamble.} The part of a \LaTeX{} file between \texttt{\textbackslash documentclass} and \texttt{\textbackslash begin\{document\}}, where packages are loaded.
 \paragraph{\TeX.} Donald Knuth's typesetting language. It places boxes and stretchable space. \LaTeX{} and this book run on top of it. \texttt{pdflatex} reads a \TeX{} file and writes a PDF.
+\paragraph{\TeX{} Live.} The distribution of \TeX, \LaTeX, their programs, fonts, and packages that Linux systems install.
 \paragraph{WYSIWYM.} What you see is what you mean. You name the structure of the document, and a program places it.
+
 <<beamer:ch08>>=
 \title{What you see is what you mean}
 \subtitle{\TeX, \LaTeX, and LyX}
@@ -289,24 +1131,48 @@ learning \LaTeX.
 \end{frame}
 \begin{frame}{WYSIWYM}
   \begin{itemize}
-    \item You name a section, a list, an emphasis.
-    \item A document class decides the type and the margins.
-    \item LyX shows that structure and writes \LaTeX.
+    \item You name a section, a list, an equation.
+    \item A document class decides the type, the margins, the numbers.
+    \item \TeX{} (Knuth) places boxes; \LaTeX{} (Lamport) names structure; LyX shows it.
   \end{itemize}
 \end{frame}
-\begin{frame}{Three layers}
+\begin{frame}[fragile]{A document}
   \begin{itemize}
-    \item \TeX{} places boxes and glue.
-    \item \LaTeX{} names the structure.
-    \item The page in front of you was compiled.
+    \item \verb|\documentclass{article}|, the preamble, \verb|\begin{document}|.
+    \item \verb|\section|, \verb|\emph|, \verb|itemize|, \verb|enumerate|.
+    \item \verb|\usepackage{amsmath}| adds features.
+    \item \verb|pdflatex notes.tex| writes the PDF and the log.
   \end{itemize}
 \end{frame}
-\begin{frame}{A talk is the same idea}
+\begin{frame}{Math mode}
   \begin{itemize}
-    \item A beamer frame is one slide.
-    \item LyX can use the Beamer class.
-    \item This book's decks are beamer chunks in the chapter source.
-    \item In Impress, you place the boxes yourself.
+    \item Inline between dollar signs; display between \texttt{\textbackslash[} and \texttt{\textbackslash]}.
+    \item $x^{10}$, $x_1$, $\frac{b}{2a}$, $\sqrt{b^2-4ac}$, $\alpha$, $\Delta$.
+  \end{itemize}
+  \[
+    x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+  \]
+\end{frame}
+\begin{frame}{Tables, figures, references}
+  \begin{itemize}
+    \item \texttt{tabular} with booktabs rules; \texttt{\textbackslash includegraphics}.
+    \item Floats move: name them with \texttt{\textbackslash label}, cite with \texttt{\textbackslash ref}.
+    \item biblatex and biber for the reference list; \texttt{latexmk -pdf} runs it all.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Reading the log}
+  \begin{itemize}
+    \item An error starts with \texttt{!}; \texttt{l.4} is the line.
+    \item Undefined control sequence: a misspelled command or a missing package.
+    \item Missing \$ inserted: math outside math mode.
+    \item Fix the first error first; the rest may be echoes.
+  \end{itemize}
+\end{frame}
+\begin{frame}{LyX and slides}
+  \begin{itemize}
+    \item LyX: pick the structure from a menu, Control-M for math.
+    \item View, Code Preview Pane shows the \LaTeX{} it writes.
+    \item A beamer frame is one slide; this book's decks are beamer chunks.
   \end{itemize}
 \end{frame}
 \end{document}

@@ -73,7 +73,7 @@ spreadsheets do that well.
   "install": "sudo apt install libreoffice-calc",
   "home": "https://www.libreoffice.org/discover/calc/",
   "docs": "https://help.libreoffice.org/latest/en-US/text/scalc/main0000.html",
-  "tour": "https://books.libreoffice.org/en/CG/CG.html",
+  "tour": "https://books.libreoffice.org/en/CG262/CG262.html",
   "note": "The spreadsheet in LibreOffice, and the one this chapter teaches in. Its own file is ODS. It opens and saves CSV and XLSX, and it has pivot tables. The tour link is the Calc Guide, a free book from the LibreOffice documentation team.",
   "fedora": "sudo dnf install libreoffice-calc"
 }

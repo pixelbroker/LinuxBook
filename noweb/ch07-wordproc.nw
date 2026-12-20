@@ -4,22 +4,37 @@
 \presentationlink{7}
 
 % ===================================================================
-\section{The page you can see}
+\section{A report due Friday}
 % ===================================================================
 
-A word processor shows you the page while you write it. The letters
-sit where they will sit when you print. You can drag a picture, pick
-a typeface for one sentence, and see the result before you save.
-The name for that bargain is WYSIWYG: what you see is what you get.
-The file remembers the page.
+Ms.~Lin, the teacher who advises the robotics team from
+Chapter~\ref{ch:sheets}, also teaches the engineering class, and she
+has asked each student for a two-page report on one part of the
+robot. Maya, who writes the drive code, is writing ``How Our Robot
+Drives.'' It needs a title, a table of contents, headings, a list of
+parts, a table of the team's hours, a chart with a caption, and a
+PDF to hand in. Before she hands it in, Ana, the software lead, will
+read the draft and suggest changes.
 
-That is a good way to write a letter, a school paper, or a handout.
-It is a confusing way to write a book that has to be rebuilt from
-source, which is why the next chapter exists. Chapter~\ref{ch:tex}
-stores what the words mean and lets a program place them. The name
-for that bargain is WYSIWYM. This chapter is the page. The next one
-is the meaning. You want both ideas, and you want to know which file
-you are holding.
+A \emph{word processor} is the program for that job. It shows you
+the page while you write it: the letters sit where they will sit
+when you print, and you can see a table or a picture in place. The
+name for that bargain is WYSIWYG, ``what you see is what you get.''
+The program in this chapter is LibreOffice Writer.
+
+You have used a word processor before, probably in a browser. The
+skill this chapter teaches is the one most people never learn:
+telling the program \emph{what each paragraph is}, a heading, a list
+item, a caption, instead of only how it should look. Do that, and the
+program gives you a table of contents, numbered figures, a PDF that a
+screen reader can navigate, and a document whose look you can change
+in one place. Skip it, and every one of those is a chore you do by
+hand.
+
+The chapter ends with a lab: a report built from a template, a draft
+with Ana's comments to resolve, the PDF and Word copies made from the
+command line, and a small Python program that opens the file and
+finds the places someone formatted by hand.
 
 % ===================================================================
 \section{A short history of the page}
@@ -32,208 +47,1666 @@ Microsoft Word, which is the program most people mean by ``a word
 processor'' now.
 
 WordStar, in 1978, put that kind of writing on CP/M machines. The
-commands were control keys. A generation learned to write with them.
-WordPerfect became the word processor of the DOS years. It could
-show you the codes hiding under the page, which was a useful
-reminder that the picture was a file full of instructions.
+commands were control keys, and a generation learned to write with
+them. WordPerfect became the word processor of the DOS years. It
+could show you the codes hiding under the page, a useful reminder
+that the picture was a file full of instructions.
 
 Microsoft Word itself dates from 1983. The file most people trade
 today, DOCX, is Word's modern document.
 
 The other line starts with StarOffice, from StarDivision in Germany
-in the middle of the 1980s. Sun released the code as OpenOffice.org.
-After Oracle bought Sun, the community continued the suite as
-LibreOffice, under The Document Foundation, in 2010. Writer is
-LibreOffice's word processor. On Debian it is the one you can
-install in a single command, and it opens Word's files.
+in the middle of the 1980s. Sun bought it and released the code as
+OpenOffice.org in 2000. After Oracle bought Sun, the community
+continued the suite as LibreOffice, under The Document Foundation,
+in 2010. Writer is LibreOffice's word processor, next to Calc from
+Chapter~\ref{ch:sheets}.
 
 Calligra Words comes from KWord, in the KDE office suite. Calligra,
-announced in 2010, is that suite's continuation. Words is its word
-processor. Sheets, in Chapter~\ref{ch:sheets}, is the grid. Stage,
-in Chapter~\ref{ch:talks}, is the slide program.
+announced in 2010, is that suite's continuation; Sheets is its grid,
+and Stage, in Chapter~\ref{ch:talks}, its slide program.
 
 % ===================================================================
-\section{Writer and Words}
+\section{The programs you can install}
 % ===================================================================
 
 <<package:writer>>=
 {
   "name": "LibreOffice Writer",
   "install": "sudo apt install libreoffice-writer",
-  "home": "https://www.libreoffice.org/",
-  "docs": "https://www.libreoffice.org/",
-  "tour": "https://www.libreoffice.org/",
-  "note": "Writer is the word processor in LibreOffice. Its own file is ODT. It opens DOCX and the older DOC format. The lab checks style names in Python and does not start the program.",
+  "home": "https://www.libreoffice.org/discover/writer/",
+  "docs": "https://help.libreoffice.org/latest/en-US/text/swriter/main0000.html",
+  "tour": "https://books.libreoffice.org/en/WG262/WG262.html",
+  "note": "The word processor in LibreOffice, and the one this chapter teaches in. Its own file is ODT. It opens and saves DOCX and opens the older DOC. The tour link is the Writer Guide, a free book from the LibreOffice documentation team. Start it from your desktop's menu, or type libreoffice --writer.",
   "fedora": "sudo dnf install libreoffice-writer"
 }
 @
+
+Writer is the program this chapter uses. Its own file is ODT, and it
+opens and saves Word's DOCX. Every menu named below is Writer's,
+from LibreOffice 7 onward; older versions put a few items in other
+places.
 
 <<package:calligrawords>>=
 {
   "name": "Calligra Words",
   "install": "sudo apt install calligrawords",
   "home": "https://calligra.org/",
-  "docs": "https://calligra.org/",
+  "docs": "https://docs.kde.org/",
   "tour": "https://calligra.org/",
-  "note": "Words is the word processor in the Calligra suite, with Sheets and Stage. It opens ODT and DOCX. Save ODT when the document will stay in Writer or Words. Save DOCX when the next person will open Word.",
+  "note": "The word processor in the Calligra suite, with Sheets and Stage. It opens ODT and DOCX, and it has paragraph styles, a table of contents, and change tracking, under its own menu names.",
   "fedora": "sudo dnf install calligra-words"
 }
 @
 
-A style is a name for a role. Heading 1, Heading 2, Body Text,
-Title. Applying a style says what the paragraph is for. Making one
-line 18 point and bold says what that line looks like today. Both
-are allowed. The style is the one that survives when you change the
-template, and it is the one another program can recognize when you
-hand it the file. Direct formatting is a picture of a single line.
-The next chapter takes the style idea the rest of the way: the
-source names the role, and a document class decides the look.
-
-The lab classifies a style name, and it classifies a filename,
-without starting Writer.
+Calligra Words is the KDE suite's word processor. It has paragraph
+styles, a table of contents, and change tracking too, and it saves
+ODT, so the ideas in this chapter carry over. Its menus differ from
+Writer's, and this chapter does not follow them.
 
 % ===================================================================
-\section{ODT, DOCX, and DOC}
+\section{Styles, not direct formatting}
+\label{sec:words-styles}
 % ===================================================================
 
-ODT is OpenDocument Text, the native file of Writer and of Words.
-It is a zip of XML, the same kind of package as the ODS workbook in
-Chapter~\ref{ch:sheets}.
+Open the lab's finished report in Writer. From the top of the book's
+repository, after \texttt{make labs}, the file is
 
-DOCX is Office Open XML for documents, the native file of modern
-Word. It is a zip of XML too. Writer and Words open it. The
-conversion is faithful for ordinary prose and styles, and it gets
-shakier when the file uses a feature only one program knows. For a
-document you will edit for years, pick one native format and stay
-there.
+\begin{center}
+\small\texttt{labs/ch07-wordproc/projects/complete/report.fodt}
+\end{center}
 
-DOC is the older binary Word format. Open it to import. Save the
-work as ODT or DOCX.
+Double-click it, or run \texttt{libreoffice --writer} with that path.
+The FODT ending, a flat ODT, is explained with the other file formats
+below; Writer opens it like any other document. Press F11. The
+\emph{Styles} deck opens at the side of the window, showing a list
+of names: Body Text, Heading 1, Heading 2, Title, Caption, and more.
+
+A \emph{paragraph style} is a named set of formatting for a whole
+paragraph: the font, its size, bold or not, the space above and
+below, and whether the paragraph stays on the same page as the next
+one. Click in the line ``The drivetrain,'' and the Styles deck
+highlights Heading 1. Click in the paragraph under it, and it
+highlights Body Text. Every paragraph in the report has a style, and
+the style says what the paragraph \emph{is}. Heading 1 says ``this
+starts a part of the report.'' It does not say ``16 point bold blue
+sans serif.'' The style decides that, in one place.
+
+\emph{Direct formatting} is the other way: select a line, click Bold,
+and pick 16 from the size box. It looks the same on the page. It is
+not the same in the file. The program now knows that the line is
+Body Text that happens to be large and bold, and nothing else. Three
+things follow.
+
+\begin{description}
+\item[Consistency.] Change the Heading 1 style (right-click it in
+  the deck, Edit Style, the Font tab) and every heading in the
+  report changes at once. Ten headings made by hand are ten edits,
+  and you will miss one.
+\item[A table of contents.] Writer builds the contents from the
+  headings, which it finds by their styles. A line that only looks
+  like a heading is left out.
+\item[Accessibility.] A screen reader, the program a blind reader
+  uses to hear a page, lets its user jump from heading to heading,
+  the way you skim with your eyes. It finds headings by their styles,
+  in the document and in the PDF. A bold line is not a heading to
+  it.
+\end{description}
+
+The same goes for words inside a paragraph. A \emph{character
+style} is a named format for a span of words. \emph{Emphasis} makes
+words italic, and it says why. Clicking Bold on one word you want to
+stress is fine; giving a whole paragraph a font by hand is the habit
+to break.
+
+Four shortcuts cover most of a report. Control-1, Control-2, and
+Control-3 make the paragraph you are in Heading 1, 2, or 3, and
+Control-0 makes it Body Text. The style box at the left end of the
+formatting toolbar shows the current paragraph's style and lets you
+pick another. To clear direct formatting from a selection, press
+Control-M.
+
+<<quiz:wp-style-why>>=
+{
+  "question": "Maya made her section titles by selecting each one and clicking Bold and 16 point. What will not work?",
+  "choices": [
+    "The automatic table of contents, which finds headings by their style",
+    "Printing, because direct formatting cannot be printed",
+    "Saving as ODT, because direct formatting is only allowed in DOCX",
+    "Spell checking the titles"
+  ],
+  "answer": 0,
+  "hint": "To the program, a bold line is still Body Text.",
+  "context": "The titles print and save fine. They are left out of the contents, a screen reader cannot jump to them, and changing their look means finding every one by hand."
+}
+@
+
+\maxim{Tell the program what a paragraph is, and let the style decide how it looks.}
+
+% ===================================================================
+\section{Headings and a table of contents}
+% ===================================================================
+
+Headings make an outline. Heading 1 starts a part of the report,
+Heading 2 a section inside that part, Heading 3 a section inside
+that. The rule is that a heading goes at most one level deeper than
+the heading before it: a Heading 3 belongs under a Heading 2, never
+straight under a Heading 1. A reader using the outline, or a screen
+reader announcing ``heading level 3,'' expects the level in between.
+Going back up any number of levels is fine.
+
+Press F5 to open the \emph{Navigator}. Under Headings it shows the
+outline of the report, indented by level, and double-clicking a
+heading jumps to it. Dragging a heading in the Navigator moves the
+whole section under it. That is the outline working for you.
+
+The table of contents near the top of the report came from
+Insert, Table of Contents and Index, Table of Contents, Index or
+Bibliography. The dialog's defaults make one entry per heading, with
+the page number, indented by level. The report shows two levels;
+the Evaluate up to box sets how many.
+
+A table of contents does not change as you type. After you add or
+move a heading, right-click in the contents and choose Update Index,
+or use Tools, Update, Update All, which also renumbers the figures
+and tables. Make it a habit before every PDF.
+
+<<quiz:wp-heading-skip>>=
+{
+  "question": "A report goes Heading 1, Heading 3, Heading 3, Heading 1. What is wrong?",
+  "choices": [
+    "The Heading 3s skip a level; they should be Heading 2s under the Heading 1",
+    "A report may only have one Heading 1",
+    "Nothing; any order is allowed",
+    "Two headings of the same level may not be next to each other"
+  ],
+  "answer": 0,
+  "hint": "A heading may go one level deeper than the one before it, never two.",
+  "context": "Writer's Tools, Accessibility Check reports skipped heading levels too, and so does this chapter's checker. Going back up from Heading 3 to Heading 1 is fine."
+}
+@
+
+% ===================================================================
+\section{Lists, tables, and pictures with captions}
+% ===================================================================
+
+\textbf{Lists.} The parts of the drivetrain in the report are a
+bulleted list, and the changes at the end are a numbered list. The
+toolbar buttons Toggle Unordered List and Toggle Ordered List make
+them, and Writer numbers the items for you, so inserting a step in
+the middle renumbers the rest. The report uses the List Bullet and
+List Number paragraph styles, so the lists in every report made from
+the template look alike. Tab in a list item makes it a sub-item, and
+Shift-Tab brings it back. Typing the numbers yourself is the list
+version of a fake heading: insert one step, and you renumber by
+hand.
+
+\textbf{Tables.} Table, Insert Table (Control-F12) asks for the
+number of columns and rows. The first row is a \emph{heading row},
+in the Table Heading style; if the table runs onto the next page,
+Writer repeats it there. Keep a table for things that really are rows
+and columns, such as the hours in the report. Do not use one to line
+up the parts of a page; a screen reader reads a table cell by cell.
+
+\textbf{Pictures.} Insert, Image puts a picture in the paragraph
+where the cursor is. Two things make it part of the report rather
+than decoration. First, a \emph{caption}: select the picture and
+choose Insert, Caption. Writer puts the picture in a frame with a
+line of text under it, ``Figure 1:'' and your words, in the Figure
+style. The number is a field: add a figure above this one and it
+becomes Figure 2 by itself, after Update All. A table gets a caption
+the same way, numbered separately as Table 1, 2, and so on, and
+Insert, Cross-reference can put ``Figure 1'' in a sentence and keep
+it right when the numbers change. Second, \emph{alternative text}:
+right-click the picture, choose Properties, and on the Options tab
+type a sentence that says what the picture shows, for a reader who
+cannot see it. (The box is labeled Alt Text or Text Alternative,
+depending on the version.) The report's chart says ``Bar chart of
+hours: Ana 6, Dev 5.5, Maya 6.75, Rosa 3.5, Sam 7.75.''
+
+Tools, Accessibility Check lists the
+problems a reader with a screen reader would meet: a picture with no
+alternative text, a skipped heading level, a document with no title.
+Run it before you export.
+
+% ===================================================================
+\section{Reviewing a draft: comments and tracked changes}
+% ===================================================================
+
+Ana read Maya's first draft. She did not send back a list of notes
+in a separate message, and she did not quietly fix things. She
+turned on \emph{track changes}, Edit, Track Changes, Record Changes
+(Control-Shift-C). From then on, every word she typed showed up
+underlined in her color, and every word she deleted stayed on the
+page, struck through, with her name and the time attached. Where she
+had a question rather than a fix, she selected the words and chose
+Insert, Comment (Control-Alt-C), which puts a note in the margin.
+
+<<quiz:wp-review>>=
+{
+  "question": "Ana turns on Record Changes and deletes the word basically from Maya's draft. What does Maya see when she opens the file?",
+  "choices": [
+    "The word still there, struck through and marked with Ana's name, until Maya accepts or rejects the deletion",
+    "Nothing; the word is gone, and there is no record of it",
+    "A comment from Ana asking her to delete the word",
+    "A second copy of the document with the word removed"
+  ],
+  "answer": 0,
+  "hint": "Tracked changes are suggestions until the writer acts on them.",
+  "context": "Edit, Track Changes, Manage lists every change with its author and time. Accepting the deletion removes the word for good; rejecting it keeps the word."
+}
+@
+
+Then she saved the file and sent it back. Open the lab's draft,
+\texttt{projects/started/report.fodt}, and you will see her work:
+one insertion, one deletion, and two comments. Maya now decides.
+Edit, Track Changes, Manage lists every change; Accept and Reject
+act on the one selected, and Accept All on all of them. Each comment
+has a menu at its corner: Reply, if you want to answer it, and
+Delete or Resolve, once you have dealt with it.
+
+This is how documents are reviewed at work, and in a class project
+with a partner. The writer keeps control of the words, the reviewer
+does not have to retype anything, and nothing changes without the
+writer seeing it. Word uses the same idea under the same name, and
+the changes survive a trip through DOCX in both directions.
+
+Before you export the final PDF, make sure no changes or comments are
+left: an unresolved change can print with its strike-through, and a
+comment can end up in the PDF.
+
+
+% ===================================================================
+\section{Templates}
+% ===================================================================
+
+Every report Ms.~Lin collects should look alike: the same title
+style, the same headings, the same margins. A \emph{template} is a
+document you start new documents from. It carries the styles, the
+page setup, and any text that every copy should begin with. Opening
+a template does not open the template itself; it opens a new,
+untitled document made from it, so the template stays clean.
+
+Writer's templates end in \texttt{.ott}. To make one, set up a
+document the way you want every copy to start, then choose File,
+Templates, Save as Template. To use one, choose File, New,
+Templates (Control-Shift-N) and pick it, or double-click the
+\texttt{.ott} file. Ms.~Lin's template is in the lab as a flat file,
+\texttt{template.fodt}, so that it can be read as text. Turning it
+into a real template is one command:
+
+<<bash:wp-template>>=
+#!/bin/sh
+lab=$PWD/labs/ch07-wordproc/projects/complete
+mkdir -p /tmp/report && cd /tmp/report
+soffice --headless --convert-to ott "$lab/template.fodt" >/dev/null
+ls
+@
+
+<<text:wp-template-out>>=
+template.ott
+@
+
+\texttt{soffice} is LibreOffice's command, as in
+Chapter~\ref{ch:sheets}: \texttt{--headless} runs it with no window,
+and \texttt{--convert-to} saves a copy in another format, here
+\texttt{ott}, in the current directory. Double-click
+\texttt{template.ott} and Writer opens ``Untitled 1'' with a title
+line to replace, a table of contents, and headings in the
+template's styles. Maya's report started that way.
+
+If you change a template's styles later, documents made from it can
+pick up the change: when one of them is opened, Writer asks whether
+to update its styles from the template.
+
+% ===================================================================
+\section{PDF and DOCX}
+% ===================================================================
+
+Ms.~Lin wants a PDF, because a PDF looks the same on every computer
+and nobody can edit it by accident. File, Export as PDF opens a
+dialog with many options. Three matter for a report:
+
+\begin{itemize}
+\item \textbf{Universal Accessibility (PDF/UA)} on the General tab
+  makes a \emph{tagged} PDF, one that carries the headings, the
+  reading order, and the alternative text with it. Writer runs the
+  accessibility check first and stops to show you what it found.
+\item \textbf{Export outlines}, on by default, turns the headings into
+  the bookmarks in a PDF viewer's side panel.
+\item \textbf{Comments as PDF annotations} decides whether comments
+  go into the PDF. For a report you hand in, leave it off, and
+  resolve the comments anyway.
+\end{itemize}
+
+File, Export As, Export Directly as PDF skips the dialog and uses
+the last settings.
+
+A classmate who uses Word wants a DOCX. File, Save As, with the file
+type set to Word 2007--365, writes one. Writer asks whether to keep
+the current format; Use Word 2007--365! means yes, save the DOCX.
+The document stays open with the DOCX's name, so save as ODT again if
+you keep working.
+
+From the command line, both are one more \texttt{soffice} each. From
+the top of the repository, after \texttt{make labs}:
+
+<<bash:wp-export>>=
+#!/bin/sh
+lab=$PWD/labs/ch07-wordproc/projects/complete
+cd /tmp/report
+for to in odt pdf docx; do
+  soffice --headless --convert-to $to "$lab/report.fodt" >/dev/null
+done
+ls
+@
+
+<<text:wp-export-out>>=
+report.docx
+report.odt
+report.pdf
+template.ott
+@
+
+The PDF has two pages, the contents, and the captioned figure. A
+conversion uses the export dialog's default settings, not the ones
+you last picked. To ask for PDF/UA, name the option after the
+filter, \texttt{writer\_pdf\_Export}, in a small piece of JSON, a
+text format for named values. The single quotes keep the shell from
+touching the braces and double quotes, and \texttt{--outdir} puts
+the copy in a folder of its own:
+
+<<bash:wp-pdfua>>=
+#!/bin/sh
+cd /tmp/report
+ua='{"PDFUACompliance":{"type":"boolean","value":"true"}}'
+soffice --headless --convert-to "pdf:writer_pdf_Export:$ua" \
+  --outdir ua report.odt >/dev/null
+ls ua
+@
+
+<<text:wp-pdfua-out>>=
+report.pdf
+@
+
+<<cookbook:wp-convert>>=
+{
+  "title": "Convert a document from the command line",
+  "steps": [
+    "soffice --headless --convert-to pdf report.odt",
+    "soffice --headless --convert-to docx report.odt",
+    "soffice --headless --convert-to odt report.docx"
+  ],
+  "note": "Close LibreOffice first; if a window is open, soffice may hand it the job and do nothing. The copy lands in the current directory; --outdir DIR puts it elsewhere. The table of contents is not updated by a conversion; update it in Writer and save first."
+}
+@
+
+% ===================================================================
+\section{ODT, DOCX, and what is inside them}
+% ===================================================================
+
+ODT is OpenDocument Text, the native file of Writer and of Calligra
+Words, standardized by OASIS and ISO. DOCX is Office Open XML for
+documents, the native file of modern Word, standardized by Ecma and
+ISO. Both are zip archives of XML, the same kind of package as the
+ODS and XLSX workbooks in Chapter~\ref{ch:sheets}. DOC is Word's
+older binary format; open it to import, and save the work as ODT or
+DOCX.
+
+Look inside the two files you just made. \texttt{unzip -Z1} lists the
+parts of an archive, and \texttt{unzip -p} prints one part (the
+sidebar for \texttt{unzip} is in Chapter~\ref{ch:sheets}):
+
+<<bash:wp-inside>>=
+#!/bin/sh
+cd /tmp/report
+unzip -Z1 report.odt
+unzip -p report.odt content.xml |
+  grep -o '<text:h [^>]*>[^<]*' |
+  head -3
+unzip -Z1 report.docx
+unzip -p report.docx word/document.xml |
+  grep -o '<w:pStyle w:val="[^"]*"/>' | sort | uniq -c
+@
+
+<<text:wp-inside-out>>=
+mimetype
+Configurations2/
+styles.xml
+manifest.rdf
+content.xml
+meta.xml
+settings.xml
+Pictures/1000000000000168000000B44A006940.png
+Thumbnails/thumbnail.png
+META-INF/manifest.xml
+<text:h text:style-name="Heading_20_1" text:outline-level="1">Introduction
+<text:h text:style-name="Heading_20_1" text:outline-level="1">The drivetrain
+<text:h text:style-name="Heading_20_2" text:outline-level="2">Motors and wheels
+_rels/.rels
+docProps/core.xml
+docProps/app.xml
+word/_rels/document.xml.rels
+word/document.xml
+word/styles.xml
+word/numbering.xml
+word/media/image1.png
+word/fontTable.xml
+word/settings.xml
+word/theme/theme1.xml
+[Content_Types].xml
+      5 <w:pStyle w:val="BodyText"/>
+      2 <w:pStyle w:val="Figure"/>
+      4 <w:pStyle w:val="Heading1"/>
+      2 <w:pStyle w:val="Heading2"/>
+      3 <w:pStyle w:val="ListBullet"/>
+      3 <w:pStyle w:val="ListNumber"/>
+      1 <w:pStyle w:val="Subtitle"/>
+      4 <w:pStyle w:val="TOC1"/>
+      2 <w:pStyle w:val="TOC2"/>
+      1 <w:pStyle w:val="TOCHeading"/>
+      1 <w:pStyle w:val="Table"/>
+     12 <w:pStyle w:val="TableContents"/>
+      2 <w:pStyle w:val="TableHeading"/>
+      1 <w:pStyle w:val="Title"/>
+@
+
+In the ODT, \texttt{content.xml} is the text: each heading is a
+\texttt{text:h} element that names its style and its outline level,
+and each paragraph a \texttt{text:p} that names its style.
+\texttt{styles.xml} holds the named styles, what Heading 1 looks
+like. The picture is a separate part under \texttt{Pictures/}.
+Direct formatting shows up in \texttt{content.xml} as an
+\emph{automatic style}, one the program made up and named
+\texttt{P1} or \texttt{T1}, whose parent is the real style.
+
+The DOCX has the same parts under other names. The text is
+\texttt{word/document.xml}, the styles are \texttt{word/styles.xml},
+and the picture is in \texttt{word/media/}. Each paragraph's style is a
+\texttt{w:pStyle} element. The count shows the report's structure:
+four Heading 1s, two Heading 2s, a Title, and the list and caption
+styles. Word reads those names and gives the reader the same
+headings, the same contents, and the same navigation pane.
+
+That is the real reason styles matter when files travel. A heading
+made by hand becomes a paragraph in the DOCX with a font size
+attached. A Heading 1 arrives as a Heading 1.
+
+<<quiz:wp-inside>>=
+{
+  "question": "You unzip a DOCX. Where do you look to see which paragraphs are headings?",
+  "choices": [
+    "word/document.xml, for each paragraph's w:pStyle element",
+    "word/media/, which holds a picture of each page",
+    "content.xml, for the text:h elements",
+    "A DOCX does not record headings, only font sizes"
+  ],
+  "answer": 0,
+  "hint": "content.xml and text:h belong to the other zip of XML.",
+  "context": "word/styles.xml says what each style looks like; word/document.xml says which style each paragraph uses. In an ODT, the same facts are in styles.xml and content.xml."
+}
+@
 
 A \texttt{.txt} file is still the right file when you do not need a
-page. Chapter~\ref{ch:text} is that file. A word processor is for
-the moment when the page, the styles, and the pictures are the work.
-
-<<py:doc-style>>=
-ROLES = {
-    "Title",
-    "Heading 1",
-    "Heading 2",
-    "Body Text",
-}
-
-def style_kind(name):
-    if name in ROLES:
-        return "role"
-    return "direct"
-
-def format_of(filename):
-    lower = filename.lower()
-    if lower.endswith(".odt"):
-        return "odt"
-    if lower.endswith(".docx"):
-        return "docx"
-    if lower.endswith(".doc"):
-        return "doc"
-    return "text"
-
-print(style_kind("Heading 1"))
-print(style_kind("18pt bold"))
-print(format_of("letter.docx"))
-print(format_of("letter.odt"))
-@
-
-Heading 1 is a role. An 18 point bold instruction is a look. The
-two filenames are the two modern packages, DOCX and ODT.
-
-<<cookbook:see-a-style>>=
-{
-  "title": "Name the role, then the file",
-  "steps": [
-    "python3 labs/ch07-wordproc/projects/complete/styles.py"
-  ],
-  "note": "The first line is role. The second is direct. In Writer or Words, apply Heading 1 from the style menu. The font size is then the style's decision, and you can change it for every heading at once."
-}
-@
+page; Chapter~\ref{ch:text} is that file. And when the document is
+long, has equations, or lives in Git beside code, the next chapter's
+approach fits better: there the source names every role in plain
+text, and no file stores a font size by accident.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch07-wordproc}{Treat Heading 1 as a role rather than as direct formatting.}
+\notebooklink{ch07-wordproc}{Resolve the review, fix the hand-made formatting, caption the chart, and export the report.}
 
-The finished program treats Heading 1 as a role. The started
-program calls every name direct formatting. Teach it the four role
-names.
+The lab is Maya's report. \texttt{projects/complete/} holds
+Ms.~Lin's template, the finished report, and \texttt{check\_styles.py},
+a program that opens an ODT or FODT file and reports what was
+formatted by hand. \texttt{projects/started/} holds the draft with
+Ana's review in it, and a copy of the checker with one check left
+for you to write. As in Chapter~\ref{ch:sheets}, you do not need to
+read the program yet; Chapter~\ref{ch:python} teaches the language.
+Its only tools are Python's standard library: a zip reader and an
+XML parser.
+
+Run the finished checker on the draft:
+
+<<bash:wp-check-draft>>=
+#!/bin/sh
+cd labs/ch07-wordproc/projects
+python3 complete/check_styles.py started/report.fodt
+@
+
+<<text:wp-check-draft-out>>=
+started/report.fodt: 29 paragraphs, 5 headings, 1 image
+  paragraph "The drivetrain": Body Text plus 16pt, bold, set by hand
+  heading "Motors and wheels" is Heading 3, right after a Heading 1
+  paragraph "A motor spins at 5,000 turns a": Body Text plus 12pt, DejaVu Sans, set by hand
+  image "Hours chart" has no caption
+  2 comments and 2 tracked changes are still open
+@
+
+Each line is one of this chapter's sections. ``The drivetrain'' is
+Body Text made 16 point bold by hand, which is why it is missing
+from the contents. The gear-ratio paragraph was pasted from the
+team's build notes and brought its font with it. ``Motors and
+wheels'' is a Heading 3 straight under a Heading 1. The chart has no
+caption. And Ana's two comments and two changes are still waiting.
+The status is 1 while any problem remains and 0 when there is none,
+so a script can use it.
+
+Run on the finished report, converted to ODT as above, it finds
+nothing:
+
+<<bash:wp-check-report>>=
+#!/bin/sh
+lab=$PWD/labs/ch07-wordproc/projects
+cd /tmp/report
+python3 "$lab/complete/check_styles.py" report.odt
+@
+
+<<text:wp-check-report-out>>=
+report.odt: 30 paragraphs, 6 headings, 1 image
+  every paragraph has a style, and every image a caption
+@
+
+The checker reads the XML the way the previous section did. For
+every paragraph it looks up the paragraph's style; if that is an
+automatic style that changes the font, size, weight, or color, the
+paragraph was formatted by hand, and the checker names the real
+style underneath. For every heading it compares the level with the
+one before. For every picture it looks for a caption's number field,
+\texttt{text:sequence}, in the same frame. It counts the comments
+and the tracked changes last. It reads only ODF; for a DOCX, convert
+it to ODT first with \texttt{soffice}, and the same checks work,
+because Writer turns Word's direct formatting into automatic styles
+as it reads.
+
+The steps:
+
+\begin{enumerate}
+\item Open \texttt{projects/started/report.fodt} in Writer. Read
+  Ana's two comments. In Edit, Track Changes, Manage, accept her
+  insertion and her deletion. Delete both comments.
+\item Click in ``The drivetrain,'' press Control-M to clear the
+  direct formatting, then Control-1 to make it Heading 1. Make
+  ``Motors and wheels'' and ``The gear ratio'' Heading 2.
+\item Select the gear-ratio paragraph, press Control-M, and set it to
+  Body Text.
+\item Select the chart and choose Insert, Caption. Type the caption
+  after ``Figure 1:''. Give the chart alternative text, as in this
+  chapter.
+\item Right-click the table of contents and choose Update Index. The
+  drivetrain section should appear in it now.
+\item Save as \texttt{report.odt} (File, Save As, ODF Text Document),
+  then run Tools, Accessibility Check.
+\item Run the finished checker on your \texttt{report.odt}. It should
+  say that every paragraph has a style.
+\item Export \texttt{report.pdf}, with PDF/UA on, and save a copy as
+  \texttt{report.docx}. Open the PDF and look at its bookmarks.
+\end{enumerate}
+
+Then finish \texttt{projects/started/check\_styles.py}. Its TODO is
+the heading check: it reads each heading's level but never compares
+it with the one before. On the draft, the started copy prints every
+problem except the line about ``Motors and wheels.'' When yours
+prints that line too, and prints nothing about headings for your
+fixed \texttt{report.odt}, you are done.
+
+\paragraph{Your turn.} Make your own template for a lab report in
+another class: change the Heading 1 and Body Text styles to a look
+you like, set the page margins in Format, Page Style, and save it
+with File, Templates, Save as Template. Start a new document from it
+with Control-Shift-N, write one page, and run the checker on it.
+Then trade drafts with a classmate, review each other's with Record
+Changes on, and resolve what comes back.
 
 <<project:labs/ch07-wordproc/README.md>>=
-# Lab: a style is a role
+# Lab: a report built from a template
 
-    python3 labs/ch07-wordproc/projects/complete/styles.py
+Maya's report for Ms. Lin, reviewed by Ana. From the top of the
+repository:
 
-The first line is `role`. The started program prints `direct`
-there. Finish `projects/started/styles.py` until the four lines
-match.
+    python3 labs/ch07-wordproc/projects/complete/check_styles.py \
+        labs/ch07-wordproc/projects/started/report.fodt
+
+1. Open `projects/started/report.fodt` in LibreOffice Writer.
+   Accept Ana's tracked changes (Edit, Track Changes, Manage) and
+   delete her comments.
+2. Make "The drivetrain" a Heading 1 (Control-M, then Control-1),
+   and "Motors and wheels" and "The gear ratio" Heading 2.
+3. Clear the pasted font from the gear-ratio paragraph (Control-M)
+   and set it to Body Text.
+4. Caption the chart (Insert, Caption) and give it alt text
+   (right-click, Properties, Options).
+5. Update the table of contents (right-click it, Update Index).
+6. Save as report.odt and run check_styles.py on it.
+7. Export report.pdf (File, Export as PDF, with PDF/UA on) and save
+   a copy as report.docx.
+
+Then finish the TODO in `projects/started/check_styles.py`: report
+a heading that skips a level.
+
+The template, as a real Writer template:
+
+    soffice --headless --convert-to ott \
+        labs/ch07-wordproc/projects/complete/template.fodt
+
+Close LibreOffice before running soffice --headless.
 
 Notebook: `notebooks/ch07-wordproc.ipynb`.
 @
 
-<<project:labs/ch07-wordproc/projects/complete/styles.py>>=
-<<py:doc-style>>
+<<project:labs/ch07-wordproc/projects/complete/template.fodt>>=
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:meta><dc:title>Report template</dc:title></office:meta>
+ <office:font-face-decls>
+  <style:font-face style:name="DejaVu Sans" svg:font-family="'DejaVu Sans'"/>
+  <style:font-face style:name="DejaVu Serif" svg:font-family="'DejaVu Serif'"/>
+ </office:font-face-decls>
+ <office:styles>
+  <style:default-style style:family="paragraph">
+   <style:text-properties style:font-name="DejaVu Serif" fo:font-size="11pt" fo:language="en" fo:country="US"/>
+  </style:default-style>
+  <style:style style:name="Standard" style:family="paragraph" style:class="text"/>
+  <style:style style:name="Text_20_body" style:display-name="Text body" style:family="paragraph" style:parent-style-name="Standard" style:class="text">
+   <style:paragraph-properties fo:margin-top="0cm" fo:margin-bottom="0.25cm" fo:line-height="115%"/>
+  </style:style>
+  <style:style style:name="Heading" style:family="paragraph" style:parent-style-name="Standard" style:next-style-name="Text_20_body" style:class="text">
+   <style:paragraph-properties fo:margin-top="0.42cm" fo:margin-bottom="0.21cm" fo:keep-with-next="always"/>
+   <style:text-properties style:font-name="DejaVu Sans" fo:color="#1f3f73"/>
+  </style:style>
+  <style:style style:name="Title" style:family="paragraph" style:parent-style-name="Heading" style:class="chapter">
+   <style:paragraph-properties fo:text-align="center"/>
+   <style:text-properties fo:font-size="24pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Subtitle" style:family="paragraph" style:parent-style-name="Heading" style:class="chapter">
+   <style:paragraph-properties fo:text-align="center" fo:margin-top="0cm"/>
+   <style:text-properties fo:font-size="13pt"/>
+  </style:style>
+  <style:style style:name="Heading_20_1" style:display-name="Heading 1" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="1" style:class="text">
+   <style:text-properties fo:font-size="16pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Heading_20_2" style:display-name="Heading 2" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="2" style:class="text">
+   <style:text-properties fo:font-size="13pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Heading_20_3" style:display-name="Heading 3" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="3" style:class="text">
+   <style:text-properties fo:font-size="11pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="List_20_Bullet" style:display-name="List Bullet" style:family="paragraph" style:parent-style-name="Text_20_body" style:list-style-name="Bullets" style:class="list"/>
+  <style:style style:name="List_20_Number" style:display-name="List Number" style:family="paragraph" style:parent-style-name="Text_20_body" style:list-style-name="Numbers" style:class="list"/>
+  <style:style style:name="Caption" style:family="paragraph" style:parent-style-name="Standard" style:class="extra">
+   <style:paragraph-properties fo:margin-top="0.21cm" fo:margin-bottom="0.21cm"/>
+   <style:text-properties fo:font-size="10pt" fo:font-style="italic"/>
+  </style:style>
+  <style:style style:name="Frame" style:family="graphic"/>
+  <style:style style:name="Figure" style:family="paragraph" style:parent-style-name="Caption" style:class="extra"/>
+  <style:style style:name="Table" style:family="paragraph" style:parent-style-name="Caption" style:class="extra">
+   <style:paragraph-properties fo:keep-with-next="always"/>
+  </style:style>
+  <style:style style:name="Table_20_Contents" style:display-name="Table Contents" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"/>
+  <style:style style:name="Table_20_Heading" style:display-name="Table Heading" style:family="paragraph" style:parent-style-name="Table_20_Contents" style:class="extra">
+   <style:text-properties fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Contents_20_Heading" style:display-name="Contents Heading" style:family="paragraph" style:parent-style-name="Heading" style:class="index">
+   <style:text-properties fo:font-size="14pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Contents_20_1" style:display-name="Contents 1" style:family="paragraph" style:parent-style-name="Standard" style:class="index">
+   <style:paragraph-properties><style:tab-stops><style:tab-stop style:position="17cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties>
+  </style:style>
+  <style:style style:name="Contents_20_2" style:display-name="Contents 2" style:family="paragraph" style:parent-style-name="Standard" style:class="index">
+   <style:paragraph-properties fo:margin-left="0.5cm"><style:tab-stops><style:tab-stop style:position="16.5cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties>
+  </style:style>
+  <style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+  <text:outline-style style:name="Outline">
+   <text:outline-level-style text:level="1" style:num-format=""/>
+   <text:outline-level-style text:level="2" style:num-format=""/>
+   <text:outline-level-style text:level="3" style:num-format=""/>
+  </text:outline-style>
+  <text:list-style style:name="Bullets">
+   <text:list-level-style-bullet text:level="1" text:bullet-char="•">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.64cm" fo:text-indent="-0.64cm" fo:margin-left="0.64cm"/></style:list-level-properties>
+   </text:list-level-style-bullet>
+  </text:list-style>
+  <text:list-style style:name="Numbers">
+   <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.64cm" fo:text-indent="-0.64cm" fo:margin-left="0.64cm"/></style:list-level-properties>
+   </text:list-level-style-number>
+  </text:list-style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pm1">
+   <style:page-layout-properties fo:page-width="21.59cm" fo:page-height="27.94cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2.3cm" fo:margin-right="2.3cm"/>
+  </style:page-layout>
+  <style:style style:name="fr1" style:family="graphic" style:parent-style-name="Frame">
+   <style:graphic-properties fo:border="none" fo:padding="0cm" style:wrap="none" style:horizontal-pos="center" style:horizontal-rel="paragraph"/>
+  </style:style>
+  <style:style style:name="fr2" style:family="graphic">
+   <style:graphic-properties fo:border="none" fo:padding="0cm"/>
+  </style:style>
+  <style:style style:name="Hours" style:family="table">
+   <style:table-properties style:width="8cm" table:align="center" style:may-break-between-rows="false"/>
+  </style:style>
+  <style:style style:name="Hours.A1" style:family="table-cell">
+   <style:table-cell-properties fo:padding="0.1cm" fo:border="0.5pt solid #808080"/>
+  </style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pm1"/>
+ </office:master-styles>
+ <office:body>
+  <office:text>
+   <text:p text:style-name="Title">Title of your report</text:p>
+   <text:p text:style-name="Subtitle">Your name, the class, and the date</text:p>
+   <text:table-of-content text:name="Table of Contents1">
+    <text:table-of-content-source text:outline-level="2">
+     <text:index-title-template text:style-name="Contents_20_Heading">Contents</text:index-title-template>
+     <text:table-of-content-entry-template text:outline-level="1" text:style-name="Contents_20_1">
+      <text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>
+     </text:table-of-content-entry-template>
+     <text:table-of-content-entry-template text:outline-level="2" text:style-name="Contents_20_2">
+      <text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>
+     </text:table-of-content-entry-template>
+    </text:table-of-content-source>
+    <text:index-body>
+     <text:index-title text:name="Table of Contents1_Head"><text:p text:style-name="Contents_20_Heading">Contents</text:p></text:index-title>
+    </text:index-body>
+   </text:table-of-content>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">Introduction</text:h>
+   <text:p text:style-name="Text_20_body">Say what the report is about and why it matters. Replace each paragraph of this template with your own words. Keep the styles: pick them from the Paragraph Styles list, not from the Bold button and the font size box.</text:p>
+   <text:h text:style-name="Heading_20_2" text:outline-level="2">A section inside a section</text:h>
+   <text:p text:style-name="Text_20_body">A Heading 2 belongs under a Heading 1. Use Heading 3 only under a Heading 2.</text:p>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">Sources</text:h>
+   <text:list text:style-name="Numbers">
+    <text:list-item><text:p text:style-name="List_20_Number">Author, title, and where you found it.</text:p></text:list-item>
+   </text:list>
+  </office:text>
+ </office:body>
+</office:document>
 @
 
-<<project:labs/ch07-wordproc/projects/started/styles.py>>=
-def style_kind(name):
-    # TODO: Title, Heading 1, Heading 2, and Body Text are roles.
-    return "direct"
+<<project:labs/ch07-wordproc/projects/started/template.fodt>>=
+<<project:labs/ch07-wordproc/projects/complete/template.fodt>>
+@
 
-def format_of(filename):
-    lower = filename.lower()
-    if lower.endswith(".odt"):
-        return "odt"
-    if lower.endswith(".docx"):
-        return "docx"
-    if lower.endswith(".doc"):
-        return "doc"
-    return "text"
+<<project:labs/ch07-wordproc/projects/complete/report.fodt>>=
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:meta><dc:title>How Our Robot Drives</dc:title></office:meta>
+ <office:font-face-decls>
+  <style:font-face style:name="DejaVu Sans" svg:font-family="'DejaVu Sans'"/>
+  <style:font-face style:name="DejaVu Serif" svg:font-family="'DejaVu Serif'"/>
+ </office:font-face-decls>
+ <office:styles>
+  <style:default-style style:family="paragraph">
+   <style:text-properties style:font-name="DejaVu Serif" fo:font-size="11pt" fo:language="en" fo:country="US"/>
+  </style:default-style>
+  <style:style style:name="Standard" style:family="paragraph" style:class="text"/>
+  <style:style style:name="Text_20_body" style:display-name="Text body" style:family="paragraph" style:parent-style-name="Standard" style:class="text">
+   <style:paragraph-properties fo:margin-top="0cm" fo:margin-bottom="0.25cm" fo:line-height="115%"/>
+  </style:style>
+  <style:style style:name="Heading" style:family="paragraph" style:parent-style-name="Standard" style:next-style-name="Text_20_body" style:class="text">
+   <style:paragraph-properties fo:margin-top="0.42cm" fo:margin-bottom="0.21cm" fo:keep-with-next="always"/>
+   <style:text-properties style:font-name="DejaVu Sans" fo:color="#1f3f73"/>
+  </style:style>
+  <style:style style:name="Title" style:family="paragraph" style:parent-style-name="Heading" style:class="chapter">
+   <style:paragraph-properties fo:text-align="center"/>
+   <style:text-properties fo:font-size="24pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Subtitle" style:family="paragraph" style:parent-style-name="Heading" style:class="chapter">
+   <style:paragraph-properties fo:text-align="center" fo:margin-top="0cm"/>
+   <style:text-properties fo:font-size="13pt"/>
+  </style:style>
+  <style:style style:name="Heading_20_1" style:display-name="Heading 1" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="1" style:class="text">
+   <style:text-properties fo:font-size="16pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Heading_20_2" style:display-name="Heading 2" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="2" style:class="text">
+   <style:text-properties fo:font-size="13pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Heading_20_3" style:display-name="Heading 3" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="3" style:class="text">
+   <style:text-properties fo:font-size="11pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="List_20_Bullet" style:display-name="List Bullet" style:family="paragraph" style:parent-style-name="Text_20_body" style:list-style-name="Bullets" style:class="list"/>
+  <style:style style:name="List_20_Number" style:display-name="List Number" style:family="paragraph" style:parent-style-name="Text_20_body" style:list-style-name="Numbers" style:class="list"/>
+  <style:style style:name="Caption" style:family="paragraph" style:parent-style-name="Standard" style:class="extra">
+   <style:paragraph-properties fo:margin-top="0.21cm" fo:margin-bottom="0.21cm"/>
+   <style:text-properties fo:font-size="10pt" fo:font-style="italic"/>
+  </style:style>
+  <style:style style:name="Frame" style:family="graphic"/>
+  <style:style style:name="Figure" style:family="paragraph" style:parent-style-name="Caption" style:class="extra"/>
+  <style:style style:name="Table" style:family="paragraph" style:parent-style-name="Caption" style:class="extra">
+   <style:paragraph-properties fo:keep-with-next="always"/>
+  </style:style>
+  <style:style style:name="Table_20_Contents" style:display-name="Table Contents" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"/>
+  <style:style style:name="Table_20_Heading" style:display-name="Table Heading" style:family="paragraph" style:parent-style-name="Table_20_Contents" style:class="extra">
+   <style:text-properties fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Contents_20_Heading" style:display-name="Contents Heading" style:family="paragraph" style:parent-style-name="Heading" style:class="index">
+   <style:text-properties fo:font-size="14pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Contents_20_1" style:display-name="Contents 1" style:family="paragraph" style:parent-style-name="Standard" style:class="index">
+   <style:paragraph-properties><style:tab-stops><style:tab-stop style:position="17cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties>
+  </style:style>
+  <style:style style:name="Contents_20_2" style:display-name="Contents 2" style:family="paragraph" style:parent-style-name="Standard" style:class="index">
+   <style:paragraph-properties fo:margin-left="0.5cm"><style:tab-stops><style:tab-stop style:position="16.5cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties>
+  </style:style>
+  <style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+  <text:outline-style style:name="Outline">
+   <text:outline-level-style text:level="1" style:num-format=""/>
+   <text:outline-level-style text:level="2" style:num-format=""/>
+   <text:outline-level-style text:level="3" style:num-format=""/>
+  </text:outline-style>
+  <text:list-style style:name="Bullets">
+   <text:list-level-style-bullet text:level="1" text:bullet-char="•">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.64cm" fo:text-indent="-0.64cm" fo:margin-left="0.64cm"/></style:list-level-properties>
+   </text:list-level-style-bullet>
+  </text:list-style>
+  <text:list-style style:name="Numbers">
+   <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.64cm" fo:text-indent="-0.64cm" fo:margin-left="0.64cm"/></style:list-level-properties>
+   </text:list-level-style-number>
+  </text:list-style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pm1">
+   <style:page-layout-properties fo:page-width="21.59cm" fo:page-height="27.94cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2.3cm" fo:margin-right="2.3cm"/>
+  </style:page-layout>
+  <style:style style:name="fr1" style:family="graphic" style:parent-style-name="Frame">
+   <style:graphic-properties fo:border="none" fo:padding="0cm" style:wrap="none" style:horizontal-pos="center" style:horizontal-rel="paragraph"/>
+  </style:style>
+  <style:style style:name="fr2" style:family="graphic">
+   <style:graphic-properties fo:border="none" fo:padding="0cm"/>
+  </style:style>
+  <style:style style:name="Hours" style:family="table">
+   <style:table-properties style:width="8cm" table:align="center" style:may-break-between-rows="false"/>
+  </style:style>
+  <style:style style:name="Hours.A1" style:family="table-cell">
+   <style:table-cell-properties fo:padding="0.1cm" fo:border="0.5pt solid #808080"/>
+  </style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pm1"/>
+ </office:master-styles>
+ <office:body>
+  <office:text>
+   <text:p text:style-name="Title">How Our Robot Drives</text:p>
+   <text:p text:style-name="Subtitle">Maya, for Ms. Lin's engineering class, December 2026</text:p>
+   <text:table-of-content text:name="Table of Contents1">
+    <text:table-of-content-source text:outline-level="2">
+     <text:index-title-template text:style-name="Contents_20_Heading">Contents</text:index-title-template>
+     <text:table-of-content-entry-template text:outline-level="1" text:style-name="Contents_20_1">
+      <text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>
+     </text:table-of-content-entry-template>
+     <text:table-of-content-entry-template text:outline-level="2" text:style-name="Contents_20_2">
+      <text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>
+     </text:table-of-content-entry-template>
+    </text:table-of-content-source>
+    <text:index-body>
+     <text:index-title text:name="Table of Contents1_Head"><text:p text:style-name="Contents_20_Heading">Contents</text:p></text:index-title>
+     <text:p text:style-name="Contents_20_1">Introduction<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_1">The drivetrain<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_2">Motors and wheels<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_2">The gear ratio<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_1">Who built it<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_1">What we would change<text:tab/>2</text:p>
+    </text:index-body>
+   </text:table-of-content>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">Introduction</text:h>
+   <text:p text:style-name="Text_20_body">Our robot has to cross the field, turn in place, and stop where the driver lets go of the stick. This report explains the parts that make that happen and who built them.</text:p>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">The drivetrain</text:h>
+   <text:p text:style-name="Text_20_body">The robot drives like a tank. The two wheels on the left side always turn together, and so do the two on the right. To turn, one side runs faster than the other. To spin in place, the two sides run in opposite directions.</text:p>
+   <text:h text:style-name="Heading_20_2" text:outline-level="2">Motors and wheels</text:h>
+   <text:list text:style-name="Bullets">
+    <text:list-item><text:p text:style-name="List_20_Bullet">Four motors, two on each side.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Bullet">Four wheels, 4 inches across.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Bullet">One gearbox on each side, with a 10:1 reduction.</text:p></text:list-item>
+   </text:list>
+   <text:h text:style-name="Heading_20_2" text:outline-level="2">The gear ratio</text:h>
+   <text:p text:style-name="Text_20_body">A motor spins at 5,000 turns a minute with no load, much too fast for a wheel. The gearbox turns ten motor turns into one wheel turn, so the wheel turns 500 times a minute. One turn of a 4-inch wheel rolls about 12.6 inches, so the top speed is about 105 inches a second, or 8.7 feet a second.</text:p>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">Who built it</text:h>
+   <text:p text:style-name="Text_20_body">Five of us worked on the drivetrain in the week of December 7. Table 1 and Figure 1 show the hours, from the team's spreadsheet.</text:p>
+   <text:p text:style-name="Table">Table <text:sequence text:ref-name="refTable0" text:name="Table" text:formula="ooow:Table+1" style:num-format="1">1</text:sequence>: Hours on the drivetrain, week of December 7</text:p>
+   <table:table table:name="Hours" table:style-name="Hours">
+    <table:table-column table:number-columns-repeated="2"/>
+    <table:table-header-rows>
+     <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Heading">Name</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Heading">Hours</text:p></table:table-cell></table:table-row>
+    </table:table-header-rows>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Ana</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">6.00</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Dev</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">5.50</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Maya</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">6.75</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Rosa</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">3.50</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Sam</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">7.75</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Total</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">29.50</text:p></table:table-cell></table:table-row>
+   </table:table>
+   <text:p text:style-name="Text_20_body"><draw:frame draw:style-name="fr1" draw:name="Frame1" text:anchor-type="paragraph" svg:width="9.5cm" draw:z-index="0"><draw:text-box fo:min-height="5.5cm"><text:p text:style-name="Figure"><draw:frame draw:style-name="fr2" draw:name="Hours chart" text:anchor-type="as-char" svg:width="9.5cm" svg:height="4.75cm" draw:z-index="1"><draw:image><office:binary-data>
+iVBORw0KGgoAAAANSUhEUgAAAWgAAAC0CAMAAACOsEYHAAAACVBMVEX///8uXqp4eHgF2HbIAAAB
+QklEQVR42u3bQQrAMAgAQZv/P7r5QKGQSlKdvUvI4NUISZIkScuNGQUV22oEoEEL9ErXy0CDBg0a
+NGjQoEGDBg0aNGjQoEHzBQ0aNGjQoNUSOvWzoEGDBg0aNGjQoEGDBg0aNGjQoEH/5u3xcJZVdqtO
+22jQoEGDBg0aNGjQoEGDLgq9cxo0aNCgQYMGDRo0aNCgQYMGDRo0aNCgQYMGDRo0aNCgQYMGDRo0
+aNCgQYPOfTvnKgu0jQYNGjRo0KBBgwYNGjTontOgQYMGDRo0aNCgQYMGDRo0aNCgQYMGDRo0aNCg
+QYMGDRo0aNCgQYMGDboDdL2rLBsNGjRo0KBBgwaNCjRo0KBBg0YFGjRo0KBBowINGjRo0KBRgQYN
+GjRo0KhAgwYNGjRoVKBBgwYNGjSqdGh9VEiSJEmSJEmSJEmndwPnR1s5c+f2VgAAAABJRU5ErkJg
+gg==
+</office:binary-data></draw:image><svg:title>Bar chart of hours: Ana 6, Dev 5.5, Maya 6.75, Rosa 3.5, Sam 7.75</svg:title></draw:frame><text:line-break/>Figure <text:sequence text:ref-name="refFigure0" text:name="Figure" text:formula="ooow:Figure+1" style:num-format="1">1</text:sequence>: Hours on the drivetrain, from left to right Ana, Dev, Maya, Rosa, and Sam</text:p></draw:text-box></draw:frame></text:p>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">What we would change</text:h>
+   <text:list text:style-name="Numbers">
+    <text:list-item><text:p text:style-name="List_20_Number">Larger wheels, for more speed.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Number">A sensor that counts wheel turns, so the code knows how far the robot has gone.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Number">One more practice day for the driver before each scrimmage.</text:p></text:list-item>
+   </text:list>
+  </office:text>
+ </office:body>
+</office:document>
+@
 
-print(style_kind("Heading 1"))
-print(style_kind("18pt bold"))
-print(format_of("letter.docx"))
-print(format_of("letter.odt"))
+<<project:labs/ch07-wordproc/projects/started/report.fodt>>=
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:meta><dc:title>How Our Robot Drives</dc:title></office:meta>
+ <office:font-face-decls>
+  <style:font-face style:name="DejaVu Sans" svg:font-family="'DejaVu Sans'"/>
+  <style:font-face style:name="DejaVu Serif" svg:font-family="'DejaVu Serif'"/>
+ </office:font-face-decls>
+ <office:styles>
+  <style:default-style style:family="paragraph">
+   <style:text-properties style:font-name="DejaVu Serif" fo:font-size="11pt" fo:language="en" fo:country="US"/>
+  </style:default-style>
+  <style:style style:name="Standard" style:family="paragraph" style:class="text"/>
+  <style:style style:name="Text_20_body" style:display-name="Text body" style:family="paragraph" style:parent-style-name="Standard" style:class="text">
+   <style:paragraph-properties fo:margin-top="0cm" fo:margin-bottom="0.25cm" fo:line-height="115%"/>
+  </style:style>
+  <style:style style:name="Heading" style:family="paragraph" style:parent-style-name="Standard" style:next-style-name="Text_20_body" style:class="text">
+   <style:paragraph-properties fo:margin-top="0.42cm" fo:margin-bottom="0.21cm" fo:keep-with-next="always"/>
+   <style:text-properties style:font-name="DejaVu Sans" fo:color="#1f3f73"/>
+  </style:style>
+  <style:style style:name="Title" style:family="paragraph" style:parent-style-name="Heading" style:class="chapter">
+   <style:paragraph-properties fo:text-align="center"/>
+   <style:text-properties fo:font-size="24pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Subtitle" style:family="paragraph" style:parent-style-name="Heading" style:class="chapter">
+   <style:paragraph-properties fo:text-align="center" fo:margin-top="0cm"/>
+   <style:text-properties fo:font-size="13pt"/>
+  </style:style>
+  <style:style style:name="Heading_20_1" style:display-name="Heading 1" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="1" style:class="text">
+   <style:text-properties fo:font-size="16pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Heading_20_2" style:display-name="Heading 2" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="2" style:class="text">
+   <style:text-properties fo:font-size="13pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Heading_20_3" style:display-name="Heading 3" style:family="paragraph" style:parent-style-name="Heading" style:next-style-name="Text_20_body" style:default-outline-level="3" style:class="text">
+   <style:text-properties fo:font-size="11pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="List_20_Bullet" style:display-name="List Bullet" style:family="paragraph" style:parent-style-name="Text_20_body" style:list-style-name="Bullets" style:class="list"/>
+  <style:style style:name="List_20_Number" style:display-name="List Number" style:family="paragraph" style:parent-style-name="Text_20_body" style:list-style-name="Numbers" style:class="list"/>
+  <style:style style:name="Caption" style:family="paragraph" style:parent-style-name="Standard" style:class="extra">
+   <style:paragraph-properties fo:margin-top="0.21cm" fo:margin-bottom="0.21cm"/>
+   <style:text-properties fo:font-size="10pt" fo:font-style="italic"/>
+  </style:style>
+  <style:style style:name="Frame" style:family="graphic"/>
+  <style:style style:name="Figure" style:family="paragraph" style:parent-style-name="Caption" style:class="extra"/>
+  <style:style style:name="Table" style:family="paragraph" style:parent-style-name="Caption" style:class="extra">
+   <style:paragraph-properties fo:keep-with-next="always"/>
+  </style:style>
+  <style:style style:name="Table_20_Contents" style:display-name="Table Contents" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"/>
+  <style:style style:name="Table_20_Heading" style:display-name="Table Heading" style:family="paragraph" style:parent-style-name="Table_20_Contents" style:class="extra">
+   <style:text-properties fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Contents_20_Heading" style:display-name="Contents Heading" style:family="paragraph" style:parent-style-name="Heading" style:class="index">
+   <style:text-properties fo:font-size="14pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="Contents_20_1" style:display-name="Contents 1" style:family="paragraph" style:parent-style-name="Standard" style:class="index">
+   <style:paragraph-properties><style:tab-stops><style:tab-stop style:position="17cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties>
+  </style:style>
+  <style:style style:name="Contents_20_2" style:display-name="Contents 2" style:family="paragraph" style:parent-style-name="Standard" style:class="index">
+   <style:paragraph-properties fo:margin-left="0.5cm"><style:tab-stops><style:tab-stop style:position="16.5cm" style:type="right" style:leader-style="dotted" style:leader-text="."/></style:tab-stops></style:paragraph-properties>
+  </style:style>
+  <style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+  <text:outline-style style:name="Outline">
+   <text:outline-level-style text:level="1" style:num-format=""/>
+   <text:outline-level-style text:level="2" style:num-format=""/>
+   <text:outline-level-style text:level="3" style:num-format=""/>
+  </text:outline-style>
+  <text:list-style style:name="Bullets">
+   <text:list-level-style-bullet text:level="1" text:bullet-char="•">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.64cm" fo:text-indent="-0.64cm" fo:margin-left="0.64cm"/></style:list-level-properties>
+   </text:list-level-style-bullet>
+  </text:list-style>
+  <text:list-style style:name="Numbers">
+   <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.64cm" fo:text-indent="-0.64cm" fo:margin-left="0.64cm"/></style:list-level-properties>
+   </text:list-level-style-number>
+  </text:list-style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pm1">
+   <style:page-layout-properties fo:page-width="21.59cm" fo:page-height="27.94cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2.3cm" fo:margin-right="2.3cm"/>
+  </style:page-layout>
+  <style:style style:name="fr1" style:family="graphic" style:parent-style-name="Frame">
+   <style:graphic-properties fo:border="none" fo:padding="0cm" style:wrap="none" style:horizontal-pos="center" style:horizontal-rel="paragraph"/>
+  </style:style>
+  <style:style style:name="fr2" style:family="graphic">
+   <style:graphic-properties fo:border="none" fo:padding="0cm"/>
+  </style:style>
+  <style:style style:name="Hours" style:family="table">
+   <style:table-properties style:width="8cm" table:align="center" style:may-break-between-rows="false"/>
+  </style:style>
+  <style:style style:name="Hours.A1" style:family="table-cell">
+   <style:table-cell-properties fo:padding="0.1cm" fo:border="0.5pt solid #808080"/>
+  </style:style>
+  <style:style style:name="P1" style:family="paragraph" style:parent-style-name="Text_20_body">
+   <style:text-properties fo:font-size="16pt" fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="P2" style:family="paragraph" style:parent-style-name="Text_20_body">
+   <style:text-properties style:font-name="DejaVu Sans" fo:font-size="12pt"/>
+  </style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pm1"/>
+ </office:master-styles>
+ <office:body>
+  <office:text>
+   <text:tracked-changes>
+    <text:changed-region text:id="ct1">
+     <text:insertion><office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-12-11T16:02:00</dc:date></office:change-info></text:insertion>
+    </text:changed-region>
+    <text:changed-region text:id="ct2">
+     <text:deletion><office:change-info><dc:creator>Ana</dc:creator><dc:date>2026-12-11T16:04:00</dc:date></office:change-info><text:p>basically </text:p></text:deletion>
+    </text:changed-region>
+   </text:tracked-changes>
+   <text:p text:style-name="Title">How Our Robot Drives</text:p>
+   <text:p text:style-name="Subtitle">Maya, for Ms. Lin's engineering class, December 2026</text:p>
+   <text:table-of-content text:name="Table of Contents1">
+    <text:table-of-content-source text:outline-level="2">
+     <text:index-title-template text:style-name="Contents_20_Heading">Contents</text:index-title-template>
+     <text:table-of-content-entry-template text:outline-level="1" text:style-name="Contents_20_1">
+      <text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>
+     </text:table-of-content-entry-template>
+     <text:table-of-content-entry-template text:outline-level="2" text:style-name="Contents_20_2">
+      <text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>
+     </text:table-of-content-entry-template>
+    </text:table-of-content-source>
+    <text:index-body>
+     <text:index-title text:name="Table of Contents1_Head"><text:p text:style-name="Contents_20_Heading">Contents</text:p></text:index-title>
+     <text:p text:style-name="Contents_20_1">Introduction<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_1">Who built it<text:tab/>1</text:p>
+     <text:p text:style-name="Contents_20_1">What we would change<text:tab/>2</text:p>
+    </text:index-body>
+   </text:table-of-content>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">Introduction</text:h>
+   <text:p text:style-name="Text_20_body">Our robot has to cross the field, turn in place, and stop where the driver lets go of the stick. This report explains the parts that make that happen<text:change-start text:change-id="ct1"/> and who built them<text:change-end text:change-id="ct1"/>.</text:p>
+   <text:p text:style-name="P1"><office:annotation office:name="c1"><dc:creator>Ana</dc:creator><dc:date>2026-12-11T16:05:00</dc:date><text:p>This looks like a heading, but it is not in the contents. Heading 1?</text:p></office:annotation>The drivetrain<office:annotation-end office:name="c1"/></text:p>
+   <text:p text:style-name="Text_20_body">The robot <text:change text:change-id="ct2"/>drives like a tank. The two wheels on the left side always turn together, and so do the two on the right. To turn, one side runs faster than the other. To spin in place, the two sides run in opposite directions.</text:p>
+   <text:h text:style-name="Heading_20_3" text:outline-level="3">Motors and wheels</text:h>
+   <text:list text:style-name="Bullets">
+    <text:list-item><text:p text:style-name="List_20_Bullet">Four motors, two on each side.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Bullet">Four wheels, 4 inches across.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Bullet">One gearbox on each side, with a 10:1 reduction.</text:p></text:list-item>
+   </text:list>
+   <text:h text:style-name="Heading_20_3" text:outline-level="3">The gear ratio</text:h>
+   <text:p text:style-name="P2">A motor spins at 5,000 turns a minute with no load, much too fast for a wheel. The gearbox turns ten motor turns into one wheel turn, so the wheel turns 500 times a minute. One turn of a 4-inch wheel rolls about 12.6 inches, so the top speed is about 105 inches a second, or 8.7 feet a second.</text:p>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">Who built it</text:h>
+   <text:p text:style-name="Text_20_body">Five of us worked on the drivetrain in the week of December 7. Table 1 and the chart below show the hours, from the team's spreadsheet.</text:p>
+   <text:p text:style-name="Table">Table <text:sequence text:ref-name="refTable0" text:name="Table" text:formula="ooow:Table+1" style:num-format="1">1</text:sequence>: Hours on the drivetrain, week of December 7</text:p>
+   <table:table table:name="Hours" table:style-name="Hours">
+    <table:table-column table:number-columns-repeated="2"/>
+    <table:table-header-rows>
+     <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Heading">Name</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Heading">Hours</text:p></table:table-cell></table:table-row>
+    </table:table-header-rows>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Ana</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">6.00</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Dev</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">5.50</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Maya</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">6.75</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Rosa</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">3.50</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Sam</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">7.75</text:p></table:table-cell></table:table-row>
+    <table:table-row><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">Total</text:p></table:table-cell><table:table-cell table:style-name="Hours.A1" office:value-type="string"><text:p text:style-name="Table_20_Contents">29.50</text:p></table:table-cell></table:table-row>
+   </table:table>
+   <text:p text:style-name="Text_20_body"><office:annotation office:name="c2"><dc:creator>Ana</dc:creator><dc:date>2026-12-11T16:09:00</dc:date><text:p>Ms. Lin wants a caption on every figure.</text:p></office:annotation><draw:frame draw:style-name="fr2" draw:name="Hours chart" text:anchor-type="as-char" svg:width="9.5cm" svg:height="4.75cm" draw:z-index="1"><draw:image><office:binary-data>
+iVBORw0KGgoAAAANSUhEUgAAAWgAAAC0CAMAAACOsEYHAAAACVBMVEX///8uXqp4eHgF2HbIAAAB
+QklEQVR42u3bQQrAMAgAQZv/P7r5QKGQSlKdvUvI4NUISZIkScuNGQUV22oEoEEL9ErXy0CDBg0a
+NGjQoEGDBg0aNGjQoEHzBQ0aNGjQoNUSOvWzoEGDBg0aNGjQoEGDBg0aNGjQoEH/5u3xcJZVdqtO
+22jQoEGDBg0aNGjQoEGDLgq9cxo0aNCgQYMGDRo0aNCgQYMGDRo0aNCgQYMGDRo0aNCgQYMGDRo0
+aNCgQYPOfTvnKgu0jQYNGjRo0KBBgwYNGjTontOgQYMGDRo0aNCgQYMGDRo0aNCgQYMGDRo0aNCg
+QYMGDRo0aNCgQYMGDboDdL2rLBsNGjRo0KBBgwaNCjRo0KBBg0YFGjRo0KBBowINGjRo0KBRgQYN
+GjRo0KhAgwYNGjRoVKBBgwYNGjSqdGh9VEiSJEmSJEmSJEmndwPnR1s5c+f2VgAAAABJRU5ErkJg
+gg==
+</office:binary-data></draw:image><svg:title>Bar chart of hours: Ana 6, Dev 5.5, Maya 6.75, Rosa 3.5, Sam 7.75</svg:title></draw:frame></text:p>
+   <text:h text:style-name="Heading_20_1" text:outline-level="1">What we would change</text:h>
+   <text:list text:style-name="Numbers">
+    <text:list-item><text:p text:style-name="List_20_Number">Larger wheels, for more speed.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Number">A sensor that counts wheel turns, so the code knows how far the robot has gone.</text:p></text:list-item>
+    <text:list-item><text:p text:style-name="List_20_Number">One more practice day for the driver before each scrimmage.</text:p></text:list-item>
+   </text:list>
+  </office:text>
+ </office:body>
+</office:document>
+@
+
+<<project:labs/ch07-wordproc/projects/complete/check_styles.py>>=
+#!/usr/bin/env python3
+"""check_styles.py: find the places a document was formatted by hand.
+
+  check_styles.py report.odt     (or report.fodt)
+
+Reports paragraphs whose font was set by hand instead of by a
+paragraph style, headings that skip a level, images without a
+caption, and comments or tracked changes nobody has resolved.
+Standard library only. An ODT file is a zip of XML parts: the text
+is in content.xml and the named styles are in styles.xml. A flat
+FODT file is the same XML in one file.
+"""
+import os
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+
+NS = {
+    "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+    "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+    "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+    "draw": "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0",
+    "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+}
+
+
+def q(name):                      # "text:p" -> "{urn:...text:1.0}p"
+    prefix, local = name.split(":")
+    return "{" + NS[prefix] + "}" + local
+
+
+# Text properties that change how letters look. Applied to a whole
+# paragraph, they are a style's job.
+LOOKS = {
+    q("fo:font-size"): "{}",
+    q("fo:font-weight"): "{}",
+    q("fo:font-style"): "{}",
+    q("style:font-name"): "{}",
+    q("fo:color"): "color {}",
+    q("style:text-underline-style"): "underlined",
+}
+
+
+def read(path):
+    """The document's XML trees: one for a .fodt, two for an .odt."""
+    if path.endswith(".fodt"):
+        return [ET.parse(path).getroot()]
+    with zipfile.ZipFile(path) as z:
+        return [ET.fromstring(z.read("styles.xml")),
+                ET.fromstring(z.read("content.xml"))]
+
+
+def styles(trees):
+    """{style name: (display name, parent, kind, look)} for every
+    paragraph and text style. kind is "named" for a style in the
+    Styles list, "auto" for one the program made to hold direct
+    formatting. look lists the hand-set text properties."""
+    found = {}
+    for tree in trees:
+        for kind, where in (("named", "office:styles"),
+                            ("auto", "office:automatic-styles")):
+            for box in tree.iter(q(where)):
+                for s in box.findall(q("style:style")):
+                    props = s.find(q("style:text-properties"))
+                    look = []
+                    if props is not None:
+                        for attr, fmt in LOOKS.items():
+                            value = props.get(attr)
+                            if value and value != "none":
+                                look.append(fmt.format(value))
+                    name = s.get(q("style:name"))
+                    found[name] = (s.get(q("style:display-name"), name),
+                                   s.get(q("style:parent-style-name")),
+                                   kind, look)
+    return found
+
+
+def text_of(el):
+    """The words of a paragraph, leaving out comments and frames."""
+    skip = {q("office:annotation"), q("draw:frame")}
+    parts = [el.text or ""]
+    for child in el:
+        if child.tag not in skip:
+            parts.append(text_of(child))
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def own(el):
+    """Everything inside el that is not inside a text box in el."""
+    for child in el:
+        yield child
+        if child.tag != q("draw:text-box"):
+            yield from own(child)
+
+
+# Two built-in styles whose names in the file differ from the names
+# Writer shows in its Styles list.
+SHOWN = {"Text body": "Body Text", "Standard": "Default Paragraph Style"}
+
+
+def named(name, found):
+    """The Styles-list name behind a style, climbing past automatic
+    styles, which the program names P1, P2, T1, and so on."""
+    while name in found and found[name][2] == "auto":
+        name = found[name][1]
+    shown = found[name][0] if name in found else (name or "Standard")
+    shown = shown.replace("_20_", " ")
+    return SHOWN.get(shown, shown)
+
+
+def by_hand(p, found):
+    """(style, hand-set look) for a paragraph formatted by hand, or
+    None. Either the program made the paragraph an automatic style
+    that changes the letters, or every word sits in spans that do."""
+    name = p.get(q("text:style-name"))
+    if name in found and found[name][2] == "auto" and found[name][3]:
+        return named(name, found), found[name][3]
+    spans = [c for c in p if c.tag == q("text:span")]
+    words = text_of(p).strip()
+    if spans and words and "".join(text_of(s) for s in spans).strip() == words:
+        looks = [found.get(s.get(q("text:style-name")), (0, 0, 0, []))[3]
+                 for s in spans]
+        if all(looks):
+            return named(name, found), looks[0]
+    return None
+
+
+def walk(el):
+    """Every element of the text, in order, leaving out the table of
+    contents, comments, and the text tracked changes have deleted."""
+    for child in el:
+        if child.tag in SKIP:
+            continue
+        yield child
+        yield from walk(child)
+
+
+SKIP = {q("text:index-body"), q("office:annotation"),
+        q("text:tracked-changes")}
+
+
+def check(path):
+    trees = read(path)
+    found = styles(trees)
+    body = trees[-1].find(q("office:body"))
+    problems = []
+    paragraphs = headings = images = 0
+    last_level = 0
+    for el in walk(body):
+        if el.tag == q("text:h"):
+            headings += 1
+            level = int(el.get(q("text:outline-level"), "1"))
+            title = text_of(el).strip()
+            if level > last_level + 1:
+                above = (f"a Heading {last_level}" if last_level
+                         else "the start of the document")
+                problems.append(f'heading "{title}" is Heading {level},'
+                                f" right after {above}")
+            last_level = level
+        if el.tag != q("text:p"):
+            continue
+        paragraphs += 1
+        hand = by_hand(el, found)
+        if hand:
+            base, look = hand
+            problems.append(f'paragraph "{text_of(el).strip()[:30]}": '
+                            f"{base} plus {', '.join(look)}, set by hand")
+        inside = list(own(el))
+        for frame in (c for c in inside if c.tag == q("draw:frame")):
+            if frame.find(q("draw:image")) is None:
+                continue
+            images += 1
+            if not any(c.tag == q("text:sequence") for c in inside):
+                problems.append(f'image "{frame.get(q("draw:name"))}"'
+                                " has no caption")
+    comments = len(list(body.iter(q("office:annotation"))))
+    changes = len(list(body.iter(q("text:changed-region"))))
+    if comments or changes:
+        problems.append(f"{comments} comments and {changes} tracked changes"
+                        " are still open")
+    print(f"{path}: {paragraphs} paragraphs, {headings} headings,"
+          f" {images} image{'s' if images != 1 else ''}")
+    for p in problems:
+        print("  " + p)
+    if not problems:
+        print("  every paragraph has a style, and every image a caption")
+    return 1 if problems else 0
+
+
+def main(argv):
+    if len(argv) == 2 and not os.path.exists(argv[1]):
+        print(f"{argv[1]}: no such file", file=sys.stderr)
+        return 2
+    if len(argv) != 2 or not argv[1].endswith((".odt", ".fodt")):
+        print("usage: check_styles.py report.odt | report.fodt",
+              file=sys.stderr)
+        print("A .docx file? Convert it first:"
+              " soffice --headless --convert-to odt report.docx",
+              file=sys.stderr)
+        return 2
+    return check(argv[1])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+@
+
+<<project:labs/ch07-wordproc/projects/started/check_styles.py>>=
+#!/usr/bin/env python3
+"""check_styles.py: find the places a document was formatted by hand.
+
+  check_styles.py report.odt     (or report.fodt)
+
+Reports paragraphs whose font was set by hand instead of by a
+paragraph style, headings that skip a level, images without a
+caption, and comments or tracked changes nobody has resolved.
+Standard library only. An ODT file is a zip of XML parts: the text
+is in content.xml and the named styles are in styles.xml. A flat
+FODT file is the same XML in one file.
+"""
+import os
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+
+NS = {
+    "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+    "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+    "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+    "draw": "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0",
+    "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+}
+
+
+def q(name):                      # "text:p" -> "{urn:...text:1.0}p"
+    prefix, local = name.split(":")
+    return "{" + NS[prefix] + "}" + local
+
+
+# Text properties that change how letters look. Applied to a whole
+# paragraph, they are a style's job.
+LOOKS = {
+    q("fo:font-size"): "{}",
+    q("fo:font-weight"): "{}",
+    q("fo:font-style"): "{}",
+    q("style:font-name"): "{}",
+    q("fo:color"): "color {}",
+    q("style:text-underline-style"): "underlined",
+}
+
+
+def read(path):
+    """The document's XML trees: one for a .fodt, two for an .odt."""
+    if path.endswith(".fodt"):
+        return [ET.parse(path).getroot()]
+    with zipfile.ZipFile(path) as z:
+        return [ET.fromstring(z.read("styles.xml")),
+                ET.fromstring(z.read("content.xml"))]
+
+
+def styles(trees):
+    """{style name: (display name, parent, kind, look)} for every
+    paragraph and text style. kind is "named" for a style in the
+    Styles list, "auto" for one the program made to hold direct
+    formatting. look lists the hand-set text properties."""
+    found = {}
+    for tree in trees:
+        for kind, where in (("named", "office:styles"),
+                            ("auto", "office:automatic-styles")):
+            for box in tree.iter(q(where)):
+                for s in box.findall(q("style:style")):
+                    props = s.find(q("style:text-properties"))
+                    look = []
+                    if props is not None:
+                        for attr, fmt in LOOKS.items():
+                            value = props.get(attr)
+                            if value and value != "none":
+                                look.append(fmt.format(value))
+                    name = s.get(q("style:name"))
+                    found[name] = (s.get(q("style:display-name"), name),
+                                   s.get(q("style:parent-style-name")),
+                                   kind, look)
+    return found
+
+
+def text_of(el):
+    """The words of a paragraph, leaving out comments and frames."""
+    skip = {q("office:annotation"), q("draw:frame")}
+    parts = [el.text or ""]
+    for child in el:
+        if child.tag not in skip:
+            parts.append(text_of(child))
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def own(el):
+    """Everything inside el that is not inside a text box in el."""
+    for child in el:
+        yield child
+        if child.tag != q("draw:text-box"):
+            yield from own(child)
+
+
+# Two built-in styles whose names in the file differ from the names
+# Writer shows in its Styles list.
+SHOWN = {"Text body": "Body Text", "Standard": "Default Paragraph Style"}
+
+
+def named(name, found):
+    """The Styles-list name behind a style, climbing past automatic
+    styles, which the program names P1, P2, T1, and so on."""
+    while name in found and found[name][2] == "auto":
+        name = found[name][1]
+    shown = found[name][0] if name in found else (name or "Standard")
+    shown = shown.replace("_20_", " ")
+    return SHOWN.get(shown, shown)
+
+
+def by_hand(p, found):
+    """(style, hand-set look) for a paragraph formatted by hand, or
+    None. Either the program made the paragraph an automatic style
+    that changes the letters, or every word sits in spans that do."""
+    name = p.get(q("text:style-name"))
+    if name in found and found[name][2] == "auto" and found[name][3]:
+        return named(name, found), found[name][3]
+    spans = [c for c in p if c.tag == q("text:span")]
+    words = text_of(p).strip()
+    if spans and words and "".join(text_of(s) for s in spans).strip() == words:
+        looks = [found.get(s.get(q("text:style-name")), (0, 0, 0, []))[3]
+                 for s in spans]
+        if all(looks):
+            return named(name, found), looks[0]
+    return None
+
+
+def walk(el):
+    """Every element of the text, in order, leaving out the table of
+    contents, comments, and the text tracked changes have deleted."""
+    for child in el:
+        if child.tag in SKIP:
+            continue
+        yield child
+        yield from walk(child)
+
+
+SKIP = {q("text:index-body"), q("office:annotation"),
+        q("text:tracked-changes")}
+
+
+def check(path):
+    trees = read(path)
+    found = styles(trees)
+    body = trees[-1].find(q("office:body"))
+    problems = []
+    paragraphs = headings = images = 0
+    last_level = 0
+    for el in walk(body):
+        if el.tag == q("text:h"):
+            headings += 1
+            level = int(el.get(q("text:outline-level"), "1"))
+            title = text_of(el).strip()
+            # TODO: a heading may go one level deeper than the heading
+            # before it, never two. When it skips a level, add
+            #   heading "Motors and wheels" is Heading 3, right after a Heading 1
+            # to problems. (Before the first heading, last_level is 0.)
+            last_level = level
+        if el.tag != q("text:p"):
+            continue
+        paragraphs += 1
+        hand = by_hand(el, found)
+        if hand:
+            base, look = hand
+            problems.append(f'paragraph "{text_of(el).strip()[:30]}": '
+                            f"{base} plus {', '.join(look)}, set by hand")
+        inside = list(own(el))
+        for frame in (c for c in inside if c.tag == q("draw:frame")):
+            if frame.find(q("draw:image")) is None:
+                continue
+            images += 1
+            if not any(c.tag == q("text:sequence") for c in inside):
+                problems.append(f'image "{frame.get(q("draw:name"))}"'
+                                " has no caption")
+    comments = len(list(body.iter(q("office:annotation"))))
+    changes = len(list(body.iter(q("text:changed-region"))))
+    if comments or changes:
+        problems.append(f"{comments} comments and {changes} tracked changes"
+                        " are still open")
+    print(f"{path}: {paragraphs} paragraphs, {headings} headings,"
+          f" {images} image{'s' if images != 1 else ''}")
+    for p in problems:
+        print("  " + p)
+    if not problems:
+        print("  every paragraph has a style, and every image a caption")
+    return 1 if problems else 0
+
+
+def main(argv):
+    if len(argv) == 2 and not os.path.exists(argv[1]):
+        print(f"{argv[1]}: no such file", file=sys.stderr)
+        return 2
+    if len(argv) != 2 or not argv[1].endswith((".odt", ".fodt")):
+        print("usage: check_styles.py report.odt | report.fodt",
+              file=sys.stderr)
+        print("A .docx file? Convert it first:"
+              " soffice --headless --convert-to odt report.docx",
+              file=sys.stderr)
+        return 2
+    return check(argv[1])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch44-wysiwyg>>=
+<<quiz:wp-wysiwyg>>=
 {
   "question": "What does WYSIWYG name?",
   "choices": [
-    "The screen shows the page you will get, and the file remembers that page",
-    "You name the structure, and a document class places the page",
-    "The file is a list of shell commands",
-    "The file is a spreadsheet formula"
+    "A program that shows you the page you will get while you write it",
+    "A program where you name the structure in text, and another program places the page",
+    "A file format that stores only plain text",
+    "A way of tracking changes between two drafts"
   ],
   "answer": 0,
-  "hint": "The other bargain, naming the structure, is WYSIWYM, and it is the next chapter.",
-  "context": "Writer and Words are WYSIWYG programs. A style name is the part of a word processor that already leans toward naming a role. TeX and LyX take that lean as the whole design."
+  "hint": "The second choice is the next chapter.",
+  "context": "Writer and Word are WYSIWYG. Styles are the part of a word processor that already leans toward naming what a paragraph is; LaTeX, in the next chapter, makes that the whole design."
 }
 @
 
-<<quiz:ch44-style>>=
+<<quiz:wp-toc>>=
 {
-  "question": "In Writer, Heading 1 is which kind of instruction?",
+  "question": "You added a section with a Heading 1, but the table of contents does not show it. What do you do?",
   "choices": [
-    "A font size baked into one line",
-    "A named role. The style decides how that role looks",
-    "A CSV column",
-    "A Windows COM server"
+    "Right-click the contents and choose Update Index, or Tools, Update, Update All",
+    "Delete the table of contents and type it again by hand",
+    "Make the heading bold and 16 point",
+    "Save as DOCX, which updates the contents"
   ],
-  "answer": 1,
-  "hint": "Direct formatting records a look. A style records a job.",
-  "context": "Changing the Heading 1 style changes every heading that uses it. Changing one line to 18 point bold changes that line."
+  "answer": 0,
+  "hint": "The contents are built from the headings, but only when asked.",
+  "context": "Writer does not rebuild the contents as you type. Update All also renumbers figure and table captions. A command-line conversion does not update it either."
+}
+@
+
+<<quiz:wp-caption>>=
+{
+  "question": "Why use Insert, Caption instead of typing Figure 2: under a picture?",
+  "choices": [
+    "The number is a field, so it renumbers itself when figures are added or moved, and a cross-reference can point to it",
+    "Typed captions do not print",
+    "Only Insert, Caption can use italic",
+    "A typed caption makes the picture disappear in the PDF"
+  ],
+  "answer": 0,
+  "hint": "Think about adding a figure above this one.",
+  "context": "A caption made with Insert, Caption is in the Figure style and holds a sequence field. Insert, Cross-reference can then put Figure 2 into a sentence and keep it right."
+}
+@
+
+<<quiz:wp-template>>=
+{
+  "question": "You double-click template.ott. What opens?",
+  "choices": [
+    "A new, untitled document with the template's styles and starting text",
+    "The template itself, so your typing changes it",
+    "A PDF of the template",
+    "Nothing; templates can only be opened from the command line"
+  ],
+  "answer": 0,
+  "hint": "A template is something you start new documents from.",
+  "context": "To change a template, open it with File, Templates, Manage Templates, Edit, or save a new one over it with File, Templates, Save as Template."
+}
+@
+
+<<quiz:wp-pdfua>>=
+{
+  "question": "Which choice makes the PDF of a report most useful to a reader who uses a screen reader?",
+  "choices": [
+    "Headings made with heading styles, alternative text on pictures, and PDF/UA turned on when exporting",
+    "Larger fonts set by hand on every heading",
+    "Exporting comments as PDF annotations",
+    "Saving as DOCX before exporting"
+  ],
+  "answer": 0,
+  "hint": "A screen reader can only use structure the file actually records.",
+  "context": "PDF/UA makes a tagged PDF that carries the headings, the reading order, and the alt text. Writer runs its accessibility check before it exports one."
 }
 @
 
@@ -241,27 +1714,47 @@ print(format_of("letter.odt"))
 \section{For more information}
 % ===================================================================
 
-Install Writer and write one page that uses Heading 1 and Body Text,
-then change the Heading 1 font and watch every heading follow. That
-is the whole lesson. Chapter~\ref{ch:tex} is what happens when the
+The Writer Guide, linked from the Writer sidebar, is a free book
+from the LibreOffice documentation team; its chapters on styles and
+on tables of contents go further than this one. Then take a document
+you already wrote, open the Navigator, and see whether its outline
+is really there. Chapter~\ref{ch:office} opens and writes the same
+files from Python, and Chapter~\ref{ch:tex} is what happens when the
 file stores the role and never stores the font size at all.
 
 \subsection{References}
 
 \begin{itemize}
-\item The Document Foundation, LibreOffice. \url{https://www.libreoffice.org/}
+\item The Document Foundation, \emph{Writer Guide}. \url{https://books.libreoffice.org/en/WG262/WG262.html}
+\item LibreOffice Help, \emph{Accessibility Check}. \url{https://help.libreoffice.org/latest/en-US/text/swriter/01/accessibility_check.html}
+\item LibreOffice Help, \emph{Recording Changes}. \url{https://help.libreoffice.org/latest/en-US/text/shared/guide/redlining_enter.html}
+\item LibreOffice Help, \emph{Starting Programs with Parameters} (\texttt{--convert-to}). \url{https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html}
 \item Calligra. \url{https://calligra.org/}
-\item OASIS, Open Document Format. \url{https://www.oasis-open.org/}
+\item OASIS, Open Document Format for Office Applications (OpenDocument). \url{https://www.oasis-open.org/committees/office/}
 \item Ecma International, ECMA-376, Office Open XML. \url{https://www.ecma-international.org/publications-and-standards/standards/ecma-376/}
+\item W3C, \emph{Web Content Accessibility Guidelines} (WCAG), which the accessibility check follows. \url{https://www.w3.org/WAI/standards-guidelines/wcag/}
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Alternative text.} A sentence attached to a picture that says what it shows, for a reader who cannot see it. Screen readers read it aloud.
+\paragraph{Automatic style.} A style a word processor makes up, named \texttt{P1} or \texttt{T1}, to hold direct formatting in an ODT file.
+\paragraph{Caption.} A numbered label under a figure or table, such as ``Figure 1: \ldots''. Made with Insert, Caption, its number is a field that renumbers itself.
+\paragraph{Character style.} A named format for a span of words inside a paragraph, such as Emphasis.
+\paragraph{Direct formatting.} Formatting applied to a selection by hand, such as Bold and 16 point, instead of through a style.
 \paragraph{DOC.} The older binary Microsoft Word format. Import it, then save as ODT or DOCX.
 \paragraph{DOCX.} Office Open XML for a document. A zip of XML. The modern Word file.
-\paragraph{ODT.} OpenDocument Text. A zip of XML. A native file for LibreOffice Writer and Calligra Words.
-\paragraph{Style.} A named role for a paragraph, such as Heading 1 or Body Text. The role can be given a new look without touching every paragraph.
-\paragraph{WYSIWYG.} What you see is what you get. The screen shows the page, and the file remembers the page.
+\paragraph{FODT.} A flat OpenDocument text file: the XML of an ODT as one plain text file, not a zip.
+\paragraph{Navigator.} Writer's outline window (F5), listing the headings, tables, and pictures in a document.
+\paragraph{ODT.} OpenDocument Text. A zip of XML. The native file of LibreOffice Writer and Calligra Words.
+\paragraph{Paragraph style.} A named set of formatting for a whole paragraph, such as Heading 1 or Body Text. It says what the paragraph is; the style decides how it looks.
+\paragraph{PDF/UA.} PDF/Universal Accessibility, a kind of tagged PDF that carries headings, reading order, and alternative text for screen readers.
+\paragraph{Screen reader.} A program that reads the screen aloud, or in Braille, for a reader who cannot see it.
+\paragraph{Table of contents.} A list of a document's headings with their page numbers, built by the word processor from the heading styles.
+\paragraph{Template.} A document you start new documents from. It carries styles, page setup, and starting text. Writer's end in \texttt{.ott}.
+\paragraph{Track changes.} A mode in which every insertion and deletion is recorded with its author, to be accepted or rejected later.
+\paragraph{WYSIWYG.} What you see is what you get. The screen shows the page you will get while you write it.
+
 <<beamer:ch07>>=
 \title{Word processing}
 \subtitle{The page you can see}
@@ -273,22 +1766,39 @@ file stores the role and never stores the font size at all.
 \begin{frame}{WYSIWYG}
   \begin{itemize}
     \item The screen shows the page you will get.
-    \item Writer and Calligra Words are that kind of program.
-    \item The next chapter stores the meaning, and a program places the page.
+    \item LibreOffice Writer; Calligra Words in KDE.
+    \item ODT is Writer's file; DOCX is Word's. Both are zips of XML.
   \end{itemize}
 \end{frame}
-\begin{frame}{A style is a role}
+\begin{frame}{Styles, not direct formatting}
   \begin{itemize}
-    \item Heading 1 names a job.
-    \item 18 point bold names a look.
-    \item Change the style, and every heading that uses it follows.
+    \item Heading 1 says what a paragraph is. 16 point bold says how one line looks.
+    \item Change the style, and every heading follows.
+    \item The table of contents and screen readers find headings by style.
+    \item Control-1, 2, 3 for headings; Control-0 for Body Text; Control-M clears.
   \end{itemize}
 \end{frame}
-\begin{frame}{The files}
+\begin{frame}{Structure the program can use}
   \begin{itemize}
-    \item ODT is OpenDocument. DOCX is modern Word.
-    \item Both are zip archives of XML.
-    \item DOC is the older binary format. Import it, then save as one of the others.
+    \item Headings go down one level at a time: 1, 2, 3.
+    \item Insert, Table of Contents; Tools, Update, Update All.
+    \item Insert, Caption numbers figures and tables. Add alt text.
+    \item Tools, Accessibility Check before you export.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Review, template, export}
+  \begin{itemize}
+    \item Record Changes and comments: the reviewer suggests, the writer decides.
+    \item A template (\texttt{.ott}) opens as a new untitled copy.
+    \item \texttt{soffice --headless --convert-to pdf} and \texttt{docx}.
+    \item PDF/UA makes a tagged PDF.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The lab}
+  \begin{itemize}
+    \item \texttt{check\_styles.py} reads the ODT's XML.
+    \item It finds hand-made headings, skipped levels, pictures without captions, and open comments.
+    \item Fix the draft in Writer until it finds nothing.
   \end{itemize}
 \end{frame}
 \end{document}
