@@ -165,17 +165,10 @@ whole way around.
   (format t "home ~A~%" p))
 @
 
-<<package:sbcl>>=
-{
-  "name": "Steel Bank Common Lisp",
-  "install": "sudo apt install sbcl",
-  "home": "https://www.sbcl.org/",
-  "docs": "https://www.sbcl.org/manual/",
-  "tour": "https://gigamonkeys.com/book/numbers-characters-and-strings.html",
-  "note": "sbcl --script walk.lisp runs a file. A ratio such as 3/5 is exact. An integer that outgrows a machine word becomes a bignum without a change to the program.",
-  "fedora": "sudo dnf install sbcl"
-}
-@
+SBCL is the Common Lisp from Chapter~\ref{ch:langs}; its install
+line is there. \texttt{sbcl --script walk.lisp} runs a file. A ratio
+such as \texttt{3/5} is exact, and an integer that outgrows a machine
+word becomes a bignum without any change to the program.
 
 <<cookbook:run-lisp>>=
 {

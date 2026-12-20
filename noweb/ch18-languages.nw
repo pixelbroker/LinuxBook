@@ -4,227 +4,1625 @@
 \presentationlink{18}
 
 % ===================================================================
-\section{Five more, briefly}
+\section{One question, seven programs}
+\label{sec:langs-question}
 % ===================================================================
 
-This chapter will not make you fluent. It tells you what the
-language was for, which packages build and run it on Debian and on
-Fedora, and which tool you open when the program misbehaves. The
-languages you will actually practice in this book are the shell, C
-and C++, Python, and the page languages. These are the ones you
-will meet in other people's code.
+Pick a whole number. If it is even, halve it. If it is odd, triple
+it and add one. Do the same to the answer, and keep going. Start at
+6 and you get 6, 3, 10, 5, 16, 8, 4, 2, 1: eight moves to reach 1.
+Start at 7 and it takes sixteen. Lothar Collatz asked in 1937
+whether every start reaches 1. Computers have checked every start up
+past a billion billion, and nobody has proved it. It is called the
+\emph{Collatz conjecture}, and the list of numbers a start passes
+through is its \emph{chain}.
 
-<<package:extra-languages>>=
+This chapter asks one question about it: \emph{which start from 1 to
+a million takes the most moves to reach 1, and how many?} Then it
+asks the question in seven languages: C, assembly, Fortran, Common
+Lisp, Java, Perl, and Python. Every one of them prints the same
+answer. What differs is how the program looks, what you had to tell
+the computer, and how long it took. Those differences are the
+subject of the chapter. It will not make you fluent in any of these
+languages. It will make you able to read them, build them, and say
+why each one looks the way it does.
+
+Here is the question in C, the language of Chapter~\ref{ch:cpp}.
+The other six versions are this program, translated.
+
+<<c:langs-collatz>>=
+/* collatz.c: the longest Collatz chain up to N */
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char **argv) {
+    long long n = argc > 1 ? atoll(argv[1]) : 1000000;
+    long long best_start = 1, best_steps = 0;
+    for (long long start = 1; start <= n; start++) {
+        long long x = start;   /* can pass 4 billion */
+        long long steps = 0;
+        while (x != 1) {
+            x = (x % 2 == 0) ? x / 2 : 3 * x + 1;
+            steps++;
+        }
+        if (steps > best_steps) {
+            best_start = start;
+            best_steps = steps;
+        }
+    }
+    printf("%lld %lld\n", best_start, best_steps);
+    return 0;
+}
+@
+
+The outer loop tries every start. The inner loop walks one chain and
+counts the moves. When a chain is longer than the best so far, the
+program remembers it. Build it and ask about the starts up to 10
+first, because you can check that answer by hand:
+
+<<bashfrag:langs-run-c>>=
+gcc -O2 -o collatz-c collatz.c
+./collatz-c 10
+./collatz-c
+@
+
+<<text:langs-run-c-out>>=
+9 19
+837799 524
+@
+
+Among 1 to 10, the start 9 takes the longest: 19 moves (9, 28, 14,
+7, 22, and so on). Among 1 to a million, it is 837,799, with 524
+moves, and the C program finds it in about a quarter of a second.
+
+Look at the comment on \texttt{x}. The chain from 113,383 climbs to
+2,482,111,348, which is more than the largest \texttt{int}
+(2,147,483,647), and below a million the highest point is
+56,991,483,520, reached from 704,511. So \texttt{x} is a
+\texttt{long long}, which is at least 64 bits. With \texttt{int},
+the arithmetic would overflow, and in C an overflowing signed
+number is \emph{undefined behavior}: the language promises nothing
+about what happens next. Every language in this chapter has to
+answer the same question---what happens when a number gets
+big?---and they answer it differently.
+
+\begin{quote}
+``C makes it easy to shoot yourself in the foot; C++ makes it
+harder, but when you do it blows your whole leg off.''
+
+---Bjarne Stroustrup, about 1986, as he records on his own
+quotations page
+\end{quote}
+
+Stroustrup adds, on that page, that his point was about powerful
+languages in general: as a language protects you from the simple
+mistakes, the mistakes left over are subtler.
+
+% ===================================================================
+\section{Why languages differ}
+\label{sec:langs-why}
+% ===================================================================
+
+There are thousands of programming languages, and nearly all of them
+can compute anything any other one can. They differ in four
+choices, and once you know the four you can place almost any
+language you meet.
+
+\paragraph{Memory.} A program needs memory for its data, and somebody
+has to hand it back when the data is dead. In C and assembly that is
+you: \texttt{malloc} and \texttt{free}, or no heap at all. In a
+\emph{garbage-collected} language (Java, Lisp, Python, Perl, Go),
+the runtime finds data nothing can reach any more and reclaims it
+for you. You write less code and make fewer of the worst mistakes,
+and you give up control of exactly when the work happens and how
+much memory is in use.
+
+\paragraph{Types.} A \emph{type} says what a value is: a 64-bit
+integer, a string, a list. In a \emph{statically typed} language (C,
+Fortran, Java) every variable's type is fixed in the source, and the
+compiler checks it before the program runs. In a \emph{dynamically
+typed} language (Lisp, Perl, Python) the value carries its type and
+the check happens while the program runs. Static types catch some
+mistakes early and let the compiler choose machine instructions;
+dynamic types let you write less and change your mind more.
+
+\paragraph{How the program runs.} A \emph{compiler} translates the
+whole program into machine instructions before it runs: C, Fortran,
+and (with SBCL) Common Lisp. An \emph{interpreter} reads the program
+and carries it out as it goes: Perl and Python, which first turn the
+source into an internal form and then walk that form step by step.
+Java sits between: \texttt{javac} compiles the source into
+\emph{bytecode}, instructions for an imaginary machine, and the Java
+virtual machine runs the bytecode---at first by interpreting it, and
+then, for the parts that run often, by compiling them to real
+machine instructions while the program runs. That last trick is
+\emph{just-in-time} (JIT) compilation.
+
+\paragraph{Community.} A language is also the people who use it: the
+libraries they wrote, the problems they bring, and the habits they
+teach each other. Fortran has decades of physics and weather code.
+Java has Android apps, big company servers, the Java Edition of
+Minecraft, and the AP Computer Science~A course. Perl has system
+administrators and CPAN, its library archive. Lisp has Emacs and a
+long line of research. You often choose a language because of what
+the people around a problem already wrote in it.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+Language & Year & Memory & Types & Runs as\\\hline
+Fortran & 1957 & by scope & static & compiled\\
+Lisp & 1958 & collector & dynamic & compiled\\
+C & 1972 & by hand & static & compiled\\
+Perl & 1987 & counting & dynamic & interpreted\\
+Python & 1991 & counting & dynamic & interpreted\\
+Java & 1995 & collector & static & bytecode, JIT\\
+Assembly & --- & by hand & none & assembled\\
+\end{tabular}
+\end{center}
+
+``By scope'' means Fortran frees an allocatable array when the procedure that
+made it returns, with no collector. Reference counting, in the Perl
+and Python rows, is one way of
+collecting garbage: each value counts the references to it and is
+freed when the count reaches zero. Python adds a collector for the
+cycles that counting misses; Perl leaves cycles to you.
+
+<<quiz:langs-jit>>=
 {
-  "name": "A handful of compilers",
-  "install": "sudo apt install nasm binutils gfortran guile-3.0 sbcl default-jdk perl",
-  "home": "https://www.gnu.org/software/gcc/",
-  "docs": "https://manpages.debian.org/gfortran",
-  "tour": "https://www.gnu.org/software/gcc/",
-  "note": "One line installs the compilers and runtimes named in this chapter. You do not need all of them on the day you read it. The lab prints the line for one language.",
-  "fedora": "sudo dnf install nasm binutils gcc-gfortran guile30 sbcl java-21-openjdk-devel perl"
+  "question": "What does a just-in-time compiler do?",
+  "choices": [
+    "Compiles the whole program before it starts, like gcc",
+    "Compiles the parts that run often into machine code while the program runs",
+    "Translates Java source into Python",
+    "Frees memory just before the program runs out"
+  ],
+  "answer": 1,
+  "hint": "Think of what the Java virtual machine does with bytecode that runs a million times.",
+  "context": "javac writes bytecode ahead of time. The virtual machine starts by interpreting it, notices which methods are hot, and compiles those to real machine instructions during the run."
 }
 @
 
-<<py:install-line>>=
-INSTALL = {
-    "assembly": (
-        "sudo apt install nasm binutils",
-        "sudo dnf install nasm binutils",
-    ),
-    "fortran": (
-        "sudo apt install gfortran",
-        "sudo dnf install gcc-gfortran",
-    ),
-    "scheme": (
-        "sudo apt install guile-3.0",
-        "sudo dnf install guile30",
-    ),
-    "lisp": (
-        "sudo apt install sbcl",
-        "sudo dnf install sbcl",
-    ),
-    "java": (
-        "sudo apt install default-jdk",
-        "sudo dnf install java-21-openjdk-devel",
-    ),
-    "perl": (
-        "sudo apt install perl",
-        "sudo dnf install perl",
-    ),
+Some languages also come with a reputation, and the reputations make
+the best quotations. Edsger Dijkstra, one of the founders of the
+field, wrote a list of truths ``that might hurt'' in 1975. Two of
+them:
+
+\begin{quote}
+``It is practically impossible to teach good programming to students
+that have had a prior exposure to BASIC: as potential programmers
+they are mentally mutilated beyond hope of regeneration.''
+
+``The use of COBOL cripples the mind; its teaching should, therefore,
+be regarded as a criminal offence.''
+
+---Edsger W. Dijkstra, ``How do we tell truths that might hurt?''
+(EWD498), June 18, 1975
+\end{quote}
+
+He was exaggerating to make a point, and plenty of good programmers
+started with BASIC. Alan Perlis, the first winner of the Turing
+Award, put the useful version more gently:
+
+\begin{quote}
+``A language that doesn't affect the way you think about
+programming, is not worth knowing.''
+
+---Alan J. Perlis, ``Epigrams on Programming,'' no.~19, \emph{ACM
+SIGPLAN Notices}, September 1982
+\end{quote}
+
+\maxim{Every language makes four choices: who frees the memory, when types are checked, how the program is turned into instructions, and whose code you inherit.}
+
+% ===================================================================
+\section{A warm-up: FizzBuzz five ways}
+\label{sec:langs-fizzbuzz}
+% ===================================================================
+
+FizzBuzz is the smallest program that has a loop, a test, and
+output: count from 1, but say \texttt{Fizz} for a multiple of 3,
+\texttt{Buzz} for a multiple of 5, and \texttt{FizzBuzz} for a
+multiple of both. Every version below counts to 15 and prints the
+same fifteen lines. Install the compilers first:
+
+<<package:langs-compilers>>=
+{
+  "name": "Compilers and runtimes for this chapter",
+  "install": "sudo apt install gcc nasm gfortran sbcl default-jdk perl",
+  "home": "https://gcc.gnu.org/fortran/",
+  "docs": "https://www.sbcl.org/manual/",
+  "tour": "https://dev.java/learn/",
+  "note": "gcc brings the linker ld, which nasm needs. default-jdk is Debian's current long-term Java, with javac and java; perl is already installed on every Debian system. On Fedora, java-latest-openjdk-devel is the newest Java; the long-term releases have their version number in the package name. Python 3 is already there from the Python chapter.",
+  "fedora": "sudo dnf install gcc nasm gcc-gfortran sbcl java-latest-openjdk-devel perl"
 }
-
-def install_line(language):
-    debian, fedora = INSTALL[language]
-    return debian + "; " + fedora
-
-print(install_line("fortran"))
 @
 
-% ===================================================================
-\section{Assembly}
-% ===================================================================
+The C version is the one to compare the others against:
 
-Assembly is the machine's own instructions, written so a person can
-read them. One line is one instruction. There is no \texttt{for}
-loop until you build it out of a compare and a jump. The assembler
-\texttt{nasm} turns the text into an object file. The tools in
-\texttt{binutils}, \texttt{as} and \texttt{ld}, are the other
-assembler and the linker. The debugger is still \texttt{gdb},
-because the result is a machine program like any other.
+<<c:langs-fizzbuzz>>=
+#include <stdio.h>
 
-You write assembly when the compiler's output is the question, or
-when a course asks you to see the instructions the C became. You do
-not write a space shooter in it.
-
-% ===================================================================
-\section{Fortran}
-% ===================================================================
-
-Fortran is from 1957, written at IBM for people who had numbers to
-compute. It is still how a great deal of scientific code is
-written, because the compilers are excellent at the loops those
-programs are made of and because the old code still runs. The
-package is \texttt{gfortran}. A program is a set of subroutines and
-a main program. The debugger is \texttt{gdb}, the same one as for C,
-on a binary you compiled with \texttt{-g}.
-
-<<text:fortran-hello>>=
-program hello
-  print *, "hello"
-end program hello
+int main(void) {
+    for (int i = 1; i <= 15; i++) {
+        if (i % 15 == 0)     printf("FizzBuzz\n");
+        else if (i % 3 == 0) printf("Fizz\n");
+        else if (i % 5 == 0) printf("Buzz\n");
+        else                 printf("%d\n", i);
+    }
+    return 0;
+}
 @
 
-\texttt{gfortran hello.f90} and \texttt{./a.out} are the build and
-the run.
-
-% ===================================================================
-\section{Scheme and Common Lisp}
-% ===================================================================
-
-Lisp is from 1958, John McCarthy's notation for programs as lists.
-Scheme is the small dialect people teach. The friendly interpreter
-is Guile: \texttt{guile}, from the \texttt{guile-3.0} package on
-Debian or \texttt{guile30} on Fedora. Common Lisp is the large
-dialect, standardized later, and the implementation to install is
-SBCL: \texttt{sbcl}. Chapter~\ref{ch:math} uses that
-dialect for exact rational arithmetic. This chapter does not repeat
-the circle. It only tells you the package.
-
-The development tool is the listener, the prompt that reads one
-expression and prints the value. You do not need a separate
-compiler command to try a line.
-
-<<text:scheme-hello>>=
-(display "hello")
-(newline)
+<<text:langs-fizzbuzz-out>>=
+1
+2
+Fizz
+4
+Buzz
+Fizz
+7
+8
+Fizz
+Buzz
+11
+Fizz
+13
+14
+FizzBuzz
 @
 
-% ===================================================================
-\section{Java}
-% ===================================================================
+Fortran says \texttt{mod(i, 3)} where C says \texttt{i \% 3}, ends
+each block with a word instead of a brace, and does not care about
+upper or lower case. \texttt{print '(a)'} prints a string;
+\texttt{'(i0)'} prints an integer in as few columns as it needs.
 
-Java is from 1995, James Gosling's language at Sun. The source
-compiles to a class file, and a virtual machine runs the class
-file. That split is why the same file could move between machines
-when the machines themselves differed. On Debian the package is
-\texttt{default-jdk}. On Fedora it is
-\texttt{java-21-openjdk-devel}. Either one gives you \texttt{javac}
-to compile and \texttt{java} to run. The debugger in that package
-is \texttt{jdb}.
+<<f90frag:langs-fizzbuzz>>=
+program fizzbuzz
+  implicit none
+  integer :: i
+  do i = 1, 15
+    if (mod(i, 15) == 0) then
+      print '(a)', 'FizzBuzz'
+    else if (mod(i, 3) == 0) then
+      print '(a)', 'Fizz'
+    else if (mod(i, 5) == 0) then
+      print '(a)', 'Buzz'
+    else
+      print '(i0)', i
+    end if
+  end do
+end program fizzbuzz
+@
 
-<<text:java-hello>>=
-class Hello {
+Common Lisp writes every operation first, inside parentheses:
+\texttt{(mod i 15)} is \texttt{i \% 15}. \texttt{cond} tries each
+test in turn and gives back the value beside the first one that is
+true, and \texttt{format}'s \texttt{\textasciitilde a} prints that
+value, string or number.
+
+<<lispfrag:langs-fizzbuzz>>=
+(loop for i from 1 to 15
+      do (format t "~a~%"
+                 (cond ((zerop (mod i 15)) "FizzBuzz")
+                       ((zerop (mod i 3)) "Fizz")
+                       ((zerop (mod i 5)) "Buzz")
+                       (t i))))
+@
+
+Java looks like C wearing a suit. Every function lives in a class,
+and the program starts at the class's \texttt{main}:
+
+<<javafrag:langs-fizzbuzz>>=
+public class FizzBuzz {
     public static void main(String[] args) {
-        System.out.println("hello");
+        for (int i = 1; i <= 15; i++) {
+            if (i % 15 == 0) {
+                System.out.println("FizzBuzz");
+            } else if (i % 3 == 0) {
+                System.out.println("Fizz");
+            } else if (i % 5 == 0) {
+                System.out.println("Buzz");
+            } else {
+                System.out.println(i);
+            }
+        }
     }
 }
 @
 
-\texttt{javac Hello.java} then \texttt{java Hello}. The file name
-and the class name match.
+Perl lets you stack the question-mark operator from C into a little
+table. \texttt{\$i} is a scalar, one value; the dollar sign is part
+of the name.
+
+<<perlfrag:langs-fizzbuzz>>=
+for my $i (1 .. 15) {
+    print $i % 15 == 0 ? "FizzBuzz"
+        : $i % 3 == 0  ? "Fizz"
+        : $i % 5 == 0  ? "Buzz"
+        :                $i, "\n";
+}
+@
+
+The lab folder has all five. Build and run each one:
+
+<<bashfrag:langs-run-fizzbuzz>>=
+gcc -o fizzbuzz-c fizzbuzz.c && ./fizzbuzz-c
+gfortran -o fizzbuzz-f fizzbuzz.f90 && ./fizzbuzz-f
+sbcl --script fizzbuzz.lisp
+javac FizzBuzz.java && java FizzBuzz
+perl fizzbuzz.pl
+@
+
+Each prints the fifteen lines above. Two kinds of command are on
+that list. \texttt{gcc}, \texttt{gfortran}, and \texttt{javac} build
+a file first, and you run the file. \texttt{sbcl} and \texttt{perl}
+take the source and run it, so there is no build step to remember.
+\texttt{java FizzBuzz} names a class, not a file: Java finds
+\texttt{FizzBuzz.class} in the current directory, and the file name
+\texttt{FizzBuzz.java} must match the class name inside it.
 
 % ===================================================================
-\section{Perl}
+\section{Assembly: what the C became}
+\label{sec:langs-asm}
+% ===================================================================
+
+\emph{Assembly language} is the processor's own instructions,
+written one per line with names a person can read. There are no
+\texttt{for} loops or \texttt{if} statements, only moves, arithmetic,
+compares, and jumps. Each family of processor has its own: the
+x86-64 in most laptops and desktops, and the ARM64 (also called
+AArch64) in phones, Raspberry Pis, and newer laptops. An assembly
+program is written for one family and runs only there.
+
+You almost never need to write assembly, but you will often want to
+\emph{read} it, because it is what every compiled language turns
+into. \texttt{gcc -S} stops after compiling and writes the assembly
+to a \texttt{.s} file instead of building a program. On an x86-64
+machine, \texttt{-masm=intel} asks for the same spelling NASM uses
+below:
+
+<<bashfrag:langs-gcc-s-x86>>=
+gcc -O2 -S -masm=intel collatz.c
+less collatz.s
+@
+
+The file is about ninety lines, mostly bookkeeping. Here is the
+part that walks one chain, as GCC~14 wrote it on x86-64:
+
+<<text:langs-gcc-s-x86-out>>=
+.L5:
+	lea	rdx, 1[rax+rax*2]
+	add	rcx, 2
+	mov	rax, rdx
+	shr	rax, 63
+	add	rax, rdx
+	sar	rax
+.L9:
+	test	al, 1
+	jne	.L5
+	mov	rdx, rax
+	add	rcx, 1
+	shr	rdx, 63
+	add	rax, rdx
+	sar	rax
+	cmp	rax, 1
+	jne	.L9
+@
+
+\texttt{rax} is \texttt{x} and \texttt{rcx} is \texttt{steps}; a
+\emph{register} is one of the few named storage slots inside the
+processor itself, and the compiler kept both variables there, never
+in memory. At \texttt{.L9}, \texttt{test al, 1} looks at the lowest
+bit of \texttt{x}: if it is set, \texttt{x} is odd, and
+\texttt{jne} jumps to \texttt{.L5}. Otherwise the program adds 1 to
+the count, halves \texttt{x} (\texttt{sar} shifts it right one bit),
+and goes round again unless \texttt{x} is 1.
+
+Two things in it are the compiler being cleverer than the C. First,
+\texttt{.L5} computes \(3x+1\) with one \texttt{lea} instruction,
+which was designed to compute addresses and happens to do
+\(x + 2x + 1\) in one step. Then it adds \emph{2} to the count and
+halves at once, because \(3x+1\) is always even when \(x\) is odd,
+so the next move is always a halving. Second, the
+\texttt{shr~63}, \texttt{add} pair before each halving is there
+because \texttt{x} is a signed \texttt{long long}: C says $-3/2$ is
+$-1$, not $-2$, and those two instructions round a negative number
+the way C demands. The compiler cannot know \texttt{x} is never
+negative. Had the C said \texttt{unsigned long long}, they would
+disappear.
+
+On an ARM64 machine, such as a Raspberry Pi~5, the same command
+writes different instructions for the same loop, and
+\texttt{-masm=intel} is an error there, so leave it off:
+
+<<text:langs-gcc-s-arm-out>>=
+.L5:
+	add	x0, x0, 1
+	add	x4, x4, 2
+	add	x0, x0, x0, lsr 63
+	asr	x3, x0, 1
+.L9:
+	add	x0, x3, x3, lsl 1
+	tbnz	x3, 0, .L5
+	add	x3, x3, x3, lsr 63
+	add	x4, x4, 1
+	asr	x3, x3, 1
+	cmp	x3, 1
+	bne	.L9
+@
+
+Here \texttt{x3} is \texttt{x} and \texttt{x4} is \texttt{steps}.
+ARM computes \(2x+x\) with one \texttt{add} that shifts one operand
+on the way in (\texttt{lsl 1} is ``times two''), and
+\texttt{tbnz x3, 0} means ``test bit zero of \texttt{x3}, branch if
+not zero'': the oddness test and the jump in one instruction. The
+plan is the same as on x86-64, the count goes up by 2 on the odd
+path again, and not one instruction is spelled the same. That is
+what ``assembly is not portable'' means.
+
+\subsection{Writing it by hand}
+
+Now the other direction: the whole Collatz search written directly
+in x86-64 assembly for NASM, the Netwide Assembler. It does not use
+the C library at all. It asks the Linux kernel for two services, by
+number: \texttt{write} (1), to print the answer, and \texttt{exit}
+(60). A \emph{system call} is that request; the \texttt{syscall}
+instruction makes it, with the call's number in \texttt{rax} and its
+arguments in \texttt{rdi}, \texttt{rsi}, and \texttt{rdx}.
+
+<<asmfrag:langs-collatz>>=
+; collatz.asm: the longest Collatz chain up to N.
+; x86-64 Linux only, and no C library: just the
+; kernel's write and exit. Build it with
+;   nasm -f elf64 -o collatz.o collatz.asm
+;   ld -o collatz-asm collatz.o
+        global  _start
+        section .bss
+buf:    resb    32              ; the answer's text
+        section .text
+_start: mov     rcx, 1000000    ; N, if no argv[1]
+        cmp     qword [rsp], 2  ; argc is on the stack
+        jb      search
+        mov     rsi, [rsp+16]   ; rsi = argv[1]
+        xor     ecx, ecx
+digit:  movzx   eax, byte [rsi] ; one character
+        sub     eax, '0'
+        cmp     eax, 9
+        ja      search          ; not a digit: done
+        imul    rcx, rcx, 10    ; N = N*10 + digit
+        add     rcx, rax
+        inc     rsi
+        jmp     digit
+
+search: mov     r8, 1           ; r8  = start
+        mov     r9, 1           ; r9  = best start
+        xor     r10d, r10d      ; r10 = best steps
+next:   cmp     r8, rcx
+        ja      print
+        mov     rax, r8         ; rax = x
+        xor     edx, edx        ; rdx = steps
+step:   cmp     rax, 1
+        je      done
+        inc     rdx
+        test    al, 1           ; odd?
+        jnz     odd
+        shr     rax, 1          ; even: x = x / 2
+        jmp     step
+odd:    lea     rax, [rax+rax*2+1] ; x = 3x + 1
+        jmp     step
+done:   cmp     rdx, r10
+        jbe     more
+        mov     r10, rdx        ; a new longest chain
+        mov     r9, r8
+more:   inc     r8
+        jmp     next
+
+print:  lea     rdi, [buf+31]   ; fill from the right
+        mov     byte [rdi], 10  ; newline
+        mov     rax, r10
+        call    decimal
+        dec     rdi
+        mov     byte [rdi], ' '
+        mov     rax, r9
+        call    decimal
+        mov     rsi, rdi        ; write(1, text, len)
+        lea     rdx, [buf+32]
+        sub     rdx, rsi
+        mov     edi, 1
+        mov     eax, 1          ; call 1 is write
+        syscall
+        mov     eax, 60         ; call 60 is exit
+        xor     edi, edi        ; status 0
+        syscall
+
+decimal: mov    rbx, 10         ; rax as digits at rdi
+.again: xor     edx, edx
+        div     rbx             ; rdx = rax % 10
+        add     dl, '0'
+        dec     rdi
+        mov     [rdi], dl
+        test    rax, rax
+        jnz     .again
+        ret
+@
+
+Read it in four parts. \texttt{\_start} is where the kernel starts
+the program, with the argument count and the addresses of the
+arguments on the stack; the \texttt{digit} loop turns the text
+``1000000'' into a number, which is what C's \texttt{atoll} did for
+you. \texttt{search} through \texttt{more} is the two loops of the C
+program. \texttt{print} turns two numbers back into text: the
+\texttt{decimal} routine divides by 10 again and again, and each
+remainder is the next digit from the right. The last six
+instructions before \texttt{decimal} are the two system calls.
+Half the program is converting between numbers and text, which is
+the work a library usually hides.
+
+<<bashfrag:langs-run-asm>>=
+nasm -f elf64 -o collatz.o collatz.asm
+ld -o collatz-asm collatz.o
+./collatz-asm 10
+./collatz-asm
+@
+
+<<text:langs-run-asm-out>>=
+9 19
+837799 524
+@
+
+\texttt{nasm} writes an object file; \texttt{ld}, the linker, makes
+it a program, with nothing else linked in. The result is about
+5~kilobytes, and its code is 200 bytes. On an ARM64 machine
+\texttt{nasm} is still installable, but the program it would build
+is for the wrong processor, so the lab's scripts skip it there. The
+instructions would all have to change, and so would the system call
+numbers: on ARM64 Linux, \texttt{write} is 64 and \texttt{exit} is
+93.
+
+\begin{quote}
+``If you can't do it in FORTRAN, do it in assembly language. If you
+can't do it in assembly language, it isn't worth doing.''
+
+---Ed Post, ``Real Programmers Don't Use Pascal,'' a letter in
+\emph{Datamation}, July 1983 (a parody)
+\end{quote}
+
+<<quiz:langs-asm>>=
+{
+  "question": "Why can't the NASM program run on a Raspberry Pi 5?",
+  "choices": [
+    "NASM programs need the C library, and the Pi has none",
+    "Its instructions and system call numbers are x86-64's; the Pi is ARM64",
+    "The Pi's kernel has no write system call",
+    "Assembly must be interpreted, and the Pi has no interpreter"
+  ],
+  "answer": 1,
+  "hint": "Look at what gcc -S wrote for the same C on each machine.",
+  "context": "Assembly is one processor family's instructions. On ARM64 the loop uses different instructions, and write and exit are system calls 64 and 93 instead of 1 and 60."
+}
+@
+
+% ===================================================================
+\section{Fortran: formula translation}
+\label{sec:langs-fortran}
+% ===================================================================
+
+Fortran was the first widely used high-level language. John Backus's
+team at IBM delivered the first compiler in 1957, for people who had
+formulas to compute and did not want to write them in assembly. The
+name is short for FORmula TRANslation. It is still how a great deal
+of weather, climate, and physics code is written, and the linear
+algebra libraries under NumPy (Chapter~\ref{ch:python}) grew up in
+it, because the compilers are excellent at the loops over arrays
+that such programs are made of.
+
+Modern Fortran (this is Fortran~90 and later, in a \texttt{.f90}
+file) looks like this:
+
+<<f90frag:langs-collatz>>=
+! collatz.f90: the longest Collatz chain up to N.
+program collatz
+  implicit none
+  ! big is a kind of integer with 18 digits: 64 bits
+  integer, parameter :: big = selected_int_kind(18)
+  integer(big) :: n, start, x, steps
+  integer(big) :: best_start, best_steps
+  character(len=32) :: arg
+
+  n = 1000000
+  if (command_argument_count() >= 1) then
+    call get_command_argument(1, arg)
+    read (arg, *) n
+  end if
+  best_start = 1
+  best_steps = 0
+  do start = 1, n
+    x = start
+    steps = 0
+    do while (x /= 1)
+      if (mod(x, 2_big) == 0) then
+        x = x / 2
+      else
+        x = 3 * x + 1
+      end if
+      steps = steps + 1
+    end do
+    if (steps > best_steps) then
+      best_start = start
+      best_steps = steps
+    end if
+  end do
+  print '(i0, 1x, i0)', best_start, best_steps
+end program collatz
+@
+
+\texttt{implicit none} is the first line of every Fortran program
+you should write. Without it, old Fortran guesses a variable's type
+from its first letter: names starting with I through N are integers,
+the rest are real numbers, so a typo becomes a new variable instead
+of an error. \texttt{selected\_int\_kind(18)} asks for an integer
+kind that holds 18 decimal digits, which is a 64-bit integer, and
+\texttt{2\_big} is the constant 2 of that kind. \texttt{/=} means
+``not equal''. \texttt{read (arg, *) n} reads a number out of a
+string, the same \texttt{read} that reads from a file.
+
+<<bashfrag:langs-run-fortran>>=
+gfortran -O2 -o collatz-f collatz.f90
+./collatz-f 10
+./collatz-f
+@
+
+<<text:langs-run-fortran-out>>=
+9 19
+837799 524
+@
+
+\texttt{gfortran} is GCC's Fortran front end: the same optimizer
+and the same back end as \texttt{gcc}, which is why the two
+programs run at the same speed. The debugger is \texttt{gdb}, as
+for C, on a program compiled with \texttt{-g}.
+
+\begin{quote}
+``FORTRAN---`the infantile disorder'---, by now nearly 20 years old,
+is hopelessly inadequate for whatever computer application you have
+in mind today: it is now too clumsy, too risky, and too expensive to
+use.''
+
+---Edsger W. Dijkstra, EWD498, 1975
+
+``Besides, the determined Real Programmer can write FORTRAN programs
+in any language.''
+
+---Ed Post, ``Real Programmers Don't Use Pascal,'' 1983
+\end{quote}
+
+Fifty years after Dijkstra wrote that, Fortran is still being
+standardized (Fortran 2023 is the latest) and still running the
+weather forecast. A language with that much working code is very
+hard to kill.
+
+<<quiz:langs-fortran>>=
+{
+  "question": "What does implicit none do in a Fortran program?",
+  "choices": [
+    "Turns off all optimization",
+    "Makes every variable need a declared type, so a misspelled name is an error",
+    "Lets the program run without a main program",
+    "Declares that the program has no input"
+  ],
+  "answer": 1,
+  "hint": "Old Fortran guessed a type from the first letter of the name.",
+  "context": "Without implicit none, a variable that starts with I to N is an integer and any other is real, so a typo silently makes a new variable."
+}
+@
+
+% ===================================================================
+\section{Common Lisp: the program is a list}
+\label{sec:langs-lisp}
+% ===================================================================
+
+Lisp is from 1958, John McCarthy's notation for programs as lists.
+Code and data have the same shape---a parenthesized list---so a Lisp
+program can build and change programs as easily as it builds lists,
+which is why it became the language of artificial intelligence
+research for thirty years (Chapter~\ref{ch:ai}) and why the editor
+Emacs is a Lisp system. There are two big families today.
+\emph{Scheme} is the small one people teach; GNU's version is Guile
+(\texttt{guile-3.0} on Debian, \texttt{guile30} on Fedora).
+\emph{Common Lisp}, standardized by ANSI in 1994, is the large one,
+and SBCL (Steel Bank Common Lisp) is the free compiler to use.
+Chapter~\ref{ch:math} comes back to it for exact fractions.
+
+<<lispfrag:langs-collatz>>=
+;;;; collatz.lisp: the longest Collatz chain up to N.
+(defun chain-steps (start)
+  (let ((x start) (steps 0))
+    (loop until (= x 1)
+          do (setf x (if (evenp x)
+                         (/ x 2)
+                         (+ (* 3 x) 1)))
+             (incf steps))
+    steps))
+
+(defun longest (n)
+  (let ((best-start 1) (best-steps 0))
+    (loop for start from 1 to n
+          for steps = (chain-steps start)
+          when (> steps best-steps)
+            do (setf best-start start
+                     best-steps steps))
+    (values best-start best-steps)))
+
+(let* ((arg (second sb-ext:*posix-argv*))
+       (n (if arg (parse-integer arg) 1000000)))
+  (multiple-value-bind (start steps) (longest n)
+    (format t "~d ~d~%" start steps)))
+@
+
+Read \texttt{(+ (* 3 x) 1)} from the inside out: multiply 3 by
+\texttt{x}, then add 1. \texttt{defun} defines a function,
+\texttt{let} makes local variables, and \texttt{setf} assigns.
+\texttt{longest} returns two values at once, and
+\texttt{multiple-value-bind} catches both.
+\texttt{sb-ext:*posix-argv*} is SBCL's list of the command-line
+words; its second element is the first argument, if there is one.
+
+<<bashfrag:langs-run-lisp>>=
+sbcl --script collatz.lisp 10
+sbcl --script collatz.lisp
+@
+
+<<text:langs-run-lisp-out>>=
+9 19
+837799 524
+@
+
+There is no type anywhere in that program, and no worry about 64
+bits. A Lisp integer that outgrows a machine word quietly becomes a
+\emph{bignum}, an integer as long as it needs to be. \texttt{(/ x
+2)} is exact division; on an odd \texttt{x} it would give the
+fraction \texttt{7/2}, never a rounded 3, which is why the program
+only divides when \texttt{evenp} says so. SBCL compiles each form
+to machine code as it reads the file, but without types it must
+check, at every step, whether \texttt{x} is still a small integer.
+That check is most of its time. Tell it the types: put the first
+line below above the \texttt{defun}, the second just after the
+\texttt{defun} line, and the third just after the \texttt{let}
+line.
+
+<<lispfrag:langs-declare>>=
+(declaim (optimize (speed 3) (safety 0)))
+  (declare (type (unsigned-byte 62) start))
+    (declare (type (unsigned-byte 62) x steps))
+@
+
+\texttt{(unsigned-byte 62)} promises that the numbers are never
+negative and fit in 62 bits, which is what SBCL keeps in a machine
+word, and \texttt{(safety 0)} tells it to believe you without
+checking. With those three lines the search took 0.7~seconds
+instead of about 1.6 on the machine used for the timings below. Break the
+promise, though, and the program can go wrong without a word: that is
+C's bargain, chosen one function at a time. Dynamic types are the
+default, and static types are there when the program earns them.
+
+\begin{quote}
+``A LISP programmer knows the value of everything, but the cost of
+nothing.''
+
+---Alan J. Perlis, ``Epigrams on Programming,'' no.~55, 1982
+
+``Any sufficiently complicated C or Fortran program contains an
+ad-hoc, informally-specified bug-ridden slow implementation of half
+of Common Lisp.''
+
+---Philip Greenspun's ``Tenth Rule of Programming,'' from the early
+1990s, as he gives it on his research page (there were never nine
+rules before it)
+\end{quote}
+
+Perlis's line is a pun on Oscar Wilde's definition of a cynic, and
+it was fair in 1982: a Lisp program builds lists freely and leaves
+the garbage collector to pay for them. Greenspun's is the Lisp
+programmer's reply: big programs end up needing lists, symbols, and
+a little interpreter, and in Lisp you already have them.
+
+<<quiz:langs-bignum>>=
+{
+  "question": "In the Lisp version, what happens when x grows past 64 bits?",
+  "choices": [
+    "It wraps around to a negative number",
+    "SBCL stops with an overflow error",
+    "It becomes a bignum and the arithmetic stays exact",
+    "It is rounded to a floating-point number"
+  ],
+  "answer": 2,
+  "hint": "Look for a type declaration in the program. There is none.",
+  "context": "Common Lisp integers have no fixed width. Small ones live in a machine word; larger ones become bignums automatically. The price is a check on every operation, unless you declare the type."
+}
+@
+
+% ===================================================================
+\section{Java and the garbage collector}
+\label{sec:langs-java}
+% ===================================================================
+
+Java is from 1995, James Gosling's language at Sun Microsystems. Its
+promise was ``write once, run anywhere'': \texttt{javac} compiles
+the source into bytecode in a \texttt{.class} file, and the same
+class file runs on any machine with a Java virtual machine, whatever
+its processor. Java also took memory management away from the
+programmer. You make objects with \texttt{new} and never free them;
+the \emph{garbage collector} finds the ones nothing refers to any
+more and reclaims their memory.
+
+<<javafrag:langs-collatz>>=
+// Collatz.java: the longest Collatz chain up to N.
+public class Collatz {
+    public static void main(String[] args) {
+        long n = 1000000;
+        if (args.length > 0) {
+            n = Long.parseLong(args[0]);
+        }
+        long bestStart = 1, bestSteps = 0;
+        for (long start = 1; start <= n; start++) {
+            long x = start;
+            long steps = 0;
+            while (x != 1) {
+                x = (x % 2 == 0) ? x / 2 : 3 * x + 1;
+                steps++;
+            }
+            if (steps > bestSteps) {
+                bestStart = start;
+                bestSteps = steps;
+            }
+        }
+        String answer = bestStart + " " + bestSteps;
+        System.out.println(answer);
+    }
+}
+@
+
+The loop is the C loop, word for word. Java's \texttt{long} is
+always 64 bits, on every machine, where C only promises ``at least''.
+And when a Java \texttt{long} overflows, it wraps around to a
+negative number, which is wrong but defined: Java has no undefined
+behavior in its arithmetic.
+
+<<bashfrag:langs-run-java>>=
+javac Collatz.java
+java Collatz 10
+java Collatz
+@
+
+<<text:langs-run-java-out>>=
+9 19
+837799 524
+@
+
+\begin{quote}
+``Java: the elegant simplicity of C++ and the blazing speed of
+Smalltalk.''
+
+---commonly credited to Jan Steinman; no original publication has
+been found, so treat it as folklore
+
+``Java has the conciseness of C++ and the speed of Lisp.''
+
+---this book's author, in his own version of the joke
+\end{quote}
+
+The joke was about the Java of the 1990s, which interpreted its
+bytecode and was slow. The HotSpot virtual machine, released in
+1999, compiles the busy parts of a program while it runs---and it
+grew out of Strongtalk, a fast Smalltalk, so the joke's punch line
+became Java's engine---and the
+race at the end of this chapter shows the result: Java finishes the
+million chains about as fast as C, once it has started. The
+conciseness half of the joke still stands. Count the words in
+\texttt{public static void main(String[] args)}.
+
+Garbage collection is a real gift. A whole family of C bugs---freeing
+memory twice, using it after it is freed, forgetting to free
+it---cannot happen in Java. But a gift you never have to think about
+is also something you never learn about.
+
+<<workbench:langs-java-wavefront>>=
+{
+  "title": "the wavefront of Java",
+  "body": "In industry we noticed when the wavefront of Java reached our shores. New college graduate applicants didn't understand pointers and didn't understand how algorithms worked. For all they knew, gnomes were working magic inside the CPU."
+}
+@
+
+That is why this book teaches C (Chapter~\ref{ch:cpp}) before Python
+(Chapter~\ref{ch:python}). Python, like Java, hands you a list that
+grows, a dictionary, and a collector that frees what you drop, and
+you should use all of them. But you will use them better once you
+have built a table by hand, kept track of a pointer and a length,
+and seen the instructions the loop became. The gnomes are
+registers, a stack, and a heap, and this chapter has already shown
+you two of them.
+
+\maxim{Use the garbage collector, but learn what it is collecting.}
+
+<<quiz:langs-gc>>=
+{
+  "question": "Which bug does Java's garbage collector make impossible?",
+  "choices": [
+    "An infinite loop",
+    "Using an object's memory after it has been freed",
+    "A long that overflows",
+    "Reading past the end of a file"
+  ],
+  "answer": 1,
+  "hint": "Who decides when memory is freed in Java?",
+  "context": "Java has no free. The collector reclaims an object only when nothing can reach it, so nothing can use it afterwards. Overflow and infinite loops are still yours to avoid."
+}
+@
+
+% ===================================================================
+\section{Perl: the text language}
+\label{sec:langs-perl}
 % ===================================================================
 
 Perl is from 1987, Larry Wall's language for the text problems a
-system administrator actually had. A lot of the early web was Perl.
-Python took much of that work later. The interpreter is
-\texttt{perl}, and on Debian it is often already there. The
-one-liner is the development tool: \texttt{perl -E 'say "hello"'}.
+system administrator actually had: pull a field out of every line
+of a log, rewrite a thousand configuration files, glue one program's
+output to another's input. It borrowed from C, the shell,
+\texttt{sed}, and \texttt{awk} (Chapter~\ref{ch:text}), and for most
+of the 1990s it was the language of the web's server-side scripts.
+Python took much of that work later, but Perl is on every Debian
+system, because Debian's own package tools use it.
 
-<<text:perl-hello>>=
-print "hello\n";
+<<perlfrag:langs-collatz>>=
+#!/usr/bin/perl
+# collatz.pl: the longest Collatz chain up to N.
+use strict;
+use warnings;
+use integer;        # whole-number arithmetic, as in C
+
+my $n = shift // 1000000;
+my ($best_start, $best_steps) = (1, 0);
+for my $start (1 .. $n) {
+    my ($x, $steps) = ($start, 0);
+    while ($x != 1) {
+        $x = $x % 2 ? 3 * $x + 1 : $x / 2;
+        $steps++;
+    }
+    if ($steps > $best_steps) {
+        ($best_start, $best_steps) = ($start, $steps);
+    }
+}
+print "$best_start $best_steps\n";
+@
+
+\texttt{use strict} and \texttt{use warnings} are Perl's
+\texttt{implicit none}: they make an undeclared or misspelled
+variable an error. \texttt{my} declares a variable. \texttt{shift}
+takes the first command-line argument, and \texttt{//} supplies
+1000000 if there was none. \texttt{use integer} tells Perl to do
+whole-number arithmetic, so \texttt{\$x / 2} never makes a fraction.
+Inside double quotes, \texttt{"\$best\_start \$best\_steps\textbackslash n"}
+puts the variables' values into the string.
+
+<<bashfrag:langs-run-perl>>=
+perl collatz.pl 10
+perl collatz.pl
+@
+
+<<text:langs-run-perl-out>>=
+9 19
+837799 524
+@
+
+The second line takes about ten seconds. Perl is an interpreter:
+every \texttt{\$x \% 2} is looked up and carried out by the
+\texttt{perl} program, step by step, a hundred and thirty million
+times. For text, where most of the time is spent reading files and
+matching patterns that are already written in C inside
+\texttt{perl}, that does not matter. For a tight arithmetic loop it
+does. Perl's best tool is the one-liner, a whole program on the
+command line; this one prints the second field of every line of a
+file:
+
+<<bashfrag:langs-perl-oneliner>>=
+printf 'ada 1815\ngrace 1906\n' |
+    perl -lane 'print $F[1]'
+@
+
+<<text:langs-perl-oneliner-out>>=
+1815
+1906
+@
+
+\texttt{-n} runs the program once for each input line, \texttt{-a}
+splits the line into the list \texttt{@F}, \texttt{-l} adds the
+newline back when it prints, and \texttt{-e} says the program is the
+next word.
+
+\begin{quote}
+``We will encourage you to develop the three great virtues of a
+programmer: laziness, impatience, and hubris.''
+
+---Larry Wall, Tom Christiansen, and Randal L.~Schwartz,
+\emph{Programming Perl}, 2nd edition (O'Reilly, 1996); the glossary
+defines laziness as ``the quality that makes you go to great effort
+to reduce overall energy expenditure''
+
+``Perl: the only language that looks the same before and after RSA
+encryption.''
+
+---usually credited to Keith Bostic; no published source has been
+found, so treat it as folklore
+\end{quote}
+
+<<quiz:langs-perl>>=
+{
+  "question": "Why is the Perl version so much slower than the C version on the Collatz search?",
+  "choices": [
+    "Perl uses 32-bit integers",
+    "Perl runs its program through an interpreter, step by step, instead of as machine instructions",
+    "use integer makes arithmetic slower",
+    "Perl's garbage collector runs after every line"
+  ],
+  "answer": 1,
+  "hint": "Look at the 'Runs as' column of the table.",
+  "context": "The perl program carries out each operation itself. C's loop became a dozen machine instructions. For text work, Perl's time goes to pattern matching that is already compiled C, so the gap mostly disappears."
+}
+@
+
+% ===================================================================
+\section{The race}
+\label{sec:langs-race}
+% ===================================================================
+
+The lab has all seven versions, plus Python (the language of
+Chapter~\ref{ch:python}; its listing is in Section~\ref{sec:langs-lab}), and a script,
+\texttt{bench.sh}, that builds each one, times it, and prints a
+table. The list of languages is a file of its own, so the timing
+script and the checking script read the same list:
+
+<<bashfrag:langs-langs-sh>>=
+# langs.sh: the languages. bench.sh and check.sh each
+# define a function named lang, then read this file.
+#    lang NAME NEEDS BUILD RUN
+build_asm() {
+    nasm -f elf64 -o collatz.o collatz.asm &&
+        ld -o collatz-asm collatz.o
+}
+lang C gcc 'gcc -O2 -o collatz-c collatz.c' ./collatz-c
+lang Assembly nasm build_asm ./collatz-asm
+lang Fortran gfortran \
+    'gfortran -O2 -o collatz-f collatz.f90' ./collatz-f
+lang Lisp sbcl '' 'sbcl --script collatz.lisp'
+lang Java javac 'javac Collatz.java' 'java Collatz'
+lang Perl perl '' 'perl collatz.pl'
+lang Python python3 '' 'python3 collatz.py'
+@
+
+Each line calls a function named \texttt{lang} that the file does not
+define. \texttt{bench.sh} defines \texttt{lang} to build and time a
+language; \texttt{check.sh} defines it to build and check the
+answer. Then each \emph{sources} the list---\texttt{. ./langs.sh}
+runs the file's lines in the current shell, where the function
+exists.
+
+<<bashfrag:langs-bench-sh>>=
+#!/bin/bash
+# bench.sh: build the Collatz program in each
+# language, time it, and print a table.
+#   bash bench.sh [N]     N is 1000000 if not given
+set -u
+cd "$(dirname "$0")"
+N=${1:-1000000}
+TIMEFORMAT=%R         # time prints only the seconds
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+
+row() { printf '%-9s %-11s %6s %10s\n' "$@"; }
+skip() { printf '%-9s %s\n' "$1" "$2"; }
+
+lang() {
+    local name=$1 needs=$2 build=$3 run=$4 t1 tn
+    if [ "$name" = Assembly ] &&
+        [ "$(uname -m)" != x86_64 ]; then
+        skip "$name" "skipped: x86-64 only"
+        return
+    fi
+    if ! command -v "$needs" >/dev/null; then
+        skip "$name" "skipped: no $needs"
+        return
+    fi
+    if [ -n "$build" ] && ! eval "$build"; then
+        skip "$name" "build failed"
+        return
+    fi
+    t1=$( { time eval "$run 1" >/dev/null; } 2>&1 )
+    tn=$( { time eval "$run $N" >"$out"; } 2>&1 )
+    row "$name" "$(head -n 1 "$out")" "$t1" "$tn"
+}
+
+row language answer "N=1" "N=$N"
+. ./langs.sh
+@
+
+<<shell:time>>=
+{
+  "title": "time and TIMEFORMAT",
+  "body": "In bash, `time` before a command runs the command and then reports how long it took. `real` is the time on the clock on the wall; `user` and `sys` are the processor time spent in the program and in the kernel for it. Setting `TIMEFORMAT=%R` makes `time` print only the real seconds, to three decimals. `time` writes its report to standard error, so `{ time cmd >out; } 2>&1` inside `$( )` captures the report while the command's own output goes to the file.",
+  "example": "time sleep 1",
+  "see": ["ch:shell"]
+}
+@
+
+Each program runs twice. The run with \(N = 1\) does almost no work,
+so its time is the cost of starting the program: loading it, and for
+Java and Lisp, starting the runtime. The second run is the real
+search. \texttt{eval}, as in Chapter~\ref{ch:shell}, is what lets a
+command stored in a string, such as \texttt{'java Collatz'}, run as a
+command. In the lab folder:
+
+<<bashfrag:langs-run-bench>>=
+bash bench.sh
+@
+
+This is one run on an ARM64 laptop with Debian~13 (in a container),
+GCC~14, SBCL~2.5, OpenJDK~21, Perl~5.40, and Python~3.13:
+
+<<text:langs-bench-out>>=
+language  answer         N=1  N=1000000
+C         837799 524   0.002      0.263
+Assembly  skipped: x86-64 only
+Fortran   837799 524   0.006      0.250
+Lisp      837799 524   0.024      1.549
+Java      837799 524   0.046      0.334
+Perl      837799 524   0.006     10.444
+Python    837799 524   0.021     17.026
+@
+
+Your seconds will be different, and they change a little from run
+to run on the same machine, so read the table for its shape, not its
+digits. The shape is the four choices from the start of the chapter.
+C and Fortran are compiled ahead of time by the same GCC back end, so
+they tie. Java pays the most to start (a fraction of a second to
+bring up the virtual machine) and then runs close to C, because the
+JIT compiler turned the hot loop into machine code. SBCL compiles
+too, but without type declarations it checks every number as it
+goes, so it is six times slower than C (and less than three times
+slower with the declarations). Perl and Python interpret, and they are forty to
+seventy times slower than C on this loop.
+
+On an x86-64 machine the assembly row runs too. On the same laptop,
+running x86-64 Linux by translating its instructions (which makes
+every row slower and the comparison rough), the hand-written NASM
+took 0.22 to 0.23~seconds in two runs and the compiled C 0.28. The
+person won, by a little, and part of the margin is starting up: a
+program with no C library to load starts faster, as its \(N = 1\)
+column showed. GCC
+writes assembly nearly as good as a careful person does, in far
+less time. That is why people stopped writing whole programs in assembly.
+
+None of this makes Python a bad choice. It is the language of
+Chapter~\ref{ch:python} because most programs spend their time
+waiting for a person, a disk, or a network, and for those an hour
+saved writing the program matters more than 17 seconds saved running
+it. When the arithmetic does matter, Python calls code written in C
+or Fortran, which is what NumPy is.
+
+\maxim{Choose the language that makes the program easy to write, and measure before you blame it for being slow.}
+
+\begin{quote}
+``There are only two kinds of languages: the ones people complain
+about and the ones nobody uses.''
+
+---Bjarne Stroustrup, on his quotations page, where he says he
+doubts the idea was original with him
+\end{quote}
+
+<<quiz:langs-race>>=
+{
+  "question": "In the table, Java's N=1 time is the slowest, but its N=1000000 time is close to C's. Why?",
+  "choices": [
+    "Java skips most of the work for small N",
+    "Starting the virtual machine costs time, and then the JIT compiles the loop to machine code",
+    "Java uses more processor cores than C",
+    "The N=1 run includes compiling the .java file"
+  ],
+  "answer": 1,
+  "hint": "What does the N=1 run measure?",
+  "context": "With N = 1 there is no work, so the time is startup. The virtual machine must load before main runs. During the long run, HotSpot notices the hot loop and compiles it, so the loop itself runs near C speed. javac ran earlier, in the build step, and is not timed."
+}
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:langs-lab}
 % ===================================================================
 
-\notebooklink{ch18-languages}{Add the Debian and Fedora install lines for Scheme, Common Lisp, Java, and Perl.}
+\notebooklink{ch18-languages}{Write the Collatz loop in Fortran and in Common Lisp, then run check.sh and bench.sh.}
 
-The complete table names the Debian and Fedora install lines for
-each language in this chapter. The started table has assembly and
-Fortran only, and returns TODO for the rest. Add Scheme, Common
-Lisp, Java, and Perl.
+Run \texttt{make labs} at the top of the book's repository, as in
+earlier chapters, to write the lab files, and install the compilers
+from the box in Section~\ref{sec:langs-fizzbuzz}. The lab is in
+\texttt{labs/ch18-languages}. \texttt{projects/complete} has every
+Collatz and FizzBuzz program in this chapter, \texttt{collatz.py},
+\texttt{langs.sh}, \texttt{bench.sh}, and \texttt{check.sh}.
+
+\texttt{check.sh} is the test. It builds each language that is
+installed and checks that its answer for \(N\) = 1,000,000 is
+\texttt{837799 524}:
+
+<<bashfrag:langs-check-sh>>=
+#!/bin/bash
+# check.sh: does every language give the same
+# answer for N = 1000000?
+set -u
+cd "$(dirname "$0")"
+expect="837799 524"
+status=0
+
+lang() {
+    local name=$1 needs=$2 build=$3 run=$4 got
+    if [ "$name" = Assembly ] &&
+        [ "$(uname -m)" != x86_64 ]; then
+        return
+    fi
+    if ! command -v "$needs" >/dev/null; then
+        echo "$name: skipped, $needs is not installed"
+        return
+    fi
+    if [ -n "$build" ] && ! eval "$build"; then
+        echo "$name: build failed"
+        status=1
+        return
+    fi
+    got=$(eval "$run 1000000")
+    if [ "$got" = "$expect" ]; then
+        echo "$name: ok"
+    else
+        echo "$name: printed '$got'," \
+            "expected '$expect'"
+        status=1
+    fi
+}
+
+. ./langs.sh
+exit $status
+@
+
+In \texttt{projects/started}, the Fortran and Lisp versions have
+everything but the chain: they read \(N\), loop over the starts, and
+print, but the loop that walks one chain is a \texttt{TODO}, so
+every chain counts as zero moves. Run the check there first:
+
+<<bashfrag:langs-run-started>>=
+cd labs/ch18-languages/projects/started
+bash check.sh
+@
+
+<<text:langs-run-started-out>>=
+C: ok
+Fortran: printed '1 0', expected '837799 524'
+Lisp: printed '1 0', expected '837799 524'
+Java: ok
+Perl: ok
+Python: ok
+@
+
+On an x86-64 machine you will also see \texttt{Assembly: ok}. The
+Fortran \texttt{TODO} sits where the inner loop goes:
+
+<<f90frag:langs-todo>>=
+  do start = 1, n
+    x = start
+    steps = 0
+    ! TODO: walk the chain from x down to 1, adding
+    ! 1 to steps for each move: x = x / 2 when x is
+    ! even, and x = 3 * x + 1 when x is odd.
+    if (steps > best_steps) then
+@
+
+and the Lisp one is the body of \texttt{chain-steps}:
+
+<<lispfrag:langs-todo>>=
+(defun chain-steps (start)
+  ;; TODO: count the moves from START down to 1.
+  ;; Halve an even number; send an odd one to 3x+1.
+  ;; LOOP UNTIL and SETF will do it.
+  (declare (ignore start))
+  0)
+@
+
+Write both loops without looking back at the chapter, if you can.
+Use the C version as the specification, and \(N = 10\) as the first
+test: \texttt{./collatz-f 10} and \texttt{sbcl --script
+collatz.lisp 10} must print \texttt{9 19}. (In the Lisp version,
+delete the \texttt{declare} line once \texttt{start} is used.) When
+\texttt{bash check.sh} prints \texttt{ok} on every line and exits
+with status 0, run \texttt{bash bench.sh} and compare your table
+with the one in Section~\ref{sec:langs-race}.
 
 <<project:labs/ch18-languages/README.md>>=
-# Lab: the install line
+# Lab: one question in seven languages
 
-    python3 labs/ch18-languages/projects/complete/installs.py
+Install the compilers (Debian):
 
-Finish the table in projects/started/installs.py so java prints
-both the apt line and the dnf line, joined by a semicolon, instead
-of TODO.
+    sudo apt install gcc nasm gfortran sbcl default-jdk perl
+
+or (Fedora):
+
+    sudo dnf install gcc nasm gcc-gfortran sbcl java-latest-openjdk-devel perl
+
+The complete programs:
+
+    cd labs/ch18-languages/projects/complete
+    bash check.sh        # every language: 837799 524
+    bash bench.sh        # the timing table
+    bash bench.sh 1000   # a smaller race
+
+The exercise: in projects/started, collatz.f90 and collatz.lisp are
+missing the loop that walks one chain (look for TODO). Write both,
+then
+
+    cd labs/ch18-languages/projects/started
+    ./collatz-f 10                  # after bash check.sh has built it
+    sbcl --script collatz.lisp 10   # both must print 9 19
+    bash check.sh                   # every line ok, exit status 0
+
+The assembly version, collatz.asm, is x86-64 only; on any other
+processor both scripts skip it.
 
 Notebook: `notebooks/ch18-languages.ipynb`.
 @
 
-<<project:labs/ch18-languages/projects/complete/installs.py>>=
-<<py:install-line>>
-print(install_line("java"))
+<<project:labs/ch18-languages/projects/complete/collatz.c>>=
+<<c:langs-collatz>>
 @
 
-<<project:labs/ch18-languages/projects/started/installs.py>>=
-INSTALL = {
-    "assembly": (
-        "sudo apt install nasm binutils",
-        "sudo dnf install nasm binutils",
-    ),
-    "fortran": (
-        "sudo apt install gfortran",
-        "sudo dnf install gcc-gfortran",
-    ),
-}
+<<project:labs/ch18-languages/projects/complete/collatz.asm>>=
+<<asmfrag:langs-collatz>>
+@
 
-def install_line(language):
-    # TODO: add scheme, lisp, java, and perl as (apt, dnf) pairs.
-    pair = INSTALL.get(language)
-    if pair is None:
-        return "TODO"
-    debian, fedora = pair
-    return debian + "; " + fedora
+<<project:labs/ch18-languages/projects/complete/collatz.f90>>=
+<<f90frag:langs-collatz>>
+@
 
-print(install_line("java"))
+<<project:labs/ch18-languages/projects/complete/collatz.lisp>>=
+<<lispfrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/Collatz.java>>=
+<<javafrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/collatz.pl>>=
+<<perlfrag:langs-collatz>>
+@
+
+<<pyfrag:langs-collatz>>=
+"""collatz.py: the longest Collatz chain up to N."""
+import sys
+
+n = int(sys.argv[1]) if len(sys.argv) > 1 else 1000000
+best_start, best_steps = 1, 0
+for start in range(1, n + 1):
+    x, steps = start, 0
+    while x != 1:
+        x = x // 2 if x % 2 == 0 else 3 * x + 1
+        steps += 1
+    if steps > best_steps:
+        best_start, best_steps = start, steps
+print(best_start, best_steps)
+@
+
+<<project:labs/ch18-languages/projects/complete/collatz.py>>=
+<<pyfrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/fizzbuzz.c>>=
+<<c:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/fizzbuzz.f90>>=
+<<f90frag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/fizzbuzz.lisp>>=
+<<lispfrag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/FizzBuzz.java>>=
+<<javafrag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/fizzbuzz.pl>>=
+<<perlfrag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/complete/langs.sh>>=
+<<bashfrag:langs-langs-sh>>
+@
+
+<<project:labs/ch18-languages/projects/complete/bench.sh>>=
+<<bashfrag:langs-bench-sh>>
+@
+
+<<project:labs/ch18-languages/projects/complete/check.sh>>=
+<<bashfrag:langs-check-sh>>
+@
+
+<<project:labs/ch18-languages/projects/started/collatz.c>>=
+<<c:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/started/collatz.asm>>=
+<<asmfrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/started/collatz.f90>>=
+! collatz.f90: the longest Collatz chain up to N.
+program collatz
+  implicit none
+  ! big is a kind of integer with 18 digits: 64 bits
+  integer, parameter :: big = selected_int_kind(18)
+  integer(big) :: n, start, x, steps
+  integer(big) :: best_start, best_steps
+  character(len=32) :: arg
+
+  n = 1000000
+  if (command_argument_count() >= 1) then
+    call get_command_argument(1, arg)
+    read (arg, *) n
+  end if
+  best_start = 1
+  best_steps = 0
+<<f90frag:langs-todo>>
+      best_start = start
+      best_steps = steps
+    end if
+  end do
+  print '(i0, 1x, i0)', best_start, best_steps
+end program collatz
+@
+
+<<project:labs/ch18-languages/projects/started/collatz.lisp>>=
+;;;; collatz.lisp: the longest Collatz chain up to N.
+<<lispfrag:langs-todo>>
+
+(defun longest (n)
+  (let ((best-start 1) (best-steps 0))
+    (loop for start from 1 to n
+          for steps = (chain-steps start)
+          when (> steps best-steps)
+            do (setf best-start start
+                     best-steps steps))
+    (values best-start best-steps)))
+
+(let* ((arg (second sb-ext:*posix-argv*))
+       (n (if arg (parse-integer arg) 1000000)))
+  (multiple-value-bind (start steps) (longest n)
+    (format t "~d ~d~%" start steps)))
+@
+
+<<project:labs/ch18-languages/projects/started/Collatz.java>>=
+<<javafrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/started/collatz.pl>>=
+<<perlfrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/started/collatz.py>>=
+<<pyfrag:langs-collatz>>
+@
+
+<<project:labs/ch18-languages/projects/started/fizzbuzz.c>>=
+<<c:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/started/fizzbuzz.f90>>=
+<<f90frag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/started/fizzbuzz.lisp>>=
+<<lispfrag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/started/FizzBuzz.java>>=
+<<javafrag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/started/fizzbuzz.pl>>=
+<<perlfrag:langs-fizzbuzz>>
+@
+
+<<project:labs/ch18-languages/projects/started/langs.sh>>=
+<<bashfrag:langs-langs-sh>>
+@
+
+<<project:labs/ch18-languages/projects/started/bench.sh>>=
+<<bashfrag:langs-bench-sh>>
+@
+
+<<project:labs/ch18-languages/projects/started/check.sh>>=
+<<bashfrag:langs-check-sh>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch34-which>>=
+<<quiz:langs-ch-types>>=
 {
-  "question": "Which sentence matches the language?",
+  "question": "Which pair is one statically typed language and one dynamically typed language?",
   "choices": [
-    "Fortran is the 1957 numerical language, and gfortran compiles it",
-    "Java compiles straight to the instructions of one laptop and will not run elsewhere",
-    "Scheme is the assembler",
-    "Perl is the language GTK was extracted from"
+    "C and Java",
+    "Fortran and Perl",
+    "Perl and Python",
+    "Lisp and Python"
   ],
-  "answer": 0,
-  "hint": "The year and the package are the point of this chapter.",
-  "context": "Assembly is nasm and binutils. Scheme is Guile, Common Lisp is SBCL, and the math chapter uses the latter for exact fractions. Java is default-jdk. Perl is perl."
+  "answer": 1,
+  "hint": "Where is the type written down: on the variable in the source, or on the value at run time?",
+  "context": "C, Fortran, and Java fix each variable's type in the source and check it at compile time. Lisp, Perl, and Python attach the type to the value and check it as the program runs."
+}
+@
+
+<<quiz:langs-ch-overflow>>=
+{
+  "question": "The C program declares x as long long instead of int. Why?",
+  "choices": [
+    "long long arithmetic is faster than int",
+    "Some chains below a million climb past the largest int, and signed overflow in C is undefined behavior",
+    "printf cannot print an int",
+    "atoll only works with long long"
+  ],
+  "answer": 1,
+  "hint": "Look at the highest point the chain from 113,383 reaches.",
+  "context": "The chain from 113,383 reaches 2,482,111,348, past the int limit of 2,147,483,647, and the highest point below a million is 56,991,483,520. long long is at least 64 bits. Lisp and Python avoid the question with bignums; Java's long wraps around, which is defined but wrong."
+}
+@
+
+<<quiz:langs-ch-gcc-s>>=
+{
+  "question": "In GCC's x86-64 output, the odd branch adds 2 to the step count, not 1. Why?",
+  "choices": [
+    "It is a compiler bug that happens to give the right answer",
+    "3x+1 is always even for odd x, so the compiler does the next halving at once and counts both moves",
+    "Odd numbers count double in the Collatz rules",
+    "The register holding steps counts in units of two"
+  ],
+  "answer": 1,
+  "hint": "What is 3 times an odd number, plus one: even or odd?",
+  "context": "An odd x times 3 is odd, and adding 1 makes it even, so the next move is always a halving. GCC proved that and merged the two moves. The answer is unchanged; the loop runs fewer times."
+}
+@
+
+<<quiz:langs-ch-syscall>>=
+{
+  "question": "The hand-written NASM program uses no C library. How does it print its answer?",
+  "choices": [
+    "It calls printf through the linker",
+    "It puts the digits in memory and asks the kernel to write them, with the syscall instruction and call number 1",
+    "It sends the digits to the terminal's video memory",
+    "It returns them from _start, and the shell prints them"
+  ],
+  "answer": 1,
+  "hint": "Look just before the exit call.",
+  "context": "On x86-64 Linux, rax holds the system call number (1 is write, 60 is exit) and rdi, rsi, rdx the arguments: descriptor 1, the address of the text, and its length. printf does the same thing in the end."
+}
+@
+
+<<quiz:langs-ch-wavefront>>=
+{
+  "question": "Why does this book teach C before Python?",
+  "choices": [
+    "C programs are always faster, so they are always the better choice",
+    "Python is too hard for beginners",
+    "So you understand pointers, memory, and how algorithms really run before a runtime hides them",
+    "Python cannot be installed until C is"
+  ],
+  "answer": 2,
+  "hint": "Think of the graduates in the From the workbench box.",
+  "context": "Python and Java hand you growing lists, dictionaries, and a garbage collector, and you should use them. Building those things by hand in C first means the runtime is a convenience to you, not gnomes working magic inside the CPU."
 }
 @
 
@@ -232,38 +1630,146 @@ print(install_line("java"))
 \section{For more information}
 % ===================================================================
 
-Each language's own manual is the next page, and it is longer than
-this chapter on purpose. Install one, run the hello, and stop.
-Fluency is a different project.
+Each language's own manual is longer than this chapter, on purpose.
+For Fortran, the Fortran-lang site's tutorials are the modern
+introduction, and the gfortran manual lists every compiler option.
+For Common Lisp, Peter Seibel's \emph{Practical Common Lisp} is free
+online and starts from programs like the ones here; for Scheme,
+\emph{Structure and Interpretation of Computer Programs}, by Abelson
+and Sussman, is the classic, free from MIT Press. Oracle's
+\emph{Java Tutorials} and dev.java cover Java from the first class.
+Perl comes with its manual: \texttt{perldoc perlintro} is the place
+to start, and \texttt{man perlrun} explains every command-line
+switch. For assembly, the NASM manual and the Compiler Explorer at
+godbolt.org, which shows the assembly for any C you type, on many
+processors at once, are the two to keep open.
+
+Perlis's epigrams are short enough to read all 130 in one sitting,
+and Dijkstra's EWD498 is one page.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://gcc.gnu.org/wiki/GFortran}
-\item \url{https://www.gnu.org/software/guile/}
-\item \url{https://www.sbcl.org/}
-\item \url{https://docs.oracle.com/en/java/}
+\item Bjarne Stroustrup, ``Bjarne Stroustrup Quotes'' (his own page
+  of things he did and did not say).
+  \url{https://www.stroustrup.com/quotes.html}
+\item Alan J. Perlis, ``Epigrams on Programming.'' \emph{ACM SIGPLAN
+  Notices} 17, no.~9 (September 1982): 7--13.
+\item Edsger W. Dijkstra, ``How do we tell truths that might
+  hurt?'' EWD498, June 18, 1975.
+  \url{https://www.cs.utexas.edu/~EWD/transcriptions/EWD04xx/EWD498.html}
+\item Ed Post, ``Real Programmers Don't Use Pascal.''
+  \emph{Datamation} 29, no.~7 (July 1983).
+\item Philip Greenspun, ``Greenspun's Tenth Rule of Programming,''
+  early 1990s. \url{https://philip.greenspun.com/research/}
+\item Larry Wall, Tom Christiansen, and Randal L.~Schwartz,
+  \emph{Programming Perl}, 2nd edition. O'Reilly, 1996.
+\item GNU Fortran. \url{https://gcc.gnu.org/fortran/}
+\item Fortran-lang. \url{https://fortran-lang.org/}
+\item NASM, the Netwide Assembler. \url{https://www.nasm.us/}
+\item Steel Bank Common Lisp. \url{https://www.sbcl.org/}
+\item Peter Seibel, \emph{Practical Common Lisp}. Apress, 2005.
+  \url{https://gigamonkeys.com/book/}
+\item GNU Guile. \url{https://www.gnu.org/software/guile/}
+\item Harold Abelson and Gerald Jay Sussman, \emph{Structure and
+  Interpretation of Computer Programs}, 2nd edition. MIT Press, 1996.
+\item Learn Java. \url{https://dev.java/learn/}
+\item Perl documentation. \url{https://perldoc.perl.org/}
+\item Compiler Explorer. \url{https://godbolt.org/}
 \end{itemize}
 
 \subsection{Glossary}
 
 \paragraph{Assembler.} The program that turns assembly text into an object file. nasm is one. as, from binutils, is another.
-\paragraph{Listener.} The prompt in Scheme or Common Lisp that reads an expression and prints its value.
-\paragraph{Virtual machine.} The program that runs a Java class file. javac writes the class file. java starts the machine.
+\paragraph{Assembly language.} A processor's own instructions, one per line, with names a person can read. Each processor family has its own.
+\paragraph{Bytecode.} Instructions for an imaginary machine, written by a compiler such as javac and run by a virtual machine.
+\paragraph{Collatz conjecture.} The unproved claim that repeatedly halving an even number and sending an odd one to three times it plus one always reaches 1.
+\paragraph{Dynamic typing.} Types belong to values and are checked while the program runs, as in Lisp, Perl, and Python.
+\paragraph{Garbage collection.} Reclaiming memory that the program can no longer reach, done by the language's runtime instead of by the programmer.
+\paragraph{Interpreter.} A program that reads another program and carries it out step by step, instead of translating it to machine instructions first.
+\paragraph{Java virtual machine.} The program that runs Java bytecode from .class files, interpreting it at first and compiling the busy parts with a JIT compiler.
+\paragraph{Just-in-time compilation.} Compiling the parts of a program that run often into machine instructions while the program runs. Also called JIT.
+\paragraph{Reference counting.} Garbage collection by counting the references to each value and freeing it when the count reaches zero.
+\paragraph{Register.} One of the few named storage slots inside the processor, such as rax on x86-64 or x0 on ARM64.
+\paragraph{Static typing.} Each variable's type is fixed in the source and checked by the compiler, as in C, Fortran, and Java.
+\paragraph{System call.} A request from a program to the kernel, such as write or exit, made with a special instruction and a call number.
+\paragraph{Undefined behavior.} An operation, such as overflowing a signed integer in C, for which the language promises nothing about what happens.
 
 <<beamer:ch18>>=
 \title{Other programming languages}
-\subtitle{History, a package, a hello}
+\subtitle{One question, seven programs}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Just enough to read other people's code}
+\begin{frame}{The question}
   \begin{itemize}
-    \item Assembly is the instructions. Fortran is the 1957 numerical language.
-    \item Scheme and Common Lisp are the two Lisps. Java is the virtual machine. Perl is the text language.
-    \item Install the package, run a hello, and do not pretend that was fluency.
+    \item Even: halve it. Odd: $3x+1$. Repeat until 1.
+    \item Which start up to 1,000,000 takes the most moves?
+    \item Answer: \texttt{837799 524}, in C, assembly, Fortran, Lisp, Java, Perl, Python.
+    \item Chains pass 4 billion: \texttt{long long}, not \texttt{int}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Four choices}
+  \begin{itemize}
+    \item Memory: by hand (C, assembly) or garbage collected (Java, Lisp, Perl, Python).
+    \item Types: static (C, Fortran, Java) or dynamic (Lisp, Perl, Python).
+    \item Running: compiled, interpreted, or bytecode with a JIT (Java).
+    \item Community: the code and people already there.
+  \end{itemize}
+  \note{Every language makes four choices: who frees the memory, when
+    types are checked, how the program is turned into instructions,
+    and whose code you inherit.}
+\end{frame}
+\begin{frame}{Assembly}
+  \begin{itemize}
+    \item \texttt{gcc -O2 -S}: the C as instructions. x86-64 and ARM64 differ.
+    \item GCC folds $3x+1$ and the next halving into one pass.
+    \item Hand-written NASM: no C library, \texttt{write} (1) and \texttt{exit} (60).
+  \end{itemize}
+\end{frame}
+\begin{frame}{Fortran, Lisp, Java, Perl}
+  \begin{itemize}
+    \item Fortran (1957): \texttt{implicit none}, \texttt{gfortran}, as fast as C.
+    \item Common Lisp (1958/1994): bignums; SBCL is fast once you declare types.
+    \item Java (1995): bytecode, JIT, garbage collector.
+    \item Perl (1987): text and one-liners; an interpreter.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The wavefront of Java}
+  \begin{itemize}
+    \item New graduates who did not understand pointers or algorithms.
+    \item ``For all they knew, gnomes were working magic inside the CPU.''
+    \item So this book teaches C before Python.
+  \end{itemize}
+  \note{Use the garbage collector, but learn what it is collecting.}
+\end{frame}
+\begin{frame}[fragile]{The race (one ARM64 laptop)}
+\begin{verbatim}
+language  answer         N=1  N=1000000
+C         837799 524   0.002      0.263
+Fortran   837799 524   0.006      0.250
+Lisp      837799 524   0.024      1.549
+Java      837799 524   0.046      0.334
+Perl      837799 524   0.006     10.444
+Python    837799 524   0.021     17.026
+\end{verbatim}
+  \note{Choose the language that makes the program easy to write, and
+    measure before you blame it for being slow.}
+\end{frame}
+\begin{frame}{Quotes}
+  \begin{itemize}
+    \item ``A language that doesn't affect the way you think about programming, is not worth knowing.'' (Perlis)
+    \item ``There are only two kinds of languages: the ones people complain about and the ones nobody uses.'' (Stroustrup)
+    \item ``Java: the elegant simplicity of C++ and the blazing speed of Smalltalk.'' (folklore, credited to Jan Steinman)
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab}
+  \begin{itemize}
+    \item \texttt{bash check.sh}: every language prints \texttt{837799 524}.
+    \item Started: write the chain loop in Fortran and in Lisp.
+    \item \texttt{bash bench.sh}: your own table.
   \end{itemize}
 \end{frame}
 \end{document}
