@@ -4,222 +4,1699 @@
 \presentationlink{10}
 
 % ===================================================================
-\section{A picture is a file}
+\section{Draw what is running}
 % ===================================================================
 
-The graphics programs in Volume III draw into a window from code you
-wrote. This chapter is the other kind: a program that already knows
-how to draw, and a file you hand it. Gnuplot and Graphviz read a
-text file and write a picture. GIMP, Krita, Inkscape, and Blender
-are the programs you open when the picture is the work, not a
-byproduct of a loop.
+Right now your computer is running a few hundred programs. Chapter~\ref{ch:files}
+showed you how to list them with \texttt{ps}, and told you that
+every process has a parent: the process that started it. A list of
+three hundred lines with two numbers on each is hard to read. A
+picture with an arrow from each parent to each child is easy. By the
+end of this chapter you will have a program that asks \texttt{ps}
+for the list and draws that picture, and you will not have placed a
+single box by hand.
+
+The program that places the boxes is Graphviz. It is one of six
+graphics applications in this chapter, and they come in two kinds.
+The first kind reads a text file and writes a picture, with no
+window and no mouse: \textbf{gnuplot} draws charts from columns of
+numbers, \textbf{Graphviz} draws graphs from a list of arrows, and
+\textbf{ImageMagick} resizes and converts pictures by the folderful.
+A script can run them, and so can you, a thousand times in a row.
+The second kind is a program you sit in front of: \textbf{GIMP} for
+photographs, \textbf{Krita} for painting, \textbf{Inkscape} for
+drawings made of shapes, and \textbf{Blender} for 3D scenes. Each of
+those has a way to run without its window too, and this chapter
+shows that way for each, because it is the way a program of yours
+can use it.
+
+The graphics chapters in Volume III go the other direction: you
+write the program that draws, starting in
+Chapter~\ref{ch:graphics}. Here, someone else wrote the drawing
+program, and your job is the file you hand it.
+
+Each tool gets one real task:
+
+\begin{itemize}
+\item gnuplot: a bar chart of hours worked per day, from a CSV file,
+  as PNG and as SVG.
+\item Graphviz: the process tree, from \texttt{ps}.
+\item Inkscape: an SVG badge edited in a text editor, then exported
+  to PNG from the command line.
+\item GIMP and ImageMagick: crop and shrink a photo by hand, then
+  shrink a whole folder with one command.
+\item Krita: ink over a sketch, on layers.
+\item Blender: a 3D scene built and rendered by a Python script, with
+  no window.
+\end{itemize}
+
+Before any of them, you need one idea that decides which tool you
+reach for.
+
+% ===================================================================
+\section{Pixels and shapes}
+% ===================================================================
+
+There are two ways to store a picture in a file.
+
+A \emph{raster} image is a grid of \emph{pixels}, short for picture
+elements: tiny squares, each one a single color. A photo from your
+phone is a raster image, maybe 4000 pixels wide and 3000 high, twelve
+million colored squares. The file says nothing about what is
+\emph{in} the picture. There is no ``cat'' in a photo of a cat, only
+squares that happen to be cat-colored. The number of pixels is the
+image's \emph{resolution}, and it is fixed when the picture is made.
+Blow a raster image up to twice its size and each pixel becomes a
+two-by-two block: the picture gets bigger, but no sharper, and edges
+that were smooth turn into stairs.
+
+A \emph{vector} image is a list of shapes: a circle with its center
+at (100,~100), radius 80, filled gold; a line from here to there,
+6~units wide. The pixels are made later, by whatever program shows
+the file, at whatever size it is shown. Draw the same file at
+postage-stamp size or poster size and the circle's edge is smooth
+both times, because the program computes it fresh for that size.
+Figure~\ref{fig:gapps-raster-vector} shows the difference.
+
+\begin{marginfigure}
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily]
+  \begin{scope}[x=1.6mm, y=1.6mm]
+    \foreach \x in {0,...,11} {
+      \foreach \y in {0,...,11} {
+        \pgfmathparse{((\x+0.5-6)^2+(\y+0.5-6)^2 < 25) ? 1 : 0}
+        \ifnum\pgfmathresult=1
+          \fill[gray!60] (\x,\y) rectangle ++(1,1);
+        \fi
+      }
+    }
+    \draw[gray!40, very thin] (0,0) grid (12,12);
+    \node at (6,-1.8) {raster: pixels};
+  \end{scope}
+  \begin{scope}[xshift=22mm]
+    \fill[gray!60] (9.6mm,9.6mm) circle (8mm);
+    \node at (9.6mm,-2.88mm) {vector: a circle};
+  \end{scope}
+\end{tikzpicture}
+\caption{The same disk, enlarged. The raster version is the 144
+squares that were stored; the vector version is redrawn from
+``circle, radius 5'' at whatever size it is shown.}
+\label{fig:gapps-raster-vector}
+\end{marginfigure}
+
+Neither kind is better. A photograph has no shapes to store, only
+light that fell on a sensor, so it is raster from the start. A logo,
+a chart, a diagram, or a page of text is made of shapes, so keep it
+as vector for as long as you can, and make pixels only when
+something needs them, such as a web page or a program that only
+reads PNG. The four file formats you will meet most often:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\textbf{Format} & \textbf{Kind} & \textbf{Good for} \\
+\hline
+PNG  & raster, lossless & screenshots, charts, sharp edges \\
+JPEG & raster, lossy    & photographs \\
+SVG  & vector, text     & drawings, charts, icons, the web \\
+PDF  & vector (mostly)  & pages to print or send \\
+\end{tabular}
+\end{center}
+
+\emph{Lossless} means the file gives back exactly the pixels you put
+in. \emph{Lossy} means JPEG throws away detail your eye is unlikely
+to miss, to make the file much smaller: great for a photo, bad for a
+chart, where it smears the sharp edges of text and lines. A PDF can
+hold raster images too, which is why the table says ``mostly''.
+GIMP and Krita edit raster images. Inkscape edits SVG. gnuplot and
+Graphviz can write either kind.
+
+The \texttt{file} command from Chapter~\ref{ch:files} reads the
+first bytes of a file and says which kind it is. Here it is on the
+two charts you will make in the next section:
+
+<<text:gapps-file-charts>>=
+$ file hours.png hours.svg
+hours.png: PNG image data, 800 x 450, 8-bit/color RGB, non-interlaced
+hours.svg: SVG Scalable Vector Graphics image, ASCII text
+@
+
+The PNG knows its size in pixels, 800 by 450. The SVG is ``ASCII
+text'': you can open it in the text editor of Chapter~\ref{ch:text},
+and you will, in the section on Inkscape.
+
+\maxim{Keep the shapes as long as you can; make the pixels last, at the size you need.}
+
+<<quiz:gapps-raster>>=
+{
+  "question": "You need your school's logo on a banner two meters wide. Which file do you ask for?",
+  "choices": [
+    "A JPEG, the larger the better",
+    "The SVG or PDF it was drawn as",
+    "A PNG screenshot of the website",
+    "Any of them; printers add the detail"
+  ],
+  "answer": 1,
+  "hint": "Which kind can be drawn fresh at any size?",
+  "context": "A logo is shapes. A vector file is redrawn at banner size with smooth edges; a raster file is only as sharp as its pixels."
+}
+@
+
+% ===================================================================
+\section{gnuplot: a chart from a CSV file}
+\label{sec:gapps-gnuplot}
+% ===================================================================
+
+Chapter~\ref{ch:sheets} made charts in a spreadsheet, by clicking.
+gnuplot makes them from a script: a short text file that says which
+data, which columns, what kind of chart, and where to write it. The
+script is the chart's source code. Change the data and run it again,
+and the chart is redrawn exactly the same way, which a chart made by
+clicking can't promise you.
 
 <<package:gnuplot>>=
 {
   "name": "gnuplot",
   "install": "sudo apt install gnuplot",
-  "home": "https://gnuplot.sourceforge.net/",
-  "docs": "https://gnuplot.sourceforge.net/docs/current/",
-  "tour": "https://gnuplot.sourceforge.net/",
-  "note": "The lab checks a Graphviz file with Python and does not require gnuplot to be installed. The plot script is there for when the package is.",
-  "fedora": "sudo dnf install gnuplot"
+  "fedora": "sudo dnf install gnuplot",
+  "home": "http://www.gnuplot.info/",
+  "docs": "http://www.gnuplot.info/documentation.html",
+  "tour": "https://gnuplot.sourceforge.net/demo/",
+  "note": "On Debian, the package gnuplot brings the version that can open a window (gnuplot-qt). On a computer with no screen, such as a server, gnuplot-nox has everything but the window, and still writes PNG, SVG, and PDF. Fedora's equivalent is gnuplot-minimal. Check with gnuplot --version; this chapter was tested with gnuplot 6.0."
 }
 @
 
-A scores file is two columns. The plot script names the output and
-the columns. Gnuplot does not show a window if you ask for a PNG.
+Here is the data: the hours someone logged on a project each day
+for two weeks of December. Chapter~\ref{ch:scrim} builds a toolkit,
+scrimshell, that logs what you work on and when; a daily total like
+this is the kind of thing you would pull out of those logs. These
+numbers are made up for the lab.
 
-<<text:scores-dat>>=
-1 3
-2 4
-3 4
-4 7
+<<text:gapps-hours.csv>>=
+date,hours
+2026-12-01,1.5
+2026-12-02,2.25
+2026-12-03,0.5
+2026-12-04,3.0
+2026-12-05,2.75
+2026-12-06,0.0
+2026-12-07,1.0
+2026-12-08,2.5
+2026-12-09,3.25
+2026-12-10,1.75
+2026-12-11,4.0
+2026-12-12,3.5
+2026-12-13,0.25
+2026-12-14,2.0
 @
 
-<<text:scores-plt>>=
-set terminal png
-set output "scores.png"
-plot "scores.dat" using 1:2 with lines title "scores"
+The first line is the header, the names of the columns. Each line
+after it is one day. This is a CSV file, for comma-separated values,
+the same format Chapter~\ref{ch:sheets} exported from a spreadsheet.
+
+And here is the script:
+
+<<text:gapps-hours.plt>>=
+# hours.plt: hours logged each day, from hours.csv
+set datafile separator comma
+set xdata time
+set timefmt "%Y-%m-%d"
+set format x "%d"
+set xtics "2026-12-01", 86400, "2026-12-14"
+set offsets 43200, 43200, 0.5, 0
+set boxwidth 0.8 relative
+set style fill solid 0.6
+set xlabel "Day of December 2026"
+set ylabel "Hours"
+set yrange [0:*]
+set grid ytics
+set key off
+set title "Hours logged per day"
+
+set terminal pngcairo size 800,450
+set output "hours.png"
+plot "hours.csv" using 1:2 skip 1 with boxes
+
+set terminal svg size 800,450
+set output "hours.svg"
+replot
 @
 
-Run it, once gnuplot is installed, as
-\texttt{gnuplot scores.plt} from the directory that holds both
-files.
+Every line but the \texttt{plot} line is a \texttt{set}: a setting
+that stays in force until you change it. A line starting with
+\texttt{\#} is a comment. Read it in four groups.
+
+\textbf{The data.} \texttt{set datafile separator comma} says the
+columns are split by commas, not spaces. \texttt{set xdata time}
+says the first column holds times, not plain numbers, and
+\texttt{set timefmt} says how they are written: \texttt{\%Y-\%m-\%d}
+is year, month, and day with dashes, the same letters the
+\texttt{date} command uses. gnuplot keeps times in seconds, which is
+why the next lines are in seconds: \texttt{set xtics} puts a tick
+mark every 86400 seconds (one day) from the first day to the last,
+and \texttt{set format x "\%d"} labels each tick with just the day of
+the month. \texttt{set offsets} leaves half a day (43200 seconds) of
+room at each side, so the first and last bars are not cut in half,
+and half an hour above the tallest bar.
+
+\textbf{The look.} \texttt{with boxes} on the \texttt{plot} line
+draws a bar for each row; \texttt{set boxwidth 0.8 relative} makes
+each bar 80 percent of the space it has, and \texttt{set style fill
+solid 0.6} fills it with color at 60 percent strength. The labels,
+grid, and title are what they say. \texttt{set key off} hides the
+legend, because there is only one set of bars. \texttt{set yrange
+[0:*]} starts the hours at zero and lets gnuplot choose the top. A
+bar chart whose axis does not start at zero makes small differences
+look large.
+
+\textbf{The output.} \texttt{set terminal} chooses what kind of
+picture to make; gnuplot calls each output format a
+\emph{terminal}, from the days when the output was a screen.
+\texttt{pngcairo} draws a PNG with the Cairo library, which smooths
+the edges of lines and letters. There is also a plain \texttt{png}
+terminal, the one you will see in old tutorials. It uses an older
+library, and its lines come out jagged. Use \texttt{pngcairo}.
+\texttt{set output} names the file.
+
+\textbf{The plot.} \texttt{plot "hours.csv" using 1:2 skip 1 with
+boxes} reads the file, skips one line (the header), and uses column
+1 for x and column 2 for y. Then the script switches the terminal to
+\texttt{svg}, names a new output, and \texttt{replot} draws the same
+plot again into it. One script, two files: a PNG for a web page or a
+message, an SVG for anything that will be scaled, such as a slide.
+
+Run it from the folder that holds both files:
+
+<<text:gapps-gnuplot-run>>=
+$ gnuplot hours.plt
+$ ls hours.*
+hours.csv  hours.plt  hours.png  hours.svg
+@
+
+gnuplot prints nothing when it works. Open \texttt{hours.png} in
+your image viewer, or in a web browser. It looks like
+Figure~\ref{fig:gapps-hours}.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=5.2mm, y=7mm, font=\scriptsize\sffamily]
+  \foreach \y in {0.5,1,...,4.5} {\draw[gray!30, very thin] (0.3,\y) -- (14.7,\y);}
+  \foreach \d/\h in {1/1.5,2/2.25,3/0.5,4/3.0,5/2.75,6/0.0,7/1.0,
+                     8/2.5,9/3.25,10/1.75,11/4.0,12/3.5,13/0.25,14/2.0} {
+    \fill[violet!55] (\d-0.4,0) rectangle (\d+0.4,\h);
+    \draw[violet!80!black] (\d-0.4,0) rectangle (\d+0.4,\h);
+  }
+  \draw (0.3,0) rectangle (14.7,4.5);
+  \foreach \d in {1,...,14} {\node[below] at (\d,0) {\d};}
+  \foreach \y in {0,1,...,4} {\node[left] at (0.3,\y) {\y};}
+  \node at (7.5,-0.9) {Day of December 2026};
+  \node[rotate=90] at (-0.9,2.25) {Hours};
+  \node at (7.5,4.85) {Hours logged per day};
+\end{tikzpicture}
+\caption{What \texttt{hours.plt} draws from \texttt{hours.csv},
+redrawn for the page from the same numbers. Twenty-eight and a
+quarter hours over fourteen days; one day off.}
+\label{fig:gapps-hours}
+\end{figure}
+
+\paragraph{Using gnuplot by hand.} Type \texttt{gnuplot} with no
+file and you get its prompt, \texttt{gnuplot>}. Every line of the
+script works there one at a time, and if you installed the package
+that opens a window, a \texttt{plot} with no \texttt{set terminal}
+draws in a window you can zoom. Try \texttt{plot sin(x)}, then
+\texttt{replot cos(x)}; \texttt{quit} leaves. That is the way to
+experiment. When it looks right, put the lines in a file, so you can
+draw it again next month.
+
+<<quiz:gapps-pngcairo>>=
+{
+  "question": "Your gnuplot chart's text and lines look jagged in the PNG. What do you change?",
+  "choices": [
+    "set terminal pngcairo instead of png",
+    "Make the size 8000 by 4500",
+    "Save it as JPEG",
+    "set grid ytics"
+  ],
+  "answer": 0,
+  "hint": "Which terminal smooths edges?",
+  "context": "The old png terminal draws with a library that does not smooth edges. pngcairo draws with Cairo, which does."
+}
+@
 
 % ===================================================================
-\section{Graphviz}
+\section{Graphviz: a graph is a list of arrows}
+\label{sec:gapps-graphviz}
 % ===================================================================
 
-Graphviz draws a graph from a description, not from coordinates you
-measured. \texttt{dot} is the layout that puts a hierarchy in
-ranks. The arrow is the whole idea.
+In this chapter a \emph{graph} is not a chart. It is a set of
+\emph{nodes}, the things, joined by \emph{edges}, the connections:
+cities and roads, web pages and links, processes and the processes
+they started. Chapter~\ref{ch:dsa} writes programs that search
+graphs; Graphviz draws them. You write which nodes are joined to
+which, in a small language called DOT, and Graphviz decides where
+every box and arrow goes on the page.
 
 <<package:graphviz>>=
 {
   "name": "Graphviz",
   "install": "sudo apt install graphviz",
+  "fedora": "sudo dnf install graphviz",
   "home": "https://graphviz.org/",
   "docs": "https://graphviz.org/documentation/",
   "tour": "https://graphviz.org/gallery/",
-  "note": "dot -Tpng -o proc.png proc.dot writes the picture. The Python in this chapter only checks that the description contains an edge.",
-  "fedora": "sudo dnf install graphviz"
+  "note": "The package installs dot and the other layout programs (neato, circo, twopi, fdp). Check with dot -V. This chapter was tested with Debian's Graphviz 2.42; newer versions read the same files."
 }
 @
 
-<<text:proc-dot>>=
+Here is a whole DOT file:
+
+<<text:gapps-small.dot>>=
 digraph g {
-  shell -> fork;
-  fork -> exec;
+  bash -> python3;
+  python3 -> ps;
+  bash -> vim;
 }
 @
 
-<<py:has-edge>>=
-def has_edge(text):
-    return "->" in text
+\texttt{digraph} means a \emph{directed} graph: every edge has a
+direction, and \texttt{->} is an arrow from the node on the left to
+the node on the right. A node exists as soon as an edge names it.
+Save the file as \texttt{small.dot} and draw it:
 
-sample = "digraph g {\n  shell -> fork;\n}\n"
-print(has_edge(sample))
+<<text:gapps-dot-run>>=
+$ dot -Tpng -o small.png small.dot
+$ dot -Tsvg -o small.svg small.dot
 @
 
-\texttt{dot -Tpng -o proc.png proc.dot} is the command that turns
-that file into a picture. The cell only checks the text, so the
-notebook does not need Graphviz installed.
+\texttt{-T} picks the output type, \texttt{png}, \texttt{svg},
+\texttt{pdf}, and many more; \texttt{-o} names the output file.
+\texttt{dot} is the name of one of Graphviz's layout programs, the
+one that draws a hierarchy in ranks, parents above their children.
+Open \texttt{small.png}: \texttt{bash} on top, \texttt{python3} and
+\texttt{vim} under it, \texttt{ps} under \texttt{python3}. You never
+said where anything goes. That is the point: for a graph of three
+hundred nodes, placing the boxes yourself would take an afternoon,
+and you would have to do it again every time the graph changed.
+
+A node can have \emph{attributes} in square brackets, such as
+\texttt{p1 [label="systemd"];}, so that its name in the file
+(\texttt{p1}) and the words in its box (\texttt{systemd}) can
+differ. A line such as \texttt{node [shape=box];} sets an attribute
+for every node after it, and \texttt{rankdir=LR;} turns the whole
+layout sideways, left to right, which suits a tree that is wider
+than it is deep.
+
+\subsection{The list of processes}
+
+Chapter~\ref{ch:files} used \texttt{ps -e -o pid,comm}. Add one
+column:
+
+<<text:gapps-ps>>=
+$ ps -e -o pid,ppid,comm
+    PID    PPID COMMAND
+      1       0 systemd
+      2       0 kthreadd
+     87       2 kworker/0:2-events
+    301       1 systemd-journal
+...
+   1262    1240 bash
+   1388    1262 ps
+@
+
+\texttt{-e} means every process, not just yours. \texttt{-o} picks
+the columns: \texttt{pid} the process id, \texttt{ppid} the
+\emph{parent} process id, and \texttt{comm} the command's name. The
+\texttt{...} stands for the lines left out here; yours will have a
+few hundred, and different numbers. Three things in the list are
+worth knowing:
+
+\begin{itemize}
+\item Process 1, \texttt{systemd} on most Linux systems, is the
+  first program the kernel starts. Its parent, 0, is not a process
+  at all. Everything else is its child, grandchild, and so on, with
+  one exception:
+\item process 2, \texttt{kthreadd}, also with parent 0, is the
+  kernel's own, and its children (\texttt{kworker} and many like it)
+  are threads inside the kernel, not programs on disk.
+\item A name is cut off at fifteen characters, because that is all
+  the kernel keeps. \texttt{gnome-terminal-} is
+  \texttt{gnome-terminal-server}.
+\end{itemize}
+
+The last line is \texttt{ps} itself, whose parent is the
+\texttt{bash} you typed the command into. A shell starts every
+command you type as a child, which is the fork Chapter~\ref{ch:files}
+described.
+
+\subsection{From ps to DOT}
+
+The program is \texttt{proctree.py}. You have not met Python
+properly yet (that is Chapter~\ref{ch:python}), but this program is
+short, and each piece is explained. If a line puzzles you, run it
+in the notebook and print what it makes.
+
+First, turn the lines \texttt{ps} printed into a list of
+\emph{tuples}: little fixed groups of values, here a pid, a parent
+pid, and a name.
+
+<<py:gapps-parse-ps>>=
+def parse_ps(text):
+    """The lines ps printed, as a list of (pid, ppid, name)."""
+    procs = []
+    for line in text.splitlines():
+        fields = line.split(None, 2)
+        if len(fields) == 3 and fields[0].isdigit():
+            pid, ppid, name = fields
+            procs.append((int(pid), int(ppid), name))
+    return procs
+@
+
+\texttt{line.split(None, 2)} splits a line at runs of spaces, at
+most twice, so you get three pieces and the third keeps any spaces
+inside a name. A line whose first piece is not all digits, like the
+header \texttt{PID PPID COMMAND}, is skipped. \texttt{int(...)} turns
+the text \texttt{"1262"} into the number 1262.
+
+Second, a node's label goes between double quotes in DOT, so a
+quote or a backslash inside a name must be escaped, and a newline
+must be written as the two characters \texttt{\textbackslash n}:
+
+<<py:gapps-quoted>>=
+def quoted(text):
+    """text as a DOT string: quotes, backslashes, and newlines escaped."""
+    for raw, escaped in (("\\", "\\\\"), ('"', '\\"'), ("\n", "\\n")):
+        text = text.replace(raw, escaped)
+    return '"' + text + '"'
+@
+
+The backslashes go first: escaping them after the quotes would
+double the backslashes the quotes had just gained. Program names
+with quotes in them are rare, but anyone can name a program anything,
+and a picture should not break because someone did.
+
+Third, the DOT text itself. Every process becomes a node named
+\texttt{p} and its pid, because two processes can have the same name
+(look: two \texttt{systemd}s) but never the same pid. Its label is
+the name, then the pid on a second line. Then come the edges.
+
+<<py:gapps-to-dot>>=
+def to_dot(procs):
+    """The DOT language for a graph with one node per process."""
+    pids = {pid for pid, ppid, name in procs}
+    lines = ["digraph processes {",
+             "  rankdir=LR;",
+             '  node [shape=box, fontname="DejaVu Sans"];']
+    for pid, ppid, name in procs:
+        label = quoted(f"{name}\n{pid}")
+        lines.append(f"  p{pid} [label={label}];")
+    for pid, ppid, name in procs:
+        if ppid in pids:
+            lines.append(f"  p{ppid} -> p{pid};")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+@
+
+The edge loop is the heart of the program, and it is three lines.
+For each process, if its parent is in the list, draw an arrow from
+the parent to it. \texttt{pids} is a \emph{set} of every pid in the
+list, so the question ``is the parent in the list?'' is answered at
+once instead of by searching. The test matters: process 1's parent
+is 0, and there is no node 0, and when you draw only part of the
+tree, as you will in a moment, many parents are left out. An edge to
+a node you never declared would not be an error in DOT; Graphviz
+would quietly invent a node named \texttt{p0} with no label. The
+test keeps the picture honest.
+
+Try it on five lines:
+
+<<py:gapps-demo>>=
+listing = """\
+    PID    PPID COMMAND
+      1       0 systemd
+    902       1 systemd
+   1240     902 gnome-terminal-
+   1262    1240 bash
+   1388    1262 ps
+"""
+procs = parse_ps(listing)
+print(procs)
+print(to_dot(procs), end="")
+@
+
+<<text:gapps-demo-out>>=
+[(1, 0, 'systemd'), (902, 1, 'systemd'), (1240, 902, 'gnome-terminal-'), (1262, 1240, 'bash'), (1388, 1262, 'ps')]
+digraph processes {
+  rankdir=LR;
+  node [shape=box, fontname="DejaVu Sans"];
+  p1 [label="systemd\n1"];
+  p902 [label="systemd\n902"];
+  p1240 [label="gnome-terminal-\n1240"];
+  p1262 [label="bash\n1262"];
+  p1388 [label="ps\n1388"];
+  p1 -> p902;
+  p902 -> p1240;
+  p1240 -> p1262;
+  p1262 -> p1388;
+}
+@
+
+Five processes, four edges: everyone but process 1 has a parent in
+the list. The second \texttt{systemd}, 902, is the one systemd
+starts for you when you log in, to look after your own programs.
+
+\subsection{Only part of the tree}
+
+A whole desktop is a few hundred boxes, too many to read. Usually
+you want one branch: your terminal and what it started. This
+function keeps one process and everything below it:
+
+<<py:gapps-subtree>>=
+def subtree(procs, root):
+    """Only the process root and its descendants."""
+    children = {}
+    for pid, ppid, name in procs:
+        children.setdefault(ppid, []).append(pid)
+    keep, todo = set(), [root]
+    while todo:
+        pid = todo.pop()
+        if pid not in keep:
+            keep.add(pid)
+            todo.extend(children.get(pid, []))
+    return [p for p in procs if p[0] in keep]
+@
+
+It first builds \texttt{children}, a \emph{dictionary} from each pid
+to the list of its children's pids. Then it keeps a to-do list,
+starting with the root: take a pid off the list, keep it, and put
+its children on the list. When the list is empty, everything below
+the root has been kept. Chapter~\ref{ch:dsa} calls this a
+depth-first search.
+
+\subsection{Running it}
+
+The file starts with its description, the modules it uses, and the
+\texttt{ps} command as a list of words, one per argument:
+
+<<pyfrag:gapps-proctree-head>>=
+#!/usr/bin/env python3
+"""proctree.py: draw the running processes as a tree, with Graphviz.
+
+    python3 proctree.py                   # ask ps now
+    python3 proctree.py ps-sample.txt     # read a listing saved earlier
+    python3 proctree.py --root $$         # only your shell and below
+
+It writes proctree.dot, then runs dot to draw proctree.png
+(-T svg for proctree.svg) if Graphviz is installed."""
+import argparse
+import shutil
+import subprocess
+import sys
+
+PS = ["ps", "-e", "-o", "pid,ppid,comm"]
+@
+
+Then the four functions above, and last, \texttt{main}, which reads
+its options, gets the listing, and runs \texttt{dot}:
+
+<<pyfrag:gapps-proctree-main>>=
+def main():
+    ap = argparse.ArgumentParser(description="Draw the process tree.")
+    ap.add_argument("listing", nargs="?",
+                    help="a file saved from: ps -e -o pid,ppid,comm")
+    ap.add_argument("--root", type=int, help="draw only this pid and below")
+    ap.add_argument("-T", dest="fmt", default="png", choices=["png", "svg"])
+    ap.add_argument("-o", dest="stem", default="proctree",
+                    help="output name without .dot (default proctree)")
+    args = ap.parse_args()
+
+    if args.listing:
+        with open(args.listing) as f:
+            text = f.read()
+        source = args.listing
+    else:
+        text = subprocess.run(PS, capture_output=True, text=True,
+                              check=True).stdout
+        source = " ".join(PS)
+    procs = parse_ps(text)
+    if args.root is not None:
+        procs = subtree(procs, args.root)
+        if not procs:
+            sys.exit(f"proctree: no process {args.root} in the listing")
+    print(f"read {len(procs)} processes from {source}")
+
+    dot_file = args.stem + ".dot"
+    dot_text = to_dot(procs)
+    with open(dot_file, "w") as f:
+        f.write(dot_text)
+    edges = dot_text.count(" -> ")
+    print(f"wrote {dot_file}: {edges} edge{'' if edges == 1 else 's'}")
+
+    if shutil.which("dot") is None:
+        print("dot is not installed; install graphviz to draw it")
+        return
+    picture = f"{args.stem}.{args.fmt}"
+    subprocess.run(["dot", "-T" + args.fmt, "-o", picture, dot_file],
+                   check=True)
+    print(f"wrote {picture}")
+
+
+if __name__ == "__main__":
+    main()
+@
+
+With a file name, it reads that file, which is how the lab tests
+it: a saved listing gives the same picture every time, and a live
+one never does. With no file name, \texttt{subprocess.run} runs
+\texttt{ps -e -o pid,ppid,comm} and captures what it prints, just as
+\texttt{\$(...)} does in the shell. \texttt{shutil.which("dot")}
+asks whether \texttt{dot} is on your \texttt{PATH}, so the program
+can say what to install instead of crashing. Then it runs
+\texttt{dot}, exactly the command you typed by hand above.
+
+The lab has a saved listing, \texttt{ps-sample.txt}: eighteen
+processes in the shape of a Debian desktop running GNOME, shortened.
+Here it is, whole:
+
+<<text:gapps-ps-sample>>=
+    PID    PPID COMMAND
+      1       0 systemd
+      2       0 kthreadd
+     87       2 kworker/0:2-events
+    301       1 systemd-journal
+    344       1 systemd-udevd
+    612       1 dbus-daemon
+    640       1 NetworkManager
+    701       1 gdm3
+    716     701 gdm-session-wor
+    902       1 systemd
+    915     902 pipewire
+    921     902 wireplumber
+    944     716 gdm-wayland-ses
+    951     944 gnome-session-b
+   1013     951 gnome-shell
+   1240     902 gnome-terminal-
+   1262    1240 bash
+   1388    1262 ps
+@
+
+On that file:
+
+<<text:gapps-proctree-run>>=
+$ python3 proctree.py ps-sample.txt
+read 18 processes from ps-sample.txt
+wrote proctree.dot: 16 edges
+wrote proctree.png
+@
+
+Eighteen processes and sixteen edges, because two of them,
+\texttt{systemd} and \texttt{kthreadd}, have parent 0.
+Figure~\ref{fig:gapps-proctree} is the picture.
+
+\begin{figure*}[htb]
+\centering
+\begin{tikzpicture}[x=1in, y=1in,
+  box/.style={draw, font=\tiny\sffamily, align=center, inner sep=0pt,
+              minimum height=0.222in},
+  edge/.style={-{Stealth[length=3.5pt]}, shorten >=-4pt}]
+  \node[box, minimum width=0.44in] (p1) at (0.230,1.499) {systemd\\1};
+  \node[box, minimum width=0.46in] (p2) at (0.230,2.643) {kthreadd\\2};
+  \node[box, minimum width=0.88in] (p87) at (1.111,2.643) {kworker/0:2-events\\87};
+  \node[box, minimum width=0.75in] (p301) at (1.111,2.316) {systemd-journal\\301};
+  \node[box, minimum width=0.73in] (p344) at (1.111,1.989) {systemd-udevd\\344};
+  \node[box, minimum width=0.66in] (p612) at (1.111,1.662) {dbus-daemon\\612};
+  \node[box, minimum width=0.79in] (p640) at (1.111,1.336) {NetworkManager\\640};
+  \node[box, minimum width=0.33in] (p701) at (1.111,1.009) {gdm3\\701};
+  \node[box, minimum width=0.79in] (p716) at (2.158,1.091) {gdm-session-wor\\716};
+  \node[box, minimum width=0.44in] (p902) at (1.111,0.601) {systemd\\902};
+  \node[box, minimum width=0.44in] (p915) at (2.158,0.764) {pipewire\\915};
+  \node[box, minimum width=0.61in] (p921) at (2.158,0.438) {wireplumber\\921};
+  \node[box, minimum width=0.82in] (p944) at (3.173,1.091) {gdm-wayland-ses\\944};
+  \node[box, minimum width=0.79in] (p951) at (4.188,1.091) {gnome-session-b\\951};
+  \node[box, minimum width=0.60in] (p1013) at (5.093,1.091) {gnome-shell\\1013};
+  \node[box, minimum width=0.77in] (p1240) at (2.158,0.111) {gnome-terminal-\\1240};
+  \node[box, minimum width=0.32in] (p1262) at (3.173,0.111) {bash\\1262};
+  \node[box, minimum width=0.32in] (p1388) at (4.188,0.111) {ps\\1388};
+  \draw[edge] (0.284,1.612) .. controls (0.351,1.756) and (0.485,2.005) .. (0.671,2.152) .. controls (0.680,2.160) and (0.690,2.167) .. (0.700,2.174);
+  \draw[edge] (0.365,1.611) .. controls (0.448,1.680) and (0.561,1.765) .. (0.671,1.826) .. controls (0.688,1.835) and (0.705,1.844) .. (0.723,1.853);
+  \draw[edge] (0.453,1.540) .. controls (0.535,1.555) and (0.629,1.573) .. (0.721,1.590);
+  \draw[edge] (0.453,1.458) .. controls (0.516,1.447) and (0.588,1.433) .. (0.659,1.420);
+  \draw[edge] (0.365,1.387) .. controls (0.448,1.319) and (0.561,1.233) .. (0.671,1.173) .. controls (0.739,1.135) and (0.817,1.103) .. (0.888,1.077);
+  \draw[edge] (0.289,1.388) .. controls (0.360,1.248) and (0.498,1.006) .. (0.671,0.846) .. controls (0.720,0.800) and (0.779,0.760) .. (0.838,0.726);
+  \draw[edge] (0.462,2.643) -- (0.611,2.643);
+  \draw[edge] (1.279,1.022) .. controls (1.392,1.031) and (1.550,1.043) .. (1.700,1.055);
+  \draw[edge] (2.558,1.091) -- (2.704,1.091);
+  \draw[edge] (1.334,0.635) .. controls (1.493,0.660) and (1.710,0.694) .. (1.881,0.721);
+  \draw[edge] (1.334,0.567) .. controls (1.468,0.546) and (1.642,0.518) .. (1.796,0.494);
+  \draw[edge] (1.327,0.490) .. controls (1.452,0.424) and (1.615,0.342) .. (1.762,0.274) .. controls (1.782,0.265) and (1.802,0.256) .. (1.823,0.247);
+  \draw[edge] (3.584,1.091) -- (3.731,1.091);
+  \draw[edge] (4.586,1.091) -- (4.736,1.091);
+  \draw[edge] (2.543,0.111) -- (2.956,0.111);
+  \draw[edge] (3.332,0.111) -- (3.971,0.111);
+\end{tikzpicture}
+\caption{The process tree of \texttt{ps-sample.txt}, as
+\texttt{dot} laid it out. Every box and curve is where Graphviz put
+it: \texttt{dot -Tplain proctree.dot} prints the position of each
+node and the control points of each curve as numbers, and a few
+lines of Python turned those into this drawing.}
+\label{fig:gapps-proctree}
+\end{figure*}
+
+Read the picture from the left. \texttt{systemd} started the
+services: the system log (\texttt{systemd-journal}), the device
+manager, the message bus, the network, and \texttt{gdm3}, the login
+screen. The login screen started your session, which started
+\texttt{gnome-shell}, the desktop you see. Your own
+\texttt{systemd}, 902, started the sound server (\texttt{pipewire}
+and \texttt{wireplumber}) and the terminal, whose \texttt{bash} ran
+\texttt{ps}. A few hundred lines of numbers became a story you can
+follow with a finger.
+
+On your own computer, live, try your own shell's branch.
+\texttt{\$\$} is the shell's own pid, as in Chapter~\ref{ch:files}:
+
+<<text:gapps-proctree-live>>=
+$ python3 proctree.py --root $$ -o mine
+read 3 processes from ps -e -o pid,ppid,comm
+wrote mine.dot: 2 edges
+wrote mine.png
+@
+
+Three processes: your shell, the \texttt{python3} running
+\texttt{proctree.py}, and the \texttt{ps} it started to make the
+list. The program drew itself in the act of drawing. Start something
+in the background first (\texttt{sleep 60 \&}) and run it again, and
+\texttt{sleep} appears as a fourth box beside \texttt{python3}. Run
+it with no \texttt{--root} for the whole computer, and add
+\texttt{-T svg} if the PNG is too big to read: zoom in on the SVG in
+a web browser instead.
+
+<<cookbook:gapps-proctree>>=
+{
+  "title": "Draw your process tree",
+  "steps": [
+    "cd labs/ch10-graphics-apps/projects/complete",
+    "python3 proctree.py ps-sample.txt",
+    "python3 proctree.py --root $$ -o mine",
+    "python3 proctree.py -T svg -o everything"
+  ],
+  "note": "The first draws the lab's saved listing. The second draws your shell and what it started. The third draws every process on the computer as an SVG; open it in a web browser and zoom. Each run writes a .dot file you can read, and a picture if Graphviz is installed."
+}
+@
+
+\paragraph{Other layouts.} \texttt{dot} is one of several layout
+programs in Graphviz. \texttt{neato} and \texttt{fdp} pull connected
+nodes together like springs, which suits a network with no top;
+\texttt{circo} puts nodes on circles; \texttt{twopi} puts the root
+in the middle and each generation on a ring around it. Each takes
+the same file and the same options: \texttt{twopi -Tpng -o ring.png
+proctree.dot}. Try it on the process tree.
+
+<<quiz:gapps-dot-edge>>=
+{
+  "question": "In proctree.py, why does each node get the name p and its pid instead of the program's name?",
+  "choices": [
+    "DOT names cannot contain letters",
+    "Graphviz sorts nodes by name",
+    "Two processes can share a name, but never a pid",
+    "It makes the PNG smaller"
+  ],
+  "answer": 2,
+  "hint": "Look at the sample listing: how many systemds?",
+  "context": "Every distinct node name is a distinct box. Two systemd processes named systemd would become one box with too many arrows. The label carries the name for people to read."
+}
+@
 
 % ===================================================================
-\section{GIMP, Krita, and Inkscape}
+\section{Inkscape: SVG is text}
+\label{sec:gapps-inkscape}
 % ===================================================================
 
-GIMP is the raster editor that GTK grew out of. You open it for a
-crop, a layer, and an export to PNG. The file it edits is pixels.
-Krita is the painting program from KDE. The file is still pixels,
-and the tools are brushes. Inkscape edits SVG, which is a text file
-of shapes. A circle in Inkscape is a circle in the file, not a
-cloud of pixels, which is why it still looks sharp when you scale
-the page.
-
-<<package:gimp>>=
-{
-  "name": "GIMP",
-  "install": "sudo apt install gimp",
-  "home": "https://www.gimp.org/",
-  "docs": "https://www.gimp.org/docs/",
-  "tour": "https://www.gimp.org/tutorials/",
-  "note": "GIMP, Krita, and Inkscape are the window. Do not start them from a notebook cell. They wait for a person.",
-  "fedora": "sudo dnf install gimp"
-}
-@
-
-<<package:krita>>=
-{
-  "name": "Krita",
-  "install": "sudo apt install krita",
-  "home": "https://krita.org/",
-  "docs": "https://docs.krita.org/",
-  "tour": "https://krita.org/en/learn/",
-  "note": "Krita is the painting program. Export a PNG when another tool needs pixels.",
-  "fedora": "sudo dnf install krita"
-}
-@
+Inkscape is the drawing program for vector images. You draw circles,
+paths, and text with the mouse, move and resize them, and the file
+it saves is SVG. You can open that file in your text editor too,
+because SVG is text. This section does it the other way round:
+write an SVG in the editor first, then let Inkscape turn it into a
+PNG.
 
 <<package:inkscape>>=
 {
   "name": "Inkscape",
   "install": "sudo apt install inkscape",
+  "fedora": "sudo dnf install inkscape",
   "home": "https://inkscape.org/",
-  "docs": "https://inkscape.org/learn/",
-  "tour": "https://inkscape.org/",
-  "note": "An SVG from Inkscape is text. You can diff it. A PNG from GIMP is not.",
-  "fedora": "sudo dnf install inkscape"
+  "docs": "https://inkscape.org/doc/inkscape-man.html",
+  "tour": "https://inkscape.org/learn/",
+  "note": "The documentation link is the manual page for the command line; inkscape --help prints the same options. The command-line options changed in version 1.0, so a tutorial that uses -e or --export-png is for the old 0.92. This chapter was tested with Inkscape 1.4."
+}
+@
+
+Save this as \texttt{badge.svg}:
+
+<<text:gapps-badge.svg>>=
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <rect x="0" y="0" width="200" height="200" fill="white"/>
+  <circle cx="100" cy="100" r="80" fill="gold" stroke="black" stroke-width="6"/>
+  <text x="100" y="115" font-family="DejaVu Sans" font-size="40"
+        text-anchor="middle">ch10</text>
+</svg>
+@
+
+It is written in the same angle-bracket style as the HTML of
+Chapter~\ref{ch:html}. Each \emph{element} is a shape:
+\texttt{<rect>} a rectangle, here a white background;
+\texttt{<circle>} a disk with its center at \texttt{cx},
+\texttt{cy} and radius \texttt{r}, filled gold with a black outline
+six units wide; \texttt{<text>} some words, centered
+(\texttt{text-anchor="middle"}) on the point (100,~115). The
+\texttt{viewBox} says the drawing's own coordinates run from 0 to
+200 each way, with y growing \emph{downward}, as on most computer
+screens. The \texttt{width} and \texttt{height} are only the size it
+is shown at by default; nothing in the file is a pixel.
+
+Open \texttt{badge.svg} in a web browser (drag it onto a window, or
+type \texttt{firefox badge.svg}). Now, in your editor, change
+\texttt{r="80"} to \texttt{r="50"} and \texttt{fill="gold"} to
+\texttt{fill="tomato"}, save, and reload the browser. The disk is
+smaller and red. Change \texttt{ch10} to your initials and reload
+again. You just edited a picture with a text editor, and
+\texttt{git diff} (Chapter~\ref{ch:git}) would show exactly which
+numbers changed. Try that with a PNG.
+
+Open the file in Inkscape (\texttt{inkscape badge.svg}, or from the
+menu) and the same three shapes are there to select. Drag the circle
+somewhere else, save, and look at the file in the editor again:
+Inkscape has rewritten \texttt{cx} and \texttt{cy}, and added a good
+deal of its own bookkeeping, \texttt{inkscape:} and
+\texttt{sodipodi:} attributes that other programs ignore. If you
+want a clean file to share, \textsf{File \(\triangleright\) Save
+As} and pick \emph{Plain SVG}.
+
+\paragraph{Export from the command line.} Inkscape can make pixels
+without opening its window:
+
+<<text:gapps-inkscape-run>>=
+$ inkscape --export-type=png badge.svg
+$ inkscape --export-type=png --export-filename=badge-big.png --export-width=800 badge.svg
+$ inkscape --export-type=pdf badge.svg
+$ file badge.png badge-big.png badge.pdf
+badge.png:     PNG image data, 200 x 200, 8-bit/color RGBA, non-interlaced
+badge-big.png: PNG image data, 800 x 800, 8-bit/color RGBA, non-interlaced
+badge.pdf:     PDF document, version 1.5
+@
+
+\texttt{--export-type} chooses the format; with no
+\texttt{--export-filename}, the output gets the input's name with
+the new extension. \texttt{--export-width=800} makes the pixels at
+800 wide, and the height follows. The 800-pixel badge is as sharp as
+the 200-pixel one, because both were drawn fresh from the circle.
+That is the maxim of the second section at work: the shapes stayed
+in the SVG, and the pixels were made last, at the size needed.
+Inkscape may print warnings about fonts or the recent-files list
+when it runs without a window. The file is what matters: check it
+with \texttt{file}.
+
+<<quiz:gapps-svg-edit>>=
+{
+  "question": "How do you make the badge's disk smaller without any drawing program?",
+  "choices": [
+    "Crop badge.png",
+    "Run inkscape --export-width=100",
+    "You can't; SVG is binary",
+    "Change r in badge.svg in a text editor"
+  ],
+  "answer": 3,
+  "hint": "The circle is a line of text.",
+  "context": "The circle is stored as its center and radius. Change the number, and every program that draws the file draws a smaller circle. Exporting at a smaller width shrinks the whole badge, not the disk."
 }
 @
 
 % ===================================================================
-\section{Blender}
+\section{GIMP and ImageMagick: editing pixels}
+\label{sec:gapps-gimp}
 % ===================================================================
 
-Blender is the 3D program. The modeler later in the book is a small
-program you can read. Blender is the large one people ship films
-with. It has a Python interpreter inside it. Starting the window
-from a notebook cell would sit there forever, so the command to know
-is the one that does not open a window:
-\texttt{blender -b -P scene.py}. The \texttt{-b} is background. The
-script runs, writes a file, and exits.
+GIMP, the GNU Image Manipulation Program, is the photo editor: crop,
+resize, fix the colors, paint out the stranger in the background,
+stack pictures on \emph{layers} and blend them. It is where GTK, the
+toolkit behind GNOME and many Linux programs, came from: it was
+written to build GIMP. Its own file format, XCF, keeps every layer
+separately, so save your work as XCF and \emph{export} a PNG or JPEG
+when you need one.
+
+<<package:gimp>>=
+{
+  "name": "GIMP",
+  "install": "sudo apt install gimp",
+  "fedora": "sudo dnf install gimp",
+  "home": "https://www.gimp.org/",
+  "docs": "https://docs.gimp.org/",
+  "tour": "https://www.gimp.org/tutorials/",
+  "note": "GIMP 3 came out in 2025, after seven years of work, and its menus and scripting differ from GIMP 2.10's; check with gimp --version. This chapter uses GIMP 3, which is what Debian 13 and current Fedora ship. Older tutorials are still mostly right about the tools."
+}
+@
+
+\paragraph{One task: crop and shrink a photo.} Your phone's photo is
+4000 pixels wide and a few megabytes; the club's web page wants it
+1200 wide, and without the parking lot at the bottom.
+
+\begin{enumerate}
+\item Open the photo: \textsf{File \(\triangleright\) Open}.
+\item Choose the Rectangle Select tool (press \texttt{R}) and drag a
+  box around the part you want to keep. Drag the box's edges to
+  adjust it. In the tool options, \emph{Fixed: Aspect ratio} with
+  \texttt{3:2} keeps the usual photo shape.
+\item \textsf{Image \(\triangleright\) Crop to Selection}. Everything
+  outside the box is gone.
+\item \textsf{Image \(\triangleright\) Scale Image}. Leave the chain
+  icon linked, so the height follows the width, and type
+  \texttt{1200} for the width. \textsf{Scale}.
+\item \textsf{File \(\triangleright\) Export As}
+  (\texttt{Shift+Ctrl+E}), name it \texttt{club.jpg}, and choose a
+  quality around 85 in the dialog that follows.
+\end{enumerate}
+
+Crop before you scale: cropping throws away pixels you do not want,
+and scaling should spend its effort only on the ones you keep. And
+keep the original. Shrinking throws pixels away for good, so you
+cannot scale \texttt{club.jpg} back up to the full photo.
+
+\paragraph{GIMP from a script.} GIMP 3 runs Python inside itself,
+and its console version, \texttt{gimp-console}, runs a script with
+no window. This one shrinks the chart from
+Section~\ref{sec:gapps-gnuplot} to half size:
+
+<<text:gapps-gimp-shrink.py>>=
+from gi.repository import Gimp, Gio
+
+image = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path("hours.png"))
+image.scale(400, 225)
+Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, image, Gio.File.new_for_path("hours-gimp.png"), None)
+image.delete()
+@
+
+<<text:gapps-gimp-run>>=
+$ gimp-console -i --batch-interpreter=python-fu-eval -b - --quit < gimp_shrink.py
+...
+batch command executed successfully
+@
+
+\texttt{-i} means no interface. \texttt{--batch-interpreter} says the
+batch commands are Python (the default is Script-Fu, GIMP's older
+Scheme language). \texttt{-b -} reads the commands from standard
+input, which \texttt{<} connects to the file, and \texttt{--quit}
+exits when they are done. GIMP prints several lines of start-up
+chatter and warnings around it; the line to look for is
+\texttt{batch command executed successfully}. It
+works, and it is the way to use something only GIMP can do, such as
+one of its filters. For an everyday resize, there is a smaller tool.
+
+\subsection{ImageMagick}
+
+ImageMagick is a set of commands for raster images: convert between
+formats, resize, crop, rotate, add a border, put text on a picture,
+and do it to a hundred files at once. It is the tool scripts reach
+for.
+
+<<package:imagemagick>>=
+{
+  "name": "ImageMagick",
+  "install": "sudo apt install imagemagick",
+  "fedora": "sudo dnf install ImageMagick",
+  "home": "https://imagemagick.org/",
+  "docs": "https://imagemagick.org/script/command-line-processing.php",
+  "tour": "https://imagemagick.org/Usage/",
+  "note": "Version 7 has one command, magick, with the others as subcommands: magick identify, magick mogrify. Version 6 has no magick; type convert, identify, and mogrify instead, with the same options. Debian 13 and current Fedora ship 7. Ubuntu 24.04 ships 6. magick -version tells you which you have."
+}
+@
+
+\texttt{magick identify} says what a file is:
+
+<<text:gapps-identify>>=
+$ magick identify hours.png proctree.png
+hours.png PNG 800x450 800x450+0+0 8-bit sRGB 18381B 0.000u 0:00.000
+proctree.png PNG 1243x640 1243x640+0+0 8-bit sRGB 74668B 0.000u 0:00.000
+@
+
+Format, width by height, and size in bytes are the parts to read.
+Plain \texttt{magick} reads a file, does what the options say in
+order, and writes the last name on the line:
+
+<<text:gapps-magick>>=
+$ magick proctree.png -resize 50% half.png
+$ magick hours.png -crop 400x300+80+40 +repage crop.png
+$ magick hours.png hours.jpg
+$ magick identify half.png crop.png
+half.png PNG 622x320 622x320+0+0 8-bit Grayscale Gray 22582B 0.000u 0:00.003
+crop.png PNG 400x300 400x300+0+0 8-bit sRGB 9c 810B 0.000u 0:00.001
+@
+
+\texttt{-resize 50\%} halves both sides. \texttt{-crop 400x300+80+40}
+keeps a box 400 wide and 300 high whose top-left corner is 80 pixels
+from the left and 40 from the top, and \texttt{+repage} forgets where
+the box used to be, so the new image starts at (0,~0). The third
+command converts PNG to JPEG just because the output name ends in
+\texttt{.jpg}. ImageMagick noticed that the process tree is only
+black and white and saved it as gray, which is smaller; you did not
+ask, and you did not need to.
+
+\paragraph{A folder at once.} \texttt{mogrify} is the batch version:
+it takes many files, and with \texttt{-path} it writes the results
+into another folder instead of over the originals:
+
+<<text:gapps-mogrify>>=
+$ mkdir small
+$ magick mogrify -path small -resize 400x400 -format jpg *.png
+$ magick identify small/hours.jpg small/proctree.jpg
+small/hours.jpg JPEG 400x225 400x225+0+0 8-bit sRGB 20724B 0.000u 0:00.003
+small/proctree.jpg JPEG 400x206 400x206+0+0 8-bit Grayscale Gray 256c 13559B 0.000u 0:00.004
+@
+
+\texttt{-resize 400x400} means ``fit inside a 400-by-400 box'',
+keeping the shape, so a wide picture becomes 400 wide and less than
+400 high. \texttt{-format jpg} writes JPEGs. Point it at a folder of
+holiday photos with \texttt{-resize 1200x1200} and it does what the
+GIMP steps above did, for every photo, while you do something else.
+Leave out \texttt{-path} and \texttt{mogrify} overwrites the
+originals, so always give it a \texttt{-path}, at least until you
+are sure.
+
+<<cookbook:gapps-shrink-photos>>=
+{
+  "title": "Shrink a folder of photos for the web",
+  "steps": [
+    "mkdir web",
+    "magick mogrify -path web -resize 1200x1200 -quality 85 *.jpg",
+    "magick identify web/*.jpg"
+  ],
+  "note": "The originals are untouched; the copies go into web. -quality 85 is a good balance of size and look for JPEG. On ImageMagick 6, leave out the word magick: mogrify -path web ..."
+}
+@
+
+<<quiz:gapps-mogrify>>=
+{
+  "question": "What does magick mogrify -resize 800x800 *.jpg do, with no -path?",
+  "choices": [
+    "Shrinks the originals in place, keeping their shapes",
+    "Makes every picture exactly 800 by 800",
+    "Writes resized copies to a folder named 800x800",
+    "Nothing until you add -write"
+  ],
+  "answer": 0,
+  "hint": "mogrify modifies; -path says where else to write.",
+  "context": "Without -path, mogrify overwrites each file. The geometry 800x800 is a box to fit inside, so the shape is kept."
+}
+@
+
+% ===================================================================
+\section{Krita: painting in layers}
+% ===================================================================
+
+Krita is a painting program, made by the KDE community for artists:
+concept art, comics, illustration, textures for games. GIMP is built
+around changing a picture that already exists; Krita is built
+around making one, with brushes that feel like pencils, inks, and
+watercolors, and it works with a drawing tablet's pressure, so a
+harder stroke is a thicker line. Like GIMP, it edits pixels, and its
+own file format, \texttt{.kra}, keeps the layers.
+
+<<package:krita>>=
+{
+  "name": "Krita",
+  "install": "sudo apt install krita",
+  "fedora": "sudo dnf install krita",
+  "home": "https://krita.org/",
+  "docs": "https://docs.krita.org/",
+  "tour": "https://docs.krita.org/en/user_manual/getting_started.html",
+  "note": "Debian 13 ships Krita 5.2; current Fedora ships Krita 6. krita.org also offers an AppImage, one file you download and run, if you want the newest. Any drawing tablet that works in the desktop's settings works in Krita."
+}
+@
+
+\paragraph{One task: ink over a sketch.} This is how a lot of comics
+and illustrations are made, and it shows what layers are for. A
+\emph{layer} is a transparent sheet over the picture: what you paint
+on it covers what is below, and you can hide it, fade it, or delete
+it without touching the others.
+
+\begin{enumerate}
+\item \textsf{File \(\triangleright\) New}, and pick a size, say
+  2000 by 1500 pixels. You start with one layer, \emph{Paint Layer
+  1}. Rename it \emph{sketch} by double-clicking its name in the
+  Layers panel.
+\item Pick a pencil brush and sketch loosely. Mess is fine.
+\item In the Layers panel, lower the \emph{sketch} layer's opacity to
+  about 30 percent, so it is faint.
+\item Add a new paint layer on top (the \texttt{+} button under the
+  Layers panel) and name it \emph{ink}. Choose an ink brush and black,
+  and trace the lines you meant, cleanly, on the new layer.
+\item Click the eye beside \emph{sketch} to hide it. Only the clean
+  ink is left. Your sketch is still there if you need it again.
+\item Add a layer \emph{under} \emph{ink}, named \emph{color}, and
+  paint the colors there. Because it is under the lines, you can be
+  sloppy at the edges and the ink still sits on top.
+\item \textsf{File \(\triangleright\) Save} as \texttt{drawing.kra},
+  which keeps all three layers, and \textsf{File \(\triangleright\)
+  Export} to \texttt{drawing.png}, which flattens what is visible
+  into one picture.
+\end{enumerate}
+
+Krita can export from the command line too, without its window,
+which is how a script turns a folder of \texttt{.kra} files into
+PNGs for a web page or a game:
+
+<<text:gapps-krita-export>>=
+$ krita drawing.kra --export --export-filename drawing.png
+@
+
+\maxim{Paint on a new layer; you can always delete a layer, and never un-paint a pixel.}
+
+<<quiz:gapps-layers>>=
+{
+  "question": "Why trace the ink on a new layer instead of over the sketch?",
+  "choices": [
+    "Krita cannot paint black over gray",
+    "New layers have more pixels",
+    "So the sketch can be hidden or deleted and the clean lines stay",
+    "So the PNG keeps the layers"
+  ],
+  "answer": 2,
+  "hint": "What is left after you click the eye?",
+  "context": "Each layer is its own sheet. Hide or delete the sketch layer and the ink is untouched. A PNG flattens the layers; the .kra file keeps them."
+}
+@
+
+% ===================================================================
+\section{Blender: a scene from a script}
+\label{sec:gapps-blender}
+% ===================================================================
+
+Blender is the 3D program: modeling, materials, lighting, animation,
+rendering, even video editing. People make short films, game art,
+and product pictures with it. It is a very large program, and its
+window takes weeks to learn. But it has a Python interpreter inside,
+and every button you can click is also a Python call, so a script
+can build a scene and render it without the window at all. Start
+there.
 
 <<package:blender>>=
 {
   "name": "Blender",
   "install": "sudo apt install blender",
+  "fedora": "sudo dnf install blender",
   "home": "https://www.blender.org/",
-  "docs": "https://docs.blender.org/",
-  "tour": "https://www.blender.org/features/",
-  "note": "The Debian package can lag the upstream release. The background flag is -b. Leave the window for when you are sitting at the machine.",
-  "fedora": "sudo dnf install blender"
+  "docs": "https://docs.blender.org/manual/en/latest/",
+  "tour": "https://www.blender.org/support/tutorials/",
+  "note": "Distribution packages lag behind blender.org: Debian 13 has 4.3, current Fedora 5.x. blender.org's download is a folder you unpack and run, no installation needed. The Python reference is at docs.blender.org/api/current. This chapter was tested with Debian's 4.3."
+}
+@
+
+Here is \texttt{scene.py}:
+
+<<text:gapps-scene.py>>=
+# scene.py: build a small scene and render it, with no window.
+#     blender -b -P scene.py
+import os
+
+import bpy
+
+# Start from an empty scene: delete the default cube, light, and camera.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete()
+
+# A floor, a monkey head on it, a sun, and a camera looking at the monkey.
+bpy.ops.mesh.primitive_plane_add(size=10)
+bpy.ops.mesh.primitive_monkey_add(location=(0, 0, 1))
+bpy.ops.object.modifier_add(type="SUBSURF")   # rounder: each face split in four, twice
+bpy.context.object.modifiers[-1].render_levels = 2
+bpy.ops.object.shade_smooth()
+bpy.ops.object.light_add(type="SUN", location=(4, -4, 8))
+bpy.context.object.data.energy = 3
+bpy.ops.object.camera_add(location=(0, -7, 2.5), rotation=(1.25, 0, 0))
+
+scene = bpy.context.scene
+scene.camera = bpy.context.object
+scene.render.engine = "CYCLES"      # works on any computer, GPU or not
+scene.cycles.samples = 64           # fewer samples: faster, noisier
+scene.cycles.use_denoising = False  # not every build has a denoiser
+scene.render.resolution_x = 640
+scene.render.resolution_y = 480
+scene.render.filepath = os.path.join(os.getcwd(), "monkey.png")
+bpy.ops.render.render(write_still=True)
+@
+
+\texttt{bpy} is Blender's Python module, and it exists only inside
+Blender: \texttt{python3 scene.py} fails with \texttt{No module named
+'bpy'}. Every \texttt{bpy.ops} line is a menu item.
+\texttt{primitive\_monkey\_add} is \textsf{Add \(\triangleright\)
+Mesh \(\triangleright\) Monkey}: Suzanne, Blender's mascot, the 3D
+world's test object. Each \texttt{add} makes the new object the
+\emph{active} one, \texttt{bpy.context.object}, which is how the
+next line changes \emph{its} settings. Coordinates are (x,~y,~z) with
+z up; the camera stands 7 units back along y, 2.5 up, tilted 1.25
+radians (about 72 degrees) from looking straight down. Cycles is
+Blender's \emph{path tracer}: it follows rays of light, the idea of
+Chapter~\ref{ch:trace}, and each \emph{sample} is one more ray per
+pixel, so more samples are smoother and slower.
+
+\texttt{blender -b} starts Blender in \emph{background mode}, with no
+window, and \texttt{-P} runs a Python script:
+
+<<text:gapps-blender-run>>=
+$ blender -b -P scene.py
+Blender 4.3.2
+...
+Saved: '/home/ada/lab/complete/monkey.png'
+Time: 00:04.13 (Saving: 00:00.31)
+
+Blender quit
+@
+
+About forty lines of progress are left out at the \texttt{...}. Four
+seconds on the computer this chapter was written on, with no help
+from its graphics chip, and \texttt{monkey.png} is a
+640-by-480 gray monkey head on a gray floor with a soft shadow, a
+little speckled because 64 samples is not many. The script turned
+off the \emph{denoiser}, the filter that hides that speckle, for a
+reason found while writing this chapter: Debian's Blender for ARM
+processors is built without it, and with it on, the render stopped
+with \texttt{Failed to denoise, build has no OpenImageDenoise
+support}. If your Blender has it, set \texttt{use\_denoising} back to
+\texttt{True} and the speckle goes away.
+
+Now open Blender's window, \textsf{File \(\triangleright\) New
+\(\triangleright\) General}, and switch to the \emph{Scripting}
+workspace (a tab at the top). The panel at the bottom left is the
+\emph{Info} log, and it shows the Python for every click you make:
+add a cylinder from the menu, and the line
+\texttt{bpy.ops.mesh.primitive\_cylinder\_add(...)} appears. That is
+how you find the call for anything you can do by hand. Paste
+\texttt{scene.py} into the text editor there and press the play
+button, and the scene is built in front of you.
+
+Volume III builds the pieces of a program like Blender, small enough
+to read. Chapter~\ref{ch:modeler} is a 3D modeler, with meshes like
+Suzanne's and a camera you move, and Chapter~\ref{ch:trace} is a ray
+tracer, the idea under Cycles. After those, Blender's buttons will
+look like names for things you have written.
+
+<<quiz:gapps-blender-b>>=
+{
+  "question": "Why does python3 scene.py fail when blender -b -P scene.py works?",
+  "choices": [
+    "scene.py needs Python 2",
+    "-b installs bpy first",
+    "python3 cannot write PNG files",
+    "bpy exists only inside Blender"
+  ],
+  "answer": 3,
+  "hint": "Where does the import bpy come from?",
+  "context": "Blender carries its own Python with bpy built in. -P hands the script to that Python, and -b keeps the window closed."
 }
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:gapps-lab}
 % ===================================================================
 
-\notebooklink{ch10-graphics-apps}{Check a Graphviz file for the edge from the shell to the process.}
+\notebooklink{ch10-graphics-apps}{Turn a ps listing into a DOT file with the edges from each parent to its children.}
 
-The complete Graphviz file has an edge from \texttt{shell} to
-\texttt{fork}. The started file has the two names and no arrow.
-Add the edge. \texttt{has\_edge} should print True for the finished
-file.
+The lab is the process tree. \texttt{projects/complete/} has the
+finished \texttt{proctree.py} and a checker; \texttt{projects/started/}
+has the same program with the edges left out. Both have the sample
+files from this chapter: \texttt{ps-sample.txt},
+\texttt{hours.csv} and \texttt{hours.plt}, \texttt{badge.svg},
+\texttt{gimp\_shrink.py}, and \texttt{scene.py}.
+
+\subsection{The checker}
+
+How do you know the picture is right? Not by looking at three
+hundred boxes. \texttt{check\_tree.py} reads the listing and the DOT
+file, works out which edges must be there, one for each process
+whose parent is in the listing, and compares:
+
+<<pyfrag:gapps-check-tree>>=
+#!/usr/bin/env python3
+"""check_tree.py: does a DOT file have an edge from each parent to
+each child, for every process whose parent is in the listing?
+
+    python3 check_tree.py ps-sample.txt proctree.dot"""
+import re
+import sys
+
+from proctree import parse_ps
+
+EDGE = re.compile(r"\bp(\d+)\s*->\s*p(\d+)\b")
+
+
+def check(procs, dot_text):
+    """The edges that should be there and are not, and the extra ones."""
+    pids = {pid for pid, ppid, name in procs}
+    want = {(ppid, pid) for pid, ppid, name in procs if ppid in pids}
+    have = {(int(a), int(b)) for a, b in EDGE.findall(dot_text)}
+    return sorted(want - have), sorted(have - want)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: python3 check_tree.py LISTING FILE.dot")
+    with open(sys.argv[1]) as f:
+        procs = parse_ps(f.read())
+    with open(sys.argv[2]) as f:
+        dot_text = f.read()
+    missing, extra = check(procs, dot_text)
+    names = {pid: name for pid, ppid, name in procs}
+    for ppid, pid in missing:
+        print(f"missing  p{ppid} -> p{pid}   {names[ppid]} started {names[pid]}")
+    for ppid, pid in extra:
+        print(f"extra    p{ppid} -> p{pid}   not a parent and child in the listing")
+    if missing or extra:
+        print(f"{len(missing)} missing, {len(extra)} extra")
+        sys.exit(1)
+    print(f"all {len(procs)} processes checked: every edge is there")
+
+
+if __name__ == "__main__":
+    main()
+@
+
+It borrows \texttt{parse\_ps} from \texttt{proctree.py} rather than
+reading the listing a second way. \texttt{EDGE} is a \emph{regular
+expression}, the pattern language of \texttt{grep} from
+Chapter~\ref{ch:text}: the letter \texttt{p}, digits, an arrow with
+any spaces around it, \texttt{p}, digits. The parentheses capture
+the two numbers. \texttt{want - have} is set subtraction: the edges
+wanted and not found. \texttt{have - want} is the reverse, edges
+drawn that should not be there, such as an arrow pointing the wrong
+way. It exits with status 1 if anything is wrong, so a script can
+test it with \texttt{\&\&} as in Chapter~\ref{ch:files}.
+
+On the complete program's output:
+
+<<text:gapps-check-complete>>=
+$ cd labs/ch10-graphics-apps/projects/complete
+$ python3 proctree.py ps-sample.txt
+read 18 processes from ps-sample.txt
+wrote proctree.dot: 16 edges
+wrote proctree.png
+$ python3 check_tree.py ps-sample.txt proctree.dot
+all 18 processes checked: every edge is there
+@
+
+\subsection{Your turn}
+
+In the started copy, \texttt{to\_dot} writes the nodes and then
+stops at a \texttt{TODO}. The program runs, and Graphviz draws
+eighteen boxes and no arrows: a list of names, not a tree. The
+checker says what is missing, one line per edge:
+
+<<text:gapps-check-started>>=
+$ cd ../started
+$ python3 proctree.py ps-sample.txt
+read 18 processes from ps-sample.txt
+wrote proctree.dot: 0 edges
+wrote proctree.png
+$ python3 check_tree.py ps-sample.txt proctree.dot
+missing  p1 -> p301   systemd started systemd-journal
+missing  p1 -> p344   systemd started systemd-udevd
+missing  p1 -> p612   systemd started dbus-daemon
+missing  p1 -> p640   systemd started NetworkManager
+missing  p1 -> p701   systemd started gdm3
+missing  p1 -> p902   systemd started systemd
+missing  p2 -> p87   kthreadd started kworker/0:2-events
+missing  p701 -> p716   gdm3 started gdm-session-wor
+missing  p716 -> p944   gdm-session-wor started gdm-wayland-ses
+missing  p902 -> p915   systemd started pipewire
+missing  p902 -> p921   systemd started wireplumber
+missing  p902 -> p1240   systemd started gnome-terminal-
+missing  p944 -> p951   gdm-wayland-ses started gnome-session-b
+missing  p951 -> p1013   gnome-session-b started gnome-shell
+missing  p1240 -> p1262   gnome-terminal- started bash
+missing  p1262 -> p1388   bash started ps
+16 missing, 0 extra
+@
+
+Write the loop that adds them. Remember the two rules: an arrow goes
+from the parent to the child, and only when the parent is in the
+list. Run \texttt{proctree.py} and the checker again until the
+checker is happy and the picture is a tree. Then try these:
+
+\begin{enumerate}
+\item Get the arrow backwards on purpose, \texttt{p\{pid\} ->
+  p\{ppid\}}, and read what the checker says. Then put it back.
+\item Save a listing of your own computer, draw it, and check it:
+  \texttt{ps -e -o pid,ppid,comm > now.txt}, then
+  \texttt{python3 proctree.py now.txt -T svg} and
+  \texttt{python3 check\_tree.py now.txt proctree.dot}. How many
+  processes? Which process has the most children?
+\item Color the kernel's threads: give every node whose parent is 2
+  the attribute \texttt{style=filled, fillcolor=lightgray}.
+\item Run \texttt{gnuplot hours.plt} in the lab folder, change the
+  bars to \texttt{with linespoints}, and decide which tells the story
+  of fourteen separate days better.
+\end{enumerate}
 
 <<project:labs/ch10-graphics-apps/README.md>>=
-# Lab: one edge
+# Lab: draw the process tree
 
-    python3 labs/ch10-graphics-apps/projects/complete/check_dot.py
+`proctree.py` turns the output of `ps -e -o pid,ppid,comm` into a
+Graphviz DOT file, then runs `dot` to draw it. `check_tree.py`
+checks that the DOT file has an edge from each parent to each
+child, for every process whose parent is in the listing.
 
-Finish projects/started/proc.dot so the check prints True.
-dot -Tpng -o proc.png proc.dot draws it, after you install graphviz.
+    cd labs/ch10-graphics-apps/projects/complete
+    python3 proctree.py ps-sample.txt            # the saved listing
+    python3 check_tree.py ps-sample.txt proctree.dot
+    python3 proctree.py --root $$ -o mine        # your shell, live
+    python3 proctree.py -T svg -o everything     # the whole computer
+
+Drawing needs Graphviz (`sudo apt install graphviz`, or
+`sudo dnf install graphviz`). Without it, the program still writes
+the .dot file and says so.
+
+## Your turn
+
+`projects/started/proctree.py` writes the nodes and no edges. The
+checker lists the 16 that are missing:
+
+    cd ../started
+    python3 proctree.py ps-sample.txt
+    python3 check_tree.py ps-sample.txt proctree.dot
+
+Finish the TODO in `to_dot` until the checker prints
+"every edge is there".
+
+## The other files
+
+    gnuplot hours.plt                  # hours.png and hours.svg, from hours.csv
+    inkscape --export-type=png badge.svg
+    gimp-console -i --batch-interpreter=python-fu-eval -b - --quit < gimp_shrink.py
+    magick mogrify -path small -resize 400x400 -format jpg *.png
+    blender -b -P scene.py             # monkey.png
+
+`hours.csv` and `ps-sample.txt` were made up for this lab.
+`gimp_shrink.py` needs `hours.png`, so run gnuplot first.
 
 Notebook: `notebooks/ch10-graphics-apps.ipynb`.
 @
 
-<<project:labs/ch10-graphics-apps/projects/complete/proc.dot>>=
-<<text:proc-dot>>
+<<project:labs/ch10-graphics-apps/projects/complete/proctree.py>>=
+<<pyfrag:gapps-proctree-head>>
+
+
+<<py:gapps-parse-ps>>
+
+
+<<py:gapps-subtree>>
+
+
+<<py:gapps-quoted>>
+
+
+<<py:gapps-to-dot>>
+
+
+<<pyfrag:gapps-proctree-main>>
 @
 
-<<project:labs/ch10-graphics-apps/projects/complete/check_dot.py>>=
-<<py:has-edge>>
-from pathlib import Path
-text = (Path(__file__).resolve().parent / "proc.dot").read_text()
-print(has_edge(text))
+<<project:labs/ch10-graphics-apps/projects/started/proctree.py>>=
+<<pyfrag:gapps-proctree-head>>
+
+
+<<py:gapps-parse-ps>>
+
+
+<<py:gapps-subtree>>
+
+
+<<py:gapps-quoted>>
+
+
+def to_dot(procs):
+    """The DOT language for a graph with one node per process."""
+    pids = {pid for pid, ppid, name in procs}
+    lines = ["digraph processes {",
+             "  rankdir=LR;",
+             '  node [shape=box, fontname="DejaVu Sans"];']
+    for pid, ppid, name in procs:
+        label = quoted(f"{name}\n{pid}")
+        lines.append(f"  p{pid} [label={label}];")
+    # TODO: an edge from each parent to its child, written like
+    #     p1 -> p902;
+    # for every process whose parent (ppid) is also in the list (pids).
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+<<pyfrag:gapps-proctree-main>>
 @
 
-<<project:labs/ch10-graphics-apps/projects/started/proc.dot>>=
-digraph g {
-  shell;
-  fork;
-}
+<<project:labs/ch10-graphics-apps/projects/complete/check_tree.py>>=
+<<pyfrag:gapps-check-tree>>
 @
 
-<<project:labs/ch10-graphics-apps/projects/started/check_dot.py>>=
-<<py:has-edge>>
-from pathlib import Path
-text = (Path(__file__).resolve().parent / "proc.dot").read_text()
-print(has_edge(text))
+<<project:labs/ch10-graphics-apps/projects/started/check_tree.py>>=
+<<pyfrag:gapps-check-tree>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/complete/ps-sample.txt>>=
+<<text:gapps-ps-sample>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/started/ps-sample.txt>>=
+<<text:gapps-ps-sample>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/complete/hours.csv>>=
+<<text:gapps-hours.csv>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/started/hours.csv>>=
+<<text:gapps-hours.csv>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/complete/hours.plt>>=
+<<text:gapps-hours.plt>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/started/hours.plt>>=
+<<text:gapps-hours.plt>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/complete/badge.svg>>=
+<<text:gapps-badge.svg>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/started/badge.svg>>=
+<<text:gapps-badge.svg>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/complete/gimp_shrink.py>>=
+<<text:gapps-gimp-shrink.py>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/started/gimp_shrink.py>>=
+<<text:gapps-gimp-shrink.py>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/complete/scene.py>>=
+<<text:gapps-scene.py>>
+@
+
+<<project:labs/ch10-graphics-apps/projects/started/scene.py>>=
+<<text:gapps-scene.py>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch30-file>>=
+<<quiz:gapps-ch-formats>>=
 {
-  "question": "Gnuplot and Graphviz differ from GIMP in what way that matters for a lab?",
+  "question": "Which file should a bar chart of your test scores be, to go on a slide that is projected on a wall?",
   "choices": [
-    "They cannot write PNG files",
-    "They read a text description and can run without a person at the window",
-    "They edit SVG only",
-    "They are the programs GTK was extracted from"
+    "JPEG, because it is smallest",
+    "A PNG exactly 640 pixels wide",
+    "SVG or PDF, because it is shapes and will be scaled",
+    "XCF, so the layers are kept"
+  ],
+  "answer": 2,
+  "hint": "A chart is lines and letters. How big is a wall?",
+  "context": "A chart is shapes, so a vector format keeps it sharp at any size. JPEG would smear the edges of the text; a small PNG would turn to stairs when enlarged. XCF is GIMP's working format, not something to show."
+}
+@
+
+<<quiz:gapps-ch-separator>>=
+{
+  "question": "gnuplot draws nothing sensible from hours.csv until you add which line?",
+  "choices": [
+    "set datafile separator comma",
+    "set terminal pngcairo",
+    "set key off",
+    "set grid ytics"
+  ],
+  "answer": 0,
+  "hint": "What splits the columns in a CSV file?",
+  "context": "By default gnuplot splits columns at spaces, so 2026-12-01,1.5 is one column. The separator line tells it to split at commas."
+}
+@
+
+<<quiz:gapps-ch-ppid>>=
+{
+  "question": "In ps -e -o pid,ppid,comm, the line 1388 1262 ps means what?",
+  "choices": [
+    "ps has used 1388 milliseconds and 1262 kilobytes",
+    "Process 1262 is ps, and it started process 1388",
+    "ps is the 1388th program run since the computer started",
+    "Process 1388 is ps, and process 1262 started it"
+  ],
+  "answer": 3,
+  "hint": "The columns are pid, ppid, and comm, in that order.",
+  "context": "pid is the process's own id, ppid its parent's id, and comm its name. In the sample, 1262 is bash: the shell started ps."
+}
+@
+
+<<quiz:gapps-ch-zero>>=
+{
+  "question": "Why does proctree.py draw an edge only when the parent's pid is in the list?",
+  "choices": [
+    "Graphviz rejects an edge to an undeclared node",
+    "Otherwise Graphviz would invent unlabeled nodes such as p0 for parents that are not processes in the drawing",
+    "It is faster to skip those edges",
+    "ps never prints a parent that is not in the list"
   ],
   "answer": 1,
-  "hint": "A plot script and a dot file are inputs. A window waits.",
-  "context": "GIMP, Krita, Inkscape, and Blender are the programs you open. Gnuplot and Graphviz are the programs a script can run. Blender can do both, and the background flag is how a script uses it."
+  "hint": "What is the parent of process 1?",
+  "context": "DOT creates a node the first time an edge names it. Process 1's parent is 0, which is not a process, and with --root many parents are left out on purpose. The test keeps the picture to the processes in the listing."
+}
+@
+
+<<quiz:gapps-ch-batch>>=
+{
+  "question": "You have 300 phone photos to shrink for a web page. Which is the usual tool?",
+  "choices": [
+    "GIMP, opening each photo in turn",
+    "Inkscape --export-width=1200",
+    "ImageMagick: magick mogrify -path web -resize 1200x1200 *.jpg",
+    "Krita's export command"
+  ],
+  "answer": 2,
+  "hint": "Which tool was built for many files and no window?",
+  "context": "mogrify applies the same operations to every file named, writing to -path. GIMP can be scripted too, but for a plain resize ImageMagick is one line. Inkscape exports vector drawings, not photos."
+}
+@
+
+<<quiz:gapps-ch-blender>>=
+{
+  "question": "What do the two options in blender -b -P scene.py do?",
+  "choices": [
+    "-b runs without a window; -P runs the Python script",
+    "-b renders in black and white; -P writes a PNG",
+    "-b is for big scenes; -P picks the path tracer",
+    "-b makes a backup; -P prints the scene"
+  ],
+  "answer": 0,
+  "hint": "Background and Python.",
+  "context": "-b (--background) starts Blender with no window, and -P (--python) runs a script in Blender's Python, where bpy exists. The script itself chooses the renderer and writes the PNG."
 }
 @
 
@@ -227,46 +1704,148 @@ print(has_edge(text))
 \section{For more information}
 % ===================================================================
 
-The gallery on the Graphviz site is the fastest way to see what a
-one-line change of layout does. The GIMP tutorials are the raster
-side. Inkscape's own learn pages are the vector side.
+Each of these programs has more in it than a chapter can show, and
+each has a gallery worth an evening. The Graphviz gallery shows what
+one changed attribute does to a layout. gnuplot's demo pages show a
+script beside every chart, so you can copy the one nearest to what
+you want. Inkscape's and Krita's manuals start with a tour of the
+window. For GIMP, the tutorials on gimp.org go from cropping to
+retouching. For Blender, the official tutorials and the Python API
+reference are the two halves: the window, and the same things from a
+script.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://graphviz.org/}
-\item \url{https://gnuplot.sourceforge.net/}
-\item \url{https://www.gimp.org/}
-\item \url{https://krita.org/}
-\item \url{https://inkscape.org/}
-\item \url{https://www.blender.org/}
+\item gnuplot homepage and documentation. \url{http://www.gnuplot.info/}
+\item gnuplot demo scripts. \url{https://gnuplot.sourceforge.net/demo/}
+\item Graphviz, the DOT language. \url{https://graphviz.org/doc/info/lang.html}
+\item Graphviz gallery. \url{https://graphviz.org/gallery/}
+\item Inkscape command-line manual. \url{https://inkscape.org/doc/inkscape-man.html}
+\item W3C, \emph{Scalable Vector Graphics (SVG) 2}. \url{https://www.w3.org/TR/SVG2/}
+\item GIMP documentation. \url{https://docs.gimp.org/}
+\item GIMP command-line manual page (\texttt{man gimp}), for \texttt{--batch-interpreter}. \url{https://www.gimp.org/man/gimp.html}
+\item ImageMagick command-line processing. \url{https://imagemagick.org/script/command-line-processing.php}
+\item Krita manual, the command line. \url{https://docs.krita.org/en/reference_manual/linux_command_line.html}
+\item Blender manual, command-line arguments. \url{https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html}
+\item Blender Python API. \url{https://docs.blender.org/api/current/}
+\item \texttt{man ps}, for \texttt{-e}, \texttt{-o}, and the column names.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Background mode.} Blender started with -b, so a script runs and the window does not.
-\paragraph{Raster.} A picture stored as pixels. GIMP and Krita edit this kind of file.
-\paragraph{SVG.} A picture stored as shapes in a text file. Inkscape edits it. Scaling it does not throw away pixels, because the pixels are made later.
-\paragraph{dot.} The Graphviz language, and the program that lays out a graph described in that language.
+\paragraph{Background mode.} Blender started with \texttt{-b}: no window opens, a script given with \texttt{-P} runs, and Blender exits.
+\paragraph{DOT.} Graphviz's language for describing a graph as nodes and edges in a text file; also \texttt{dot}, the Graphviz program that lays such a graph out in ranks.
+\paragraph{Edge.} A connection between two nodes of a graph. In a directed graph, an arrow from one node to another.
+\paragraph{Graph.} A set of nodes joined by edges, such as processes and the processes they started. Not the same as a chart of numbers.
+\paragraph{Layer.} A transparent sheet in a GIMP or Krita picture. Each can be hidden, faded, or deleted without changing the others.
+\paragraph{Lossy.} A format, such as JPEG, that makes files smaller by discarding detail, so the pixels you get back are not exactly the ones you saved. PNG is lossless.
+\paragraph{Parent process.} The process that started another one. \texttt{ps -o ppid} shows its pid.
+\paragraph{Pixel.} One small square of a single color; a raster image is a grid of them.
+\paragraph{Raster image.} A picture stored as a grid of pixels, such as PNG or JPEG. Enlarging it does not add detail.
+\paragraph{Resolution.} The number of pixels in a raster image, as width by height.
+\paragraph{SVG.} Scalable Vector Graphics: a vector image stored as text, with elements such as \texttt{<circle>} and \texttt{<text>}.
+\paragraph{Terminal (gnuplot).} gnuplot's name for an output format, chosen with \texttt{set terminal}: \texttt{pngcairo}, \texttt{svg}, \texttt{pdfcairo}, or a window.
+\paragraph{Vector image.} A picture stored as shapes, such as SVG or PDF, and turned into pixels only when it is shown, at whatever size is needed.
 
 <<beamer:ch10>>=
+\usepackage{tikz}
 \title{Graphics applications}
-\subtitle{Pictures from programs that already exist}
+\subtitle{Text in, picture out}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
+  \note{One task per tool, and the way to run each one without its
+    window.}
 \end{frame}
-\begin{frame}{Text in, picture out}
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item Pixels and shapes
+    \item Text in, picture out: gnuplot, Graphviz, ImageMagick
+    \item Programs you sit in front of: Inkscape, GIMP, Krita, Blender
+    \item Lab: draw the process tree
+  \end{enumerate}
+\end{frame}
+\begin{frame}{Pixels and shapes}
+  \begin{columns}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[x=2mm, y=2mm]
+        \foreach \x in {0,...,11} {
+          \foreach \y in {0,...,11} {
+            \pgfmathparse{((\x+0.5-6)^2+(\y+0.5-6)^2 < 25) ? 1 : 0}
+            \ifnum\pgfmathresult=1 \fill[gray!60] (\x,\y) rectangle ++(1,1); \fi
+          }
+        }
+        \draw[gray!40, very thin] (0,0) grid (12,12);
+      \end{tikzpicture}\\
+      raster: PNG, JPEG
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \fill[gray!60] (0,0) circle (1.2cm);
+      \end{tikzpicture}\\
+      vector: SVG, PDF
+    \end{column}
+  \end{columns}
+  \note{Keep the shapes as long as you can; make the pixels last.}
+\end{frame}
+\begin{frame}[fragile]{gnuplot: a chart is a script}
+\footnotesize
+\begin{verbatim}
+set datafile separator comma
+set terminal pngcairo size 800,450
+set output "hours.png"
+plot "hours.csv" using 1:2 skip 1 with boxes
+set terminal svg
+set output "hours.svg"
+replot
+\end{verbatim}
+  \note{pngcairo, not png: smooth lines and letters.}
+\end{frame}
+\begin{frame}[fragile]{Graphviz: a graph is a list of arrows}
+\footnotesize
+\begin{verbatim}
+$ ps -e -o pid,ppid,comm
+   1262    1240 bash
+   1388    1262 ps
+\end{verbatim}
+\begin{verbatim}
+digraph processes {
+  p1262 [label="bash\n1262"];
+  p1388 [label="ps\n1388"];
+  p1262 -> p1388;
+}
+\end{verbatim}
+\verb|dot -Tpng -o proctree.png proctree.dot|
+  \note{Graphviz places every box. Name nodes by pid: names repeat.}
+\end{frame}
+\begin{frame}[fragile]{Every program has a way without its window}
+\footnotesize
+\begin{verbatim}
+inkscape --export-type=png --export-width=800 badge.svg
+gimp-console -i --batch-interpreter=python-fu-eval -b - --quit < gimp_shrink.py
+magick mogrify -path small -resize 400x400 *.png
+krita drawing.kra --export --export-filename drawing.png
+blender -b -P scene.py
+\end{verbatim}
+  \note{Inkscape and GIMP print warnings with no window; check the file.}
+\end{frame}
+\begin{frame}{What I told you}
   \begin{itemize}
-    \item Gnuplot plots columns. Graphviz lays out edges.
-    \item Both can write a PNG and exit.
+    \item Raster is pixels; vector is shapes. Make pixels last.
+    \item gnuplot and Graphviz turn text files into pictures.
+    \item ImageMagick does a folder at once.
+    \item GIMP, Krita, Inkscape, Blender: a window, and a command line.
   \end{itemize}
 \end{frame}
-\begin{frame}{The window is the work}
+\begin{frame}{Lab}
   \begin{itemize}
-    \item GIMP and Krita edit pixels. Inkscape edits SVG.
-    \item Blender is the large 3D program. \texttt{-b} runs a script without the window.
+    \item \texttt{proctree.py}: \texttt{ps} to DOT to PNG
+    \item \texttt{check\_tree.py}: is every parent-to-child edge there?
+    \item Your turn: write the edge loop
   \end{itemize}
 \end{frame}
 \end{document}
