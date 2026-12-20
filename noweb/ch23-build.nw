@@ -5,6 +5,7 @@
 
 % ===================================================================
 \section{Four files, and you are already typing too much}
+\label{sec:build-why}
 % ===================================================================
 
 <<package:make>>=
@@ -14,10 +15,811 @@
   "home": "https://www.gnu.org/software/make/",
   "docs": "https://www.gnu.org/software/make/manual/",
   "tour": "https://www.gnu.org/software/make/manual/html_node/Introduction.html",
-  "note": "make is also pulled in by build-essential. The thing people get wrong is the recipe tab. It has to be a tab, not spaces.",
+  "note": "make is also pulled in by build-essential. The thing people get wrong is the recipe tab: it has to be a tab, not spaces.",
   "fedora": "sudo dnf install make"
 }
 @
+
+A single \texttt{gcc hello.c} stops being a build the day there are
+two C files and a header. This chapter's program is exactly that:
+\texttt{main.c} calls a function \texttt{greet}, which lives in
+\texttt{greet.c}, and \texttt{greet.h} is the \emph{header}, the
+short file that tells \texttt{main.c} what \texttt{greet} looks like.
+Here is the header:
+
+<<cfrag:build-greet.h>>=
+#ifndef GREET_H
+#define GREET_H
+
+#include <stddef.h>
+
+#define GREETING "hello"
+
+/* Write GREETING, a space, and name into buf, which holds size bytes. */
+void format_greeting(char *buf, size_t size, const char *name);
+
+/* Print the greeting for name on a line of its own. */
+void greet(const char *name);
+
+#endif
+@
+
+The \texttt{\#ifndef} lines keep the header from being read twice in
+one compile. \texttt{GREETING} is a \emph{macro}: wherever a file that
+includes \texttt{greet.h} says \texttt{GREETING}, the compiler sees
+\texttt{"hello"}. Remember that; it is the bug of
+Section~\ref{sec:build-headers}. The two functions:
+
+<<cfrag:build-greet.c>>=
+#include <stdio.h>
+#include "greet.h"
+
+void format_greeting(char *buf, size_t size, const char *name) {
+    snprintf(buf, size, "%s %s", GREETING, name);
+}
+
+void greet(const char *name) {
+    char line[100];
+    format_greeting(line, sizeof line, name);
+    puts(line);
+}
+@
+
+<<cfrag:build-main.c>>=
+#include "greet.h"
+
+int main(void) {
+    greet("linux");
+    return 0;
+}
+@
+
+Build it by hand once, so that you know what a build tool will be
+doing for you. \texttt{gcc -c} \emph{compiles} one C file into an
+\emph{object file} (\texttt{main.o}): machine code, with holes where
+it calls functions defined somewhere else. The last command
+\emph{links}: the linker joins the object files, fills each hole with
+the address of the function it names, and writes a program you can
+run.
+
+<<text:build-by-hand>>=
+$ gcc -std=c11 -Wall -Wextra -c main.c
+$ gcc -std=c11 -Wall -Wextra -c greet.c
+$ gcc -o hello main.o greet.o
+$ ./hello
+hello linux
+$ ls -1
+greet.c
+greet.h
+greet.o
+hello
+main.c
+main.o
+@
+
+Silence from \texttt{gcc} is success. Now suppose you change
+\texttt{greet.c}. Which commands do you run again? The second and the
+third. Change \texttt{greet.h} and the answer is all three, because
+both C files include it. Change only \texttt{main.c} and it is the
+first and the third. With two files you can keep that in your head.
+With forty you cannot, and the two ways to get it wrong are both bad:
+rebuild everything every time and wait, or rebuild too little and run
+a program made partly from old code, which is a bug that is not in
+any file you can read.
+
+A \emph{build tool} is a program that reads a description of what is
+made from what, and runs the commands needed to bring the outputs up
+to date: all of them the first time, and afterwards only the ones
+whose inputs changed. This chapter teaches the one you will meet
+everywhere, \texttt{make}, carefully, then CMake, which writes build
+files for you, and Ninja, which runs them fast. Autotools, which you
+will meet in other people's projects, gets a short tour, and so does
+the idea of a reproducible build.
+
+% ===================================================================
+\section{Rules: targets, prerequisites, recipes}
+\label{sec:build-rules}
+% ===================================================================
+
+Stuart Feldman wrote \texttt{make} at Bell Labs in 1976, after a
+colleague spent hours debugging a program whose fix had never been
+compiled into it. It reads a file called \texttt{Makefile} in the current
+folder. A Makefile is a list of \emph{rules}, and a rule has three
+parts:
+
+\begin{itemize}
+\item the \emph{target}, the file the rule makes, before the colon;
+\item the \emph{prerequisites}, the files it is made from, after the
+  colon;
+\item the \emph{recipe}, the shell commands that make it, on the
+  lines below, each starting with a tab character.
+\end{itemize}
+
+Here is the hand build as a Makefile:
+
+<<make:build-first>>=
+hello: main.o greet.o
+	gcc -o hello main.o greet.o
+
+main.o: main.c greet.h
+	gcc -std=c11 -Wall -Wextra -c main.c
+
+greet.o: greet.c greet.h
+	gcc -std=c11 -Wall -Wextra -c greet.c
+
+clean:
+	rm -f hello main.o greet.o
+@
+
+Read the second rule aloud: ``\texttt{main.o} is made from
+\texttt{main.c} and \texttt{greet.h}, by running this \texttt{gcc}
+command.'' Typing \texttt{make} with no target builds the first
+target in the file, the \emph{default goal}, here \texttt{hello}:
+
+<<text:build-make-first>>=
+$ make
+gcc -std=c11 -Wall -Wextra -c main.c
+gcc -std=c11 -Wall -Wextra -c greet.c
+gcc -o hello main.o greet.o
+$ make
+make: 'hello' is up to date.
+@
+
+\texttt{make} prints each command before it runs it. The second time
+it runs nothing, and that is the whole point.
+
+\subsection{How make decides}
+
+Every file has a \emph{modification time}, the moment its contents
+were last written, which \texttt{ls -l} shows. To bring a target up
+to date, \texttt{make} first brings each of its prerequisites up to
+date, by the same method. Then it runs the target's recipe if the
+target is missing, or if any prerequisite is newer than the target.
+That is all it knows: it compares times, and it never looks inside a
+file.
+
+\texttt{touch} sets a file's modification time to now without
+changing its contents, which makes it the way to tell \texttt{make}
+``pretend I edited this.'' \texttt{make -n} (``dry run'') prints the
+commands \texttt{make} would run, and runs none of them:
+
+<<text:build-touch>>=
+$ touch greet.c
+$ ls -l --time-style=+%H:%M:%S main.c greet.c main.o greet.o hello
+-rw-r--r-- 1 ada ada   272 05:47:07 greet.c
+-rw-r--r-- 1 ada ada  1656 05:47:05 greet.o
+-rwxr-xr-x 1 ada ada 16104 05:47:05 hello
+-rw-r--r-- 1 ada ada    73 05:47:02 main.c
+-rw-r--r-- 1 ada ada  1360 05:47:05 main.o
+$ make -n
+gcc -std=c11 -Wall -Wextra -c greet.c
+gcc -o hello main.o greet.o
+@
+
+\texttt{greet.c} (05:47:07) is newer than \texttt{greet.o}
+(05:47:05), so \texttt{greet.o} must be remade. \texttt{main.o} is
+newer than both its prerequisites, so it is left alone. Once
+\texttt{greet.o} is remade it will be newer than \texttt{hello}, so
+\texttt{hello} must be relinked too, and \texttt{make -n} says so.
+The rules form a \emph{dependency graph}, and \texttt{make} walks it
+from the goal down. Touch the header instead and both objects are
+remade, because both rules list \texttt{greet.h}:
+
+<<text:build-touch-header>>=
+$ touch greet.h
+$ make
+gcc -std=c11 -Wall -Wextra -c main.c
+gcc -std=c11 -Wall -Wextra -c greet.c
+gcc -o hello main.o greet.o
+@
+
+\subsection{The tab}
+
+A recipe line must begin with a tab character, not with spaces that
+look the same. Feldman has said the tab was a quick choice he made
+while learning the tools he wrote \texttt{make} with, and that by the
+time he regretted it there were a dozen users he did not want to
+upset. Every Makefile since has kept it. If an editor turns your tab
+into spaces, GNU Make says so, and these days even guesses why:
+
+<<text:build-separator>>=
+$ make -f Makefile.spaces
+Makefile.spaces:2: *** missing separator (did you mean TAB instead of 8 spaces?).  Stop.
+@
+
+(\texttt{-f} names a Makefile other than \texttt{Makefile}.) Set your
+editor to show tabs, and to keep them in files named
+\texttt{Makefile}; Chapter~\ref{ch:ide}'s \texttt{.editorconfig}
+does that for a whole project.
+
+\subsection{Targets that are not files}
+
+The \texttt{clean} rule has no prerequisites and makes no file named
+\texttt{clean}; it is a name for a job. \texttt{make clean} runs its
+recipe because there is no file called \texttt{clean}, so the target
+counts as missing. That is fragile. Create a file of that name and
+watch:
+
+<<text:build-phony>>=
+$ touch clean
+$ make clean
+make: 'clean' is up to date.
+@
+
+A file with no prerequisites is always up to date, so the recipe
+never runs and nothing is deleted. The cure is to declare the name a
+\emph{phony target}, one that is never a file:
+
+<<make:build-phony>>=
+.PHONY: clean
+@
+
+\texttt{make} then runs the recipe of a phony target every time it
+is asked to, whatever files exist. Declare every target that is the
+name of a job this way: \texttt{clean}, \texttt{all}, \texttt{test},
+\texttt{install}.
+
+<<quiz:build-uptodate>>=
+{
+  "question": "You ran make, then edited only main.c. What does the next make run?",
+  "choices": [
+    "Nothing; hello exists",
+    "Compile main.c, then link hello",
+    "Compile main.c and greet.c, then link",
+    "Only the link"
+  ],
+  "answer": 1,
+  "hint": "main.o is older than main.c; greet.o is newer than greet.c.",
+  "context": "make compares modification times along the graph: main.o must be remade, and then hello is older than one of its prerequisites."
+}
+@
+
+% ===================================================================
+\section{Variables, automatic variables, and pattern rules}
+\label{sec:build-variables}
+% ===================================================================
+
+The first Makefile repeats itself. The flags appear twice, every
+file name appears three times, and adding a third C file means
+copying a rule and editing it in four places. \texttt{make} has three
+tools for this.
+
+A \emph{variable} is a name for some text: \texttt{CC = gcc} defines
+it, and \texttt{\$(CC)} uses it. Three names are a convention that
+\texttt{make}'s built-in rules, and every C programmer, expect:
+
+\begin{itemize}
+\item \texttt{CC}, the C compiler;
+\item \texttt{CFLAGS}, the flags for compiling C;
+\item \texttt{LDFLAGS} and \texttt{LDLIBS}, the flags and libraries
+  for linking (\texttt{ld} is the linker's name).
+\end{itemize}
+
+A variable set in the Makefile can be overridden on the command line
+for one run: \texttt{make CC=clang} builds with Clang, and
+\texttt{make CFLAGS='-O2 -Wall'} changes the flags, without editing
+anything.
+
+An \emph{automatic variable} is set by \texttt{make} for each recipe
+as it runs it:
+
+\begin{itemize}
+\item \texttt{\$@} is the target;
+\item \texttt{\$<} is the first prerequisite;
+\item \texttt{\$\^{}} is all the prerequisites, in order.
+\end{itemize}
+
+A \emph{pattern rule} uses \texttt{\%} to stand for any stem, so one
+rule covers every file of a kind. \texttt{\%.o: \%.c} says ``any
+\texttt{X.o} is made from \texttt{X.c}.'' Put together:
+
+<<make:build-pattern>>=
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra
+LDFLAGS =
+LDLIBS =
+
+OBJS = main.o greet.o
+
+hello: $(OBJS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+.PHONY: clean
+clean:
+	rm -f hello $(OBJS)
+@
+
+When \texttt{make} needs \texttt{main.o}, the pattern rule matches
+with the stem \texttt{main}, so \texttt{\$@} is \texttt{main.o} and
+\texttt{\$<} is \texttt{main.c}. For \texttt{hello}, \texttt{\$\^{}}
+is \texttt{main.o greet.o}. The commands it prints are the ones you
+typed by hand:
+
+<<text:build-make-pattern>>=
+$ make
+gcc -std=c11 -Wall -Wextra -c -o main.o main.c
+gcc -std=c11 -Wall -Wextra -c -o greet.o greet.c
+gcc  -o hello main.o greet.o
+@
+
+The double space in the last line is where the empty
+\texttt{\$(LDFLAGS)} went. A third C file is now one word added to
+\texttt{OBJS}.
+
+\texttt{make} also has \emph{built-in} rules, including one for
+\texttt{\%.o: \%.c}, so a Makefile with no pattern rule at all would
+still compile C files. \texttt{make -p} prints everything it knows;
+with \texttt{-f /dev/null} it reads an empty Makefile and shows only
+the built-ins:
+
+<<text:build-builtin>>=
+$ make -p -f /dev/null 2>/dev/null | grep -A2 "^%.o: %.c$"
+%.o: %.c
+#  recipe to execute (built-in):
+	$(COMPILE.c) $(OUTPUT_OPTION) $<
+@
+
+The built-in recipe expands to \texttt{\$(CC) \$(CFLAGS) \$(CPPFLAGS)
+-c -o \$@ \$<}, which is why the variable names matter. This book
+writes the rule out anyway, so you can see it.
+
+<<quiz:build-automatic>>=
+{
+  "question": "In the rule hello: main.o greet.o, what is $^?",
+  "choices": [
+    "hello",
+    "main.o",
+    "main.o greet.o",
+    "The previous target"
+  ],
+  "answer": 2,
+  "hint": "$@ is the target and $< is the first prerequisite.",
+  "context": "$^ is every prerequisite, in order and without duplicates, which is what a link command needs."
+}
+@
+
+% ===================================================================
+\section{Header dependencies}
+\label{sec:build-headers}
+% ===================================================================
+
+The pattern rule is shorter, and it has lost something. \texttt{\%.o:
+\%.c} says that \texttt{main.o} is made from \texttt{main.c}. It says
+nothing about \texttt{greet.h}. The first Makefile listed the header
+by hand; this one does not. Change the greeting in the header and see
+what happens. (\texttt{sed -i} edits a file in place; this one
+replaces \texttt{"hello"} with \texttt{"hi"}. Making the change in
+your editor does the same.)
+
+<<text:build-header-bug>>=
+$ sed -i 's/"hello"/"hi"/' greet.h
+$ grep GREETING greet.h | head -n 1
+#define GREETING "hi"
+$ make
+make: 'hello' is up to date.
+$ ./hello
+hello linux
+@
+
+The source says \texttt{hi}. The program says \texttt{hello}.
+\texttt{make} was not wrong by its own rules: every target is newer
+than every prerequisite it was told about. It was told too little.
+In a real project the stale code is rarely a greeting. It is a
+structure that gained a field in the header, so that one object file
+thinks it is 16 bytes long and another thinks it is 24, and the
+program crashes somewhere that has nothing to do with what you
+changed. Programmers learn to type \texttt{make clean; make} ``to be
+safe,'' which is a sign the Makefile is wrong.
+
+You could list the headers by hand again, as the first Makefile did.
+That works until someone adds an \texttt{\#include} and forgets the
+Makefile, and then it fails silently. The compiler, though, already
+knows the answer: it opened every header while compiling. GCC will
+write that list down for you:
+
+<<text:build-gcc-mm>>=
+$ gcc -MM greet.c
+greet.o: greet.c greet.h
+$ gcc -M greet.c | wc -l
+24
+@
+
+The output is a Makefile rule. \texttt{-M} lists every header,
+including the system's own (\texttt{stdio.h} and the twenty-odd
+files it includes), and \texttt{-MM} leaves out system headers, which
+change only when you upgrade the compiler. To get the list during
+the ordinary compile, without a second run, use these flags:
+
+\begin{itemize}
+\item \texttt{-MMD}: while compiling, also write the \texttt{-MM}
+  rule to a file named after the object, \texttt{main.d} for
+  \texttt{main.o}. (\texttt{-MD} is the same with system headers.)
+\item \texttt{-MP}: add an empty rule for each header, explained
+  below.
+\end{itemize}
+
+Then tell \texttt{make} to read those files with
+\texttt{-include}. The \texttt{-} in front means ``and do not
+complain if they do not exist yet,'' which on the first build they do
+not. (They are not needed then: with no object files, everything is
+built anyway.) Here is the Makefile with the three new lines:
+
+<<make:build-depfiles>>=
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra
+DEPFLAGS = -MMD -MP
+LDFLAGS =
+LDLIBS =
+
+OBJS = main.o greet.o
+DEPS = $(OBJS:.o=.d)
+
+hello: $(OBJS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+%.o: %.c
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
+.PHONY: clean
+clean:
+	rm -f hello $(OBJS) $(DEPS)
+
+-include $(DEPS)
+@
+
+\texttt{\$(OBJS:.o=.d)} is \texttt{OBJS} with each \texttt{.o}
+ending replaced by \texttt{.d}: \texttt{main.d greet.d}. Build from
+clean, look, and change the header again:
+
+<<text:build-header-fixed>>=
+$ make
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o main.o main.c
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o greet.o greet.c
+gcc  -o hello main.o greet.o
+$ cat main.d
+main.o: main.c greet.h
+greet.h:
+$ sed -i 's/"hello"/"hi"/' greet.h
+$ make
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o main.o main.c
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o greet.o greet.c
+gcc  -o hello main.o greet.o
+$ ./hello
+hi linux
+@
+
+The first line of \texttt{main.d} is the rule you would have written
+by hand. A rule with no recipe only adds prerequisites, so
+\texttt{make} combines it with the pattern rule, which supplies the
+command. Every compile rewrites the \texttt{.d} file, so the list
+stays right as \texttt{\#include} lines come and go.
+
+The second line, \texttt{greet.h:}, is the one \texttt{-MP} adds. It
+matters on the day a header goes away. Without it, rename
+\texttt{greet.h} to \texttt{hi.h}, fix the two \texttt{\#include}
+lines, and \texttt{make} reads the old \texttt{main.d}, which still
+says \texttt{main.o} needs \texttt{greet.h}. (\texttt{make
+DEPFLAGS=-MMD} overrides the variable for this run, leaving
+\texttt{-MP} out.)
+
+<<text:build-no-mp>>=
+$ make DEPFLAGS=-MMD
+gcc -std=c11 -Wall -Wextra -MMD -c -o main.o main.c
+gcc -std=c11 -Wall -Wextra -MMD -c -o greet.o greet.c
+gcc  -o hello main.o greet.o
+$ cat main.d
+main.o: main.c greet.h
+$ mv greet.h hi.h
+$ sed -i 's/greet\.h/hi.h/' main.c greet.c
+$ make DEPFLAGS=-MMD
+make: *** No rule to make target 'greet.h', needed by 'main.o'.  Stop.
+@
+
+\texttt{make} cannot find \texttt{greet.h} and has no rule to make
+it, so it stops, and the build stays broken until you delete the
+\texttt{.d} files. With \texttt{-MP}, the empty rule \texttt{greet.h:}
+says ``there is a way to make \texttt{greet.h}, and it does nothing,''
+so a missing header just counts as changed: \texttt{main.o} is
+rebuilt, and the new \texttt{main.d} names \texttt{hi.h}. Always use
+the two flags together.
+
+\maxim{If the compiler read a file, the build must know about it.}
+
+<<quiz:build-mmd>>=
+{
+  "question": "Your Makefile has %.o: %.c and nothing else about headers. You edit a header. What does make do?",
+  "choices": [
+    "Rebuilds every object",
+    "Rebuilds the objects whose .c includes it",
+    "Nothing: no rule mentions the header",
+    "Stops with an error"
+  ],
+  "answer": 2,
+  "hint": "make only knows what the rules tell it.",
+  "context": "That is the stale-object bug. -MMD -MP and -include $(DEPS) let the compiler, which read the headers, write the rules."
+}
+@
+
+% ===================================================================
+\section{Libraries}
+\label{sec:build-libraries}
+% ===================================================================
+
+Suppose a second program needs \texttt{greet}: a test, say, that
+checks \texttt{format\_greeting} makes the right string. You could
+compile \texttt{greet.c} into that program too, but the usual way is
+to make the shared code a \emph{library}, a file of compiled code
+that any number of programs link against.
+
+\subsection{A static library}
+
+A \emph{static library} is an archive of object files, made with
+\texttt{ar} (``archiver''), and its name is \texttt{lib}, a name, and
+\texttt{.a}. \texttt{ar rcs} means \emph{r}eplace or add these
+members, \emph{c}reate the archive if needed, and write an index of
+the \emph{s}ymbols (the function names) so the linker can search it
+quickly. \texttt{ar t} lists what is inside, and \texttt{nm} lists
+the symbols: \texttt{T} for a function defined here, \texttt{U} for
+one used here and defined elsewhere.
+
+<<text:build-ar>>=
+$ gcc -std=c11 -Wall -Wextra -c greet.c
+$ ar rcs libgreet.a greet.o
+$ ar t libgreet.a
+greet.o
+$ nm libgreet.a
+
+greet.o:
+0000000000000000 T format_greeting
+0000000000000044 T greet
+                 U puts
+                 U snprintf
+@
+
+Ours has one member. The C library's static archive has a couple of
+thousand:
+
+<<text:build-libc-a>>=
+$ ar t /usr/lib/$(gcc -dumpmachine)/libc.a | wc -l
+2216
+@
+
+(\texttt{gcc -dumpmachine} prints the machine's name, such as
+\texttt{x86\_64-linux-gnu}; the number will differ a little with
+your version.) When the linker uses a static library, it copies in
+only the members that define something the program still needs, so a
+program that calls \texttt{puts} does not carry the other two
+thousand.
+
+To link against a library, \texttt{-L.} adds the current folder to
+the places the linker searches, and \texttt{-lgreet} means ``the
+library \texttt{libgreet}.'' Order matters:
+
+<<text:build-link-order>>=
+$ gcc -std=c11 -Wall -Wextra -c main.c
+$ gcc -o hello -L. -lgreet main.o
+/usr/bin/ld: main.o: in function `main':
+main.c:(.text+0xf): undefined reference to `greet'
+collect2: error: ld returned 1 exit status
+$ gcc -o hello main.o -L. -lgreet
+$ ./hello
+hello linux
+@
+
+The linker reads its inputs left to right. When it reaches a static
+library, it takes the members that define a name it has already seen
+used and not yet found. In the first command it reached
+\texttt{libgreet.a} before \texttt{main.o}, when nothing needed
+\texttt{greet} yet, so it took nothing; then \texttt{main.o} asked
+for \texttt{greet}, and no library was left to search. The rule:
+objects first, then the libraries they use, and a library before the
+libraries it uses in turn. That is why \texttt{LDLIBS} comes last in
+the link recipe.
+
+\subsection{The whole Makefile}
+
+Here is the lab's Makefile: the library, \texttt{hello}, and a test
+program, with automatic header dependencies. The test program is
+short; Chapter~\ref{ch:tdd} is about writing tests properly.
+
+<<cfrag:build-test-greet.c>>=
+#include <stdio.h>
+#include <string.h>
+#include "greet.h"
+
+int main(void) {
+    char buf[100];
+    format_greeting(buf, sizeof buf, "linux");
+    if (strcmp(buf, GREETING " linux") != 0) {
+        printf("FAILED: got \"%s\"\n", buf);
+        return 1;
+    }
+    printf("test_greet: ok\n");
+    return 0;
+}
+@
+
+<<make:build-lab-makefile>>=
+# The build-tools lab: a static library, a program that uses it, and a
+# test that uses it too. Every object also records which headers it
+# read, so a header change rebuilds exactly what it should.
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra
+DEPFLAGS = -MMD -MP
+LDFLAGS =
+LDLIBS =
+
+PROGRAMS = hello test_greet
+LIB = libgreet.a
+OBJS = main.o greet.o test_greet.o
+DEPS = $(OBJS:.o=.d)
+
+all: $(PROGRAMS)
+
+hello: main.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+test_greet: test_greet.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(LIB): greet.o
+	rm -f $@
+	ar rcs $@ $^
+
+%.o: %.c
+	$(CC) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
+test: test_greet
+	./test_greet
+
+clean:
+	rm -f $(PROGRAMS) $(LIB) $(OBJS) $(DEPS)
+
+.PHONY: all test clean
+
+-include $(DEPS)
+@
+
+\texttt{all} comes first, so it is the default goal, and it is phony,
+so it is only a name for ``both programs.'' The library recipe
+deletes the old archive first, because \texttt{ar r} adds and
+replaces members but never removes one, and an object you deleted
+from the project would live on inside the \texttt{.a}. In the link
+rules, \texttt{\$\^{}} puts \texttt{main.o} before
+\texttt{libgreet.a}, the order the linker needs. \texttt{test} runs
+the test program; if it exits with a nonzero status, \texttt{make}
+reports an error and exits nonzero too, which
+Chapter~\ref{ch:tdd} puts to work.
+
+<<text:build-make-lab>>=
+$ make
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o main.o main.c
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o greet.o greet.c
+rm -f libgreet.a
+ar rcs libgreet.a greet.o
+gcc  -o hello main.o libgreet.a
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o test_greet.o test_greet.c
+gcc  -o test_greet test_greet.o libgreet.a
+$ make test
+./test_greet
+test_greet: ok
+@
+
+\subsection{make -j and make -C}
+
+The two compiles of \texttt{main.c} and \texttt{greet.c} do not
+depend on each other, so they could run at the same time. \texttt{make
+-j4} lets \texttt{make} run up to four recipes at once, which on a
+machine with several processor cores can make a build several
+times faster.
+\texttt{nproc} prints how many cores you have (14 on the machine used
+here):
+
+<<text:build-make-j>>=
+$ make clean >/dev/null
+$ make -j"$(nproc)" test
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o test_greet.o test_greet.c
+gcc -std=c11 -Wall -Wextra -MMD -MP -c -o greet.o greet.c
+rm -f libgreet.a
+ar rcs libgreet.a greet.o
+gcc  -o test_greet test_greet.o libgreet.a
+./test_greet
+test_greet: ok
+@
+
+The order is \texttt{make}'s choice, and it can differ from run to
+run. Notice that \texttt{make test} did not build \texttt{hello} or
+\texttt{main.o}: \texttt{test} needs only \texttt{test\_greet}. A
+parallel build is also a test of your Makefile. With \texttt{-j}, a
+missing prerequisite that a one-at-a-time build happened to get away
+with (because the files were built in a lucky order) shows up as a
+build that fails one time in ten. (\texttt{make -j} with no number
+means no limit at all, which on a big project can start hundreds of
+compilers and exhaust the machine's memory. Give it a number.)
+
+\texttt{make -C} \emph{folder} changes into the folder first and
+then runs as usual, the way \texttt{git -C} does:
+
+<<text:build-make-C>>=
+$ cd ~
+$ make -C hello test
+make: Entering directory '/home/ada/hello'
+./test_greet
+test_greet: ok
+make: Leaving directory '/home/ada/hello'
+@
+
+Large projects use it in a top-level Makefile to run the Makefile of
+each subfolder, written \texttt{\$(MAKE) -C lib}. \texttt{\$(MAKE)} is
+the \texttt{make} program that is running, with its options, such as
+\texttt{-j} and \texttt{-n}, passed along.
+
+\subsection{A shared library, briefly}
+
+A static library is copied into each program at link time. A
+\emph{shared library} (\texttt{.so}, ``shared object'') is not: the
+program records only its name, and the \emph{dynamic loader} finds
+and loads the library each time the program starts. Every program on
+your system shares one copy of the C library, \texttt{libc.so.6},
+which is why a security fix to it needs no programs rebuilt. Build
+one from our code (\texttt{-fPIC} makes code that works at whatever
+address it is loaded, which a shared library needs):
+
+<<text:build-shared>>=
+$ gcc -std=c11 -Wall -Wextra -fPIC -c greet.c
+$ gcc -shared -o libgreet.so greet.o
+$ gcc -std=c11 -Wall -Wextra -c main.c
+$ gcc -o hello main.o -L. -lgreet
+$ ./hello
+./hello: error while loading shared libraries: libgreet.so: cannot open shared object file: No such file or directory
+$ ldd hello | grep greet
+	libgreet.so => not found
+$ LD_LIBRARY_PATH=. ./hello
+hello linux
+@
+
+The link worked: the linker searches \texttt{-L.}, and when it finds
+both \texttt{libgreet.so} and \texttt{libgreet.a} it prefers the
+shared one. The program did not run, because the loader does not
+search the current folder; it searches the system's library folders.
+\texttt{ldd} shows what the loader will find for each library a
+program needs. \texttt{LD\_LIBRARY\_PATH} adds folders to the
+search, which is fine for an experiment. A library meant for real
+use is installed into a system folder by a package, which is what
+\texttt{sudo apt install} has been doing for you all along. The lab
+uses a static library.
+
+<<shell:variable-for-one-command>>=
+{
+  "title": "NAME=value command",
+  "body": "A variable assignment written just before a command, on the same line, sets that environment variable for that one command and nothing after it. `LD_LIBRARY_PATH=. ./hello` gives `./hello` the variable; the next command you type does not see it. To set a variable for the rest of the session, use `export NAME=value` instead. `make` has a look-alike: `make CC=clang` is an argument to make, which sets make's own variable for that run.",
+  "example": "GREETING=hi sh -c 'echo $GREETING'; echo \"after: $GREETING\"",
+  "see": ["ch:shell"]
+}
+@
+
+<<quiz:build-link-order>>=
+{
+  "question": "gcc -o hello -L. -lgreet main.o fails: undefined reference to greet. Why?",
+  "choices": [
+    "libgreet.a is corrupt",
+    "-L. needs a full path",
+    "The library came before the object that needs it",
+    "greet must be declared static"
+  ],
+  "answer": 2,
+  "hint": "The linker reads its inputs left to right.",
+  "context": "From a static library the linker takes only members that define names already used. Put objects first, then the libraries they use."
+}
+@
+
+% ===================================================================
+\section{CMake}
+\label{sec:build-cmake}
+% ===================================================================
 
 <<package:cmake>>=
 {
@@ -26,10 +828,287 @@
   "home": "https://cmake.org/",
   "docs": "https://cmake.org/cmake/help/latest/",
   "tour": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
-  "note": "CMake writes the files that a lower-level tool, often make or Ninja, actually runs.",
+  "note": "CMake writes the files that a lower-level tool, usually make or Ninja, actually runs. ctest, its test runner, comes in the same package.",
   "fedora": "sudo dnf install cmake"
 }
 @
+
+Our Makefile assumes a lot: that the compiler is called
+\texttt{gcc}, that it takes GCC's flags, that libraries end in
+\texttt{.a}, that the shell has \texttt{rm}. True on your Linux
+machine; not on Windows, and not for someone using Clang with
+different flags. A big project also needs to find libraries that
+other people wrote, which live in different folders on different
+systems.
+
+CMake, begun at Kitware in 2000, answers both by being a
+\emph{generator}: you describe the project in a file called
+\texttt{CMakeLists.txt}, in terms of programs and libraries rather
+than commands, and CMake writes the real build files, a Makefile or
+a Ninja file or a project for an IDE, for the machine it is running
+on. Here is the lab, in CMake:
+
+<<text:build-cmakelists>>=
+cmake_minimum_required(VERSION 3.20)
+project(hello LANGUAGES C)
+
+# -std=c11, not gcc's own dialect, and warnings on everything.
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+add_compile_options(-Wall -Wextra)
+
+# Write build/compile_commands.json for editors (the IDE chapter).
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# The library, and where the headers of anything that uses it are.
+add_library(greet STATIC greet.c)
+target_include_directories(greet PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Two programs that link it.
+add_executable(hello main.c)
+target_link_libraries(hello PRIVATE greet)
+
+add_executable(test_greet test_greet.c)
+target_link_libraries(test_greet PRIVATE greet)
+
+# ctest runs test_greet; a nonzero exit status is a failure.
+enable_testing()
+add_test(NAME greet COMMAND test_greet)
+@
+
+Each \texttt{add\_library} or \texttt{add\_executable} defines a
+\emph{target}, a thing to build, with its source files. CMake works
+out the object files, the archive command, and the file names
+(\texttt{libgreet.a} here, \texttt{greet.lib} on Windows) itself.
+\texttt{target\_link\_libraries(hello PRIVATE greet)} says
+\texttt{hello} uses \texttt{greet}, and CMake puts the library in the
+right place on the link line.
+
+\texttt{target\_include\_directories} attaches a header folder to a
+target. \texttt{PUBLIC} means the folder is used to compile
+\texttt{greet} \emph{and} anything that links it; \texttt{PRIVATE}
+would mean \texttt{greet} alone. Here every file is in one folder,
+where the compiler would find \texttt{greet.h} anyway, so the line
+changes nothing yet. It earns its keep when the library moves to a
+folder of its own: programs that link \texttt{greet} still find its
+header, and no one edits their compile flags. Requirements that
+travel with a target this way are the idea at the center of modern
+CMake.
+
+\subsection{Out-of-source builds}
+
+CMake builds in a separate \emph{build folder}, so the object files,
+the generated Makefile, and the programs never mix with your
+sources. \texttt{-S} names the source folder (the current one if you
+leave it out) and \texttt{-B} the build folder, which CMake creates:
+
+<<text:build-cmake-configure>>=
+$ cmake -B build
+-- The C compiler identification is GNU 14.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (4.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/ada/hello/build
+@
+
+That is the \emph{configure} step: CMake found a compiler, tested
+it, and wrote \texttt{build/Makefile}. It saves what it found in
+\texttt{build/CMakeCache.txt}, so later runs are quick. The
+\emph{build} step runs the generated tool for you:
+
+<<text:build-cmake-build>>=
+$ cmake --build build
+[ 16%] Building C object CMakeFiles/greet.dir/greet.c.o
+[ 33%] Linking C static library libgreet.a
+[ 33%] Built target greet
+[ 50%] Building C object CMakeFiles/hello.dir/main.c.o
+[ 66%] Linking C executable hello
+[ 66%] Built target hello
+[ 83%] Building C object CMakeFiles/test_greet.dir/test_greet.c.o
+[100%] Linking C executable test_greet
+[100%] Built target test_greet
+$ ./build/hello
+hello linux
+$ ctest --test-dir build
+Internal ctest changing into directory: /home/ada/hello/build
+Test project /home/ada/hello/build
+    Start 1: greet
+1/1 Test #1: greet ............................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.08 sec
+@
+
+So the whole recipe for a CMake project you have never seen is
+\texttt{cmake -B build \&\& cmake -{}-build build}. To start over,
+delete the folder: \texttt{rm -r build}. Nothing of yours is in it,
+and the project's \texttt{.gitignore} should list it. You can have
+several at once: \texttt{build} for debugging,
+\texttt{build-release} with \texttt{-DCMAKE\_BUILD\_TYPE=Release} for
+an optimized build, \texttt{build-clang} configured with
+\texttt{CC=clang cmake -B build-clang}. (\texttt{-D} sets one of
+CMake's variables for that build folder.)
+
+\maxim{Keep what you build out of the folder you write in.}
+
+CMake's generated Makefiles track header dependencies themselves.
+Nothing in \texttt{CMakeLists.txt} mentions \texttt{greet.h}, and
+touching it rebuilds all three objects:
+
+<<text:build-cmake-touch>>=
+$ touch greet.h
+$ cmake --build build
+[ 16%] Building C object CMakeFiles/greet.dir/greet.c.o
+[ 33%] Linking C static library libgreet.a
+[ 33%] Built target greet
+[ 50%] Building C object CMakeFiles/hello.dir/main.c.o
+[ 66%] Linking C executable hello
+[ 66%] Built target hello
+[ 83%] Building C object CMakeFiles/test_greet.dir/test_greet.c.o
+[100%] Linking C executable test_greet
+[100%] Built target test_greet
+@
+
+\subsection{compile\_commands.json}
+
+\texttt{CMAKE\_EXPORT\_COMPILE\_COMMANDS} makes CMake also write
+\texttt{build/compile\_commands.json}, a list of the exact command
+that compiles each source file. Editors and language servers read it
+to understand your code with the same flags the build uses, which is
+the subject of Chapter~\ref{ch:ide}. Here is one entry's command,
+with each run of spaces turned into a line break by \texttt{tr} (the
+line's indent becomes the empty first line):
+
+<<text:build-compile-commands>>=
+$ sed -n 4p build/compile_commands.json | tr -s " " "\n"
+
+"command":
+"/usr/bin/cc
+-I/home/ada/hello
+-std=c11
+-Wall
+-Wextra
+-o
+CMakeFiles/greet.dir/greet.c.o
+-c
+/home/ada/hello/greet.c",
+@
+
+There is \texttt{-std=c11} from \texttt{CMAKE\_C\_STANDARD} with
+extensions off, the warnings, and the \texttt{-I} that
+\texttt{target\_include\_directories} added. (\texttt{cc} is the
+system's default C compiler; on Debian it is GCC.) You can also turn
+the file on for one build folder without editing the project:
+\texttt{cmake -B build -DCMAKE\_EXPORT\_COMPILE\_COMMANDS=ON}.
+
+\subsection{Finding a library: find\_package}
+
+A real project uses other people's libraries. zlib is the
+compression library inside \texttt{gzip}, PNG images, and Git, and
+it has a function that computes a CRC, a checksum of some bytes.
+This program prints one:
+
+<<cfrag:build-crc.c>>=
+#include <stdio.h>
+#include <string.h>
+#include <zlib.h>
+
+int main(void) {
+    const char *text = "hello linux";
+    unsigned long sum =
+        crc32(0, (const unsigned char *)text, strlen(text));
+    printf("zlib %s says crc32(\"%s\") = %08lx\n",
+           zlibVersion(), text, sum);
+    return 0;
+}
+@
+
+<<text:build-crc-cmakelists>>=
+cmake_minimum_required(VERSION 3.20)
+project(crc LANGUAGES C)
+
+find_package(ZLIB REQUIRED)
+
+add_executable(crc crc.c)
+target_link_libraries(crc PRIVATE ZLIB::ZLIB)
+@
+
+\texttt{find\_package(ZLIB REQUIRED)} runs CMake's search for zlib's
+header and library, and stops with an error if it finds them not.
+When it succeeds it defines a target named \texttt{ZLIB::ZLIB} that
+carries both, so one \texttt{target\_link\_libraries} line gets you
+the \texttt{-I} and the library. On a fresh Debian system the
+library is installed (many programs need it) but its header is not:
+
+<<text:build-zlib-missing>>=
+$ cmake -B build 2>&1 | grep -E "ZLIB|incomplete"
+  Could NOT find ZLIB (missing: ZLIB_LIBRARY ZLIB_INCLUDE_DIR)
+  /usr/share/cmake-3.31/Modules/FindZLIB.cmake:202 (FIND_PACKAGE_HANDLE_STANDARD_ARGS)
+-- Configuring incomplete, errors occurred!
+@
+
+<<package:zlib-dev>>=
+{
+  "name": "zlib, development files",
+  "install": "sudo apt install zlib1g-dev",
+  "home": "https://zlib.net/",
+  "docs": "https://zlib.net/manual.html",
+  "tour": "https://zlib.net/zlib_how.html",
+  "note": "zlib1g is the library programs run with; zlib1g-dev adds zlib.h and the libz.so link that building needs. On Fedora, zlib-devel is provided by zlib-ng-compat-devel, which dnf picks for you.",
+  "fedora": "sudo dnf install zlib-devel"
+}
+@
+
+Debian splits a C library into the part programs need to run
+(\texttt{zlib1g}) and the part you need to compile against it
+(\texttt{zlib1g-dev}: the header and the link). Fedora calls the second
+kind \texttt{-devel}. When a build cannot find a library you know is
+installed, the development package is the first thing to check. With
+it installed:
+
+<<text:build-zlib-found>>=
+$ cmake -B build | grep -i zlib
+-- Found ZLIB: /usr/lib/x86_64-linux-gnu/libz.so (found version "1.3.1")
+$ cmake --build build
+[ 50%] Building C object CMakeFiles/crc.dir/crc.c.o
+[100%] Linking C executable crc
+[100%] Built target crc
+$ ./build/crc
+zlib 1.3.1 says crc32("hello linux") = a52c4789
+@
+
+(Python's \texttt{zlib.crc32(b"hello linux")} gives the same
+number.) CMake knows how to find a few hundred common libraries this
+way, and libraries that use CMake themselves install a file that
+tells \texttt{find\_package} where they are. Another you will meet
+early is \texttt{find\_package(Threads REQUIRED)} with
+\texttt{Threads::Threads}, for programs that use threads.
+
+<<quiz:build-out-of-source>>=
+{
+  "question": "Where does cmake -B build && cmake --build build put the object files and programs?",
+  "choices": [
+    "Next to the .c files",
+    "In build/, out of the source folder",
+    "In /usr/local/bin",
+    "In ~/.cache/cmake"
+  ],
+  "answer": 1,
+  "hint": "-B names the build folder.",
+  "context": "An out-of-source build keeps generated files away from your sources; rm -r build is a complete clean."
+}
+@
+
+% ===================================================================
+\section{Ninja}
+\label{sec:build-ninja}
+% ===================================================================
 
 <<package:ninja>>=
 {
@@ -38,118 +1117,185 @@
   "home": "https://ninja-build.org/",
   "docs": "https://ninja-build.org/manual.html",
   "tour": "https://ninja-build.org/manual.html#_writing_your_own_ninja_files",
-  "note": "The Debian package name has a suffix because ninja was already taken. The command you run is still ninja.",
+  "note": "The package is ninja-build on Debian and Fedora, because another program had the name ninja first. The command you run is ninja.",
   "fedora": "sudo dnf install ninja-build"
 }
 @
 
-A single \texttt{gcc file.c} stops being a build the day there are
-two files and a header. You will forget a flag. You will forget to
-recompile the file that includes the header you just edited. A build
-tool is a script whose inputs and outputs are declared, so the tool
-can do less work than a person would, and can refuse to do the wrong
-work.
+Evan Martin wrote Ninja while working on the Chrome browser, whose
+30,000 source files made the old build take ten seconds to start
+working after a one-file change. Ninja is a build tool with almost no
+language: no pattern rules, no functions, no conditions. It expects
+a generator such as CMake to write its file, and it does one thing,
+run a dependency graph, as fast as it can. It starts in a fraction of
+a second, it runs as many jobs at once as you have cores without
+being asked, and it prints one line per step instead of the whole
+command.
 
-The lab program is two C files and a header. Build it by hand once,
-so the Makefile has something to replace:
+With CMake, choose it with \texttt{-G} (``generator''):
 
-<<bash:build-by-hand>>=
-#!/bin/sh
-set -eu
-root=$(pwd)
-while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
-  root=$(dirname "$root")
-done
-cd "$root/labs/ch23-build/projects/complete"
-gcc -std=c11 -Wall -Wextra -c main.c
-gcc -std=c11 -Wall -Wextra -c greet.c
-gcc -std=c11 -Wall -Wextra -o hello main.o greet.o
-./hello
+<<text:build-cmake-ninja>>=
+$ cmake -G Ninja -B build-ninja
+-- The C compiler identification is GNU 14.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (2.9s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ada/hello/build-ninja
+$ cmake --build build-ninja
+[1/6] Building C object CMakeFiles/test_greet.dir/test_greet.c.o
+[2/6] Building C object CMakeFiles/hello.dir/main.c.o
+[3/6] Building C object CMakeFiles/greet.dir/greet.c.o
+[4/6] Linking C static library libgreet.a
+[5/6] Linking C executable test_greet
+[6/6] Linking C executable hello
+$ cmake --build build-ninja
+ninja: no work to do.
 @
 
-\marginphoto{workbench.jpg}{A bench of hand tools. Make is the same idea: name the tool, name the material, do not redo work that is already done.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+\texttt{CMakeLists.txt} did not change; only the tool underneath
+did. Ninja ran the compiles in parallel without being asked, so the
+order of the first lines can change from run to run. A build folder remembers its generator, though. Asking for
+Ninja in the folder that was configured for Make is an error:
 
-Stuart Feldman wrote \texttt{make} at Bell Labs in 1975. A Makefile is
-a list of rules. A rule is a target, its prerequisites, and a recipe.
-Make rebuilds a target when it is missing or older than a
-prerequisite. The recipe must begin with a tab. That constraint is a
-famous accident, and it is still the language.
-
-<<make:hello>>=
-CC = gcc
-CFLAGS = -std=c11 -Wall -Wextra
-
-hello: main.o greet.o
-	$(CC) $(CFLAGS) -o hello main.o greet.o
-
-main.o: main.c greet.h
-	$(CC) $(CFLAGS) -c main.c
-
-greet.o: greet.c greet.h
-	$(CC) $(CFLAGS) -c greet.c
-
-.PHONY: clean
-clean:
-	rm -f hello main.o greet.o
+<<text:build-generator-mismatch>>=
+$ cmake -B build -G Ninja
+CMake Error: Error: generator : Ninja
+Does not match the generator used previously: Unix Makefiles
+Either remove the CMakeCache.txt file and CMakeFiles directory or choose a different binary directory.
 @
 
-<<cookbook:make>>=
+\subsection{A build.ninja by hand}
+
+You will rarely write a Ninja file, but one small enough to read
+shows what CMake generates, and how Ninja handles headers:
+
+<<text:build-ninja-file>>=
+# A hand-written Ninja file for hello. CMake writes much longer ones.
+cflags = -std=c11 -Wall -Wextra
+
+rule cc
+  command = gcc $cflags -MMD -MF $out.d -c $in -o $out
+  depfile = $out.d
+  deps = gcc
+  description = CC $out
+
+rule lib
+  command = rm -f $out && ar rcs $out $in
+  description = AR $out
+
+rule link
+  command = gcc -o $out $in
+  description = LINK $out
+
+build main.o: cc main.c
+build greet.o: cc greet.c
+build libgreet.a: lib greet.o
+build hello: link main.o libgreet.a
+
+default hello
+@
+
+A \texttt{rule} is a named command, with \texttt{\$in} and
+\texttt{\$out} for the inputs and outputs (Ninja's \texttt{\$<} and
+\texttt{\$@}). A \texttt{build} line is one edge of the graph:
+outputs, a colon, the rule, the inputs. Indentation is spaces here,
+not tabs. \texttt{default} is the goal when you type plain
+\texttt{ninja}.
+
+The header dependencies take three lines, all in rule \texttt{cc}:
+
+\begin{itemize}
+\item \texttt{-MMD -MF \$out.d} tells GCC to write the dependency
+  rule, and \texttt{-MF} names the file: \texttt{main.o.d} for
+  \texttt{main.o}.
+\item \texttt{depfile = \$out.d} tells Ninja that file exists and
+  holds extra inputs for this edge.
+\item \texttt{deps = gcc} tells Ninja the file is in GCC's format,
+  and to read it the moment the compile finishes, store what it says
+  in its own database (\texttt{.ninja\_deps}), and delete it. That
+  keeps the folder clean and makes the next start faster.
+\end{itemize}
+
+<<text:build-ninja-run>>=
+$ ninja
+[1/4] CC main.o
+[2/4] CC greet.o
+[3/4] AR libgreet.a
+[4/4] LINK hello
+$ ninja
+ninja: no work to do.
+$ touch greet.h
+$ ninja
+[1/4] CC main.o
+[2/4] CC greet.o
+[3/4] AR libgreet.a
+[4/4] LINK hello
+$ ninja -t deps main.o
+main.o: #deps 2, deps mtime 1797745652521217007 (VALID)
+    main.c
+    greet.h
+
+@
+
+\texttt{ninja -t deps} shows what Ninja learned about \texttt{main.o}
+from the compiler: two inputs, \texttt{main.c} and \texttt{greet.h}.
+The long number is the time of that record in nanoseconds, and
+\texttt{VALID} means it is current. \texttt{ninja -t clean} deletes
+everything the file builds.
+
+<<quiz:build-depfile>>=
 {
-  "title": "See the rebuild",
-  "steps": [
-    "make",
-    "touch greet.h",
-    "make"
+  "question": "In a Ninja rule, what does deps = gcc do?",
+  "choices": [
+    "Runs gcc instead of the command",
+    "Reads the compiler's .d file after the compile and stores it",
+    "Installs gcc if it is missing",
+    "Lists the C files to compile"
   ],
-  "note": "The second make recompiles every object that lists greet.h as a prerequisite, then relinks. If a header is missing from the rule, touch does nothing and you run the old program. make -n prints the commands without running them. make -d is louder than you want, until you want it."
+  "answer": 1,
+  "hint": "It goes with depfile = $out.d.",
+  "context": "Ninja moves the header list into .ninja_deps and deletes the .d file; ninja -t deps shows what it recorded."
 }
 @
 
 % ===================================================================
-\section{CMake, Autotools, and Ninja}
+\section{Autotools: ./configure \&\& make \&\& make install}
+\label{sec:build-autotools}
 % ===================================================================
 
-Make is a language you can outgrow in two directions. The first is
-portability: which compiler, which flags, does this system have this
-header. The second is speed and correctness on very large graphs.
-
-CMake is a generator. You write \texttt{CMakeLists.txt}, and CMake
-writes a Makefile, a Ninja file, or a project for an IDE. You do not
-run the compiler yourself. You run \texttt{cmake} once, then the
-generated tool.
-
-<<text:cmake>>=
-cmake_minimum_required(VERSION 3.16)
-project(hello C)
-add_executable(hello main.c greet.c)
+<<package:autotools>>=
+{
+  "name": "Autoconf and Automake",
+  "install": "sudo apt install autoconf automake",
+  "home": "https://www.gnu.org/software/autoconf/",
+  "docs": "https://www.gnu.org/software/automake/manual/",
+  "tour": "https://www.gnu.org/software/automake/manual/html_node/Hello-World.html",
+  "note": "You need these only to work on an Autotools project from its git repository. Building a released tarball needs only a shell, make, and a compiler.",
+  "fedora": "sudo dnf install autoconf automake"
+}
 @
 
-<<bash:cmake-build>>=
-#!/bin/sh
-set -eu
-root=$(pwd)
-while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
-  root=$(dirname "$root")
-done
-src="$root/labs/ch23-build/projects/complete"
-mkdir -p /tmp/linuxbook-cmake
-cmake -S "$src" -B /tmp/linuxbook-cmake
-cmake --build /tmp/linuxbook-cmake
-/tmp/linuxbook-cmake/hello
+Download the source of an older GNU or Unix program and its README
+will say:
+
+<<text:build-configure-make>>=
+./configure
+make
+sudo make install
 @
 
-Autotools is the older portable generator. \texttt{configure.ac}
-describes tests (``does this system have \texttt{strerror}?'').
-\texttt{Makefile.am} describes the program in a calmer syntax than a
-Makefile. \texttt{autoreconf -fi} produces a \texttt{configure}
-script, which the person building the software runs, which produces a
-Makefile, which they run. It is a lot of machinery. It exists because
-Unix was not one system in 1992, and because a released tarball was
-supposed to build on a machine that did not have automake installed.
-You should be able to read a \texttt{configure.ac}. You should not
-reach for Autotools on a new lab.
+That is \emph{Autotools}, the generator before CMake, from the early
+1990s, when ``Unix'' meant a dozen systems that disagreed about where
+headers lived and which functions existed. The project's author
+writes two files. \texttt{configure.ac} lists questions to ask about
+the system (is there a C compiler?), and \texttt{Makefile.am}
+describes the programs in a calmer language than a Makefile:
 
-<<text:autotools>>=
+<<text:build-autotools-files>>=
 # configure.ac
 AC_INIT([hello], [1.0])
 AM_INIT_AUTOMAKE([foreign])
@@ -162,196 +1308,691 @@ bin_PROGRAMS = hello
 hello_SOURCES = main.c greet.c greet.h
 @
 
-Ninja is a build executor, not a language you want to write by hand
-for long. It runs a graph very quickly and leaves the cleverness to
-the generator. CMake can emit Ninja (\texttt{cmake -G Ninja}). A
-hand-written file is short enough to read once:
+On the author's machine, \texttt{autoreconf -fi} turns them into a
+shell script, \texttt{configure}, and a template,
+\texttt{Makefile.in}, plus some helper scripts:
 
-<<text:ninja>>=
-rule cc
-  command = gcc -std=c11 -Wall -Wextra -c $in -o $out
-rule link
-  command = gcc -std=c11 -Wall -Wextra -o $out $in
-
-build greet.o: cc greet.c
-build main.o: cc main.c
-build hello: link main.o greet.o
+<<text:build-autoreconf>>=
+$ autoreconf -fi
+configure.ac:3: installing './compile'
+configure.ac:2: installing './install-sh'
+configure.ac:2: installing './missing'
+Makefile.am: installing './depcomp'
+$ ls -1
+Makefile.am
+Makefile.in
+aclocal.m4
+autom4te.cache
+compile
+configure
+configure.ac
+depcomp
+greet.c
+greet.h
+install-sh
+main.c
+missing
 @
 
-This Ninja file does not know about \texttt{greet.h}. A production
-file adds a \texttt{depfile} produced by \texttt{gcc -MD}, so the
-compiler, which actually parsed the \texttt{\#include} lines, tells
-the build tool what the dependencies were. Make can do the same with
-\texttt{-MD -MF}. Hand-written header lists are how the lab teaches
-the idea. Depfiles are how you stop maintaining the lists.
+Those generated files go into the released tarball (\texttt{make
+dist} makes it), so the person building the program needs no
+Autotools at all, only a shell and \texttt{make}. On their machine:
 
-<<quiz:tab>>=
+\begin{itemize}
+\item \texttt{./configure} asks its questions (``checking for
+  gcc\ldots{} gcc'') and writes a \texttt{Makefile} for this
+  system. \texttt{-{}-prefix} says where \texttt{make install} will
+  put things; the default is \texttt{/usr/local}.
+\item \texttt{make} builds.
+\item \texttt{make install} copies the program into
+  \texttt{\emph{prefix}/bin}, and any libraries and manual pages
+  into their folders.
+\end{itemize}
+
+<<text:build-configure-run>>=
+$ ./configure --prefix="$HOME/.local" | tail -n 5
+checking dependency style of gcc... gcc3
+checking that generated files are newer than configure... done
+configure: creating ./config.status
+config.status: creating Makefile
+config.status: executing depfiles commands
+$ make | tail -n 2
+mv -f .deps/greet.Tpo .deps/greet.Po
+gcc  -g -O2   -o hello main.o greet.o
+$ make install | grep bin
+ /usr/bin/mkdir -p '/home/ada/.local/bin'
+  /usr/bin/install -c hello '/home/ada/.local/bin'
+$ ~/.local/bin/hello
+hello linux
+@
+
+``Dependency style of gcc'' and \texttt{.deps/greet.Po} are this
+chapter's header dependencies again: Automake compiles with
+\texttt{-MD -MP} and includes the results, and has since the 1990s.
+
+Two habits when you meet \texttt{./configure}. First, read
+\texttt{./configure -{}-help}; it lists the features you can turn on
+and off. Second, think before \texttt{sudo make install}: it writes
+files into \texttt{/usr/local} that no package manager knows about,
+so nothing will update or remove them (some projects offer
+\texttt{make uninstall}; many do not). Prefer the distribution's
+package. If there is none, \texttt{-{}-prefix="\$HOME/.local"}
+installs for you alone with no \texttt{sudo}, and
+\texttt{make DESTDIR=/tmp/stage install} installs into a staging
+folder you can inspect first, which is how distribution packages are
+made. You should be able to read a \texttt{configure.ac}; for a new
+project, use CMake.
+
+<<quiz:build-configure>>=
 {
-  "question": "A Makefile recipe fails with a mysterious 'missing separator' error. What is the usual cause?",
+  "question": "Why does a released Autotools tarball contain a configure script?",
   "choices": [
-    "The compiler is not installed",
-    "The recipe line begins with spaces instead of a tab",
-    "The target is newer than its prerequisites",
-    "Ninja is consuming the file"
+    "So users need no Autotools to build it",
+    "Because make cannot run gcc",
+    "Because Ninja refuses shell scripts",
+    "So it can install itself without make"
+  ],
+  "answer": 0,
+  "hint": "autoreconf runs on the author's machine.",
+  "context": "configure is a plain shell script generated from configure.ac; it writes a Makefile for the machine it runs on."
+}
+@
+
+% ===================================================================
+\section{Reproducible builds}
+\label{sec:build-reproducible}
+% ===================================================================
+
+A build is \emph{reproducible} if the same source, built with the
+same tools, gives the same bytes, every time and on every machine.
+That sounds automatic, and it is not. This program prints the date
+and time of its own compile, which GCC supplies as the macros
+\texttt{\_\_DATE\_\_} and \texttt{\_\_TIME\_\_}:
+
+<<cfrag:build-stamp.c>>=
+#include <stdio.h>
+
+int main(void) {
+    printf("built on %s at %s\n", __DATE__, __TIME__);
+    return 0;
+}
+@
+
+<<text:build-stamp>>=
+$ gcc -o stamp1 stamp.c && ./stamp1
+built on Dec 20 2026 at 05:47:51
+$ gcc -o stamp2 stamp.c && ./stamp2
+built on Dec 20 2026 at 05:47:53
+$ sha256sum stamp1 stamp2
+e8bca3162e41fb7bb9e860165e49e31f53f5c5be502d66d8f6d5a1c5c7316fa4  stamp1
+fd664ec4b45e003b3808006d425ca0f551ad6138b7c33d65f6b0969a96cf1547  stamp2
+$ export SOURCE_DATE_EPOCH=1767225600
+$ gcc -o stamp1 stamp.c && ./stamp1
+built on Jan  1 2026 at 00:00:00
+$ gcc -o stamp2 stamp.c && ./stamp2
+built on Jan  1 2026 at 00:00:00
+$ sha256sum stamp1 stamp2
+a492403ea3277d8c68e46d4d141466f02415c575c859380bc51235948ab235e5  stamp1
+a492403ea3277d8c68e46d4d141466f02415c575c859380bc51235948ab235e5  stamp2
+@
+
+Two seconds apart, two different programs. \texttt{SOURCE\_DATE\_EPOCH}
+is an agreement among build tools, from the Reproducible Builds
+project: when it is set, to a time counted in seconds since 1970, a
+tool uses it instead of the clock. Projects set it to the time of
+the last commit (\texttt{git log -1 -{}-format=\%ct}). Then the two
+programs are identical. Dates are only one leak. Others are the
+folder you built in (compile with \texttt{-g} and the path is in the
+debugging information; \texttt{-ffile-prefix-map} rewrites it), the
+order a directory listing happens to return files in, and the user
+and time recorded in archives. \texttt{ar} on Debian writes zeros for
+those (the \texttt{U} flag turns that off, to show the difference):
+
+<<text:build-ar-deterministic>>=
+$ ar rcs libgreet.a greet.o && ar tv libgreet.a
+rw-r--r-- 0/0   1656 Jan  1 00:00 1970 greet.o
+$ ar rcsU libgreet2.a greet.o && ar tv libgreet2.a
+rw-r--r-- 1000/1000   1656 Dec 20 05:47 2026 greet.o
+@
+
+
+Why care? If anyone can rebuild a program from its source and get the
+same bytes, then anyone can check that the program a distribution
+ships really was built from the source it publishes, and was not
+altered on the way. Debian, Arch Linux, and others rebuild their
+packages to check, and most of Debian's now match. Identical inputs giving identical outputs is
+also what lets build caches reuse old results safely.
+
+\maxim{The same source, built the same way, should give the same bytes.}
+
+<<quiz:build-sde>>=
+{
+  "question": "With SOURCE_DATE_EPOCH set, what does __DATE__ become?",
+  "choices": [
+    "Today's date, as usual",
+    "The date that variable gives",
+    "An empty string",
+    "A compile error"
   ],
   "answer": 1,
-  "hint": "Make's grammar treats the indent character as significant, and it is a specific character.",
-  "context": "Feldman has said the tab was a temporary choice that shipped. It is the most expensive temporary choice in the chapter. Editors that insert spaces will trigger it. Make the editor show the difference."
+  "hint": "Look at the second pair of runs.",
+  "context": "GCC uses SOURCE_DATE_EPOCH, seconds since 1970, in place of the clock, so two builds of the same source match byte for byte."
 }
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:build-lab}
 % ===================================================================
 
-\notebooklink{ch23-build}{Name the header as a dependency so a change to it rebuilds the program.}
+\notebooklink{ch23-build}{Make a header change rebuild what it should, with make and with CMake.}
 
-The started Makefile builds the program and does not list
-\texttt{greet.h} as a prerequisite of the objects. Demonstrate the
-bug with \texttt{touch}, then add the prerequisites so a header
-change rebuilds both objects.
+The lab is this chapter's project: \texttt{greet.h},
+\texttt{greet.c}, \texttt{main.c}, and \texttt{test\_greet.c} as
+printed above, a \texttt{Makefile}, a \texttt{CMakeLists.txt}, and
+\texttt{check.sh}, which tests the two builds. In
+\texttt{projects/complete} everything works. In
+\texttt{projects/started}:
+
+\begin{itemize}
+\item the \texttt{Makefile} is the one in
+  Section~\ref{sec:build-libraries}, with the library, both programs,
+  and \texttt{make test}, but with no header dependencies: no
+  \texttt{-MMD -MP} and no \texttt{-include};
+\item \texttt{CMakeLists.txt} builds only \texttt{hello}, straight
+  from \texttt{main.c} and \texttt{greet.c}, with a \texttt{TODO}
+  where the library and the test belong.
+\end{itemize}
+
+\subsection{check.sh}
+
+\texttt{check.sh} copies the sources into a temporary folder (so it
+never leaves build files in yours), builds them with \texttt{make},
+touches \texttt{greet.h}, builds again, and checks that every object
+and program was remade. Then it touches \texttt{main.c} and checks
+that only \texttt{main.o} and \texttt{hello} were. Then it does the
+same with CMake, and checks for the library and the test. Run in
+\texttt{projects/started}:
+
+<<text:build-check-started>>=
+$ sh check.sh
+ok    make: builds, and make test passes
+BUG   make: touch greet.h did not rebuild:
+      main.o greet.o test_greet.o libgreet.a hello test_greet
+ok    make: touch main.c rebuilt main.o and hello, nothing else
+ok    cmake: configures and builds
+TODO  cmake: no library target named greet (no libgreet.a)
+TODO  cmake: ctest finds no test, or the test fails
+ok    cmake: touch greet.h rebuilt main.c.o greet.c.o
+ok    cmake: touch main.c rebuilt main.c.o, not greet.c.o
+3 problem(s) to fix
+@
+
+The \texttt{BUG} line is the bug of
+Section~\ref{sec:build-headers}. Notice that the started CMake build
+already gets headers right; the generator does that for you. The
+script decides ``was this file rebuilt?'' the way \texttt{make}
+does: \texttt{[ a -nt b ]} is true when file \texttt{a} is newer
+than file \texttt{b}. It sleeps a second before and after each
+\texttt{touch}, so that ``before'' and ``after'' can never share a
+timestamp.
+
+<<bashfrag:build-check.sh>>=
+#!/bin/sh
+# check.sh: does changing greet.h rebuild what it should, with make
+# and with CMake? Run it in projects/started or projects/complete:
+#     sh check.sh
+# It builds copies in a temporary folder and changes nothing here.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+problems=0
+
+ok()   { echo "ok    $*"; }
+bug()  { echo "BUG   $*"; problems=$((problems + 1)); }
+todo() { echo "TODO  $*"; problems=$((problems + 1)); }
+
+# fresh DIR: copy the sources into DIR, and nothing that was built.
+fresh() {
+    mkdir "$1"
+    cp "$here"/*.c "$here"/*.h "$1"
+    cp "$here"/Makefile "$here"/CMakeLists.txt "$1"
+}
+
+# change FILE: touch it, with a second's pause on each side, so that
+# "written before FILE" and "written after" never share a timestamp.
+change() { sleep 1; touch "$1"; sleep 1; }
+
+# Of the FILEs named, newer prints those written after $stamp, and
+# older prints the rest. join puts what they print on one line.
+newer() { for f; do [ "$f" -nt "$stamp" ] && echo "$f"; done; }
+older() { for f; do [ "$f" -nt "$stamp" ] || echo "$f"; done; }
+join()  { echo $*; }
+
+# ---- make ----------------------------------------------------------
+m="$work/make"
+fresh "$m"
+if make -C "$m" >"$work/log" 2>&1 &&
+   make -C "$m" test >>"$work/log" 2>&1
+then
+    ok "make: builds, and make test passes"
+    cd "$m"
+    stamp=greet.h; change greet.h; make >/dev/null 2>&1
+    missed=$(join $(older main.o greet.o test_greet.o \
+                          libgreet.a hello test_greet))
+    if [ -z "$missed" ]; then
+        ok "make: touch greet.h rebuilt every object and program"
+    else
+        bug "make: touch greet.h did not rebuild:"
+        echo "      $missed"
+    fi
+    stamp=main.c; change main.c; make >/dev/null 2>&1
+    missed=$(join $(older main.o hello))
+    extra=$(join $(newer greet.o test_greet.o libgreet.a test_greet))
+    if [ -z "$missed$extra" ]; then
+        ok "make: touch main.c rebuilt main.o and hello, nothing else"
+    else
+        bug "make: touch main.c missed: ${missed:-none}"
+        echo "      and rebuilt for no reason: ${extra:-none}"
+    fi
+    cd "$here"
+else
+    bug "make: the build or make test fails:"
+    sed 's/^/      /' "$work/log"
+fi
+
+# ---- CMake ---------------------------------------------------------
+c="$work/cmake"
+fresh "$c"
+# obj SOURCE: CMake's object file for SOURCE, which it names
+# build/CMakeFiles/<target>.dir/<source>.o.
+obj() { find "$c/build" -name "$1.o" | head -n 1; }
+
+if ! command -v cmake >/dev/null 2>&1; then
+    echo "skip  cmake is not installed (sudo apt install cmake)"
+elif cmake -S "$c" -B "$c/build" >"$work/log" 2>&1 &&
+     cmake --build "$c/build" >>"$work/log" 2>&1
+then
+    ok "cmake: configures and builds"
+    if [ -n "$(find "$c/build" -name libgreet.a)" ]; then
+        ok "cmake: builds the library libgreet.a"
+    else
+        todo "cmake: no library target named greet (no libgreet.a)"
+    fi
+    if ctest --test-dir "$c/build" --no-tests=error \
+         >"$work/log" 2>&1; then
+        ok "cmake: ctest runs test_greet, and it passes"
+    else
+        todo "cmake: ctest finds no test, or the test fails"
+    fi
+
+    stamp="$c/greet.h"; change "$stamp"
+    cmake --build "$c/build" >/dev/null 2>&1
+    rebuilt=""; missed=""
+    for src in main.c greet.c test_greet.c; do
+        o=$(obj "$src")
+        [ -n "$o" ] || continue      # that object is not built (yet)
+        if [ "$o" -nt "$stamp" ]; then rebuilt="$rebuilt $src.o"
+        else missed="$missed $src.o"; fi
+    done
+    if [ -z "$missed" ]; then
+        ok "cmake: touch greet.h rebuilt$rebuilt"
+    else
+        bug "cmake: touch greet.h did not rebuild$missed"
+    fi
+
+    stamp="$c/main.c"; change "$stamp"
+    cmake --build "$c/build" >/dev/null 2>&1
+    o=$(obj main.c); g=$(obj greet.c)
+    if [ "$o" -nt "$stamp" ] && [ ! "$g" -nt "$stamp" ]; then
+        ok "cmake: touch main.c rebuilt main.c.o, not greet.c.o"
+    else
+        bug "cmake: touch main.c did not rebuild just main.c.o"
+    fi
+else
+    bug "cmake: configuring or building fails:"
+    sed 's/^/      /' "$work/log"
+fi
+
+if [ "$problems" -eq 0 ]; then
+    echo "all checks passed"
+else
+    echo "$problems problem(s) to fix"
+fi
+[ "$problems" -eq 0 ]
+@
+
+\subsection{Your turn}
+
+\begin{enumerate}
+\item In \texttt{projects/started}, run \texttt{make}, then
+  \texttt{touch greet.h}, then \texttt{make -n}, and see that nothing
+  would be rebuilt. Change \texttt{GREETING} and run
+  \texttt{./hello} to see the stale program for yourself.
+\item Fix the \texttt{Makefile}: add \texttt{DEPFLAGS = -MMD -MP}
+  and use it in the pattern rule, define \texttt{DEPS}, remove the
+  \texttt{.d} files in \texttt{clean}, and add
+  \texttt{-include \$(DEPS)} at the end. Run \texttt{make clean}
+  first, so every object is rebuilt with its \texttt{.d} file.
+\item Port the build to CMake: make \texttt{greet.c} a static
+  library named \texttt{greet}, link \texttt{hello} and a new
+  \texttt{test\_greet} against it, and register the test with
+  \texttt{enable\_testing()} and \texttt{add\_test}. Build it with
+  \texttt{cmake -B build \&\& cmake -{}-build build} and run
+  \texttt{ctest -{}-test-dir build}.
+\item Run \texttt{sh check.sh} until it says
+  \texttt{all checks passed}, then compare your files with
+  \texttt{projects/complete}.
+\end{enumerate}
+
+In the notebook, this cell runs the complete project's check. It
+needs \texttt{make}, \texttt{gcc}, and \texttt{cmake}, and takes
+about fifteen seconds, most of it the pauses:
+
+<<bash:build-check-complete>>=
+#!/bin/sh
+set -eu
+root=$(pwd)
+while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
+  root=$(dirname "$root")
+done
+sh "$root/labs/ch23-build/projects/complete/check.sh"
+@
+
+<<text:build-check-complete>>=
+ok    make: builds, and make test passes
+ok    make: touch greet.h rebuilt every object and program
+ok    make: touch main.c rebuilt main.o and hello, nothing else
+ok    cmake: configures and builds
+ok    cmake: builds the library libgreet.a
+ok    cmake: ctest runs test_greet, and it passes
+ok    cmake: touch greet.h rebuilt main.c.o greet.c.o test_greet.c.o
+ok    cmake: touch main.c rebuilt main.c.o, not greet.c.o
+all checks passed
+@
+
+Success is \texttt{all checks passed} and an exit status of 0, in
+\texttt{projects/started} as well. For more, try the hand-written
+\texttt{build.ninja} in \texttt{projects/complete}: run
+\texttt{ninja}, \texttt{touch greet.h}, \texttt{ninja} again, and
+\texttt{ninja -t deps main.o}.
 
 <<project:labs/ch23-build/README.md>>=
-# Lab: a header has to be a prerequisite
+# Lab: build tools
 
-    make -C labs/ch23-build/projects/complete
-    labs/ch23-build/projects/complete/hello
+The build-tools chapter's program: a static library (`greet.c`, `greet.h`),
+a program that uses it (`main.c`), and a test (`test_greet.c`).
 
-In `projects/started`, run `make`, then `touch greet.h`, then `make`
-again. Nothing should rebuild. Fix the Makefile so both objects
-rebuild. Compare with the complete Makefile.
+    cd labs/ch23-build/projects/complete
+    make && ./hello            # hello linux
+    make test                  # test_greet: ok
+    cmake -B build && cmake --build build && ctest --test-dir build
+    sh check.sh                # all checks passed
 
-If CMake is installed, the complete directory also contains a
-CMakeLists.txt.
+In `projects/started`:
+
+1. The Makefile has no header dependencies. Run `make`, then
+   `touch greet.h`, then `make -n`: nothing would be rebuilt. Add
+   `-MMD -MP` to the compile, `-include` the `.d` files, and remove
+   them in `make clean`.
+2. CMakeLists.txt builds only `hello`. Make `greet` a static library,
+   link `hello` and `test_greet` against it, and add a test that
+   ctest runs.
+3. `sh check.sh` says what is left. Success: `all checks passed`.
+
+check.sh needs gcc, make, and cmake. It builds in a temporary folder
+and leaves nothing behind. projects/complete also has a hand-written
+`build.ninja` (needs ninja-build): `ninja`, then `ninja -t deps main.o`.
 
 Notebook: `notebooks/ch23-build.ipynb`.
 @
 
 <<project:labs/ch23-build/projects/complete/greet.h>>=
-#ifndef GREET_H
-#define GREET_H
-void greet(const char *name);
-#endif
+<<cfrag:build-greet.h>>
 @
 
 <<project:labs/ch23-build/projects/complete/greet.c>>=
-#include <stdio.h>
-#include "greet.h"
-
-void greet(const char *name) {
-    printf("hello %s\n", name);
-}
+<<cfrag:build-greet.c>>
 @
 
 <<project:labs/ch23-build/projects/complete/main.c>>=
-#include "greet.h"
+<<cfrag:build-main.c>>
+@
 
-int main(void) {
-    greet("linux");
-    return 0;
-}
+<<project:labs/ch23-build/projects/complete/test_greet.c>>=
+<<cfrag:build-test-greet.c>>
 @
 
 <<project:labs/ch23-build/projects/complete/Makefile>>=
-<<make:hello>>
+<<make:build-lab-makefile>>
 @
 
 <<project:labs/ch23-build/projects/complete/CMakeLists.txt>>=
-cmake_minimum_required(VERSION 3.16)
-project(hello C)
-add_executable(hello main.c greet.c)
+<<text:build-cmakelists>>
+@
+
+<<project:labs/ch23-build/projects/complete/build.ninja>>=
+<<text:build-ninja-file>>
+@
+
+<<project:labs/ch23-build/projects/complete/check.sh>>=
+<<bashfrag:build-check.sh>>
 @
 
 <<project:labs/ch23-build/projects/started/greet.h>>=
-#ifndef GREET_H
-#define GREET_H
-void greet(const char *name);
-#endif
+<<cfrag:build-greet.h>>
 @
 
 <<project:labs/ch23-build/projects/started/greet.c>>=
-#include <stdio.h>
-#include "greet.h"
-
-void greet(const char *name) {
-    printf("hello %s\n", name);
-}
+<<cfrag:build-greet.c>>
 @
 
 <<project:labs/ch23-build/projects/started/main.c>>=
-#include "greet.h"
+<<cfrag:build-main.c>>
+@
 
-int main(void) {
-    greet("linux");
-    return 0;
-}
+<<project:labs/ch23-build/projects/started/test_greet.c>>=
+<<cfrag:build-test-greet.c>>
 @
 
 <<project:labs/ch23-build/projects/started/Makefile>>=
+# The build-tools lab: a static library, a program that uses it, and a
+# test that uses it too.
+# TODO: no object depends on greet.h, so changing greet.h rebuilds
+# nothing. Have gcc write a .d file for each object, and include them.
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra
+LDFLAGS =
+LDLIBS =
 
-hello: main.o greet.o
-	$(CC) $(CFLAGS) -o hello main.o greet.o
+PROGRAMS = hello test_greet
+LIB = libgreet.a
+OBJS = main.o greet.o test_greet.o
 
-# TODO: main.o and greet.o must be rebuilt when greet.h changes.
-main.o: main.c
-	$(CC) $(CFLAGS) -c main.c
+all: $(PROGRAMS)
 
-greet.o: greet.c
-	$(CC) $(CFLAGS) -c greet.c
+hello: main.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-.PHONY: clean
+test_greet: test_greet.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(LIB): greet.o
+	rm -f $@
+	ar rcs $@ $^
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+test: test_greet
+	./test_greet
+
 clean:
-	rm -f hello main.o greet.o
+	rm -f $(PROGRAMS) $(LIB) $(OBJS)
+
+.PHONY: all test clean
+@
+
+<<project:labs/ch23-build/projects/started/CMakeLists.txt>>=
+cmake_minimum_required(VERSION 3.20)
+project(hello LANGUAGES C)
+
+# -std=c11, not gcc's own dialect, and warnings on everything.
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+add_compile_options(-Wall -Wextra)
+
+# Write build/compile_commands.json for editors (the IDE chapter).
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# TODO: port the Makefile. Make greet.c a static library named greet,
+# link hello and a new program, test_greet, against it, and register
+# test_greet with add_test so that ctest runs it.
+add_executable(hello main.c greet.c)
+@
+
+<<project:labs/ch23-build/projects/started/check.sh>>=
+<<bashfrag:build-check.sh>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch10-time>>=
+<<quiz:build-ch-rebuild>>=
 {
   "question": "Make rebuilds a target when:",
   "choices": [
-    "The target is missing, or any prerequisite is newer than the target",
-    "Any file in the directory changed, whether or not it is listed",
-    "The recipe contains gcc",
-    "The file was edited by git"
+    "The target is missing, or a prerequisite is newer than it",
+    "Any file in the folder has changed, listed or not",
+    "The recipe mentions gcc",
+    "More than an hour has passed since the last build"
   ],
   "answer": 0,
-  "hint": "Make compares timestamps. It does not watch the editor.",
-  "context": "Timestamp comparison is wrong when a clock jumps, and it is still the model. Content hashes, which Ninja and Bazel and Git use in their own ways, are the repair. The idea of a declared graph is the part worth keeping."
+  "hint": "make compares modification times. It never reads the files.",
+  "context": "After bringing each prerequisite up to date, make compares times. That is why touch, which changes only the time, is enough to force a rebuild."
 }
 @
 
-<<quiz:ch10-cmake>>=
+<<quiz:build-ch-tab>>=
 {
-  "question": "What does CMake produce when you run it?",
+  "question": "make stops with 'missing separator'. What is the usual cause?",
   "choices": [
-    "The hello binary, directly",
-    "A build graph for another tool: Make, Ninja, or an IDE project",
-    "A configure.ac",
-    "A Debian package"
+    "The compiler is not installed",
+    "A recipe line starts with spaces instead of a tab",
+    "A target is newer than its prerequisites",
+    "The Makefile has no .PHONY line"
+  ],
+  "answer": 1,
+  "hint": "GNU Make's message even suggests it.",
+  "context": "Recipe lines must start with a tab character. Editors that turn tabs into spaces cause it; set yours to keep tabs in Makefiles."
+}
+@
+
+<<quiz:build-ch-phony>>=
+{
+  "question": "A file named test appears in your project, and make test now says 'make: 'test' is up to date.' What fixes it?",
+  "choices": [
+    "Delete the Makefile's test rule",
+    "Run make -j test",
+    "Declare .PHONY: test",
+    "Add test to CFLAGS"
+  ],
+  "answer": 2,
+  "hint": "The target is a name for a job, not a file.",
+  "context": "A target with no prerequisites whose file exists is up to date. A phony target's recipe runs every time it is asked for."
+}
+@
+
+<<quiz:build-ch-pattern>>=
+{
+  "question": "In the rule %.o: %.c, when make builds greet.o, what is $<?",
+  "choices": [
+    "greet.o",
+    "greet.c",
+    "%.c",
+    "Every .c file in the folder"
+  ],
+  "answer": 1,
+  "hint": "$< is the first prerequisite, after the stem is filled in.",
+  "context": "The stem greet replaces %, so the rule becomes greet.o: greet.c; $@ is greet.o."
+}
+@
+
+<<quiz:build-ch-mp>>=
+{
+  "question": "What does gcc's -MP add to a .d file?",
+  "choices": [
+    "The system headers",
+    "The compile command",
+    "An empty rule for each header, so a deleted header is not an error",
+    "A rule to run the program"
+  ],
+  "answer": 2,
+  "hint": "Look at the second line of main.d.",
+  "context": "Without -MP, make reads a .d naming a header that no longer exists and stops: No rule to make target. -MMD writes the list; -MP keeps it safe."
+}
+@
+
+<<quiz:build-ch-static>>=
+{
+  "question": "What is libgreet.a?",
+  "choices": [
+    "A program you can run",
+    "An archive of object files, made by ar",
+    "A shared library loaded when hello starts",
+    "A compressed copy of greet.c"
+  ],
+  "answer": 1,
+  "hint": "ar t lists its members.",
+  "context": "A static library is copied into each program at link time; a shared library (.so) is found and loaded by the dynamic loader each time the program starts."
+}
+@
+
+<<quiz:build-ch-cmake>>=
+{
+  "question": "What does cmake -B build do?",
+  "choices": [
+    "Compiles everything into build/",
+    "Writes build files (here, a Makefile) into build/ for the generated tool to run",
+    "Installs the program into build/",
+    "Deletes build/ and starts over"
   ],
   "answer": 1,
   "hint": "CMake is a generator. The next command is the one that compiles.",
-  "context": "The split is why cmake -S and cmake --build are two steps. The first chooses a system. The second runs the tool that system actually uses."
+  "context": "That split is why there are two steps, cmake -B build and cmake --build build. The first chooses the tool and writes its files; the second runs it."
 }
 @
 
-<<quiz:ch10-auto>>=
+<<quiz:build-ch-devpkg>>=
 {
-  "question": "Why does a released Autotools tarball contain a configure script?",
+  "question": "find_package(ZLIB REQUIRED) fails, but zlib1g is installed. What is most likely missing?",
   "choices": [
-    "So the person building it does not need autoconf or automake installed",
-    "Because Make cannot run gcc",
-    "Because Ninja refuses shell scripts",
-    "So the tarball can edit the kernel"
+    "CMake's zlib plugin",
+    "The development package, zlib1g-dev, with zlib.h",
+    "A newer gcc",
+    "ninja-build"
   ],
-  "answer": 0,
-  "hint": "The heavy tools run on the maintainer's machine. The user runs a shell script.",
-  "context": "That split made sense for Unix in the 1990s and it is why Autotools projects feel haunted: you are looking at generated files checked into a release, and sometimes, wrongly, into a git repository."
+  "answer": 1,
+  "hint": "Running a program and compiling against a library need different files.",
+  "context": "Debian's -dev packages (Fedora's -devel) carry the headers and the link that a build needs; the plain package has only what programs need to run."
+}
+@
+
+<<quiz:build-ch-install>>=
+{
+  "question": "Which install of a configure-based program will your package manager not know about?",
+  "choices": [
+    "sudo apt install of the same program",
+    "sudo make install into /usr/local",
+    "./configure with no install step",
+    "make DESTDIR=/tmp/stage install, then deleting /tmp/stage"
+  ],
+  "answer": 1,
+  "hint": "Who will update or remove those files later?",
+  "context": "make install copies files that no package records. Prefer the distribution's package, or --prefix=$HOME/.local, which needs no sudo."
 }
 @
 
@@ -359,25 +2000,67 @@ clean:
 \section{For more information}
 % ===================================================================
 
-The Make manual's introduction is short and it is the one to read:
-\url{https://www.gnu.org/software/make/manual/html_node/Introduction.html}.
-CMake's tutorial is a sequence of small projects:
-\url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}.
+The GNU Make manual is long, but its introduction is short and the
+chapters on rules and on automatic variables answer most questions.
+The GCC manual's ``Preprocessor Options'' page documents every
+\texttt{-M} flag. CMake's tutorial is a sequence of small projects,
+and the ``Using Dependencies'' guide covers \texttt{find\_package}
+properly. Ninja's manual is short enough to read in one sitting.
+Peter Miller's paper on recursive \texttt{make} explains what goes
+wrong when a big project splits its graph across many Makefiles, and
+why the fix is one graph. Feldman's 1979 paper is still a good
+explanation of why \texttt{make} exists.
 
 \subsection{References}
 
 \begin{itemize}
-\item GNU Make manual. \url{https://www.gnu.org/software/make/manual/}
-\item CMake tutorial. \url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}
+\item GNU Make manual, including ``Automatic Variables,'' ``Pattern
+  Rules,'' ``Phony Targets,'' and ``Parallel Execution.''
+  \url{https://www.gnu.org/software/make/manual/}
+\item GCC manual, ``Options Controlling the Preprocessor'' (\texttt{-M},
+  \texttt{-MM}, \texttt{-MD}, \texttt{-MMD}, \texttt{-MF}, \texttt{-MP}).
+  \url{https://gcc.gnu.org/onlinedocs/gcc/Preprocessor-Options.html}
+\item CMake tutorial.
+  \url{https://cmake.org/cmake/help/latest/guide/tutorial/index.html}
+\item CMake, ``Using Dependencies Guide'' (\texttt{find\_package}).
+  \url{https://cmake.org/cmake/help/latest/guide/using-dependencies/index.html}
 \item Ninja manual. \url{https://ninja-build.org/manual.html}
+\item GNU Automake manual, ``A Small Hello World.''
+  \url{https://www.gnu.org/software/automake/manual/html_node/Hello-World.html}
+\item Reproducible Builds, and the \texttt{SOURCE\_DATE\_EPOCH}
+  specification. \url{https://reproducible-builds.org/},
+  \url{https://reproducible-builds.org/specs/source-date-epoch/}
+\item Stuart I. Feldman, ``Make --- A Program for Maintaining
+  Computer Programs.'' \emph{Software: Practice and Experience} 9(4),
+  1979.
+\item Peter Miller, ``Recursive Make Considered Harmful.''
+  \emph{AUUGN} 19(1), 1998.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Autotools.} autoconf and automake, which generate a \texttt{configure} script and a makefile from templates. This chapter shows the shape and does not ask you to write one.
-\paragraph{CMake.} A tool that writes build files for Make or Ninja from a \texttt{CMakeLists.txt}.
-\paragraph{Make.} A program that rebuilds files whose sources are newer than they are. Recipes must be indented with a tab.
-\paragraph{Ninja.} A small, fast build program. CMake often generates its files. The Debian package is \texttt{ninja-build}.
+\paragraph{Automatic variable.} A variable that \texttt{make} sets for each recipe it runs: \texttt{\$@} the target, \texttt{\$<} the first prerequisite, \texttt{\$\^{}} all of them.
+\paragraph{Autotools.} Autoconf and Automake, which turn \texttt{configure.ac} and \texttt{Makefile.am} into a \texttt{configure} script that writes a Makefile on the machine where the program is built.
+\paragraph{Build folder.} A folder separate from the sources that holds everything a build makes; CMake's \texttt{-B}. Deleting it is a complete clean.
+\paragraph{Build tool.} A program that reads what is made from what, and runs only the commands needed to bring the outputs up to date.
+\paragraph{CMake.} A generator that reads \texttt{CMakeLists.txt} and writes build files for Make, Ninja, or an IDE.
+\paragraph{Default goal.} The target \texttt{make} builds when you name none: the first target in the Makefile.
+\paragraph{Dependency file.} A small Makefile, such as \texttt{main.d}, written by the compiler (\texttt{-MMD}) to list the headers an object was built from.
+\paragraph{Development package.} The part of a library needed to compile against it, the headers and the link file: \texttt{-dev} on Debian, \texttt{-devel} on Fedora.
+\paragraph{Generator.} A tool that writes the build files another tool runs, as CMake writes Makefiles or Ninja files.
+\paragraph{Linker.} The program (\texttt{ld}, run by \texttt{gcc}) that joins object files and libraries into a program, filling in each call with the address of the function it names.
+\paragraph{Make.} The build tool that reads a Makefile of rules and remakes each target that is missing or older than one of its prerequisites.
+\paragraph{Ninja.} A small, fast build tool whose files are usually written by a generator such as CMake. The package is \texttt{ninja-build}.
+\paragraph{Object file.} The machine code compiled from one source file (\texttt{main.o}), with references to functions defined elsewhere left for the linker.
+\paragraph{Pattern rule.} A rule with \texttt{\%} in its target, such as \texttt{\%.o: \%.c}, that covers every file of that form.
+\paragraph{Phony target.} A target that names a job rather than a file, declared with \texttt{.PHONY}, whose recipe runs every time it is asked for.
+\paragraph{Prerequisite.} A file a target is made from, listed after the colon in a rule.
+\paragraph{Recipe.} The shell commands under a rule that make its target; each line starts with a tab.
+\paragraph{Reproducible build.} A build that gives the same bytes from the same source and tools, every time and on every machine.
+\paragraph{Rule.} A target, its prerequisites, and the recipe that makes it.
+\paragraph{Shared library.} A library (\texttt{.so}) that is not copied into programs; the dynamic loader finds and loads it each time a program starts.
+\paragraph{Static library.} An archive of object files (\texttt{.a}) made with \texttt{ar}; the linker copies the members a program needs into it.
+\paragraph{Target.} The file a rule makes, or for a phony target, the name of a job.
 
 <<beamer:ch23>>=
 \title{Chapter 23}
@@ -387,19 +2070,64 @@ CMake's tutorial is a sequence of small projects:
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Make}
+\begin{frame}{Why a build tool}
   \begin{itemize}
-    \item A rule is a target, prerequisites, and a recipe.
-    \item The recipe starts with a tab.
-    \item Rebuild when the target is missing or older than an input.
-    \item A header you forget to list will not trigger a rebuild.
+    \item \texttt{gcc -c} makes an object file; linking joins them into a program.
+    \item Change one file: which commands must run again? With forty files you cannot keep it in your head.
+    \item Rebuild too little and you run a program made from old code.
   \end{itemize}
 \end{frame}
-\begin{frame}{The others}
+\begin{frame}{Make}
   \begin{itemize}
-    \item CMake generates a build. It does not replace the compiler.
-    \item Autotools generates a portable \texttt{configure} for the tarball.
-    \item Ninja executes a graph. Let a generator write the file, and let the compiler emit header dependencies.
+    \item A rule: target, prerequisites, recipe. Recipe lines start with a tab.
+    \item Remake a target if it is missing or older than a prerequisite.
+    \item \texttt{touch} pretends you edited; \texttt{make -n} shows without running.
+    \item \texttt{.PHONY: clean test all}: names for jobs, not files.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Variables and pattern rules}
+  \begin{itemize}
+    \item \texttt{CC}, \texttt{CFLAGS}, \texttt{LDFLAGS}, \texttt{LDLIBS}; \texttt{make CC=clang} overrides.
+    \item \texttt{\$@} target, \texttt{\$<} first prerequisite, \texttt{\$\^{}} all of them.
+    \item \texttt{\%.o: \%.c} covers every object file.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Header dependencies}
+  \begin{itemize}
+    \item \texttt{\%.o: \%.c} knows nothing about \texttt{greet.h}: edit it, and nothing rebuilds.
+    \item \texttt{-MMD -MP} makes gcc write \texttt{main.d}; \texttt{-include \$(DEPS)} reads it.
+    \item \texttt{-MP} adds \texttt{greet.h:} so a deleted header is not an error.
+    \item If the compiler read a file, the build must know about it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Libraries}
+  \begin{itemize}
+    \item Static: \texttt{ar rcs libgreet.a greet.o}; link with \texttt{main.o -L. -lgreet}.
+    \item Objects first, then libraries: the linker reads left to right.
+    \item Shared: \texttt{-fPIC}, \texttt{-shared}; the loader finds it at run time (\texttt{ldd}).
+    \item \texttt{make -j8} runs jobs in parallel; \texttt{make -C dir} runs in another folder.
+  \end{itemize}
+\end{frame}
+\begin{frame}{CMake}
+  \begin{itemize}
+    \item \texttt{add\_library}, \texttt{add\_executable}, \texttt{target\_link\_libraries}, \texttt{target\_include\_directories}.
+    \item \texttt{cmake -B build \&\& cmake -{}-build build}: out of source.
+    \item Header dependencies come for free; \texttt{compile\_commands.json} for editors.
+    \item \texttt{find\_package(ZLIB REQUIRED)} needs \texttt{zlib1g-dev}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Ninja, Autotools, reproducibility}
+  \begin{itemize}
+    \item \texttt{cmake -G Ninja}; by hand: \texttt{depfile = \$out.d}, \texttt{deps = gcc}.
+    \item \texttt{./configure \&\& make \&\& make install}; prefer \texttt{-{}-prefix=\$HOME/.local} to \texttt{sudo}.
+    \item \texttt{SOURCE\_DATE\_EPOCH}: the same source gives the same bytes.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Lab}
+  \begin{itemize}
+    \item Started: no header dependencies in the Makefile; CMake builds only \texttt{hello}.
+    \item Add \texttt{-MMD -MP} and \texttt{-include}; port to a CMake library and test.
+    \item \texttt{sh check.sh}: \texttt{all checks passed}.
   \end{itemize}
 \end{frame}
 \end{document}

@@ -859,9 +859,10 @@ int main(void) {
 }
 @
 
-\texttt{greet.c} and \texttt{greet.h} are Chapter~\ref{ch:build}'s,
-with a blank line between the \texttt{<stdio.h>} include and the
-project's own, the layout \texttt{.clang-format} asks for.
+\texttt{greet.c} and \texttt{greet.h} are the first version of
+Chapter~\ref{ch:build}'s, before it added a library, with a blank
+line between the \texttt{<stdio.h>} include and the project's own,
+the layout \texttt{.clang-format} asks for.
 
 <<cfrag:ides-greet>>=
 #include <stdio.h>
@@ -882,8 +883,9 @@ void greet(const char *name);
 
 \subsection{The real build}
 
-The Makefile is Chapter~\ref{ch:build}'s, with the third object
-added and more in \texttt{CFLAGS}: \texttt{-g -O0} for the debugger,
+The Makefile is the first one from Chapter~\ref{ch:build}, kept
+small on purpose, with the third object added and more in
+\texttt{CFLAGS}: \texttt{-g -O0} for the debugger,
 and \texttt{-ffp-contract=off}, because this project wants the same
 floating-point answer on every machine. At the end is a rule that
 makes \texttt{compile\_commands.json} for clangd with Bear, from

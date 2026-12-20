@@ -800,8 +800,9 @@ clean:
 	rm -f test_count
 @
 
-\texttt{test} is \texttt{.PHONY}, a name rather than a file, so
-\texttt{make test} runs its recipe every time. It depends on
+As in Chapter~\ref{ch:build}, \texttt{test} is \texttt{.PHONY}, a
+name rather than a file, so \texttt{make test} runs its recipe every
+time. It depends on
 \texttt{test\_count}, so the test program is rebuilt first whenever a
 source file has changed. \texttt{make} stops with an error whenever a
 command in a recipe exits with a status other than 0, and the test
