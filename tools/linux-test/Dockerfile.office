@@ -8,6 +8,6 @@ RUN apt-get update \
       libreoffice-calc libreoffice-impress libreoffice-base libreoffice-writer \
       python3-uno unzip poppler-utils \
       libreoffice-sdbc-hsqldb unixodbc odbcinst libsqliteodbc sqlite3 \
-      python3-pandas python3-matplotlib fonts-dejavu-core \
+      python3-pandas python3-matplotlib python3-openpyxl python3-docx fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 USER tester

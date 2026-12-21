@@ -4,69 +4,120 @@
 \presentationlink{16}
 
 % ===================================================================
+\section{A workbook from a program}
+% ===================================================================
+
+In Chapter~\ref{ch:sheets} you typed the team sheet by hand. Now
+suppose the coach wants a fresh copy every week, built from the
+sign-in log, as an Excel file. Typing it again every Friday is the
+kind of job a program should do. This chapter writes that program,
+reads the file back, and then writes a Word document from it.
+
+The program needs a \emph{library}: code someone else wrote and
+published, which your program loads with \texttt{import}. Python's
+standard library, the part that comes with Python, has no way to
+write an Excel file, so you install one. openpyxl is the usual
+choice. It reads and writes XLSX files, the modern Excel workbook,
+and it never starts Excel.
+
+<<package:openpyxl>>=
+{
+  "name": "openpyxl",
+  "install": "sudo apt install python3-openpyxl",
+  "home": "https://openpyxl.readthedocs.io/en/stable/",
+  "docs": "https://openpyxl.readthedocs.io/en/stable/api/openpyxl.html",
+  "tour": "https://openpyxl.readthedocs.io/en/stable/tutorial.html",
+  "note": "Debian 13 packages version 3.1.5, the current release. Inside a virtual environment (Chapter 15), pip install openpyxl installs the same library for that environment only. It reads and writes XLSX; it does not open the old binary XLS, or ODS.",
+  "fedora": "sudo dnf install python3-openpyxl"
+}
+@
+
+Run this from the top of the book's repository. It writes three
+visits and a total into a new workbook:
+
+<<py:office-first>>=
+from pathlib import Path
+
+from openpyxl import Workbook
+
+OUT = Path("/tmp/office")
+OUT.mkdir(exist_ok=True)
+
+book = Workbook()
+sheet = book.active
+sheet.title = "Hours"
+sheet.append(["Name", "Hours"])
+sheet.append(["Maya", 2.0])
+sheet.append(["Dev", 1.75])
+sheet.append(["Sam", 1.75])
+sheet["A5"] = "Total"
+sheet["B5"] = "=SUM(B2:B4)"
+book.save(OUT / "hours.xlsx")
+print(sheet.dimensions)
+print(sheet["B5"].value)
+@
+
+<<text:office-first-out>>=
+A1:B5
+=SUM(B2:B4)
+@
+
+Now open the file:
+
+\begin{center}
+\texttt{libreoffice --calc /tmp/office/hours.xlsx}
+\end{center}
+
+\noindent Calc shows a
+sheet named Hours with four rows of names and numbers, and
+\texttt{B5} says 5.5. Click \texttt{B5}, and the input line says
+\texttt{=SUM(B2:B4)}. The program wrote a formula, and Calc worked
+it out. If you see 5.5, it worked.
+
+Here is what each part did. \texttt{Workbook()} makes an empty
+workbook in memory, with one sheet, and \texttt{book.active} is
+that sheet. \texttt{append} adds a row below the last one that has
+anything in it. \texttt{sheet["A5"]} is a \emph{cell reference},
+the column letter and the row number, the same names Calc shows in
+its Name Box. A string that starts with an equals sign is stored as
+a formula. Nothing reaches the disk until \texttt{save}.
+\texttt{dimensions} is the smallest rectangle that holds every
+filled cell, here \texttt{A1} to \texttt{B5}.
+
+The last line of output is worth a second look. The program asked
+for \texttt{B5} and got back the formula, not 5.5. That is the most
+important fact in this chapter, and the third section explains it.
+
+% ===================================================================
 \section{Two ways to reach a workbook}
 % ===================================================================
 
-Chapter~\ref{ch:python} is the language. Chapter~\ref{ch:sheets} is
-the grid and the files the grid programs trade. This chapter is the
-join: a Python program that reads or writes the workbook, and, on
-Windows, a Python program that drives Excel itself.
+A Python program can get at a spreadsheet in two ways.
 
-There are two mechanisms.
-
-The first is COM, the Component Object Model. Excel on Windows
-exposes itself as a COM server. A library called pywin32 asks
-Windows to start Excel and then calls methods on it: add a
-workbook, write a cell, save, quit. That path requires Windows and
-a copy of Excel. It is a Windows program talking to a Windows
-program. Debian has no part in that conversation. The listing
-below is what you would write on a Windows machine where Excel is
-installed. This book's notebook shows it as text. The cell that
-runs builds an XLSX file with the standard library, on any
-operating system.
-
-The second mechanism is the file. CSV is text, and the standard
-library reads it everywhere. XLSX is a zip of XML, and a library
-such as openpyxl reads the cells without starting Excel. That path
-runs on Linux. It is the one to use unless you are at a Windows
-machine that already has Excel and you need Excel's own
-calculation, charts, or macros.
-
-Word is the same shape of idea, one sentence worth of it. The COM
-name is \texttt{Word.Application}. The file-format side is DOCX,
-which Chapter~\ref{ch:words} already described as a zip of XML.
-The worked example here stays with the spreadsheet, where the file
-is smaller.
-
-% ===================================================================
-\section{COM, which is Windows only}
-% ===================================================================
-
-Driving Excel through COM works only on Windows. The program name
-you ask for is \texttt{Excel.Application}. \texttt{Dispatch} starts
-Excel or attaches to a copy that is already running. Excel has to
-be installed, because you are talking to Excel. Projects that try
-to host a Windows program on Linux are a different, fragile setup,
-and they are outside this chapter. On Debian, use the file.
+The first is to drive Excel itself. On Windows, Excel offers its
+features to other programs through \emph{COM}, the Component
+Object Model: a Windows mechanism that lets one program start
+another and call its functions. A library called pywin32 makes
+those calls from Python. Your program asks Windows for
+\texttt{Excel.Application}, and Excel starts, opens a workbook,
+types into cells, recalculates, and saves, while your program gives
+the orders. That path needs Windows and an installed, licensed copy
+of Excel. Linux has neither, and Excel for the Mac does not offer
+COM.
 
 <<package:pywin32>>=
 {
-  "name": "pywin32 (Windows)",
+  "name": "pywin32 (Windows only)",
   "install": "pip install pywin32",
   "home": "https://github.com/mhammond/pywin32",
   "docs": "https://github.com/mhammond/pywin32",
   "tour": "https://github.com/mhammond/pywin32",
-  "note": "Install this on Windows, in a Python that can see Excel. The listing in this chapter is text. The notebook does not call COM. On Debian the chapter runs the zipfile cell instead.",
-  "fedora": "pip install pywin32"
+  "note": "Install this on Windows, in a Python that can see Excel. It does not install on Linux or macOS. In this book the COM listing is shown as text and never runs."
 }
 @
 
-The script shows the window, which is the version you want while
-you are learning the calls. \texttt{Quit} closes Excel. A script
-that skips \texttt{Quit} leaves Excel running, often with the file
-still held. If a file of that name already exists, Excel may ask a
-question the script cannot see. That is one reason a file-format
-library is the easier thing to test.
+Here is the COM version of the program you just ran, as you would
+type it on a Windows machine with Excel:
 
 <<pyfrag:excel-com>>=
 import win32com.client
@@ -77,281 +128,1002 @@ excel = win32com.client.Dispatch(
 excel.Visible = True
 book = excel.Workbooks.Add()
 sheet = book.ActiveSheet
-sheet.Range("A1").Value = "Mia"
-sheet.Range("B1").Value = 42
-book.SaveAs(r"C:\Users\you\scores.xlsx")
+sheet.Range("A1").Value = "Name"
+sheet.Range("B1").Value = "Hours"
+sheet.Range("A2").Value = "Maya"
+sheet.Range("B2").Value = 2.0
+sheet.Range("B3").Formula = "=SUM(B2:B2)"
+print(sheet.Range("B3").Value)
+book.SaveAs(r"C:\Users\you\hours.xlsx")
 excel.Quit()
 @
 
+\texttt{Dispatch} starts Excel, or attaches to a copy that is
+already running. \texttt{Visible = True} shows the window, which is
+what you want while you learn the calls. Because Excel itself is
+doing the work, \texttt{B3} is calculated at once, and the
+\texttt{print} shows 2.0, not the formula. \texttt{Quit} closes
+Excel. A script that crashes before \texttt{Quit} leaves Excel
+running in the background, often still holding the file open, and
+if \texttt{hours.xlsx} already exists, Excel stops to ask whether
+to replace it, in a dialog the script cannot answer. This listing
+was not run for this book; it follows pywin32's documented calls.
+
+The second way is to read and write the file directly, as
+openpyxl did. No Excel is involved, so it runs on Linux, on a Mac,
+and on Windows, and it runs on a server with no screen at all. You
+give up Excel's calculating, its charts drawn on screen, and its
+macros. Use the file unless you need one of those, and you are at a
+Windows machine that has Excel.
+
+Word works the same two ways. On Windows, a program asks COM
+for \texttt{Word.Application}, and the file is DOCX, which
+Chapter~\ref{ch:words} unzipped. This chapter takes the file path
+for both.
+
 % ===================================================================
-\section{File-format libraries}
+\section{A formula and its cached value}
 % ===================================================================
 
-CSV is the library you already have. Chapter~\ref{ch:sheets} wrote
-a quoted file. Reading it back is the same module. This is the
-path that works on Debian, on a Mac, and on Windows, with no Excel
-installed.
+Read the workbook back. \texttt{load\_workbook} opens a file, and
+\texttt{iter\_rows} walks the rows; with
+\texttt{values\_only=True}, each row comes back as a tuple of the
+cells' values instead of cell objects:
 
-<<py:office-csv>>=
-import csv
-import io
+<<py:office-read>>=
+from openpyxl import load_workbook
 
-text = "name,score\nMia,42\n"
-rows = list(csv.reader(io.StringIO(text)))
-print(rows[1])
+path = OUT / "hours.xlsx"
+sheet = load_workbook(path)["Hours"]
+for row in sheet.iter_rows(values_only=True):
+    print(row)
+cached = load_workbook(path, data_only=True)
+print(cached["Hours"]["B5"].value)
 @
 
-The second row is the name and the score, already split into
-fields. A comma inside quotes would have stayed inside one field.
-That rule is the whole of the spreadsheet chapter's lab.
+<<text:office-read-out>>=
+('Name', 'Hours')
+('Maya', 2)
+('Dev', 1.75)
+('Sam', 1.75)
+('Total', '=SUM(B2:B4)')
+None
+@
 
-XLSX is a zip. The pieces this chapter builds are a content-types
-list, a workbook part, a relationships file that points at the
-workbook, another that points at the sheet, and the sheet itself.
-The sheet holds two cells in the first row, the words name and
-score, and two cells in the second row, Mia and 42. The number is
-stored as a number. The words are stored inline. A real Excel file
-has more parts than this. These are enough to see that the workbook
-is a bag of XML.
+The total is the formula again, as text, and asking for values
+instead, with \texttt{data\_only=True}, gives \texttt{None}, which
+is Python's word for ``nothing here.'' Calc showed 5.5. Where did
+the number go?
 
-<<py:office-xlsx>>=
+(One small change on the way: Maya's 2.0 came back as 2. The file
+stores the number as \texttt{2}, and openpyxl reads a whole number
+back as a Python integer. For arithmetic the two are the same.)
+
+It was never in the file. Chapter~\ref{ch:sheets} unzipped an XLSX
+from Calc and found, for every formula, an \texttt{<f>} element
+holding the formula and a \texttt{<v>} element holding the value
+the formula last produced. That stored value is the \emph{cached
+value}: the program that saved the file calculated it, and wrote it
+down so that a reader that cannot calculate can still see a number.
+Look at the cell in the file openpyxl wrote. \texttt{zipfile} is
+the standard library's zip reader:
+
+<<py:office-inside>>=
+import re
 import zipfile
-from io import BytesIO
 
-def scores_xlsx():
-    parts = {
-        "[Content_Types].xml": (
-            '<?xml version="1.0" encoding="UTF-8"'
-            ' standalone="yes"?>\n'
-            '<Types xmlns="http://schemas.'
-            'openxmlformats.org'
-            '/package/2006/content-types">\n'
-            '<Default Extension="rels"'
-            ' ContentType="application/'
-            'vnd.openxmlformats'
-            '-package.relationships+xml"/>\n'
-            '<Default Extension="xml"'
-            ' ContentType="application/xml"/>\n'
-            '<Override PartName="/xl/workbook.xml"'
-            ' ContentType="application/'
-            'vnd.openxmlformats-officedocument'
-            '.spreadsheetml.sheet.main+xml"/>\n'
-            '<Override PartName="/xl/'
-            'worksheets/sheet1.xml"'
-            ' ContentType="application/'
-            'vnd.openxmlformats-officedocument'
-            '.spreadsheetml.worksheet+xml"/>\n'
-            '</Types>\n'
-        ),
-        "_rels/.rels": (
-            '<?xml version="1.0" encoding="UTF-8"'
-            ' standalone="yes"?>\n'
-            '<Relationships xmlns="http://schemas.'
-            'openxmlformats.org/package/2006/'
-            'relationships">\n'
-            '<Relationship Id="rId1"'
-            ' Type="http://schemas.openxmlformats.org'
-            '/officeDocument/2006/relationships'
-            '/officeDocument"'
-            ' Target="xl/workbook.xml"/>\n'
-            '</Relationships>\n'
-        ),
-        "xl/workbook.xml": (
-            '<?xml version="1.0" encoding="UTF-8"'
-            ' standalone="yes"?>\n'
-            '<workbook xmlns="http://schemas.'
-            'openxmlformats.org/'
-            'spreadsheetml/2006/main"'
-            ' xmlns:r="http://schemas.'
-            'openxmlformats.org'
-            '/officeDocument/2006/relationships">\n'
-            '<sheets><sheet name="Scores" sheetId="1"'
-            ' r:id="rId1"/></sheets>\n'
-            '</workbook>\n'
-        ),
-        "xl/_rels/workbook.xml.rels": (
-            '<?xml version="1.0" encoding="UTF-8"'
-            ' standalone="yes"?>\n'
-            '<Relationships xmlns="http://schemas.'
-            'openxmlformats.org/package/2006/'
-            'relationships">\n'
-            '<Relationship Id="rId1"'
-            ' Type="http://schemas.openxmlformats.org'
-            '/officeDocument/2006/relationships'
-            '/worksheet"'
-            ' Target="worksheets/sheet1.xml"/>\n'
-            '</Relationships>\n'
-        ),
-        "xl/worksheets/sheet1.xml": (
-            '<?xml version="1.0" encoding="UTF-8"'
-            ' standalone="yes"?>\n'
-            '<worksheet xmlns="http://schemas.'
-            'openxmlformats.org/'
-            'spreadsheetml/2006/main">\n'
-            '<sheetData>\n'
-            '<row r="1">\n'
-            '<c r="A1" t="inlineStr">'
-            '<is><t>name</t></is></c>\n'
-            '<c r="B1" t="inlineStr">'
-            '<is><t>score</t></is></c>\n'
-            '</row>\n'
-            '<row r="2">\n'
-            '<c r="A2" t="inlineStr">'
-            '<is><t>Mia</t></is></c>\n'
-            '<c r="B2"><v>42</v></c>\n'
-            '</row>\n'
-            '</sheetData>\n'
-            '</worksheet>\n'
-        ),
-    }
-    buf = BytesIO()
-    with zipfile.ZipFile(buf, "w") as zipped:
-        for name, body in parts.items():
-            zipped.writestr(name, body)
-    return buf.getvalue()
-
-def is_xlsx(blob):
-    try:
-        with zipfile.ZipFile(BytesIO(blob)) as zipped:
-            names = zipped.namelist()
-        return "xl/workbook.xml" in names
-    except zipfile.BadZipFile:
-        return False
-
-blob = scores_xlsx()
-with zipfile.ZipFile(BytesIO(blob)) as zipped:
-    for name in zipped.namelist():
-        print(name)
-    sheet = zipped.read(
-        "xl/worksheets/sheet1.xml"
-    ).decode()
-print("Mia" in sheet)
-print("42" in sheet)
-print(is_xlsx(blob))
-plain = BytesIO()
-with zipfile.ZipFile(plain, "w") as zipped:
-    zipped.writestr("readme.txt", "hello\n")
-print(is_xlsx(plain.getvalue()))
-print(is_xlsx(b"not a zip"))
+with zipfile.ZipFile(path) as zipped:
+    xml = zipped.read("xl/worksheets/sheet1.xml")
+print(re.search(rb'<c r="B5">.*?</c>', xml)[0])
 @
 
-The part names are the archive. Then three true results: the sheet
-contains Mia, the sheet contains 42, and the archive is a workbook
-because it contains the workbook part. A zip of a readme is false.
-Bytes that are not a zip are false.
-
-openpyxl is the library you use once the file is a real workbook,
-with shared strings, styles, and more than one sheet. The
-hand-built archive is the smallest shape that shows the idea.
-openpyxl writes the full shape. The notebook leaves this listing as
-text, so the chapter runs before the package is installed.
-
-<<package:openpyxl>>=
-{
-  "name": "openpyxl",
-  "install": "sudo apt install python3-openpyxl",
-  "home": "https://openpyxl.readthedocs.io/en/stable/",
-  "docs": "https://openpyxl.readthedocs.io/en/stable/",
-  "tour": "https://openpyxl.readthedocs.io/en/stable/",
-  "note": "This is the file-format library for XLSX. It does not start Excel, and it runs on Debian. The notebook builds a tiny workbook with zipfile so you can read the chapter first and install this when the file is a real one.",
-  "fedora": "sudo dnf install python3-openpyxl"
-}
+<<text:office-inside-out>>=
+b'<c r="B5"><f>SUM(B2:B4)</f><v></v></c>'
 @
 
-<<pyfrag:openpyxl>>=
-from openpyxl import Workbook
+The \texttt{<v>} is empty. openpyxl stored the formula and left the
+value blank, because openpyxl cannot calculate. Calc calculated it
+when it opened the file. So:
+
+\begin{itemize}
+\item \texttt{load\_workbook(path)} gives each formula as text.
+\item \texttt{load\_workbook(path, data\_only=True)} gives each
+  formula's cached value, which is whatever the last program to save
+  the file wrote in \texttt{<v>}, and \texttt{None} if that was
+  openpyxl, or if nothing calculated it.
+\end{itemize}
+
+A file saved by Excel or Calc has cached values. One saved by
+openpyxl does not, and a file that you load and save again with
+openpyxl loses them, because openpyxl writes the formula and an
+empty \texttt{<v>}. pandas, the data library of
+Chapter~\ref{ch:data}, reads XLSX through openpyxl with
+\texttt{data\_only=True}, so \texttt{pandas.read\_excel} on this file
+gives \texttt{NaN}, pandas's empty value, for the total.
+
+\maxim{openpyxl stores formulas and reads them back, but it never calculates one.}
+
+When you need the numbers, have a program that can calculate open
+the file and save it again. LibreOffice can do that with no window.
+Chapter~\ref{ch:sheets} used \texttt{soffice --headless
+--convert-to} to save copies in other formats; converting an XLSX
+to XLSX makes LibreOffice load it, calculate every formula that has
+no cached value, and write a new file with the values filled in.
+From Python, \texttt{subprocess.run} runs the command:
+
+<<py:office-recalc>>=
+import subprocess
+
+def recalculate(path, outdir):
+    """Have LibreOffice calculate path, and return the
+    new copy, which is saved in outdir."""
+    profile = (Path(outdir) / "profile").resolve()
+    subprocess.run(
+        ["soffice", "--headless",
+         "-env:UserInstallation=" + profile.as_uri(),
+         "--convert-to", "xlsx",
+         "--outdir", str(outdir), str(path)],
+        check=True, capture_output=True, timeout=120)
+    return Path(outdir) / Path(path).name
+
+done = recalculate(path, OUT / "calc")
+sheet = load_workbook(done, data_only=True)["Hours"]
+print(done)
+print(sheet["B5"].value)
+@
+
+<<text:office-recalc-out>>=
+/tmp/office/calc/hours.xlsx
+5.5
+@
+
+The list is the command and its arguments, one string each, so no
+shell is involved and a space in a file name cannot split it.
+\texttt{check=True} raises an error if \texttt{soffice} fails,
+\texttt{capture\_output=True} keeps its messages off your screen,
+and \texttt{timeout} stops the program from waiting forever.
+
+\texttt{-env:UserInstallation} needs a word. LibreOffice keeps your
+settings, recent files, and dictionaries in a folder called its
+\emph{user profile}, normally in \texttt{\textasciitilde/.config}.
+When a copy of LibreOffice is already running with that profile, a
+new \texttt{soffice} hands its job to the running copy, and
+Chapter~\ref{ch:sheets} warned that a copy with a window open may
+quietly do nothing. Naming a separate, throwaway profile starts a
+LibreOffice of its own, which never touches your settings. The
+first run with a new profile takes a few seconds longer while
+LibreOffice sets the folder up.
+
+% ===================================================================
+\section{CSV, read and written properly}
+% ===================================================================
+
+The sign-in log arrives as a \emph{CSV} file: comma-separated
+values, plain text with one row per line and a comma between
+fields. Chapter~\ref{ch:sheets} saved one from Calc and showed why
+a field that contains a comma is wrapped in double quotes.
+Chapter~\ref{ch:python} read one with the \texttt{csv} module. Here
+are the three details that bite when the file came from someone
+else's program.
+
+The first is how to open the file. Write a CSV with a comma and a
+quotation inside its fields, then look at the bytes:
+
+<<py:office-csv-write>>=
+import csv
+
+rows = [["Name", "Task"],
+        ["Ana", "review, merge"],
+        ["Sam", 'test the "auto" mode']]
+tasks = OUT / "tasks.csv"
+with open(tasks, "w", newline="",
+          encoding="utf-8") as f:
+    csv.writer(f).writerows(rows)
+for line in tasks.read_bytes().splitlines(True):
+    print(line)
+with open(tasks, newline="", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        print(row)
+@
+
+<<text:office-csv-write-out>>=
+b'Name,Task\r\n'
+b'Ana,"review, merge"\r\n'
+b'Sam,"test the ""auto"" mode"\r\n'
+{'Name': 'Ana', 'Task': 'review, merge'}
+{'Name': 'Sam', 'Task': 'test the "auto" mode'}
+@
+
+The writer put quotes around each field that needs them, and wrote
+a quotation mark inside a field as two quotation marks. Each line
+ends in \texttt{\textbackslash r\textbackslash n}, a carriage return
+and a newline, the line ending of Windows and of the CSV standard,
+RFC~4180, even on Linux. The reader undid all of it.
+
+That is why both \texttt{open} calls say \texttt{newline=""}. The
+\texttt{csv} module handles line endings itself, including a
+newline inside a quoted field, so it asks \texttt{open} to pass
+them through unchanged. The Python documentation says to open every
+CSV file this way. Without it, a program writing on Windows gets a
+blank line between rows, and a program reading anywhere can change
+the line endings inside a quoted field.
+
+The second detail is the \emph{encoding}, the rule that turns
+letters into bytes. Python reads UTF-8 unless you say otherwise.
+Excel's ``CSV UTF-8'' choice writes UTF-8 with three extra bytes at
+the front, a \emph{byte order mark}, which marks the file as UTF-8.
+Excel's plain ``CSV'' choice, on a US Windows machine, writes the
+older Windows-1252 encoding instead. Here is each, made by hand:
+
+<<py:office-csv-encoding>>=
+text = "Name,Hours\nJosé,2.0\n"
+bom = OUT / "bom.csv"
+bom.write_bytes(text.encode("utf-8-sig"))
+for enc in ["utf-8", "utf-8-sig"]:
+    with open(bom, newline="", encoding=enc) as f:
+        print(enc, next(csv.DictReader(f)))
+
+old = OUT / "windows.csv"
+old.write_bytes(text.encode("cp1252"))
+try:
+    old.read_text(encoding="utf-8")
+except UnicodeDecodeError as err:
+    print(err.reason, hex(err.object[err.start]))
+print(old.read_text(encoding="cp1252").split()[1])
+@
+
+<<text:office-csv-encoding-out>>=
+utf-8 {'\ufeffName': 'José', 'Hours': '2.0'}
+utf-8-sig {'Name': 'José', 'Hours': '2.0'}
+invalid continuation byte 0xe9
+José,2.0
+@
+
+Read as plain UTF-8, the byte order mark becomes an invisible
+character, \texttt{\textbackslash ufeff}, glued to the first column
+name. \texttt{row["Name"]} then fails with a \texttt{KeyError},
+although the key looks right when you print it. The encoding
+\texttt{utf-8-sig} drops the mark if it is there and reads ordinary
+UTF-8 when it is not, so it is the safe choice for a CSV that may
+have come from Excel. The Windows-1252 file stores \emph{é} as the
+single byte \texttt{0xe9}, which is not valid UTF-8, and Python
+stops with an error rather than guess. When that happens, ask where
+the file came from, and name its encoding.
+
+The third detail is that every field comes back a string. The
+reader printed \texttt{'2.0'}, in quotes. Turning text into numbers
+and dates is your program's job, and the next section is about
+doing it.
+
+% ===================================================================
+\section{Numbers, dates, and times are types}
+% ===================================================================
+
+Every value in Python has a \emph{type}, the kind of thing it is:
+\texttt{"2.0"} is a string, and \texttt{2.0} is a floating-point
+number. openpyxl writes each Python value as the matching kind of
+cell. A string becomes a text cell, even when the text is digits.
+See what that does to a sum:
+
+<<py:office-text-number>>=
+book = Workbook()
+sheet = book.active
+sheet.append(["Maya", 2.0])
+sheet.append(["Dev", "1.75"])
+sheet["B3"] = "=SUM(B1:B2)"
+for cell in sheet["B"]:
+    print(cell.coordinate, cell.data_type,
+          repr(cell.value))
+book.save(OUT / "text.xlsx")
+done = recalculate(OUT / "text.xlsx", OUT / "calc")
+print(load_workbook(done, data_only=True)
+      .active["B3"].value)
+@
+
+<<text:office-text-number-out>>=
+B1 n 2.0
+B2 s '1.75'
+B3 f '=SUM(B1:B2)'
+2
+@
+
+\texttt{data\_type} is openpyxl's one-letter name for the kind of
+cell: \texttt{n} for a number, \texttt{s} for a string, and
+\texttt{f} for a formula. \texttt{SUM} adds numbers and skips text,
+in Calc and in Excel alike, so the total is 2 and Dev's hours are
+silently left out. In a spreadsheet the mistake has a look: the
+1.75 sits at the left of its cell, as Chapter~\ref{ch:sheets}
+noted, and Excel puts a small green triangle in the corner. In a
+program it has no look at all. Convert before you write.
+
+Dates need more care, because a spreadsheet has no date type. It
+stores a date as a \emph{serial number}, the count of days since
+the end of 1899, and a time as a fraction of a day, then uses the
+cell's \emph{number format}, the rule for how to show a number, to
+display it as a date or a time:
+
+<<py:office-dates>>=
+from datetime import date, datetime, time
 
 book = Workbook()
 sheet = book.active
-sheet["A1"] = "Mia"
-sheet["B1"] = 42
-book.save("scores.xlsx")
+sheet["A1"] = date(2026, 12, 7)
+sheet["B1"] = time(15, 30)
+sheet["A1"].number_format = "yyyy-mm-dd"
+book.save(OUT / "dates.xlsx")
+
+with zipfile.ZipFile(OUT / "dates.xlsx") as zipped:
+    xml = zipped.read("xl/worksheets/sheet1.xml")
+print(re.findall(rb"<v>(.*?)</v>", xml))
+again = load_workbook(OUT / "dates.xlsx").active
+print(repr(again["A1"].value))
+print(repr(again["B1"].value))
 @
+
+<<text:office-dates-out>>=
+[b'46363', b'0.6458333333333334']
+datetime.datetime(2026, 12, 7, 0, 0)
+datetime.time(15, 30)
+@
+
+December~7, 2026 is day 46,363, and 15:30 is 0.6458 of a day. On
+the way back, openpyxl sees the date format and turns the number
+into a Python \texttt{datetime}, a date with a time of midnight,
+not the \texttt{date} you wrote. Compare with
+\texttt{.date()} when only the day matters. The count starts at
+December~30, 1899 rather than January~1, 1900 for an old reason:
+Lotus 1-2-3, the spreadsheet Excel had to match, wrongly counted
+1900 as a leap year, and Excel kept the mistake for compatibility.
+
+A cell also has no time zone. It holds 15:30, and nothing says
+whose 15:30. Chapter~\ref{ch:data} stores every moment in
+\emph{UTC}, Coordinated Universal Time, the one clock the whole
+world agrees on. Hand openpyxl a time that knows its zone, and it
+refuses when it saves:
+
+<<py:office-zone>>=
+from datetime import timezone
+from zoneinfo import ZoneInfo
+
+signed_in = datetime(2026, 12, 7, 23, 30,
+                     tzinfo=timezone.utc)
+book = Workbook()
+book.active["A1"] = signed_in
+try:
+    book.save(OUT / "zone.xlsx")
+except TypeError as err:
+    print(str(err).split(".")[0])
+
+shop = ZoneInfo("America/Los_Angeles")
+local = signed_in.astimezone(shop)
+print(local)
+book.active["A1"] = local.replace(tzinfo=None)
+book.save(OUT / "zone.xlsx")
+print(load_workbook(OUT / "zone.xlsx")
+      .active["A1"].value)
+@
+
+<<text:office-zone-out>>=
+Excel does not support timezones in datetimes
+2026-12-07 15:30:00-08:00
+2026-12-07 15:30:00
+@
+
+The error comes from \texttt{save}, not from the line that set the
+cell. The fix is a decision, which is why openpyxl will not make it
+for you. Here \texttt{astimezone} turns 23:30 UTC into the shop's
+local time, 15:30 at eight hours behind, and
+\texttt{replace(tzinfo=None)} drops the zone so the cell can hold
+it. Whoever reads the sheet now needs to know the times are the
+shop's. Say so in the column heading, such as \emph{Start
+(Pacific)}, or keep UTC and say that instead.
+
+% ===================================================================
+\section{From the sign-in log to a workbook}
+% ===================================================================
+
+The lab's sign-in log is the Hours sheet from
+Chapter~\ref{ch:sheets} saved as CSV, without its Share column and
+Total row: twenty visits by five people over a week. Its first two
+lines are
+
+\begin{center}
+\small
+\texttt{Date,Name,Subteam,Task,Start,End,Hours}\\
+\texttt{2026-12-07,Maya,software,drive,15:30,17:30,2.00}
+\end{center}
+
+The program has three steps: read the rows, give each field its
+type, and write the workbook. The first step uses everything from
+the CSV section:
+
+<<py:office-read-visits>>=
+import csv
+from datetime import date, time
+
+def read_visits(path):
+    """Each row of the CSV, as a dict of strings."""
+    with open(path, newline="",
+              encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+@
+
+The second step is the point of the lab. \texttt{fromisoformat}
+reads the ISO 8601 form of a date or a time, the
+year-month-day and hour:minute forms the log uses, and
+\texttt{float} reads a number. A field that is not in that form
+raises a \texttt{ValueError} that names it, which is better than a
+workbook that is wrong in silence.
+
+<<py:office-typed>>=
+def typed(row):
+    """The same visit, each field as its own type."""
+    return {
+        "Date": date.fromisoformat(row["Date"]),
+        "Name": row["Name"],
+        "Subteam": row["Subteam"],
+        "Task": row["Task"],
+        "Start": time.fromisoformat(row["Start"]),
+        "End": time.fromisoformat(row["End"]),
+        "Hours": float(row["Hours"]),
+    }
+@
+
+The third step writes one row per visit and a Total row with a
+\texttt{SUM} formula, and gives the date, time, and hours columns
+number formats like the ones in Chapter~\ref{ch:sheets}.
+\texttt{sheet.max\_row} is the number of the last filled row, and
+an \emph{f-string}, a string with an \texttt{f} in front, fills in
+the value of each name in braces:
+
+<<py:office-write-workbook>>=
+from openpyxl import Workbook
+
+COLUMNS = ["Date", "Name", "Subteam", "Task",
+           "Start", "End", "Hours"]
+FORMATS = {"A": "yyyy-mm-dd", "E": "hh:mm",
+           "F": "hh:mm", "G": "0.00"}
+
+def write_workbook(visits, path):
+    """One row per visit, then a Total row."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Hours"
+    sheet.append(COLUMNS)
+    for visit in visits:
+        sheet.append([visit[c] for c in COLUMNS])
+    last = sheet.max_row
+    sheet.append(["Total"] + [None] * 5
+                 + [f"=SUM(G2:G{last})"])
+    for col, fmt in FORMATS.items():
+        for cell in sheet[col][1:last]:
+            cell.number_format = fmt
+    book.save(path)
+@
+
+\texttt{sheet["G"]} is the whole column G as a tuple of cells, and
+\texttt{[1:last]} skips the heading and stops before the Total row.
+Run the three steps on the log, and check the cells:
+
+<<py:office-visits>>=
+lab = Path("labs/ch16-python-office/projects")
+rows = read_visits(lab / "complete/hours.csv")
+print(rows[3]["Task"])
+visits = [typed(row) for row in rows]
+write_workbook(visits, OUT / "team.xlsx")
+
+sheet = load_workbook(OUT / "team.xlsx")["Hours"]
+print([c.data_type for c in sheet[2]])
+print(sheet["G22"].value)
+done = recalculate(OUT / "team.xlsx", OUT / "calc")
+print(load_workbook(done, data_only=True)
+      ["Hours"]["G22"].value)
+@
+
+<<text:office-visits-out>>=
+review, merge
+['d', 's', 's', 's', 'd', 'd', 'n']
+=SUM(G2:G21)
+29.5
+@
+
+Ana's task kept its comma. \texttt{sheet[2]} is row 2 as a tuple
+of cells: a number in square brackets picks a row, and a letter, as
+in \texttt{sheet["G"]}, picks a column. The row starts with a date
+(\texttt{d}), then three strings, then two times, which openpyxl
+also marks \texttt{d}, then the hours as a number (\texttt{n}).
+The total, calculated by LibreOffice, is 29.5 hours, the same as
+the team sheet's Total row in Chapter~\ref{ch:sheets}.
+
+% ===================================================================
+\section{A Word document from Python}
+% ===================================================================
+
+The coach would also like a one-page summary to print. The library
+for DOCX files is python-docx. Its name trips people up: you
+install \emph{python-docx}, and you import \texttt{docx}. On PyPI,
+the Python Package Index that \texttt{pip} downloads from, there is
+also a package named plain \texttt{docx}, an old, unrelated library
+that does not work with Python~3. \texttt{pip install docx} installs
+that one.
+
+<<package:python-docx>>=
+{
+  "name": "python-docx",
+  "install": "sudo apt install python3-docx",
+  "home": "https://github.com/python-openxml/python-docx",
+  "docs": "https://python-docx.readthedocs.io/en/latest/",
+  "tour": "https://python-docx.readthedocs.io/en/latest/user/quickstart.html",
+  "note": "Debian 13 packages version 1.1.2; pip install python-docx in a virtual environment gets the newest. The import name is docx. Do not pip install docx, which is a different, abandoned package. It reads and writes DOCX, not the old binary DOC, and not ODT.",
+  "fedora": "sudo dnf install python3-docx"
+}
+@
+
+The summary adds up each person's hours from the visits, then
+writes a heading, a sentence, and a table. Chapter~\ref{ch:words}
+argued for styles over direct formatting, and python-docx works the
+same way: you name a style, such as \emph{Heading 1} or \emph{Table
+Grid}, from the ones its starting document defines, and Word or
+Writer decides what that style looks like.
+
+<<py:office-docx>>=
+from collections import defaultdict
+
+from docx import Document
+
+per_person = defaultdict(float)
+for visit in visits:
+    per_person[visit["Name"]] += visit["Hours"]
+
+doc = Document()
+doc.add_heading("Shop hours", level=1)
+doc.add_paragraph(
+    f"Week of {visits[0]['Date']:%B %-d}: "
+    f"{len(visits)} visits.")
+table = doc.add_table(rows=1, cols=2)
+table.style = "Table Grid"
+table.cell(0, 0).text = "Name"
+table.cell(0, 1).text = "Hours"
+for name in sorted(per_person):
+    cells = table.add_row().cells
+    cells[0].text = name
+    cells[1].text = f"{per_person[name]:.2f}"
+doc.save(OUT / "hours.docx")
+
+again = Document(OUT / "hours.docx")
+for p in again.paragraphs:
+    print(f"{p.style.name}: {p.text}")
+for row in again.tables[0].rows[:3]:
+    print([cell.text for cell in row.cells])
+@
+
+<<text:office-docx-out>>=
+Heading 1: Shop hours
+Normal: Week of December 7: 20 visits.
+['Name', 'Hours']
+['Ana', '6.00']
+['Dev', '5.50']
+@
+
+\texttt{defaultdict(float)} is a dictionary that starts any new
+name at 0.0, so \texttt{+=} works the first time a name appears.
+\texttt{\{visits[0]['Date']:\%B \%-d\}} formats the first visit's
+date as the month's name and the day without a leading zero;
+\texttt{\%-d} is a Linux and Mac form, and Windows spells it
+\texttt{\%\#d}. Reading the file back shows the styles by name,
+the same names Chapter~\ref{ch:words} counted in
+\texttt{word/document.xml}. \texttt{paragraphs} lists only the
+paragraphs outside tables; the table's text is in \texttt{tables}.
+
+One thing about reading Word files that other people made: a
+paragraph is stored as \emph{runs}, stretches of text that share
+the same formatting, and a word that someone edited, or
+spell-checked, can be split across several runs.
+\texttt{p.text} joins them for you, so search \texttt{p.text}, not
+the runs, when you look for a word.
+
+To print it, have LibreOffice make a PDF, as in
+Chapter~\ref{ch:words}:
+
+<<bash:office-pdf>>=
+#!/bin/sh
+cd /tmp/office
+soffice --headless --convert-to pdf hours.docx \
+  >/dev/null
+ls hours.*
+@
+
+<<text:office-pdf-out>>=
+hours.docx
+hours.pdf
+hours.xlsx
+@
+
+OpenDocument files, ODS and ODT, have libraries too: odfpy reads
+and writes them, and pandas can read an ODS with it. The simpler
+path, if you have LibreOffice, is to convert the file to XLSX or
+DOCX with \texttt{soffice} and use the two libraries in this
+chapter.
+
+% WORKBENCH: none yet. doc/answers.md has no answer about scripting
+% Excel or Word; ask the author whether he automated spreadsheets
+% or reports at work, and with what.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch16-python-office}{Refuse a zip that has no workbook part.}
+\notebooklink{ch16-python-office}{Give each CSV field its type so the workbook's total adds up.}
 
-The finished program builds a tiny workbook and then refuses two
-lookalikes: a zip that has no workbook part, and bytes that are not
-a zip. The started program treats every zip as a workbook. Require
-the workbook part.
+The lab is the program from this chapter, \texttt{report.py}, with
+the sign-in log, \texttt{hours.csv}, and a set of tests,
+\texttt{test\_report.py}. The finished copy is in
+\texttt{projects/complete}. In \texttt{projects/started},
+\texttt{typed} hands back every field as the string it read, so the
+workbook looks right in Calc and adds up to nothing. You need
+openpyxl from the sidebar at the start of the chapter, and
+LibreOffice for the last test. From the top of the repository,
+after \texttt{make labs}:
+
+<<bash:office-lab-started>>=
+#!/bin/sh
+cd labs/ch16-python-office/projects/started
+python3 report.py hours.csv /tmp/office/started.xlsx
+python3 -m unittest test_report 2>&1 | tail -1
+@
+
+<<text:office-lab-started-out>>=
+wrote /tmp/office/started.xlsx: 20 visits
+row 2 types: s s s s s s s
+G22 =SUM(G2:G21)
+FAILED (failures=3)
+@
+
+Every cell in row 2 is a string. The tests say what is wrong in
+words; run \texttt{python3 -m unittest -v test\_report} to read
+them. One test, the LibreOffice one, has the started workbook
+calculated and finds a total of 0: \texttt{SUM} skipped twenty
+cells of text. Another test checks that the total has no cached
+value at all before LibreOffice sees it, and it passes in both
+copies, because that is how openpyxl works. When your
+\texttt{typed} is right, the program prints
+
+\begin{center}
+\small
+\texttt{row 2 types: d s s s d d n}
+\end{center}
+
+\noindent and the last line of the tests is \texttt{OK}. The tests
+write only into a temporary folder that they delete, and give
+LibreOffice a throwaway profile there. If \texttt{soffice} is not
+installed, that one test is skipped and says so.
+
+\paragraph{Your turn.} Add a second sheet, \emph{People}, to the
+workbook: one row per name, with a formula that totals that
+person's hours from the Hours sheet, such as
+
+\begin{center}
+\small\texttt{=SUMIF(Hours!B\$2:B\$21,A2,Hours!G\$2:G\$21)}
+\end{center}
+
+\noindent \texttt{book.create\_sheet("People")} makes the sheet. Then have
+\texttt{recalculate} fill in the values, read them back with
+\texttt{data\_only=True}, and check that they match the table in
+the Word document.
 
 <<project:labs/ch16-python-office/README.md>>=
-# Lab: a workbook is a zip with a workbook part
+# Lab: from the sign-in log to a workbook
 
-    python3 labs/ch16-python-office/projects/complete/workbook.py
+You need openpyxl (`sudo apt install python3-openpyxl`) and, for
+one test, LibreOffice (`soffice`).
 
-The complete program prints the part names, then True, True, True,
-False, False. Mia is in the sheet, 42 is in the sheet, the archive
-is a workbook, a zip of a readme is not, and plain bytes are not.
+    cd labs/ch16-python-office/projects/started
+    python3 report.py hours.csv /tmp/office/started.xlsx
+    python3 -m unittest -v test_report
 
-    python3 labs/ch16-python-office/projects/started/workbook.py
+The started `typed()` returns every field as a string, so the
+workbook holds text: row 2's types are `s s s s s s s`, and the
+total, once LibreOffice calculates it, is 0. Make `typed()` return
+a `date` for Date, a `time` for Start and End, and a `float` for
+Hours. Then row 2 is `d s s s d d n`, the total is 29.5, and the
+tests print OK.
 
-The started program prints True, then False. The True is the bug:
-a zip of a readme is not a workbook. When `is_xlsx` requires the
-part `xl/workbook.xml`, that line is False.
+`projects/complete` is the finished program. The tests write only
+into a temporary folder and give LibreOffice a throwaway profile,
+so your own LibreOffice settings are not touched.
+
+`hours.csv` is the Hours sheet from the Chapter 5 lab, made up for
+this book.
 
 Notebook: `notebooks/ch16-python-office.ipynb`.
 @
 
-<<project:labs/ch16-python-office/projects/complete/workbook.py>>=
-<<py:office-xlsx>>
+<<project:labs/ch16-python-office/projects/complete/hours.csv>>=
+Date,Name,Subteam,Task,Start,End,Hours
+2026-12-07,Maya,software,drive,15:30,17:30,2.00
+2026-12-07,Dev,software,vision,15:30,17:15,1.75
+2026-12-07,Sam,software,auto,15:45,17:30,1.75
+2026-12-07,Ana,software,"review, merge",15:30,17:30,2.00
+2026-12-08,Maya,software,drive,15:45,17:00,1.25
+2026-12-08,Dev,software,vision,15:30,16:00,0.50
+2026-12-08,Sam,software,auto,15:30,17:45,2.25
+2026-12-08,Rosa,captain,schedule,15:30,17:30,2.00
+2026-12-09,Maya,software,arm,15:30,17:00,1.50
+2026-12-09,Dev,software,auto,15:45,17:00,1.25
+2026-12-09,Sam,software,auto,15:30,16:30,1.00
+2026-12-09,Ana,software,"review, merge",15:30,17:30,2.00
+2026-12-10,Maya,software,arm,15:45,17:15,1.50
+2026-12-10,Dev,software,auto,16:00,17:15,1.25
+2026-12-10,Sam,software,auto,15:45,17:00,1.25
+2026-12-10,Rosa,captain,schedule,15:30,17:00,1.50
+2026-12-11,Maya,software,arm,15:30,16:00,0.50
+2026-12-11,Dev,software,auto,15:15,16:00,0.75
+2026-12-11,Sam,software,notebook,16:00,17:30,1.50
+2026-12-11,Ana,software,"review, merge",15:30,17:30,2.00
 @
 
-<<project:labs/ch16-python-office/projects/started/workbook.py>>=
-import zipfile
-from io import BytesIO
+<<project:labs/ch16-python-office/projects/started/hours.csv>>=
+<<project:labs/ch16-python-office/projects/complete/hours.csv>>
+@
 
-def is_xlsx(blob):
-    # TODO: a workbook contains the part xl/workbook.xml.
-    # Any other zip is not a spreadsheet.
-    try:
-        with zipfile.ZipFile(BytesIO(blob)) as zipped:
-            return len(zipped.namelist()) > 0
-    except zipfile.BadZipFile:
-        return False
+<<project:labs/ch16-python-office/projects/complete/report.py>>=
+"""Turn the sign-in log into a workbook.
 
-plain = BytesIO()
-with zipfile.ZipFile(plain, "w") as zipped:
-    zipped.writestr("readme.txt", "hello\n")
-print(is_xlsx(plain.getvalue()))
-print(is_xlsx(b"not a zip"))
+  python3 report.py hours.csv /tmp/office/hours.xlsx
+"""
+import sys
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+<<py:office-read-visits>>
+
+<<py:office-typed>>
+
+<<py:office-write-workbook>>
+
+def main(argv):
+    if len(argv) != 3:
+        sys.exit("usage: report.py LOG.csv OUT.xlsx")
+    src, dst = Path(argv[1]), Path(argv[2])
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    visits = [typed(row) for row in read_visits(src)]
+    write_workbook(visits, dst)
+    sheet = load_workbook(dst)["Hours"]
+    kinds = " ".join(c.data_type for c in sheet[2])
+    total = sheet.cell(sheet.max_row, 7)
+    print(f"wrote {dst}: {len(visits)} visits")
+    print(f"row 2 types: {kinds}")
+    print(f"{total.coordinate} {total.value}")
+
+if __name__ == "__main__":
+    main(sys.argv)
+@
+
+<<project:labs/ch16-python-office/projects/started/report.py>>=
+"""Turn the sign-in log into a workbook.
+
+  python3 report.py hours.csv /tmp/office/hours.xlsx
+"""
+import sys
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+<<py:office-read-visits>>
+
+def typed(row):
+    """The same visit, each field as its own type."""
+    # TODO: every value in row is a string, so the
+    # workbook gets text cells, and =SUM skips text.
+    # Return a dict with the same keys, where Date is
+    # a date, Start and End are times, and Hours is a
+    # float. date.fromisoformat, time.fromisoformat,
+    # and float read the forms in hours.csv.
+    return dict(row)
+
+<<py:office-write-workbook>>
+
+def main(argv):
+    if len(argv) != 3:
+        sys.exit("usage: report.py LOG.csv OUT.xlsx")
+    src, dst = Path(argv[1]), Path(argv[2])
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    visits = [typed(row) for row in read_visits(src)]
+    write_workbook(visits, dst)
+    sheet = load_workbook(dst)["Hours"]
+    kinds = " ".join(c.data_type for c in sheet[2])
+    total = sheet.cell(sheet.max_row, 7)
+    print(f"wrote {dst}: {len(visits)} visits")
+    print(f"row 2 types: {kinds}")
+    print(f"{total.coordinate} {total.value}")
+
+if __name__ == "__main__":
+    main(sys.argv)
+@
+
+<<project:labs/ch16-python-office/projects/complete/test_report.py>>=
+"""Tests for report.py. They write only into a temporary
+folder, and give LibreOffice a throwaway profile there.
+
+  python3 -m unittest -v test_report
+"""
+import shutil
+import subprocess
+import tempfile
+import unittest
+from datetime import date, datetime, time
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+import report
+
+LOG = Path(__file__).resolve().parent / "hours.csv"
+
+class Report(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.rows = report.read_visits(LOG)
+        self.book = self.tmp / "hours.xlsx"
+
+    def write(self):
+        visits = [report.typed(r) for r in self.rows]
+        report.write_workbook(visits, self.book)
+        return load_workbook(self.book)["Hours"]
+
+    def test_reads_every_visit(self):
+        self.assertEqual(len(self.rows), 20)
+        self.assertEqual(self.rows[3]["Task"],
+                         "review, merge")
+
+    def test_typed(self):
+        self.assertEqual(report.typed(self.rows[0]), {
+            "Date": date(2026, 12, 7),
+            "Name": "Maya", "Subteam": "software",
+            "Task": "drive",
+            "Start": time(15, 30), "End": time(17, 30),
+            "Hours": 2.0},
+            "each field should be its own type, "
+            "not the string the CSV gave")
+
+    def test_cells(self):
+        sheet = self.write()
+        self.assertEqual(sheet["A2"].value,
+                         datetime(2026, 12, 7),
+                         "A2 should be a date cell")
+        self.assertEqual(sheet["E2"].value, time(15, 30),
+                         "E2 should be a time cell")
+        self.assertEqual(sheet["G2"].value, 2.0,
+                         "G2 should be a number cell")
+        self.assertEqual(sheet["G22"].value,
+                         "=SUM(G2:G21)")
+
+    def test_no_cached_total(self):
+        # openpyxl writes formulas but never calculates
+        # them, so the saved file has no value for G22.
+        self.write()
+        cached = load_workbook(self.book, data_only=True)
+        self.assertIsNone(cached["Hours"]["G22"].value)
+
+    @unittest.skipUnless(shutil.which("soffice"),
+                         "LibreOffice is not installed")
+    def test_libreoffice_total(self):
+        self.write()
+        profile = (self.tmp / "profile").as_uri()
+        out = self.tmp / "calc"
+        subprocess.run(
+            ["soffice", "--headless",
+             "-env:UserInstallation=" + profile,
+             "--convert-to", "xlsx",
+             "--outdir", str(out), str(self.book)],
+            check=True, capture_output=True, timeout=120)
+        done = load_workbook(out / "hours.xlsx",
+                             data_only=True)
+        self.assertEqual(done["Hours"]["G22"].value, 29.5,
+                         "=SUM skips cells that hold text")
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch16-python-office/projects/started/test_report.py>>=
+<<project:labs/ch16-python-office/projects/complete/test_report.py>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch47-com>>=
+<<quiz:office-com>>=
 {
-  "question": "Where does Excel COM automation run?",
+  "question": "Where does Excel COM automation with pywin32 run?",
   "choices": [
     "On any Debian machine, with no extra programs",
-    "On Windows, with Excel installed and pywin32 available",
-    "Inside the csv module, which starts Excel for you",
-    "Inside openpyxl, which is a COM server"
+    "On Windows, with Excel installed",
+    "Anywhere openpyxl runs, because openpyxl starts Excel",
+    "On a Mac, through Excel for the Mac"
   ],
   "answer": 1,
-  "hint": "COM talks to Excel. Excel has to be there. Debian uses the file instead.",
-  "context": "Dispatch of Excel.Application is a Windows conversation. CSV and XLSX libraries run wherever Python runs. The notebook executes the file-format cell and shows the COM listing as text."
+  "hint": "COM is a conversation with Excel, so Excel has to be there.",
+  "context": "COM is a Windows mechanism, and the program on the other end is Excel. openpyxl and python-docx read and write the files themselves and never start Excel or Word, which is why they run on Linux."
 }
 @
 
-<<quiz:ch47-xlsx>>=
+<<quiz:office-cached>>=
 {
-  "question": "What is an xlsx file, physically?",
+  "question": "A program writes =SUM(B2:B4) into B5 with openpyxl and saves. Another program opens the file with load_workbook(path, data_only=True). What is B5's value?",
   "choices": [
-    "A single binary blob with no named parts",
-    "A zip archive of XML parts, including a workbook and a sheet",
-    "A shell script that launches Excel",
-    "A beamer frame"
+    "The sum of B2 to B4",
+    "The text =SUM(B2:B4)",
+    "None",
+    "0"
+  ],
+  "answer": 2,
+  "hint": "data_only reads the cached value. Who calculated it?",
+  "context": "openpyxl never calculates, so it saves the formula with an empty cached value. Without data_only you get the formula as text. Open and save the file in Calc or Excel, or convert it with soffice --headless, and the cached value is filled in."
+}
+@
+
+<<quiz:office-bom>>=
+{
+  "question": "A CSV saved by Excel's CSV UTF-8 choice is read with encoding=\"utf-8\". The header looks like Name,Hours, but row[\"Name\"] raises KeyError. Why?",
+  "choices": [
+    "The file has Windows line endings",
+    "A byte order mark at the start of the file became part of the first column's name",
+    "DictReader only accepts lowercase keys",
+    "The file is really Windows-1252"
   ],
   "answer": 1,
-  "hint": "Zipfile can list the parts. The workbook part is the mark of a workbook.",
-  "context": "openpyxl writes this package for you, including the parts a hand-built example leaves out. CSV is the text alternative when you only need values."
+  "hint": "Print the keys with repr, and look before the N.",
+  "context": "Excel's CSV UTF-8 starts the file with a byte order mark. Read as plain UTF-8 it becomes the character \\ufeff in front of Name. encoding=\"utf-8-sig\" removes it, and reads files without one too."
+}
+@
+
+<<quiz:office-text>>=
+{
+  "question": "A program writes the hours as strings, such as \"1.75\", and a Total cell with =SUM over them. What does the total show once a spreadsheet calculates it?",
+  "choices": [
+    "The right total, because the spreadsheet converts the strings",
+    "0, or only the cells that were numbers, because SUM skips text",
+    "An error, #VALUE!",
+    "The formula as text"
+  ],
+  "answer": 1,
+  "hint": "Look at the data_type of each cell: n or s.",
+  "context": "openpyxl writes a Python string as a text cell even when it is digits. SUM adds numbers and skips text, in Calc and in Excel, with no error. Convert with float, date.fromisoformat, and time.fromisoformat before writing."
+}
+@
+
+<<quiz:office-zone>>=
+{
+  "question": "Why does openpyxl refuse to save datetime(2026, 12, 7, 23, 30, tzinfo=timezone.utc)?",
+  "choices": [
+    "Spreadsheet cells cannot hold times",
+    "A spreadsheet cell has no time zone, so openpyxl makes you decide which clock the time is on",
+    "UTC is not a real time zone",
+    "openpyxl only accepts dates before 1900"
+  ],
+  "answer": 1,
+  "hint": "A cell holds a number of days. Whose days?",
+  "context": "Convert the time to the zone you want with astimezone, drop the zone with replace(tzinfo=None), and say in the column heading which clock it is."
+}
+@
+
+<<quiz:office-pip>>=
+{
+  "question": "You want python-docx in a virtual environment. What do you type?",
+  "choices": [
+    "pip install docx",
+    "pip install python-docx",
+    "pip install word",
+    "pip install openpyxl"
+  ],
+  "answer": 1,
+  "hint": "The install name and the import name differ.",
+  "context": "You install python-docx and write import docx. The PyPI package named docx is an old, different library. On Debian outside a virtual environment, sudo apt install python3-docx."
 }
 @
 
@@ -359,32 +1131,56 @@ print(is_xlsx(b"not a zip"))
 \section{For more information}
 % ===================================================================
 
-On Debian, stay with the file. Read a CSV with the standard
-library, and open a real XLSX with openpyxl after you install it.
-On a Windows machine that already has Excel, the COM listing is the
-other door, and it is worth typing once so you can see Excel follow
-the calls. Chapter~\ref{ch:sheets} is the story of the grid those
-files came from.
+openpyxl's tutorial, linked from its sidebar, is short and worth
+reading whole; its pages on styles and on charts go further than
+this chapter, and a chart openpyxl writes is drawn by Excel or Calc
+when the file is opened. The \texttt{csv} module's page in the
+Python documentation lists the other \emph{dialects}, such as
+tab-separated files and semicolon-separated ones from countries
+that write a decimal comma. The python-docx quickstart covers
+pictures, page breaks, and sections. For Windows and Excel, the
+pywin32 project links to its documentation and examples, and
+Microsoft documents Excel's object model, the names such as
+\texttt{Workbooks} and \texttt{Range} that the COM listing uses.
+
+Then try the other direction. Save a workbook from Calc with a few
+formulas, read it with \texttt{data\_only=True}, change a number
+with openpyxl, save, and read it again. Which cached values
+survived? Chapter~\ref{ch:data} takes the same tables into pandas,
+and Chapter~\ref{ch:sheets} is where they came from.
 
 \subsection{References}
 
 \begin{itemize}
-\item The Python standard library pages for \texttt{csv} and \texttt{zipfile}.
-\item openpyxl. \url{https://openpyxl.readthedocs.io/en/stable/}
+\item openpyxl documentation, including the \texttt{data\_only} note under Simple usage. \url{https://openpyxl.readthedocs.io/en/stable/usage.html}
+\item python-docx documentation. \url{https://python-docx.readthedocs.io/en/latest/}
+\item Python Standard Library: \texttt{csv}, including the \texttt{newline=""} footnote. \url{https://docs.python.org/3/library/csv.html}
+\item Python Standard Library: \texttt{zoneinfo}. \url{https://docs.python.org/3/library/zoneinfo.html}
+\item Python Standard Library: \texttt{subprocess}. \url{https://docs.python.org/3/library/subprocess.html}
+\item RFC 4180, Common Format and MIME Type for Comma-Separated Values (CSV) Files. \url{https://www.rfc-editor.org/rfc/rfc4180}
+\item Microsoft, ``Excel incorrectly assumes that the year 1900 is a leap year.'' \url{https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year}
+\item LibreOffice Help, Starting the LibreOffice Software With Parameters. \url{https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html}
 \item pywin32. \url{https://github.com/mhammond/pywin32}
+\item Microsoft, Excel VBA object model reference. \url{https://learn.microsoft.com/en-us/office/vba/api/overview/excel/object-model}
 \item Ecma International, ECMA-376, Office Open XML. \url{https://www.ecma-international.org/publications-and-standards/standards/ecma-376/}
-\item Chapter~\ref{ch:sheets} and Chapter~\ref{ch:python}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{COM.} The Component Object Model, a Windows way for one program to call another. Excel automation through COM requires Windows and an installed copy of Excel.
+\paragraph{Byte order mark.} Three bytes at the start of a UTF-8 file that mark it as UTF-8. Excel's CSV UTF-8 writes one; Python's \texttt{utf-8-sig} encoding removes it.
+\paragraph{Cached value.} The value a formula last produced, saved in the file next to the formula so that a program that cannot calculate can still read it. openpyxl saves formulas without one.
+\paragraph{COM.} The Component Object Model, a Windows mechanism for one program to start another and call its functions. Excel automation through COM requires Windows and an installed copy of Excel.
+\paragraph{Encoding.} The rule that turns letters into bytes and back, such as UTF-8 or Windows-1252.
+\paragraph{Library.} Code someone else wrote and published, which a program loads with \texttt{import}.
 \paragraph{Office Open XML.} The family of zip-and-XML formats behind XLSX and DOCX. ECMA-376 describes it.
-\paragraph{openpyxl.} A Python library that reads and writes XLSX without starting Excel.
-\paragraph{pywin32.} The Python package that exposes Windows COM. \texttt{win32com.client.Dispatch} is the call that asks for Excel.
+\paragraph{openpyxl.} A Python library that reads and writes XLSX files without starting Excel. It does not calculate formulas.
+\paragraph{python-docx.} A Python library, imported as \texttt{docx}, that reads and writes DOCX files without starting Word.
+\paragraph{pywin32.} The Python package that makes Windows COM calls. \texttt{win32com.client.Dispatch} is the call that asks for Excel.
+\paragraph{Serial number (date).} How a spreadsheet stores a date: the count of days since December~30, 1899, with the time of day as a fraction.
+\paragraph{User profile (LibreOffice).} The folder where LibreOffice keeps its settings. \texttt{-env:UserInstallation} names a different one.
 <<beamer:ch16>>=
 \title{Python and Microsoft Excel}
-\subtitle{COM, and the file}
+\subtitle{Workbooks and documents from a program}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
@@ -392,16 +1188,23 @@ files came from.
 \end{frame}
 \begin{frame}{Two doors}
   \begin{itemize}
-    \item COM drives Excel. It is Windows only, and Excel must be installed.
-    \item The file works everywhere. CSV is text. XLSX is a zip of XML.
-    \item This book's runnable cell builds the zip.
+    \item COM drives Excel itself. Windows only, and Excel must be installed.
+    \item The file works everywhere: openpyxl for XLSX, python-docx for DOCX.
+    \item CSV is text, and the \texttt{csv} module reads it.
   \end{itemize}
 \end{frame}
-\begin{frame}{Libraries}
+\begin{frame}{A formula and its cached value}
   \begin{itemize}
-    \item \texttt{csv} and \texttt{zipfile} are in the standard library.
-    \item openpyxl writes a real XLSX workbook.
-    \item pywin32 is the Windows package for COM.
+    \item openpyxl writes \texttt{=SUM(B2:B4)} and never calculates it.
+    \item \texttt{data\_only=True} reads the cached value: \texttt{None} until a spreadsheet saves the file.
+    \item \texttt{soffice --headless --convert-to xlsx} fills the values in.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Types}
+  \begin{itemize}
+    \item Every CSV field is a string. \texttt{SUM} skips text.
+    \item Dates are day counts; a cell has no time zone.
+    \item Open CSV files with \texttt{newline=""} and \texttt{encoding="utf-8-sig"}.
   \end{itemize}
 \end{frame}
 \end{document}
