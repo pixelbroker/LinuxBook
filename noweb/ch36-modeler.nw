@@ -8,38 +8,525 @@
 % ===================================================================
 
 Suppose you and a friend are building a small game, and the enemy is
-a tetrahedron because a tetrahedron is the simplest solid that is
-not a box. You can write the four points down. You cannot tell, from
-the numbers, whether the shape looks like a spike or like a flat
-kite. You need to turn it.
+a tetrahedron, a solid with four triangular faces, because it is the
+simplest solid that is not a box. You can write its four corners
+down as numbers. You cannot tell, from the numbers, whether the shape
+looks like a spike or like a flat kite. You need to turn it.
 
 A modeler is the program that lets you turn it. This one reads a
-scene file, opens a window, and draws with OpenGL. The file is not
-only the tetrahedron. A small game wants a floor, a ball, a cone, a
-ring, and the five regular solids people have known since Euclid.
-The left and right arrow keys orbit that whole table. The \texttt{S}
-key writes the file back out, in a format the ray tracer in the next
-chapter already knows how to read. You are not building Blender. You
-are building the smallest program in which a class, a file, and a
-graphics pipeline meet.
+scene file, opens a window, and draws with OpenGL, the drawing
+library from Chapter~\ref{ch:graphics}. The file holds more than the
+tetrahedron. A small game wants a floor, a ball, a cone, a ring, and
+the five regular solids, which Euclid proved are the only five. The
+left and right arrow keys turn that whole table. The \texttt{S} key
+writes the scene file back out, in a format the ray tracer in
+Chapter~\ref{ch:trace} reads. The \texttt{E} key writes the
+triangles as an OBJ file, a format other 3D programs read. You are
+not building Blender. You are building the smallest program in which
+a class, a file, some geometry, and a graphics pipeline meet.
 
-Build the finished version and orbit the shape before you read the
-classes. You will need the SDL2 and OpenGL development packages
-from the sidebar in Chapter~\ref{ch:dsa}, and a machine with a
-display.
+Build the finished version and turn the table before you read the
+code. You will need the SDL2 and OpenGL development packages from the
+sidebar in Chapter~\ref{ch:dsa}, and a machine with a display.
 
 <<cookbook:run-modeler>>=
 {
-  "title": "Orbit the scene",
+  "title": "Turn the scene",
   "steps": [
     "make -C labs/ch36-modeler/projects/complete",
-    "labs/ch36-modeler/projects/complete/model labs/ch36-modeler/projects/complete/room.scene"
+    "cd labs/ch36-modeler/projects/complete",
+    "./model room.scene",
+    "make test"
   ],
-  "note": "Left and right arrows rotate. S saves the scene. Escape quits. The program needs a display. If sdl2-config is missing, install the package above and try again."
+  "note": "Left and right arrows turn the table. S saves the scene. E writes room.obj. Escape quits. The window needs a display; make test does not. If sdl2-config is missing, install the SDL2 and OpenGL packages and try again."
 }
 @
 
+A window opens with a grey floor and three rows of colored shapes,
+seen from above and in front.
+Press the right arrow a few times. The near edge of the table slides
+to the right and the far edge to the left: the table spins
+counterclockwise, as seen from above. The last command,
+\texttt{make test}, runs the geometry tests, which need no window. It
+prints \texttt{ok} on each line and \texttt{all 29 checks passed} at
+the end.
+
+
 \marginphoto{teapot.png}{The Utah teapot. Martin Newell built it in 1975 because he needed a familiar shape to test a renderer. A tetrahedron is the same kind of test, with four triangles instead of hundreds.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+% ===================================================================
+\section{Points, arrows, and triangles}
+% ===================================================================
+
+Everything on that table is made of numbers in threes. This section
+names them before the code uses them.
+
+\textbf{Coordinates.} A point in space is three numbers,
+$(x, y, z)$. In this book, as in OpenGL, $x$ grows to the right, $y$
+grows up, and $z$ grows toward you, out of the screen. The point
+$(2, 0, 1)$ is two steps right and one step toward you. Hold up your
+right hand: thumb right ($x$), first finger up ($y$), middle finger
+toward your face ($z$). Axes that match a right hand are called
+\emph{right-handed}, and every rule below assumes them.
+
+\textbf{Vectors.} A \emph{vector} is three numbers that mean a move:
+how far right, how far up, how far toward you. Subtract one point
+from another and you get the vector between them. From
+$A = (1, 0, 0)$ to $B = (3, 2, 0)$ is
+$B - A = (3-1,\ 2-0,\ 0-0) = (2, 2, 0)$. Its \emph{length} comes from
+Pythagoras: $\sqrt{2^2 + 2^2 + 0^2} = \sqrt{8} \approx 2.83$. A vector
+of length 1 is a \emph{unit vector}; it is only a direction.
+
+\textbf{Dot product.} Multiply two vectors number by number and add:
+$(a_x, a_y, a_z) \cdot (b_x, b_y, b_z) = a_x b_x + a_y b_y + a_z b_z$.
+For two unit vectors the answer is 1 when they point the same way, 0
+when they are at right angles, and $-1$ when they point opposite
+ways. $(1, 0, 0) \cdot (0, 1, 0) = 0$: right and up are at right
+angles. The modeler uses this to light a face.
+
+\textbf{Cross product.} The \emph{cross product} of two vectors is a
+third vector at right angles to both:
+\[
+a \times b = (a_y b_z - a_z b_y,\ \ a_z b_x - a_x b_z,\ \ a_x b_y - a_y b_x).
+\]
+Its length is the area of the parallelogram the two vectors make.
+Here it is on a triangle with corners $A = (0, 0, 0)$,
+$B = (2, 0, 0)$, and $C = (0, 1, 0)$. The two edges from $A$ are
+$B - A = (2, 0, 0)$ and $C - A = (0, 1, 0)$, and
+\[
+(2, 0, 0) \times (0, 1, 0)
+= (0 \cdot 0 - 0 \cdot 1,\ \ 0 \cdot 0 - 2 \cdot 0,\ \ 2 \cdot 1 - 0 \cdot 0)
+= (0, 0, 2).
+\]
+The answer points straight at you, along $z$. Its length is 2, the
+area of a 2-by-1 rectangle, so the triangle, half of that rectangle,
+has area 1. Swap the edges and you get $(0, 0, -2)$: the same size,
+pointing away from you.
+
+\textbf{Meshes.} A \emph{vertex} is a corner: a point, and sometimes
+more about it, such as a color. An \emph{edge} is the straight line
+between two vertices. A \emph{face} is a flat piece of surface
+bounded by edges; in this program every face is a triangle. A
+\emph{mesh} is a list of vertices plus a list of faces, where each
+face names its three corners by their positions in the vertex list.
+A cube's corner is in three faces, but it is stored once, and each
+face holds only its number. Move that one vertex and all three faces
+follow.
+
+\textbf{Normals and winding.} A face's \emph{normal} is a unit vector
+at right angles to it, pointing out of one side. The cross product of
+two edges gives one, and which side it points out of depends on the
+order of the corners. That order is the face's \emph{winding order}.
+Curl the fingers of your right hand from the first edge
+($A \to B$) toward the second ($A \to C$); your thumb points along
+the cross product. That is the \emph{right-hand rule}. Seen from the
+side the thumb points to, the corners $A$, $B$, $C$ go around
+counterclockwise. OpenGL and the common file formats agree on one
+convention: list a face's corners counterclockwise as seen from
+outside the solid, and its normal points out.
+
+\textbf{Back-face culling.} On a closed solid you never see a face
+from behind; something nearer always covers it. When a face's
+corners land on the screen in clockwise order, the face is turned
+away from you, and the graphics card can skip it without drawing.
+That is \emph{back-face culling}. It saves about half the work on a
+closed solid. It also shows you mistakes: a face whose corners are
+listed in the wrong order is skipped when it faces you and drawn
+when it faces away, so a hole appears in your solid. An earlier
+version of this chapter's scene file listed the pyramid's corners the
+wrong way round. With culling on, its four sides vanished, and all
+that showed was the inside of its far side, seen through its
+edges.
+
+Here is the vector the modeler and the ray tracer share. A
+\texttt{struct} in C++ is a \texttt{class} whose members are public
+by default, and these few member functions are the arithmetic above.
+
+<<cppfrag:model-vec>>=
+struct Vec3 {
+    double x = 0, y = 0, z = 0;
+    Vec3 operator+(Vec3 o) const {
+        return {x + o.x, y + o.y, z + o.z};
+    }
+    Vec3 operator-(Vec3 o) const {
+        return {x - o.x, y - o.y, z - o.z};
+    }
+    Vec3 operator*(double s) const {
+        return {x * s, y * s, z * s};
+    }
+    double dot(Vec3 o) const {
+        return x * o.x + y * o.y + z * o.z;
+    }
+    Vec3 cross(Vec3 o) const {
+        return {y * o.z - z * o.y,
+                z * o.x - x * o.z,
+                x * o.y - y * o.x};
+    }
+    double length() const {
+        return std::sqrt(dot(*this));
+    }
+    Vec3 norm() const;  // same direction, length 1
+};
+@
+
+The real \texttt{Vec3} in \texttt{shapes.hpp} also defines
+\texttt{norm}, which divides a vector by its length, and returns
+$(0, 0, 0)$ for a vector too short to have a direction.
+
+The geometry module, \texttt{geometry.hpp}, builds on it. Two small
+functions find a face's corners and its normal. \texttt{Preview} is
+the mesh type: a list of vertices and a list of indices, three per
+triangle.
+
+<<cppfrag:geom-faces>>=
+inline size_t face_count(const Preview& mesh) {
+    return mesh.indices.size() / 3;
+}
+
+// The corners of triangle i, in the order listed.
+inline void corners(const Preview& mesh, size_t i,
+                    Vec3& a, Vec3& b, Vec3& c) {
+    auto at = [&](size_t k) {
+        size_t index = static_cast<size_t>(
+            mesh.indices[3 * i + k]);
+        return mesh.vertices[index];
+    };
+    a = at(0);
+    b = at(1);
+    c = at(2);
+}
+
+// (b - a) x (c - a). It points out of the side from
+// which a, b, c run counterclockwise, and its
+// length is twice the triangle's area.
+inline Vec3 face_cross(const Preview& mesh, size_t i) {
+    Vec3 a, b, c;
+    corners(mesh, i, a, b, c);
+    return (b - a).cross(c - a);
+}
+
+inline Vec3 face_normal(const Preview& mesh,
+                        size_t i) {
+    return face_cross(mesh, i).norm();
+}
+@
+
+% ===================================================================
+\section{Moving points: transforms and matrices}
+% ===================================================================
+
+Turning the table means moving every vertex. A rule that moves points
+is a \emph{transform}. Three kinds do almost everything: a
+\emph{translation} slides every point the same distance, a
+\emph{rotation} turns them about an axis, and a \emph{scale}
+stretches them away from the origin.
+
+Rotation first. Turning a point by an angle $\theta$ about the $y$
+axis leaves its height alone and mixes $x$ and $z$:
+\[
+x' = \cos\theta\, x + \sin\theta\, z, \qquad
+y' = y, \qquad
+z' = -\sin\theta\, x + \cos\theta\, z.
+\]
+A \emph{matrix} is a grid of numbers that holds such a rule. Write
+the three right-hand sides as three rows, one column for each of $x$,
+$y$, and $z$:
+\[
+R_y(\theta) =
+\begin{pmatrix}
+\cos\theta & 0 & \sin\theta \\
+0 & 1 & 0 \\
+-\sin\theta & 0 & \cos\theta
+\end{pmatrix}.
+\]
+Multiplying a matrix by a vector is the rule again: each number of the
+answer is one row of the matrix, dotted with the vector. Turn the
+point $(2, 0, 1)$ by $90^\circ$, where $\cos 90^\circ = 0$ and
+$\sin 90^\circ = 1$:
+\[
+\begin{pmatrix}
+0 & 0 & 1 \\
+0 & 1 & 0 \\
+-1 & 0 & 0
+\end{pmatrix}
+\begin{pmatrix} 2 \\ 0 \\ 1 \end{pmatrix}
+=
+\begin{pmatrix}
+0 \cdot 2 + 0 \cdot 0 + 1 \cdot 1 \\
+0 \cdot 2 + 1 \cdot 0 + 0 \cdot 1 \\
+-1 \cdot 2 + 0 \cdot 0 + 0 \cdot 1
+\end{pmatrix}
+=
+\begin{pmatrix} 1 \\ 0 \\ -2 \end{pmatrix}.
+\]
+Which way did it turn? Point your right thumb up the $y$ axis. Your
+fingers curl the way a positive angle turns: counterclockwise, seen
+from above. The point that was right and toward you, $(2, 0, 1)$, is
+now right and away from you, $(1, 0, -2)$. OpenGL's own
+\texttt{glRotate} turns the same way.
+
+\textbf{Homogeneous coordinates.} A $3 \times 3$ matrix can rotate and
+scale, but it cannot translate: it always sends $(0, 0, 0)$ to
+$(0, 0, 0)$. The fix is a fourth number, $w$. A point is written
+$(x, y, z, 1)$ and a matrix is $4 \times 4$, with the move in its last
+column. To slide everything 5 units away from you (along $-z$):
+\[
+\begin{pmatrix}
+1 & 0 & 0 & 0 \\
+0 & 1 & 0 & 0 \\
+0 & 0 & 1 & -5 \\
+0 & 0 & 0 & 1
+\end{pmatrix}
+\begin{pmatrix} 1 \\ 0 \\ -2 \\ 1 \end{pmatrix}
+=
+\begin{pmatrix} 1 \\ 0 \\ -2 + (-5) \cdot 1 \\ 1 \end{pmatrix}
+=
+\begin{pmatrix} 1 \\ 0 \\ -7 \\ 1 \end{pmatrix}.
+\]
+The $-5$ was multiplied by the $w$ of 1, and that is the whole trick.
+A direction, such as a normal or the edge of a face, is written with
+$w = 0$, so a translation leaves it alone, which is right: sliding an
+arrow does not change where it points. Four numbers standing for a
+point or a direction this way are called \emph{homogeneous
+coordinates}.
+
+Here is the same arithmetic in a program you can run. It stores each
+matrix as rows, the way you write it on paper.
+
+<<cpp:matvec>>=
+#include <cstdio>
+
+// Each number of the answer is one row of m,
+// dotted with v.
+void mul(const double m[4][4], const double v[4],
+         double out[4]) {
+    for (int row = 0; row < 4; ++row) {
+        out[row] = 0;
+        for (int k = 0; k < 4; ++k) {
+            out[row] += m[row][k] * v[k];
+        }
+    }
+}
+
+void show(const char* label, const double v[4]) {
+    std::printf("%-7s (%g, %g, %g, %g)\n", label,
+                v[0], v[1], v[2], v[3]);
+}
+
+int main() {
+    // Turn 90 degrees about y: cos = 0, sin = 1.
+    const double turn[4][4] = {{0, 0, 1, 0},
+                               {0, 1, 0, 0},
+                               {-1, 0, 0, 0},
+                               {0, 0, 0, 1}};
+    // Slide 5 units along -z, away from the viewer.
+    const double push[4][4] = {{1, 0, 0, 0},
+                               {0, 1, 0, 0},
+                               {0, 0, 1, -5},
+                               {0, 0, 0, 1}};
+    double point[4] = {2, 0, 1, 1};
+    double arrow[4] = {2, 0, 1, 0};
+    double turned[4], pushed[4], moved[4];
+    mul(turn, point, turned);
+    mul(push, turned, pushed);
+    mul(push, arrow, moved);
+    show("point", point);
+    show("turned", turned);
+    show("pushed", pushed);
+    show("arrow", moved);
+    return 0;
+}
+@
+
+It prints the two steps you did by hand, and shows that the arrow,
+with $w = 0$, did not move:
+
+<<text:matvec-out>>=
+point   (2, 0, 1, 1)
+turned  (1, 0, -2, 1)
+pushed  (1, 0, -7, 1)
+arrow   (2, 0, 1, 0)
+@
+
+\textbf{Order matters.} Multiplying two matrices together gives one
+matrix that does both moves. Writing \texttt{push * turn} means ``turn,
+then push'': read the product from right to left, because the matrix
+nearest the vector acts first. The other order sends $(2, 0, 1)$
+somewhere else. Push first and it is at $(2, 0, -4)$; turning that
+gives $(-4, 0, -2)$. The modeler's camera is ``turn the table about
+its own center, tip it toward you, then push it out in front of
+you,'' in that order. For the tipping there is a second rotation,
+\texttt{rotate\_x}, about the $x$ axis.
+
+\textbf{Rows or columns.} This book writes a vector as a column with
+the matrix on its left, $p' = M p$, as OpenGL's documentation does.
+Some books, and older Direct3D code, write the vector as a row on the
+left, $p' = p M$. Their matrices are this book's flipped across the
+diagonal (\emph{transposed}), and their products run in the opposite
+order. Both get the same answers. When you copy a matrix from
+somewhere, find out which way it was written. There is a second,
+separate question: the order in which a program stores the sixteen
+numbers in memory. OpenGL wants them a column at a time, so
+\texttt{geometry.hpp} keeps entry (\texttt{row}, \texttt{col}) at
+\texttt{m[col * 4 + row]}.
+
+<<cppfrag:geom-mat4>>=
+struct Vec4 {
+    double x = 0, y = 0, z = 0, w = 0;
+};
+
+// A 4x4 matrix for column vectors, p' = M p. It is
+// stored a column at a time, as glLoadMatrixd wants.
+// A new Mat4 is the identity, which changes nothing.
+struct Mat4 {
+    double m[16] = {1, 0, 0, 0, 0, 1, 0, 0,
+                    0, 0, 1, 0, 0, 0, 0, 1};
+    double& at(int row, int col) {
+        return m[col * 4 + row];
+    }
+    double at(int row, int col) const {
+        return m[col * 4 + row];
+    }
+};
+
+inline Vec4 operator*(const Mat4& a, Vec4 p) {
+    double in[4] = {p.x, p.y, p.z, p.w};
+    double out[4] = {0, 0, 0, 0};
+    for (int row = 0; row < 4; ++row) {
+        for (int k = 0; k < 4; ++k) {
+            out[row] += a.at(row, k) * in[k];
+        }
+    }
+    return {out[0], out[1], out[2], out[3]};
+}
+
+// (a * b) * p is a * (b * p): b acts first.
+inline Mat4 operator*(const Mat4& a, const Mat4& b) {
+    Mat4 c;
+    for (int row = 0; row < 4; ++row) {
+        for (int col = 0; col < 4; ++col) {
+            double sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                sum += a.at(row, k) * b.at(k, col);
+            }
+            c.at(row, col) = sum;
+        }
+    }
+    return c;
+}
+
+// A point has w = 1. Dividing by w at the end
+// matters only after a projection.
+inline Vec3 transform_point(const Mat4& m, Vec3 p) {
+    Vec4 q = m * Vec4{p.x, p.y, p.z, 1};
+    return {q.x / q.w, q.y / q.w, q.z / q.w};
+}
+
+// A direction has w = 0, so a move leaves it alone.
+inline Vec3 transform_dir(const Mat4& m, Vec3 d) {
+    Vec4 q = m * Vec4{d.x, d.y, d.z, 0};
+    return {q.x, q.y, q.z};
+}
+@
+
+The three kinds of transform are each a few entries away from the
+identity:
+
+<<cppfrag:geom-transforms>>=
+inline Mat4 translate(double x, double y, double z) {
+    Mat4 t;
+    t.at(0, 3) = x;
+    t.at(1, 3) = y;
+    t.at(2, 3) = z;
+    return t;
+}
+
+inline Mat4 scaling(double sx, double sy, double sz) {
+    Mat4 s;
+    s.at(0, 0) = sx;
+    s.at(1, 1) = sy;
+    s.at(2, 2) = sz;
+    return s;
+}
+
+// Counterclockwise seen from above (from +y), by the
+// right-hand rule with your thumb pointing up.
+inline Mat4 rotate_y(double radians) {
+    double c = std::cos(radians);
+    double s = std::sin(radians);
+    Mat4 r;
+    r.at(0, 0) = c;
+    r.at(0, 2) = s;
+    r.at(2, 0) = -s;
+    r.at(2, 2) = c;
+    return r;
+}
+
+// Counterclockwise seen from +x (from your right):
+// a positive angle tips the far side of the table up.
+inline Mat4 rotate_x(double radians) {
+    double c = std::cos(radians);
+    double s = std::sin(radians);
+    Mat4 r;
+    r.at(1, 1) = c;
+    r.at(1, 2) = -s;
+    r.at(2, 1) = s;
+    r.at(2, 2) = c;
+    return r;
+}
+@
+
+\textbf{Normals under a stretch.} A rotation or a translation moves a
+normal the way it moves the face, so the normal stays at right angles
+to the face. A scale that stretches one axis more than another does
+not. Take the slanted line $x + y = 1$ in the $xy$ plane. Its normal
+points along $(1, 1, 0)$, and the line runs along $(1, -1, 0)$; the
+dot product of the two is $1 - 1 = 0$, so they are at right angles.
+Now stretch everything to twice its width with
+\texttt{scaling(2, 1, 1)}. The line's direction becomes $(2, -1, 0)$.
+Stretch the normal the same way and you get $(2, 1, 0)$, but
+$(2, 1, 0) \cdot (2, -1, 0) = 4 - 1 = 3$, not 0. The stretched normal
+is no longer at right angles to the surface, and the lighting comes
+out wrong.
+
+The cure is to carry normals with a different matrix: the
+\emph{inverse transpose} of the one that carries points. For a stretch
+by $(2, 1, 1)$ that is a stretch by $(\frac12, 1, 1)$, which sends
+$(1, 1, 0)$ to $(\frac12, 1, 0)$, and
+$(\frac12, 1, 0) \cdot (2, -1, 0) = 1 - 1 = 0$. Working out an inverse
+in general is linear algebra beyond this book, but there is a short
+way to get this matrix from cross products, which you already know.
+If a matrix's first three columns are $a$, $b$, and $c$, the columns
+of the normal matrix are $b \times c$, $c \times a$, and $a \times b$,
+each divided by $a \cdot (b \times c)$. A test in the lab checks it
+on the stretch above.
+
+<<cppfrag:geom-normal-matrix>>=
+// The matrix that carries normals when m carries
+// points: the inverse transpose of m's 3x3 part.
+inline Mat4 normal_matrix(const Mat4& m) {
+    auto column = [&](int col) {
+        return Vec3{m.at(0, col), m.at(1, col),
+                    m.at(2, col)};
+    };
+    Vec3 a = column(0), b = column(1), c = column(2);
+    Vec3 cols[3] = {b.cross(c), c.cross(a),
+                    a.cross(b)};
+    double det = a.dot(cols[0]);
+    Mat4 n;
+    for (int col = 0; col < 3; ++col) {
+        n.at(0, col) = cols[col].x / det;
+        n.at(1, col) = cols[col].y / det;
+        n.at(2, col) = cols[col].z / det;
+    }
+    return n;
+}
+@
+
+The modeler itself never needs this matrix. It moves the corners and
+then takes a fresh cross product, which is always at right angles to
+the face it came from. A program that stores normals in a file, as
+OBJ and STL can, and then stretches the model, does need it.
 
 % ===================================================================
 \section{A class is a struct with a job}
@@ -48,87 +535,107 @@ display.
 You have used a struct in C: a bundle of fields. A C++ class is that
 bundle plus the functions that are allowed to touch it. The point of
 the bundle is not the syntax. The point is that a \texttt{Vec3} can
-be passed around as one value, and a \texttt{Model} can refuse to
-save a file it could not open, because the check lives next to the
-data.
+be passed around as one value, and that a \texttt{Scene} can refuse
+a file it could not read, because the check lives next to the data.
 
-Both programs include \texttt{shapes.hpp}, so a point is the same
-kind of number in the window and in the picture. \texttt{Vec3} is
-three \texttt{double}s, plus the arithmetic you keep needing: add
-two points, scale one, take a dot product, take a cross product.
-OpenGL's \texttt{glVertex3f} still wants \texttt{float}, so the draw
-call casts at the last moment and not before. Doing the geometry in
+The lab has three source files, and the split is deliberate.
+\texttt{shapes.hpp} holds the shapes and the scene file; the ray
+tracer includes it too, so a point is the same kind of number in the
+window and in the picture. \texttt{geometry.hpp} holds the matrices,
+the mesh arithmetic, and the OBJ format. Neither header mentions SDL
+or OpenGL. Only \texttt{model.cpp}, the window, does. That is what
+makes the geometry testable: \texttt{test\_geometry.cpp} includes the
+two headers and checks the arithmetic on a machine with no screen at
+all.
+
+\texttt{Vec3} is three \texttt{double}s. OpenGL's
+\texttt{glVertex3f} wants \texttt{float}, so the draw call converts
+at the last moment and not before. Doing the geometry in
 \texttt{float} and the ray test in \texttt{double} is how a corner
 quietly stops agreeing with itself.
 
-<<cppfrag:model-vec>>=
-struct Vec3 {
-    double x = 0, y = 0, z = 0;
-    Vec3 operator+(Vec3 o) const { return {x + o.x, y + o.y, z + o.z}; }
-    Vec3 operator-(Vec3 o) const { return {x - o.x, y - o.y, z - o.z}; }
-    Vec3 operator*(double s) const { return {x * s, y * s, z * s}; }
-    double dot(Vec3 o) const { return x * o.x + y * o.y + z * o.z; }
-    Vec3 cross(Vec3 o) const {
-        return {y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x};
+The screen wants triangles. A sphere in the file is not stored as
+triangles. When it is time to draw, each shape builds a
+\texttt{Preview}: a mesh, the two lists from the last section. A mesh
+you type, and each of the five Platonic solids, really is those
+lists. Every other shape is an equation, and its preview is only a
+picture of it, built from many small triangles. The ray tracer
+ignores that picture and uses the equation.
+
+\texttt{Camera} is not a position in the file. It is the view you are
+turning: a \emph{yaw}, the angle the table is turned about its
+vertical axis; a \emph{pitch}, how far it is tipped toward you so
+you see it from above; and a distance.
+Saving the file does not save the yaw. The file remembers the
+objects. The camera remembers how you are looking at them, and it
+forgets that when the program exits. That split is deliberate. A
+saved scene should look the same on a friend's machine, not the same
+as whatever angle you happened to stop at.
+
+<<cppfrag:geom-camera>>=
+// How you are looking, not what is there, so it is
+// never saved. Read view() from the right: turn the
+// table by yaw about its vertical axis, tip its far
+// side up by pitch so you see it from above, then
+// push it out in front of the camera, which sits at
+// (0, 0, 0) looking down -z.
+struct Camera {
+    double yaw = 0.6;    // radians
+    double pitch = 0.5;  // about 29 degrees
+    double distance = 10;
+    Mat4 view() const {
+        return translate(0, 0, -distance) *
+               rotate_x(pitch) * rotate_y(yaw);
     }
 };
-
-
 @
-
-The screen still wants triangles. A sphere in the file is not stored
-as triangles. When it is time to draw, the modeler builds a
-\texttt{Preview}: the same two lists a mesh has always been, points
-and indexes. A mesh you type, and each of the five Platonic solids,
-really are those lists. Everything else is an equation, and the
-preview is only a picture of it. The ray tracer ignores that picture
-and uses the equation.
-
-\texttt{Camera} is not a position in the file. It is the view you
-are currently spinning: a yaw angle and a distance. Saving the file
-does not save the yaw. The file remembers the object. The camera
-remembers how you are looking at it, and it forgets that when the
-program exits. That split is deliberate. A saved scene should look
-the same on a friend's machine, not the same as whatever angle you
-happened to stop at.
 
 % ===================================================================
 \section{The scene file}
 % ===================================================================
 
 The file is text, on purpose. You can read it, and you can change a
-radius with an editor. Both programs include the same header, so a
-word means the same shape in both. A line is a word and then numbers.
-A \texttt{material} line sets the color of every shape that follows,
-until the next material.
+radius with an editor. A line is a word and then numbers. A
+\texttt{material} line sets the color, as red, green, and blue
+amounts from 0 to 1, of every shape that follows, until the next
+material line.
 
-The curved shapes are quadrics. A quadric is the surface you get from
-a polynomial of degree two, the way a conic section is the curve you
-get from a polynomial of degree two in the plane. There are nine real
-ones that are not degenerate. The file gives each a name, and it also
-keeps the general line, ten coefficients for
+The curved shapes are \emph{quadrics}. A quadric is a surface whose
+equation is a polynomial of degree two, the way a circle or a
+parabola is a curve whose equation has degree two. The general one
+has ten coefficients:
 \[
 Ax^2 + By^2 + Cz^2 + Dxy + Exz + Fyz + Gx + Hy + Iz + J = 0.
 \]
+The sphere, $x^2 + y^2 + z^2 - 1 = 0$, is the case $A = B = C = 1$,
+$J = -1$, and every other coefficient zero. Mathematicians sort the
+quadrics that are real surfaces into nine kinds. Five are
+\emph{non-degenerate}: the ellipsoid, the elliptic paraboloid (a
+bowl), the hyperbolic paraboloid (a saddle), and the hyperboloids of
+one and two sheets. Four are \emph{degenerate}, which only means the
+equation is missing something: the cone, which has a sharp point, and
+the elliptic, hyperbolic, and parabolic cylinders, each a curve
+pulled straight along a line. On a table they are all perfectly good
+shapes, and each has a word in the file.
+
 A sphere is the friendly name for an ellipsoid with three equal
-radii. A cylinder is the circular case of an elliptic cylinder. The
-saddle is a hyperbolic paraboloid. \texttt{hyperboloid\_one} is one
-sheet, a tube that flares. \texttt{hyperboloid\_two} is one sheet of
-the two-sheeted surface, standing on its point. \texttt{cone} is the circular one. \texttt{elliptic\_cone} is the
-same solid with two radii, which is the general cone. The paraboloid
-and the two other cylinders finish the list.
-Where a shape would otherwise run off to infinity, the numbers after
-the center are a height or a width, so the object fits on the table.
+radii, and a cylinder is the circular elliptic cylinder.
+\texttt{hyperboloid\_one} is a tube that pinches in at the waist.
+\texttt{hyperboloid\_two} is one bowl of the two-bowled surface,
+standing on its point. \texttt{cone} is the circular cone, and
+\texttt{elliptic\_cone} the same solid with two radii. Where a shape
+would otherwise run off to infinity, the numbers after the center
+include a height or a width, so the object fits on the table.
 \texttt{ax ay az} is the axis. For a cylinder it is the direction of
 the tube. For the parabolic cylinder it is the direction the parabola
-opens, and the shape is extruded sideways, which is how you get a
-gutter rather than a vertical wall.
+opens, and the shape is pulled sideways, which is how you get a
+gutter rather than a wall.
 
-The flat shapes are not a second idea. A plane is what is left of a
-quadric when the squared terms are all zero, so it has its own line:
-a normal and a distance. A disk is that plane kept only inside a
-radius. A ring is a disk with a hole. The number at the end of the
-plane line is how large a square the modeler should draw. The ray
+The flat shapes are one more step down. A plane is a quadric with all
+the squared terms zero, so it has its own line: a normal and a
+distance from the origin. A disk is that plane kept only inside a
+radius. A ring is a disk with a hole. The last number on the plane
+line is half the width of the square the modeler draws. The ray
 tracer treats the plane as infinite, which is what you want for a
 floor.
 
@@ -136,16 +643,22 @@ The five Platonic solids are the tetrahedron, the cube, the
 octahedron, the dodecahedron, and the icosahedron. Each is a mesh
 whose corners are known, scaled so \texttt{scale} is half the width
 of the box it sits in. A \texttt{mesh} block is how you add a shape
-the list does not have: a count of points, the points, a count of
-triangles, then index triples starting at 0, then \texttt{end}.
+the list does not have: a count of vertices, one vertex per line, a
+count of triangles, one triangle per line as three vertex numbers,
+then \texttt{end}. Vertex numbers in a scene file start at 0, so the
+first vertex is 0. List each triangle's corners counterclockwise as
+seen from outside, or back-face culling will hide it when it faces
+you.
 
 The comment at the top of \texttt{shapes.hpp} is the same list, with
 the meaning of every number. The scene below is one of each, so the
-picture is a table you can point at.
+picture is a table you can point at. The mesh at the end is a small
+pyramid: four base corners, a tip (vertex 4), four sides, and a base
+made of two triangles.
 
 <<text:room-scene>>=
-# A table of quadrics, platonic solids, a plane, a disk, a ring, and a mesh.
-# The modeler draws a triangle stand-in. The ray tracer hits the real surface.
+# Quadrics, Platonic solids, flat shapes, and a mesh.
+# The modeler draws triangles; the ray tracer does not.
 camera 0 5.4 14.2   0 0.4 -0.6   0 1 0   42
 light 8 12 6
 
@@ -215,21 +728,28 @@ mesh
 -0.22 0.02 3.55
 0 0.50 3.35
 6
-0 1 4
-1 2 4
-2 3 4
-3 0 4
-0 2 1
-0 3 2
+0 4 1
+1 4 2
+2 4 3
+3 4 0
+0 1 2
+0 2 3
 end
-
 @
 
-\texttt{S} does not bake the triangles. It writes the text it loaded.
-A sphere stays a sphere, which is the whole point of sharing the file
-with a ray tracer. The yaw you orbit with is not in the file. The
-camera line is the view the tracer will use. Your arrow keys are a
-gesture, and a gesture should not get saved into a friend's scene.
+Check one pyramid face with the right-hand rule. Face \texttt{0 4 1}
+has edges $v_4 - v_0 = (0.22, 0.48, 0.20)$ and
+$v_1 - v_0 = (0.44, 0, 0)$. Their cross product is
+$(0,\ 0.088,\ -0.2112)$: tilted up, and pointing along $-z$, away
+from the pyramid's center at $z = 3.35$. Out, as it should be.
+
+\texttt{S} does not save the triangles. It writes back the text it
+loaded. A sphere stays a sphere, which is the whole point of sharing
+the file with a ray tracer. This modeler has no editing keys yet, so
+the file comes back unchanged; adding one, such as a key that grows
+the sphere, is the first extension most people try. The camera line
+is the view the ray tracer will use. Your arrow keys are a gesture,
+and a gesture should not be saved into a friend's scene.
 
 <<cppfrag:model-save>>=
     bool save(const std::string& path) const {
@@ -240,82 +760,243 @@ gesture, and a gesture should not get saved into a friend's scene.
         out @<< source;
         return static_cast<bool>(out);
     }
-
-
 @
 
-This is the stream library doing the job \texttt{printf} did in the
-C chapters. \texttt{std::ofstream} is a file wrapped in the same
-interface as \texttt{std::cout}. The stream insertion operator sends a
-value to the stream. You will use it again, on purpose, because a
-program that writes a file and a program that writes a sentence are
-the same idea.
+This is the stream library doing the job \texttt{fprintf} did in the
+C chapter. \texttt{std::ofstream} is a file wrapped in the same
+interface as \texttt{std::cout}. The \texttt{<{}<} operator sends a
+value to the stream. The last line turns the stream into
+\texttt{true} if every write worked and \texttt{false} if any failed,
+for example because the disk was full.
 
 % ===================================================================
 \section{Where your triangles enter the pipeline}
 % ===================================================================
 
-Chapter~\ref{ch:graphics} names the stages. Here is the same list,
-tied to the calls in this program.
+Chapter~\ref{ch:graphics} names the stages of the graphics pipeline.
+Here is the same list, tied to the calls in this program.
 
-You specify vertices with \texttt{glBegin}, \texttt{glVertex3f}, and
-\texttt{glEnd}. That is the old, immediate way. Each vertex then
-goes through the transform fixed by the projection matrix and the
-model-view matrix: from the object's coordinates, into the camera's
-view, into clip space. The pipeline clips anything outside the
-view, divides by depth (that is the perspective), and rasterizes
-the triangle into fragments. The depth test, which we turn on,
-keeps a fragment only when it is closer than whatever is already
-in that pixel. The framebuffer is the window SDL gave us. Swap
-puts the back buffer on the screen.
+A vertex goes through three transforms on its way to the screen, and
+each has a name. The \emph{model} matrix places an object, described
+in its own coordinates, into the world. In \texttt{shapes.hpp} that
+is \texttt{Frame}: its \texttt{to\_world} is a matrix whose columns
+are the shape's three axes and its center. The previews are already
+in world coordinates, so the modeler's model matrix is the identity.
+The \emph{view} matrix moves the whole world so that the
+\emph{camera}, the eye you look through, sits at the origin looking
+down $-z$. That is \texttt{Camera::view}. The \emph{projection}
+matrix squeezes the part of the world the camera can see into a box
+from $-1$ to $1$ on each axis, called \emph{clip space}. OpenGL's old
+fixed pipeline multiplies the model and view matrices into one, the
+\emph{model-view matrix}.
 
-We use the compatibility profile so \texttt{glBegin} still exists.
-A modern core profile would replace that block with a buffer and
-two shaders, and the stages after vertex specification would be the
-same stages. The class boundaries in this program would not change.
-A shape would still know how to build a preview. \texttt{Camera}
-would still be the transform. Only the draw function would get longer.
+The perspective projection is the whole of the ``near things look
+bigger'' rule. The camera sees a \emph{frustum}, a pyramid with its
+tip cut off: \texttt{fov\_deg} is the angle from its bottom edge to
+its top edge (the vertical \emph{field of view}), and anything nearer
+than \texttt{near\_z} or farther than \texttt{far\_z} is cut away.
+The matrix is the one OpenGL's \texttt{glFrustum} builds. Its last row
+copies $-z$, the distance in front of the camera, into $w$. After the
+matrix, the pipeline divides $x$, $y$, and $z$ by $w$. That is the
+\emph{perspective divide}.
 
-The perspective call is the whole of the ``near things look bigger''
-rule. It builds a frustum: a clipped pyramid. \texttt{fov\_deg} is
-the vertical field of view. The near and far distances are the
-clipping planes. Anything closer than \texttt{0.1} or farther than
-\texttt{150} is discarded. The table of shapes is wide, so the far
-plane has to reach the back row.
-
-<<cppfrag:model-project>>=
-void perspective(float fov_deg, float aspect, float near_z, float far_z) {
-    float top = near_z * std::tan(fov_deg * 3.14159265f / 360.f);
-    float right = top * aspect;
-    glFrustum(-right, right, -top, top, near_z, far_z);
+<<cppfrag:geom-perspective>>=
+inline Mat4 perspective(double fov_deg, double aspect,
+                        double near_z, double far_z) {
+    const double pi = 3.14159265358979323846;
+    double f = 1.0 / std::tan(fov_deg * pi / 360.0);
+    Mat4 p;
+    p.at(0, 0) = f / aspect;
+    p.at(1, 1) = f;
+    p.at(2, 2) = (far_z + near_z) / (near_z - far_z);
+    p.at(2, 3) = 2 * far_z * near_z / (near_z - far_z);
+    p.at(3, 2) = -1;
+    p.at(3, 3) = 0;
+    return p;
 }
-
-
 @
+
+Try it on the pushed point $(1, 0, -7)$ with a $90^\circ$ field of
+view and a square window, where \texttt{f} and \texttt{aspect} are
+both 1. The matrix keeps $x = 1$ and sets $w = 7$, so the point lands
+at $x = 1/7 \approx 0.143$, about a seventh of the way from the center
+of the window to its right edge. Move it twice as far away, to
+$(1, 0, -14)$, and it lands at $1/14 \approx 0.071$: half as far from
+the center. That halving is perspective. The tests check both
+numbers, and that a point on the near plane comes out at $z = -1$ and
+one on the far plane at $z = +1$.
+
+The order of the stages, then. You specify vertices with
+\texttt{glBegin}, \texttt{glVertex3f}, and \texttt{glEnd}. That is
+the old, immediate way. Each vertex is multiplied by the model-view
+matrix and then the projection matrix, which the program hands over
+with \texttt{glLoadMatrixd}. The pipeline clips anything outside the
+frustum, does the perspective divide, culls back faces if culling is
+on, and \emph{rasterizes} each triangle: it finds the pixels the
+triangle covers and makes one \emph{fragment}, a candidate pixel, for
+each. The depth test, which the program turns on, keeps a fragment
+only when it is closer than whatever is already in that pixel. The
+\emph{framebuffer}, the memory that holds the finished picture,
+belongs to the window SDL opened. Swapping buffers puts it on the
+screen.
+
+<<cppfrag:model-frame>>=
+void draw_frame(SDL_Window* window,
+                const Camera& camera,
+                const Scene& scene) {
+    int w = 640, h = 480;
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    glViewport(0, 0, w, h);
+    glClearColor(0.93f, 0.94f, 0.96f, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    Mat4 projection = perspective(
+        42, static_cast<double>(w) / h, 0.1, 150);
+    glMatrixMode(GL_PROJECTION);
+    glLoadMatrixd(projection.m);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadMatrixd(camera.view().m);
+    draw_scene(scene);
+}
+@
+
+\texttt{SDL\_GL\_GetDrawableSize} asks for the window's size in
+pixels. On a high-resolution laptop screen that can be twice the size
+SDL reports for the window, and the viewport must be given pixels.
+The near plane is at 0.1 and the far plane at 150, well past the
+floor's far corner, about 30 units away. The depth test compares
+distances stored in a fixed number of bits, and SDL asks for 16 unless
+you say otherwise. Sixteen is enough for this table; the program asks
+for 24, which nearly every graphics card offers, so that a bigger
+scene does not run out of precision. When it does, two surfaces close
+together, such as the disk lying 0.03 above the floor, flicker through
+each other as the table turns.
+
+We use OpenGL's compatibility profile so \texttt{glBegin} still
+exists. A modern core profile would replace the drawing with a buffer
+and two shaders, and hand the same two matrices to the vertex shader.
+The stages after vertex specification would be the same stages, and
+the classes in this program would not change. Only the draw function
+would get longer.
 
 Drawing walks every shape and sends its preview through
-\texttt{glBegin}. Each triangle is shaded by how squarely its normal
-faces a fixed light, so a ball reads as round even though this window
-is not tracing rays. Platonic solids and a mesh you typed also draw
-their edges. A smooth quadric does not, or the edges would hide the
-color. The next chapter replaces this guess with a real light.
+\texttt{glBegin}. Each triangle gets one color, brighter when its
+normal faces a fixed light more squarely: the dot product of the
+normal with the direction to the light. This is called \emph{flat
+shading}, and it is why the ball shows its facets. The light is fixed
+to the table, so a face keeps its brightness as you turn. The
+\texttt{std::fabs} lights a face from either side, because an open
+surface, such as the saddle, shows you its back. A closed solid is
+drawn with back-face culling on; an open surface is not, or you would
+see through it. The Platonic solids and a mesh you typed also draw
+the edges of their triangles, which is why each square face of the
+cube shows a diagonal. A smooth quadric does not, or the edges would
+hide the color. Chapter~\ref{ch:trace} replaces this guess with a real light.
 
 <<cppfrag:model-draw>>=
-        Vec3 n = (b - a).cross(c - a).norm();
-        double lambert = std::fabs(n.dot(light));
-        double shade = 0.30 + 0.70 * lambert;
-        glColor3f(static_cast<float>(color.x * shade),
-                  static_cast<float>(color.y * shade),
-                  static_cast<float>(color.z * shade));
+void vertex(Vec3 p) {
+    glVertex3f(static_cast<float>(p.x),
+               static_cast<float>(p.y),
+               static_cast<float>(p.z));
+}
 
+void draw_preview(const Preview& mesh, Vec3 color) {
+    const Vec3 light = Vec3{0.25, 1.0, 0.35}.norm();
+    glBegin(GL_TRIANGLES);
+    for (size_t i = 0; i < face_count(mesh); ++i) {
+        Vec3 n = face_normal(mesh, i);
+        double lit = std::fabs(n.dot(light));
+        double shade = 0.30 + 0.70 * lit;
+        Vec3 c = color * shade;
+        glColor3f(static_cast<float>(c.x),
+                  static_cast<float>(c.y),
+                  static_cast<float>(c.z));
+        Vec3 a, b, d;
+        corners(mesh, i, a, b, d);
+        vertex(a);
+        vertex(b);
+        vertex(d);
+    }
+    glEnd();
+    if (!mesh.wire) {
+        return;
+    }
+    glColor3f(0.08f, 0.08f, 0.1f);
+    glBegin(GL_LINES);
+    for (size_t i = 0; i < face_count(mesh); ++i) {
+        Vec3 a, b, d;
+        corners(mesh, i, a, b, d);
+        Vec3 ends[6] = {a, b, b, d, d, a};
+        for (Vec3 p : ends) {
+            vertex(p);
+        }
+    }
+    glEnd();
+}
 
+// Solids (wire is set) are closed, so cull them.
+void draw_scene(const Scene& scene) {
+    for (const auto& shape : scene.shapes) {
+        const Preview& mesh = shape->drawn();
+        if (mesh.wire) {
+            glEnable(GL_CULL_FACE);
+        } else {
+            glDisable(GL_CULL_FACE);
+        }
+        draw_preview(mesh, shape->material.color);
+    }
+}
 @
 
+\texttt{glEnable(GL\_CULL\_FACE)} uses OpenGL's defaults: a face is
+the front when its corners run counterclockwise on the screen
+(\texttt{glFrontFace(GL\_CCW)}), and the back faces are the ones
+skipped (\texttt{glCullFace(GL\_BACK)}). Those match the convention
+from the start of the chapter, so nothing else needs setting.
+
 The loop is the same shape as the bounce program in
-Chapter~\ref{ch:graphics}. Drain events. Change your own state.
-Draw. Wait a little, so you do not spin a core for a picture that
-only changes when a key is pressed. Escape quits. Left and right
-change \texttt{yaw}. \texttt{S} saves.
+Chapter~\ref{ch:graphics}. Drain the events. Change your own state.
+Draw. Wait a little, so you do not keep a processor core busy for a
+picture that only changes when a key is pressed. Each key press goes
+to one function. Escape quits. Left and right change the yaw by 0.08
+radians, about $4.6^\circ$. \texttt{S} saves the scene, and
+\texttt{E} exports the triangles, which the next section explains.
+
+<<cppfrag:model-key>>=
+// Write room.obj beside room.scene, and say so.
+bool export_and_report(const Scene& scene,
+                       const std::string& path) {
+    std::string out = obj_path_for(path);
+    MeshStats stats;
+    if (!export_obj(scene, out, stats)) {
+        std::cerr @<< "could not write " @<< out @<< "\n";
+        return false;
+    }
+    std::printf("wrote %s: %zu triangles, area %.2f\n",
+                out.c_str(), stats.triangles,
+                stats.area);
+    return true;
+}
+
+// One key press. Returns false to quit.
+bool handle_key(SDL_Keycode key, Camera& camera,
+                const Scene& scene,
+                const std::string& path) {
+    if (key == SDLK_ESCAPE) {
+        return false;
+    } else if (key == SDLK_LEFT) {
+        camera.yaw -= 0.08;
+    } else if (key == SDLK_RIGHT) {
+        camera.yaw += 0.08;
+    } else if (key == SDLK_s) {
+        if (scene.save(path)) {
+            std::cout @<< "saved " @<< path @<< "\n";
+        }
+    } else if (key == SDLK_e) {
+        export_and_report(scene, path);
+    }
+    return true;
+}
+@
 
 <<cppfrag:model-loop>>=
     bool running = true;
@@ -325,77 +1006,510 @@ change \texttt{yaw}. \texttt{S} saves.
             if (event.type == SDL_QUIT) {
                 running = false;
             } else if (event.type == SDL_KEYDOWN) {
-                if (event.key.keysym.sym == SDLK_ESCAPE) {
-                    running = false;
-                } else if (event.key.keysym.sym == SDLK_LEFT) {
-                    camera.yaw -= 0.08f;
-                } else if (event.key.keysym.sym == SDLK_RIGHT) {
-                    camera.yaw += 0.08f;
-                } else if (event.key.keysym.sym == SDLK_s) {
-                    if (model.save(path)) {
-                        std::cout @<< "saved " @<< path @<< "\n";
-                    }
-                }
+                SDL_Keycode key = event.key.keysym.sym;
+                running = handle_key(
+                    key, camera, scene, path);
             }
         }
-        int w = 640, h = 480;
-        SDL_GetWindowSize(window, &w, &h);
-        glViewport(0, 0, w, h);
-        glClearColor(0.93f, 0.94f, 0.96f, 1);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glMatrixMode(GL_PROJECTION);
-        glLoadIdentity();
-        perspective(42.f, static_cast<float>(w) / h, 0.1f, 150.f);
-        glMatrixMode(GL_MODELVIEW);
-        glLoadIdentity();
-        glTranslatef(0.f, -0.6f, -camera.distance);
-        glRotatef(camera.yaw * 57.2958f, 0.f, 1.f, 0.f);
-        draw_scene(model.scene);
+        draw_frame(window, camera, scene);
         SDL_GL_SwapWindow(window);
         SDL_Delay(16);
     }
-
 @
 
 On a Mac, this links with \texttt{-framework OpenGL}. On Debian it
 links with \texttt{-lGL}. The makefile asks \texttt{uname} which
-machine it is on, and it asks \texttt{sdl2-config} for the SDL
-flags, so you do not copy either by hand.
+system it is on, and it asks \texttt{sdl2-config} for the SDL flags,
+so you do not copy either by hand.
+
+The program also takes \texttt{--snapshot FILE.ppm}, and optionally a
+yaw after it: it draws one frame, saves it as a PPM picture (the plain
+image format the sorting picture in Chapter~\ref{ch:dsa} uses), and
+exits. That is how the views described in this chapter were checked
+on a machine with no screen. It also takes \texttt{--export}, which
+writes the OBJ file described next and exits without opening a
+window.
+
+% ===================================================================
+\section{Files other programs read: OBJ, STL, and PLY}
+% ===================================================================
+
+The scene file is this book's own format, and no other program reads
+it. To move a shape into Blender, a game engine, or a 3D printer's
+software, you write a format they share. Three plain ones cover most
+needs, and all three store a mesh. None stores a sphere as an
+equation, so a sphere goes out as the triangles of its preview.
+
+Here is the triangle from the start of the chapter, with corners
+$(0, 0, 0)$, $(2, 0, 0)$, and $(0, 1, 0)$, in each.
+
+\textbf{OBJ} is Wavefront Technologies' format from the 1980s, and
+almost every 3D program reads it. A \texttt{v} line is a vertex. An
+\texttt{f} line is a face, listing its corners by number,
+\emph{starting at 1}. The first vertex is 1, not 0. That is the single
+most common bug in OBJ code.
+
+<<text:obj-triangle>>=
+# one triangle
+v 0 0 0
+v 2 0 0
+v 0 1 0
+f 1 2 3
+@
+
+\textbf{STL}, from 3D Systems' stereolithography printers in the late
+1980s, is what 3D-printing software expects. It has no shared
+vertices: every face lists its three corners in full, after its
+normal. The corners go counterclockwise seen from outside, the same
+rule as before. There is also a binary STL, a fixed 50 bytes per
+triangle, which is the kind printers usually see. STL records no
+units; the printer's software assumes millimeters unless you tell it
+otherwise.
+
+<<text:stl-triangle>>=
+solid one
+  facet normal 0 0 1
+    outer loop
+      vertex 0 0 0
+      vertex 2 0 0
+      vertex 0 1 0
+    endloop
+  endfacet
+endsolid one
+@
+
+\textbf{PLY}, the Polygon File Format from Stanford in the 1990s, is
+what 3D scanners and research data sets use. Its header says how many
+vertices and faces follow and what each one holds, so a file can add
+colors or other values. A face line starts with its number of
+corners. PLY numbers vertices from 0.
+
+<<text:ply-triangle>>=
+ply
+format ascii 1.0
+element vertex 3
+property float x
+property float y
+property float z
+element face 1
+property list uchar int vertex_indices
+end_header
+0 0 0
+2 0 0
+0 1 0
+3 0 1 2
+@
+
+The modeler writes and reads OBJ. Writing is short. Each index gets 1
+added on the way out. Each number is written with
+\texttt{std::to\_chars}, which gives the shortest text that reads back
+as exactly the same \texttt{double}, so $0.36$ is written
+\texttt{0.36}, and a file you write and read back is identical. An
+\texttt{o} line starts a named object, so Blender keeps the sphere
+and the cone apart.
+
+<<cppfrag:geom-write-obj>>=
+inline std::string obj_number(double v) {
+    char text[32];
+    auto end = std::to_chars(text, text + 32, v);
+    return std::string(text, end.ptr);
+}
+
+// One object per mesh. OBJ counts vertices from 1,
+// across the whole file, so each mesh's indices
+// start after the vertices already written.
+using Meshes = std::vector<Preview>;
+
+inline void write_obj(std::ostream& out,
+                      const Meshes& meshes) {
+    size_t first = 1;
+    for (size_t k = 0; k < meshes.size(); ++k) {
+        const Preview& mesh = meshes[k];
+        out @<< "o shape" @<< k + 1 @<< "\n";
+        for (Vec3 p : mesh.vertices) {
+            out @<< "v " @<< obj_number(p.x) @<< " "
+                @<< obj_number(p.y) @<< " "
+                @<< obj_number(p.z) @<< "\n";
+        }
+        for (size_t i = 0; i < face_count(mesh); ++i) {
+            out @<< "f";
+            for (size_t c = 0; c < 3; ++c) {
+                size_t index = static_cast<size_t>(
+                    mesh.indices[3 * i + c]);
+                out @<< " " @<< first + index;
+            }
+            out @<< "\n";
+        }
+        first += mesh.vertices.size();
+    }
+}
+@
+
+Reading is where the care goes, because an OBJ file may come from any
+program. A corner can be written \texttt{7}, \texttt{7/2},
+\texttt{7//3}, or \texttt{7/2/3}; the numbers after the slashes name
+texture coordinates (\texttt{vt}) and stored normals (\texttt{vn}),
+which this reader skips. A negative number counts back from the most
+recent vertex, so \texttt{-1} is the last one read so far. A face can
+have more than three corners, and the reader cuts it into a fan of
+triangles from its first corner, which is right for a flat, convex
+face, and that is what OBJ faces are supposed to be. Lines that start
+with a word the reader does not know are skipped. A bad line stops the
+read with its line number, instead of loading a broken mesh.
+
+<<cppfrag:geom-obj-index>>=
+// The number before the first slash names a vertex.
+// Turn it into a 0-based index into `count`
+// vertices, or return false. 0 is never valid.
+inline bool obj_index(const std::string& corner,
+                      size_t count, int& index) {
+    std::istringstream in(
+        corner.substr(0, corner.find('/')));
+    long n = 0;
+    char extra = 0;
+    if (!(in >> n) || (in >> extra)) {
+        return false;
+    }
+    long size = static_cast<long>(count);
+    if (n > 0 && n <= size) {
+        index = static_cast<int>(n - 1);
+        return true;
+    }
+    if (n < 0 && -n <= size) {
+        index = static_cast<int>(size + n);
+        return true;
+    }
+    return false;
+}
+@
+
+<<cppfrag:geom-read-obj>>=
+inline bool read_obj(std::istream& in, Preview& mesh,
+                     std::string& error) {
+    mesh = Preview{};
+    std::string line;
+    int number = 0;
+    auto fail = [&](const std::string& why) {
+        error = "line " + std::to_string(number) +
+                ": " + why;
+        return false;
+    };
+    while (std::getline(in, line)) {
+        ++number;
+        std::istringstream row(line);
+        std::string word;
+        if (!(row >> word) || word[0] == '#') {
+            continue;
+        }
+        if (word == "v") {
+            Vec3 p;
+            if (!(row >> p.x >> p.y >> p.z)) {
+                return fail("a v line needs x y z");
+            }
+            mesh.vertices.push_back(p);
+        } else if (word == "f") {
+            std::vector<int> face;
+            std::string corner;
+            while (row >> corner) {
+                int index = 0;
+                size_t count = mesh.vertices.size();
+                if (!obj_index(corner, count, index)) {
+                    return fail("no vertex " + corner);
+                }
+                face.push_back(index);
+            }
+            if (face.size() < 3) {
+                return fail("a face needs 3 corners");
+            }
+            // A fan: (0, 1, 2), (0, 2, 3), ...
+            for (size_t k = 2; k < face.size(); ++k) {
+                add_tri(mesh, face[0], face[k - 1],
+                        face[k]);
+            }
+        }
+    }
+    return true;
+}
+@
+
+A Windows program ends each line with a carriage return before the
+newline. Reading with \texttt{>>} skips it, because the stream treats
+the carriage return as white space, so those files load too. The
+reader does not handle a backslash at the end of a line, which the
+OBJ format allows for continuing a long line onto the next; few
+programs write one.
+
+The export walks the scene, collects each shape's preview, and counts
+the triangles and their area as it goes. The file name comes from the
+scene's: \texttt{room.scene} becomes \texttt{room.obj}. One more
+step came from testing. A sphere's preview is a grid wrapped around
+it, and at each pole a whole row of the grid's points sits in one
+place, so some of its triangles have two corners at the same point.
+Such a triangle is \emph{degenerate}: no area, and a cross product of
+$(0, 0, 0)$, so no normal. OpenGL draws nothing for it, which is why
+the window never showed a problem, but Assimp (below) read those
+triangles as line segments. The export leaves them out.
+
+<<cppfrag:geom-export>>=
+struct MeshStats {
+    size_t triangles = 0;
+    double area = 0;
+};
+
+// "labs/room.scene" becomes "labs/room.obj".
+inline std::string obj_path_for(
+        const std::string& path) {
+    size_t slash = path.find_last_of('/');
+    size_t dot = path.find_last_of('.');
+    if (dot == std::string::npos ||
+        (slash != std::string::npos && dot < slash)) {
+        return path + ".obj";
+    }
+    return path.substr(0, dot) + ".obj";
+}
+
+// A triangle with two corners in one place has no
+// area and no normal. Other programs may read it as
+// a line, so the export leaves it out.
+inline Preview drop_degenerate(const Preview& mesh) {
+    Preview out = mesh;
+    out.indices.clear();
+    for (size_t i = 0; i < face_count(mesh); ++i) {
+        if (face_cross(mesh, i).length() < 1e-12) {
+            continue;
+        }
+        for (size_t k = 0; k < 3; ++k) {
+            int corner = mesh.indices[3 * i + k];
+            out.indices.push_back(corner);
+        }
+    }
+    return out;
+}
+
+inline bool export_obj(const Scene& scene,
+                       const std::string& path,
+                       MeshStats& stats) {
+    std::vector<Preview> meshes;
+    stats = MeshStats{};
+    for (const auto& shape : scene.shapes) {
+        const Preview& drawn = shape->drawn();
+        meshes.push_back(drop_degenerate(drawn));
+        stats.triangles += face_count(meshes.back());
+        stats.area += surface_area(meshes.back());
+    }
+    std::ofstream out(path);
+    write_obj(out, meshes);
+    return static_cast<bool>(out);
+}
+@
+
+Press \texttt{E} in the modeler and it writes \texttt{room.obj} beside
+the scene and prints how many triangles went out and their total
+area. To check the file with a program that is not this book's, use
+Assimp, a library that reads about forty 3D formats, and its
+command-line tool.
+
+<<package:assimp>>=
+{
+  "name": "Assimp",
+  "install": "sudo apt install assimp-utils",
+  "home": "https://www.assimp.org/",
+  "docs": "https://the-asset-importer-lib-documentation.readthedocs.io/",
+  "tour": "https://github.com/assimp/assimp",
+  "note": "The Open Asset Import Library reads OBJ, STL, PLY, and dozens of other mesh formats. assimp info FILE prints what it found: how many meshes, vertices, and faces. On Debian the command is in assimp-utils; on Fedora it is in the assimp package.",
+  "fedora": "sudo dnf install assimp"
+}
+@
+
+<<bash:assimp-room>>=
+cd labs/ch36-modeler/projects/complete
+./model room.scene --export
+assimp info room.obj | grep -E '^(Meshes|Faces): +[0-9]'
+@
+
+<<text:assimp-room-out>>=
+wrote room.obj: 5488 triangles, area 813.08
+Meshes:             20
+Faces:              5488
+@
+
+Assimp found twenty meshes, one for each \texttt{o} line, which is one
+for each shape in the scene, and the same 5{,}488 triangles the
+modeler wrote. This check is how the degenerate triangles were found.
+The modeler's own tests passed, because the tests and the exporter
+were written with the same blind spot; a program written by someone
+else did not share it.
+Blender, from Chapter~\ref{ch:gapps}, imports the same file with
+\textsf{File}, \textsf{Import}, \textsf{Wavefront (.obj)}; that
+step was not tested for this chapter.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch36-modeler}{Replace the orthographic projection so the table is drawn in perspective.}
+\notebooklink{ch36-modeler}{Finish surface\_area so the mesh's triangles add up, and the area tests pass.}
 
-The started program compiles and opens the window. Its projection
-is orthographic: \texttt{glOrtho} keeps parallel edges parallel, so
-the table looks like a diagram. Replace that call with
-\texttt{perspective}, using the window's aspect ratio, and a
-corner near the camera should grow as you orbit.
+The started copy builds, opens the same window, and turns the same
+table. One function in \texttt{geometry.hpp} is unfinished:
+\texttt{surface\_area}, the total area of a mesh's triangles, returns
+0. Area is what a 3D-printing program uses to estimate how much
+material a shell takes, and what you would need to know to paint the
+model. Run the tests in the started copy first:
+
+<<cookbook:modeler-lab>>=
+{
+  "title": "Run the started tests",
+  "steps": [
+    "cd labs/ch36-modeler/projects/started",
+    "make test"
+  ],
+  "note": "make test builds test_geometry without SDL or OpenGL, so it works on a machine with no display. Each check prints ok or FAIL. The command fails until every check passes."
+}
+@
+
+The first 25 lines say \texttt{ok}. The end of the output is:
+
+<<text:modeler-started-run>>=
+ok   a scene mesh with a two-number triangle is refused
+FAIL area of the triangle A, B, C is 1
+FAIL area of a cube 1 unit on a side is 6
+FAIL area of the corner tetrahedron is 3/2 + sqrt(3)/2
+FAIL the floor, 28 units square, has area 784
+4 of 29 checks failed
+make: *** [Makefile:25: test] Error 1
+@
+
+The four failures are the area checks. The section on vectors has
+everything you need: the length of the cross product of two edges is
+the area of a parallelogram, and a triangle is half of one.
+\texttt{face\_count} and \texttt{face\_cross} are already in the
+file. When the function is right, the last line reads
+\texttt{all 29 checks passed}, and \texttt{./model room.scene
+--export} reports the total area. Most of it is the floor: its square
+is 28 units on a side, so 784 of the total.
 
 <<project:labs/ch36-modeler/README.md>>=
 # Modeler
 
-Orbit a scene of quadrics, Platonic solids, and a mesh, and save
-the file the ray tracer can read.
+Turn a table of quadrics, Platonic solids, and a mesh, save the
+scene file the ray tracer reads, and export the triangles as OBJ.
 
     make -C labs/ch36-modeler/projects/complete
-    labs/ch36-modeler/projects/complete/model \
-        labs/ch36-modeler/projects/complete/room.scene
+    cd labs/ch36-modeler/projects/complete
+    ./model room.scene            # arrows turn, S saves, E exports
+    ./model room.scene --export   # write room.obj, no window
+    ./model room.scene --snapshot room.ppm 0.6
+    make test                     # no window needed
 
-Arrow keys rotate. S saves. Escape quits.
-
-The started program draws an orthographic view. Replace the
-`glOrtho` call in `projects/started/model.cpp` with the
-perspective projection from the chapter.
+The lab: `surface_area` in `projects/started/geometry.hpp`
+returns 0. Make it add up the area of every triangle, until
+`make test` in `projects/started` prints `all 29 checks passed`.
 
 Notebook: `notebooks/ch36-modeler.ipynb`.
 @
 
 <<project:labs/ch36-modeler/projects/complete/room.scene>>=
 <<text:room-scene>>
+@
 
+<<project:labs/ch36-modeler/projects/started/room.scene>>=
+<<text:room-scene>>
+@
+
+<<project:labs/ch36-modeler/projects/complete/geometry.hpp>>=
+#pragma once
+// Geometry for the modeler, with no window in sight:
+// 4x4 matrices, the camera, face normals and areas,
+// and OBJ files. test_geometry.cpp checks all of it
+// without SDL or OpenGL.
+
+#include "shapes.hpp"
+
+#include <charconv>
+#include <cmath>
+#include <fstream>
+#include <istream>
+#include <ostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+<<cppfrag:geom-mat4>>
+
+<<cppfrag:geom-transforms>>
+
+<<cppfrag:geom-perspective>>
+
+<<cppfrag:geom-normal-matrix>>
+
+<<cppfrag:geom-camera>>
+
+<<cppfrag:geom-faces>>
+
+// The total area of the mesh's triangles.
+inline double surface_area(const Preview& mesh) {
+    double total = 0;
+    for (size_t i = 0; i < face_count(mesh); ++i) {
+        total += face_cross(mesh, i).length() / 2;
+    }
+    return total;
+}
+
+<<cppfrag:geom-write-obj>>
+
+<<cppfrag:geom-obj-index>>
+
+<<cppfrag:geom-read-obj>>
+
+<<cppfrag:geom-export>>
+@
+
+<<project:labs/ch36-modeler/projects/started/geometry.hpp>>=
+#pragma once
+// Geometry for the modeler, with no window in sight:
+// 4x4 matrices, the camera, face normals and areas,
+// and OBJ files. test_geometry.cpp checks all of it
+// without SDL or OpenGL.
+
+#include "shapes.hpp"
+
+#include <charconv>
+#include <cmath>
+#include <fstream>
+#include <istream>
+#include <ostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+<<cppfrag:geom-mat4>>
+
+<<cppfrag:geom-transforms>>
+
+<<cppfrag:geom-perspective>>
+
+<<cppfrag:geom-normal-matrix>>
+
+<<cppfrag:geom-camera>>
+
+<<cppfrag:geom-faces>>
+
+// The total area of the mesh's triangles.
+inline double surface_area(const Preview& mesh) {
+    // TODO: add up the area of every triangle in the
+    // mesh. The chapter shows how a cross product gives
+    // a triangle's area; face_cross is a good start.
+    (void)mesh;
+    return 0;
+}
+
+<<cppfrag:geom-write-obj>>
+
+<<cppfrag:geom-obj-index>>
+
+<<cppfrag:geom-read-obj>>
+
+<<cppfrag:geom-export>>
 @
 
 <<project:labs/ch36-modeler/projects/complete/shapes.hpp>>=
@@ -409,7 +1523,9 @@ Notebook: `notebooks/ch36-modeler.ipynb`.
 // polyhedra and for a mesh you typed in, because those really are
 // triangles.
 //
-// The nine real non-degenerate quadrics, plus friendly names:
+// The nine kinds of real quadric surface (the cone and the three
+// cylinders are the ones mathematicians call degenerate), plus
+// friendly names:
 //   sphere x y z radius
 //   ellipsoid x y z rx ry rz
 //   paraboloid x y z ax ay az rx rz height
@@ -438,6 +1554,7 @@ Notebook: `notebooks/ch36-modeler.ipynb`.
 //   dodecahedron x y z scale
 //   icosahedron x y z scale
 //   mesh / nverts / x y z lines / nfaces / index triples / end
+//     (indices start at 0; corners counterclockwise from outside)
 //
 // Also: camera ex ey ez lx ly lz ux uy uz fov
 //       light x y z
@@ -1619,8 +2736,10 @@ inline bool Scene::load_text(const std::string& text) {
                         return false;
                     }
                     std::istringstream vrow(line);
-                    vrow >> shape->vertices[static_cast<size_t>(i)].x >> shape->vertices[static_cast<size_t>(i)].y >>
-                        shape->vertices[static_cast<size_t>(i)].z;
+                    Vec3& p = shape->vertices[static_cast<size_t>(i)];
+                    if (!(vrow >> p.x >> p.y >> p.z)) {
+                        return false;
+                    }
                 }
                 if (!std::getline(input, count)) {
                     return false;
@@ -1635,7 +2754,9 @@ inline bool Scene::load_text(const std::string& text) {
                     }
                     std::istringstream frow(line);
                     int i0 = 0, i1 = 0, i2 = 0;
-                    frow >> i0 >> i1 >> i2;
+                    if (!(frow >> i0 >> i1 >> i2)) {
+                        return false;
+                    }
                     if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= nverts || i1 >= nverts || i2 >= nverts) {
                         return false;
                     }
@@ -1668,81 +2789,71 @@ inline bool Scene::load_text(const std::string& text) {
 @
 
 <<project:labs/ch36-modeler/projects/complete/model.cpp>>=
-// A small modeler. Arrow keys orbit the scene. S writes the scene file
-// back out, still as spheres and quadrics and meshes, not as the
-// triangles used to draw them. The ray tracer reads that same file.
+// A small modeler. Arrow keys turn the table. S writes the scene
+// file back out, still as spheres and quadrics and meshes, not as
+// the triangles used to draw them. E writes those triangles as OBJ.
+//   ./model room.scene
+//   ./model room.scene --snapshot room.ppm [yaw]
+//   ./model room.scene --export
+// All the arithmetic is in geometry.hpp and shapes.hpp, which
+// test_geometry.cpp tests without a window.
 
-#include "shapes.hpp"
+#include "geometry.hpp"
 
 #include <SDL.h>
 #include <SDL_opengl.h>
 
-#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
+#include <string>
+#include <vector>
 
-struct Camera {
-    float yaw = 0.6f;
-    float distance = 16.f;
-};
+<<cppfrag:model-draw>>
 
-struct Model {
-    Scene scene;
-    bool load(const std::string& path) { return scene.load(path); }
-    bool save(const std::string& path) const { return scene.save(path); }
-};
+<<cppfrag:model-frame>>
 
-void perspective(float fov_deg, float aspect, float near_z, float far_z) {
-    float top = near_z * std::tan(fov_deg * 3.14159265f / 360.f);
-    float right = top * aspect;
-    glFrustum(-right, right, -top, top, near_z, far_z);
-}
+<<cppfrag:model-key>>
 
-void draw_preview(const Preview& mesh, Vec3 color) {
-    Vec3 light{0.25, 1.0, 0.35};
-    light = light.norm();
-    glBegin(GL_TRIANGLES);
-    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        Vec3 a = mesh.vertices[mesh.indices[i]];
-        Vec3 b = mesh.vertices[mesh.indices[i + 1]];
-        Vec3 c = mesh.vertices[mesh.indices[i + 2]];
-        Vec3 n = (b - a).cross(c - a).norm();
-        double lambert = std::fabs(n.dot(light));
-        double shade = 0.30 + 0.70 * lambert;
-        glColor3f(static_cast<float>(color.x * shade), static_cast<float>(color.y * shade),
-                  static_cast<float>(color.z * shade));
-        glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
-        glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
-        glVertex3f(static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z));
+// Read the frame back from OpenGL and save it as a binary PPM.
+// OpenGL's rows run bottom to top; a PPM's run top to bottom.
+bool snapshot(SDL_Window* window, const std::string& out) {
+    int w = 0, h = 0;
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    std::vector<unsigned char> rgb(static_cast<size_t>(w) * h * 3);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+    std::ofstream file(out, std::ios::binary);
+    file @<< "P6\n" @<< w @<< " " @<< h @<< "\n255\n";
+    size_t row = static_cast<size_t>(w) * 3;
+    for (int y = h - 1; y >= 0; --y) {
+        file.write(reinterpret_cast<const char*>(&rgb[static_cast<size_t>(y) * row]),
+                   static_cast<std::streamsize>(row));
     }
-    glEnd();
-    if (!mesh.wire) {
-        return;
-    }
-    glColor3f(0.08f, 0.08f, 0.1f);
-    glBegin(GL_LINES);
-    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        for (int k = 0; k < 3; ++k) {
-            Vec3 a = mesh.vertices[mesh.indices[i + static_cast<size_t>(k)]];
-            Vec3 b = mesh.vertices[mesh.indices[i + static_cast<size_t>((k + 1) % 3)]];
-            glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
-            glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
-        }
-    }
-    glEnd();
-}
-
-void draw_scene(const Scene& scene) {
-    for (const auto& shape : scene.shapes) {
-        draw_preview(shape->drawn(), shape->material.color);
-    }
+    return static_cast<bool>(file);
 }
 
 int main(int argc, char** argv) {
-    const char* path = argc > 1 ? argv[1] : "room.scene";
-    Model model;
-    if (!model.load(path)) {
+    std::string path = argc > 1 ? argv[1] : "room.scene";
+    std::string mode = argc > 2 ? argv[2] : "";
+    Scene scene;
+    if (!scene.load(path)) {
         std::cerr @<< "could not read a scene from " @<< path @<< "\n";
         return 1;
+    }
+    if (mode == "--export") {
+        return export_and_report(scene, path) ? 0 : 1;
+    }
+    std::string shot;
+    Camera camera;
+    if (mode == "--snapshot" && argc > 3) {
+        shot = argv[3];
+        if (argc > 4) {
+            camera.yaw = std::atof(argv[4]);
+        }
+    } else if (!mode.empty()) {
+        std::cerr @<< "usage: model FILE [--export | --snapshot OUT.ppm [YAW]]\n";
+        return 2;
     }
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         std::cerr @<< SDL_GetError() @<< "\n";
@@ -1750,297 +2861,397 @@ int main(int argc, char** argv) {
     }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_Window* window = SDL_CreateWindow(
         "modeler", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480,
-        SDL_WINDOW_OPENGL);
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    if (!window) {
+        std::cerr @<< SDL_GetError() @<< "\n";
+        SDL_Quit();
+        return 1;
+    }
     SDL_GLContext gl = SDL_GL_CreateContext(window);
     if (!gl) {
         std::cerr @<< SDL_GetError() @<< "\n";
+        SDL_DestroyWindow(window);
+        SDL_Quit();
         return 1;
     }
     glEnable(GL_DEPTH_TEST);
-    Camera camera;
-    bool running = true;
-    while (running) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                running = false;
-            } else if (event.type == SDL_KEYDOWN) {
-                if (event.key.keysym.sym == SDLK_ESCAPE) {
-                    running = false;
-                } else if (event.key.keysym.sym == SDLK_LEFT) {
-                    camera.yaw -= 0.08f;
-                } else if (event.key.keysym.sym == SDLK_RIGHT) {
-                    camera.yaw += 0.08f;
-                } else if (event.key.keysym.sym == SDLK_s) {
-                    if (model.save(path)) {
-                        std::cout @<< "saved " @<< path @<< "\n";
-                    }
-                }
-            }
+    int status = 0;
+    if (!shot.empty()) {
+        draw_frame(window, camera, scene);
+        if (snapshot(window, shot)) {
+            std::cout @<< "wrote " @<< shot @<< "\n";
+        } else {
+            std::cerr @<< "could not write " @<< shot @<< "\n";
+            status = 1;
         }
-        int w = 640, h = 480;
-        SDL_GetWindowSize(window, &w, &h);
-        glViewport(0, 0, w, h);
-        glClearColor(0.93f, 0.94f, 0.96f, 1);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glMatrixMode(GL_PROJECTION);
-        glLoadIdentity();
-        perspective(42.f, static_cast<float>(w) / h, 0.1f, 150.f);
-        glMatrixMode(GL_MODELVIEW);
-        glLoadIdentity();
-        glTranslatef(0.f, -0.6f, -camera.distance);
-        glRotatef(camera.yaw * 57.2958f, 0.f, 1.f, 0.f);
-        draw_scene(model.scene);
-        SDL_GL_SwapWindow(window);
-        SDL_Delay(16);
+    } else {
+<<cppfrag:model-loop>>
     }
     SDL_GL_DeleteContext(gl);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return 0;
+    return status;
+}
+@
+
+<<project:labs/ch36-modeler/projects/started/model.cpp>>=
+<<project:labs/ch36-modeler/projects/complete/model.cpp>>
+@
+
+<<project:labs/ch36-modeler/projects/complete/test_geometry.cpp>>=
+// Tests for geometry.hpp and the scene file. No window and no
+// OpenGL, so they run anywhere:  make test
+// Each check prints ok or FAIL. The program exits 1 if any failed.
+
+#include "geometry.hpp"
+
+#include <cstdio>
+#include <sstream>
+
+static int checks = 0;
+static int failures = 0;
+
+static void check(bool ok, const char* name) {
+    ++checks;
+    if (!ok) {
+        ++failures;
+    }
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", name);
 }
 
+static bool same(double a, double b, double tol = 1e-9) {
+    return std::fabs(a - b) <= tol;
+}
+
+static bool same(Vec3 a, Vec3 b, double tol = 1e-9) {
+    return same(a.x, b.x, tol) && same(a.y, b.y, tol) && same(a.z, b.z, tol);
+}
+
+static Preview obj(const std::string& text, std::string& error) {
+    std::istringstream in(text);
+    Preview mesh;
+    if (!read_obj(in, mesh, error)) {
+        mesh.indices = {-1};
+    }
+    return mesh;
+}
+
+static bool indices_are(const Preview& mesh, std::vector<int> want) {
+    return mesh.indices == want;
+}
+
+// Every face points away from the middle of the mesh. True for a
+// convex solid whose corners are listed counterclockwise from outside.
+static bool faces_outward(const Preview& mesh) {
+    Vec3 center;
+    for (Vec3 p : mesh.vertices) {
+        center = center + p;
+    }
+    center = center * (1.0 / static_cast<double>(mesh.vertices.size()));
+    for (size_t i = 0; i < face_count(mesh); ++i) {
+        Vec3 a, b, c;
+        corners(mesh, i, a, b, c);
+        Vec3 middle = (a + b + c) * (1.0 / 3.0);
+        if (face_cross(mesh, i).dot(middle - center) <= 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static Preview one_triangle(bool reversed) {
+    Preview mesh;
+    mesh.vertices = {{0, 0, 0}, {2, 0, 0}, {0, 1, 0}};
+    mesh.indices = reversed ? std::vector<int>{0, 2, 1} : std::vector<int>{0, 1, 2};
+    return mesh;
+}
+
+int main() {
+    const double pi = 3.14159265358979323846;
+    std::string error;
+
+    // Transforms, as worked by hand in the chapter.
+    Mat4 turn = rotate_y(pi / 2);
+    Mat4 push = translate(0, 0, -5);
+    check(same(transform_point(turn, {2, 0, 1}), {1, 0, -2}),
+          "rotate_y(90 degrees) turns (2, 0, 1) to (1, 0, -2)");
+    check(same(transform_point(push * turn, {2, 0, 1}), {1, 0, -7}),
+          "push * turn: turn first, then push, gives (1, 0, -7)");
+    check(same(transform_point(turn * push, {2, 0, 1}), {-4, 0, -2}),
+          "turn * push: push first, then turn, gives (-4, 0, -2)");
+    check(same(transform_point(rotate_x(pi / 2), {0, 1, 0}), {0, 0, 1}),
+          "rotate_x(90 degrees) tips up, (0, 1, 0), toward you, (0, 0, 1)");
+    check(same(transform_dir(translate(5, 5, 5), {0, 1, 0}), {0, 1, 0}),
+          "a translation leaves a direction (w = 0) alone");
+
+    // Perspective, with a 90 degree view and a square window.
+    Mat4 proj = perspective(90, 1, 1, 100);
+    Vec3 near_point = transform_point(proj, {1, 0, -7});
+    Vec3 far_point = transform_point(proj, {1, 0, -14});
+    check(same(near_point.x, 1.0 / 7), "perspective puts (1, 0, -7) at x = 1/7");
+    check(same(far_point.x, near_point.x / 2), "twice as far away, half as far from the center");
+    check(same(transform_point(proj, {0, 0, -1}).z, -1) &&
+              same(transform_point(proj, {0, 0, -100}).z, 1),
+          "the near plane maps to z = -1, the far plane to z = +1");
+
+    // Normals under a stretch.
+    Mat4 stretch = scaling(2, 1, 1);
+    Vec3 along = transform_dir(stretch, {1, -1, 0});
+    Vec3 naive = transform_dir(stretch, {1, 1, 0});
+    Vec3 fixed = transform_dir(normal_matrix(stretch), {1, 1, 0});
+    check(!same(naive.dot(along), 0), "a stretched normal is no longer at right angles");
+    check(same(fixed.dot(along), 0) && same(fixed, {0.5, 1, 0}),
+          "normal_matrix keeps it at right angles: (1/2, 1, 0)");
+
+    // Normals and winding.
+    check(same(face_cross(one_triangle(false), 0), {0, 0, 2}),
+          "corners A, B, C give the cross product (0, 0, 2)");
+    check(same(face_normal(one_triangle(true), 0), {0, 0, -1}),
+          "corners A, C, B turn the normal around");
+    bool solids_out = true;
+    for (const char* kind : {"tetrahedron", "cube", "octahedron", "dodecahedron", "icosahedron"}) {
+        solids_out = solids_out && faces_outward(platonic_preview(kind, {1, 2, 3}, 0.5));
+    }
+    check(solids_out, "every Platonic solid's faces point outward");
+    Scene room;
+    bool loaded = room.load("room.scene");
+    bool room_out = loaded;
+    for (const auto& shape : room.shapes) {
+        if (shape->drawn().wire) {
+            room_out = room_out && faces_outward(shape->drawn());
+        }
+    }
+    check(room_out, "every solid in room.scene, the pyramid too, points outward");
+
+    // Reading OBJ.
+    Preview tri = obj("v 0 0 0\nv 2 0 0\nv 0 1 0\nf 1 2 3\n", error);
+    check(indices_are(tri, {0, 1, 2}), "OBJ counts from 1: f 1 2 3 is vertices 0, 1, 2");
+    Preview slashes = obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n"
+                          "f -3/1/1 -2/2/1 -1//1\n",
+                          error);
+    check(indices_are(slashes, {0, 1, 2}), "OBJ corners with slashes and negative numbers");
+    Preview quad = obj("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n", error);
+    check(indices_are(quad, {0, 1, 2, 0, 2, 3}), "an OBJ square becomes two triangles");
+    Preview messy = obj("# made by hand\r\n\r\no thing\r\nv 0 0 0\r\nv 1 0 0\r\n"
+                        "v 0 1 0\r\ns off\r\nf 1 2 3\r\n",
+                        error);
+    check(indices_are(messy, {0, 1, 2}), "comments, blank lines, and Windows line ends");
+    obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 1 2\n", error);
+    check(error == "line 4: no vertex 0", "f 0 1 2 is an error on line 4 (there is no vertex 0)");
+    obj("v 0 0 0\nv 1 0 0\nv 0 1 0\n\nf 1 2 9\n", error);
+    check(error == "line 5: no vertex 9", "a vertex past the end is an error");
+    obj("v 1 2\n", error);
+    check(error == "line 1: a v line needs x y z", "a v line with two numbers is an error");
+
+    // Writing OBJ, then reading it back.
+    Preview ico = platonic_preview("icosahedron", {0.1, 0.2, 0.3}, 0.7);
+    std::ostringstream written;
+    write_obj(written, {ico});
+    std::istringstream again(written.str());
+    Preview back;
+    bool read_back = read_obj(again, back, error);
+    bool exact = read_back && back.indices == ico.indices &&
+                 back.vertices.size() == ico.vertices.size();
+    for (size_t i = 0; exact && i < ico.vertices.size(); ++i) {
+        exact = back.vertices[i].x == ico.vertices[i].x &&
+                back.vertices[i].y == ico.vertices[i].y &&
+                back.vertices[i].z == ico.vertices[i].z;
+    }
+    check(exact, "write_obj then read_obj gives back the same numbers exactly");
+    MeshStats stats;
+    std::string out = "test_room.obj";
+    bool exported = loaded && export_obj(room, out, stats);
+    std::ifstream exported_file(out);
+    Preview whole;
+    exported = exported && read_obj(exported_file, whole, error) &&
+               face_count(whole) == stats.triangles && stats.triangles > 0;
+    std::remove(out.c_str());
+    check(exported, "room.scene exports to OBJ and reads back with every triangle");
+    check(obj_path_for("labs/room.scene") == "labs/room.obj" &&
+              obj_path_for("my.dir/room") == "my.dir/room.obj",
+          "room.scene is exported as room.obj");
+    Scene broken;
+    check(!broken.load_text("mesh\n3\n0 0 0\n1 0 0\n0 1 0\n1\n0 1\nend\n"),
+          "a scene mesh with a two-number triangle is refused");
+
+    // Area: the lab.
+    check(same(surface_area(one_triangle(false)), 1), "area of the triangle A, B, C is 1");
+    check(same(surface_area(platonic_preview("cube", {0, 0, 0}, 0.5)), 6),
+          "area of a cube 1 unit on a side is 6");
+    Preview corner = obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\n"
+                         "f 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n",
+                         error);
+    check(same(surface_area(corner), 1.5 + std::sqrt(3.0) / 2),
+          "area of the corner tetrahedron is 3/2 + sqrt(3)/2");
+    Scene floor;
+    floor.load_text("plane 0 1 0 0 14\n");
+    MeshStats floor_stats;
+    bool floor_ok = export_obj(floor, out, floor_stats);
+    std::remove(out.c_str());
+    check(floor_ok && same(floor_stats.area, 784, 1e-6), "the floor, 28 units square, has area 784");
+
+    if (failures == 0) {
+        std::printf("all %d checks passed\n", checks);
+        return 0;
+    }
+    std::printf("%d of %d checks failed\n", failures, checks);
+    return 1;
+}
+@
+
+<<project:labs/ch36-modeler/projects/started/test_geometry.cpp>>=
+<<project:labs/ch36-modeler/projects/complete/test_geometry.cpp>>
 @
 
 <<project:labs/ch36-modeler/projects/complete/Makefile>>=
 CXX := g++
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs)
+CXXFLAGS := -std=c++20 -Wall -Wextra
+# = (not :=) so sdl2-config runs only when the window is built,
+# and make test works on a machine without SDL.
+SDL_CFLAGS = $(shell sdl2-config --cflags)
+SDL_LIBS = $(shell sdl2-config --libs)
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
   GL_LIBS := -framework OpenGL
+  CXXFLAGS += -DGL_SILENCE_DEPRECATION
 else
   GL_LIBS := -lGL
 endif
-CXXFLAGS := -std=c++20 -Wall -Wextra $(SDL_CFLAGS)
 
-.PHONY: all clean
-all: model
+.PHONY: all test clean
+all: model test_geometry
 
-model: model.cpp shapes.hpp
-	$(CXX) $(CXXFLAGS) -o model model.cpp $(SDL_LIBS) $(GL_LIBS)
+model: model.cpp geometry.hpp shapes.hpp
+	$(CXX) $(CXXFLAGS) $(SDL_CFLAGS) -o model model.cpp $(SDL_LIBS) $(GL_LIBS)
+
+test_geometry: test_geometry.cpp geometry.hpp shapes.hpp
+	$(CXX) $(CXXFLAGS) -o test_geometry test_geometry.cpp
+
+test: test_geometry
+	./test_geometry
 
 clean:
-	rm -f model
-
-@
-
-<<project:labs/ch36-modeler/projects/started/room.scene>>=
-<<text:room-scene>>
-
-@
-
-<<project:labs/ch36-modeler/projects/started/model.cpp>>=
-// A small modeler. Arrow keys orbit the scene. S writes the scene file
-// back out, still as spheres and quadrics and meshes, not as the
-// triangles used to draw them. The ray tracer reads that same file.
-
-#include "shapes.hpp"
-
-#include <SDL.h>
-#include <SDL_opengl.h>
-
-#include <cmath>
-#include <iostream>
-
-struct Camera {
-    float yaw = 0.6f;
-    float distance = 16.f;
-};
-
-struct Model {
-    Scene scene;
-    bool load(const std::string& path) { return scene.load(path); }
-    bool save(const std::string& path) const { return scene.save(path); }
-};
-
-void perspective(float fov_deg, float aspect, float near_z, float far_z) {
-    float top = near_z * std::tan(fov_deg * 3.14159265f / 360.f);
-    float right = top * aspect;
-    glFrustum(-right, right, -top, top, near_z, far_z);
-}
-
-void draw_preview(const Preview& mesh, Vec3 color) {
-    Vec3 light{0.25, 1.0, 0.35};
-    light = light.norm();
-    glBegin(GL_TRIANGLES);
-    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        Vec3 a = mesh.vertices[mesh.indices[i]];
-        Vec3 b = mesh.vertices[mesh.indices[i + 1]];
-        Vec3 c = mesh.vertices[mesh.indices[i + 2]];
-        Vec3 n = (b - a).cross(c - a).norm();
-        double lambert = std::fabs(n.dot(light));
-        double shade = 0.30 + 0.70 * lambert;
-        glColor3f(static_cast<float>(color.x * shade), static_cast<float>(color.y * shade),
-                  static_cast<float>(color.z * shade));
-        glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
-        glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
-        glVertex3f(static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z));
-    }
-    glEnd();
-    if (!mesh.wire) {
-        return;
-    }
-    glColor3f(0.08f, 0.08f, 0.1f);
-    glBegin(GL_LINES);
-    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-        for (int k = 0; k < 3; ++k) {
-            Vec3 a = mesh.vertices[mesh.indices[i + static_cast<size_t>(k)]];
-            Vec3 b = mesh.vertices[mesh.indices[i + static_cast<size_t>((k + 1) % 3)]];
-            glVertex3f(static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z));
-            glVertex3f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.z));
-        }
-    }
-    glEnd();
-}
-
-void draw_scene(const Scene& scene) {
-    for (const auto& shape : scene.shapes) {
-        draw_preview(shape->drawn(), shape->material.color);
-    }
-}
-
-int main(int argc, char** argv) {
-    const char* path = argc > 1 ? argv[1] : "room.scene";
-    Model model;
-    if (!model.load(path)) {
-        std::cerr @<< "could not read a scene from " @<< path @<< "\n";
-        return 1;
-    }
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-        std::cerr @<< SDL_GetError() @<< "\n";
-        return 1;
-    }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
-    SDL_Window* window = SDL_CreateWindow(
-        "modeler", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480,
-        SDL_WINDOW_OPENGL);
-    SDL_GLContext gl = SDL_GL_CreateContext(window);
-    if (!gl) {
-        std::cerr @<< SDL_GetError() @<< "\n";
-        return 1;
-    }
-    glEnable(GL_DEPTH_TEST);
-    Camera camera;
-    bool running = true;
-    while (running) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                running = false;
-            } else if (event.type == SDL_KEYDOWN) {
-                if (event.key.keysym.sym == SDLK_ESCAPE) {
-                    running = false;
-                } else if (event.key.keysym.sym == SDLK_LEFT) {
-                    camera.yaw -= 0.08f;
-                } else if (event.key.keysym.sym == SDLK_RIGHT) {
-                    camera.yaw += 0.08f;
-                } else if (event.key.keysym.sym == SDLK_s) {
-                    if (model.save(path)) {
-                        std::cout @<< "saved " @<< path @<< "\n";
-                    }
-                }
-            }
-        }
-        int w = 640, h = 480;
-        SDL_GetWindowSize(window, &w, &h);
-        glViewport(0, 0, w, h);
-        glClearColor(0.93f, 0.94f, 0.96f, 1);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glMatrixMode(GL_PROJECTION);
-        glLoadIdentity();
-        // TODO: call perspective() so a corner near the camera grows.
-        // glOrtho keeps parallel lines parallel, which is a blueprint,
-        // not a view of a solid object.
-        glOrtho(-8, 8, -6, 6, 0.1, 150);
-        glMatrixMode(GL_MODELVIEW);
-        glLoadIdentity();
-        glTranslatef(0.f, -0.6f, -camera.distance);
-        glRotatef(camera.yaw * 57.2958f, 0.f, 1.f, 0.f);
-        draw_scene(model.scene);
-        SDL_GL_SwapWindow(window);
-        SDL_Delay(16);
-    }
-    SDL_GL_DeleteContext(gl);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 0;
-}
-
+	rm -f model test_geometry room.obj test_room.obj
 @
 
 <<project:labs/ch36-modeler/projects/started/Makefile>>=
-CXX := g++
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs)
-UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Darwin)
-  GL_LIBS := -framework OpenGL
-else
-  GL_LIBS := -lGL
-endif
-CXXFLAGS := -std=c++20 -Wall -Wextra $(SDL_CFLAGS)
-
-.PHONY: all clean
-all: model
-
-model: model.cpp shapes.hpp
-	$(CXX) $(CXXFLAGS) -o model model.cpp $(SDL_LIBS) $(GL_LIBS)
-
-clean:
-	rm -f model
-
+<<project:labs/ch36-modeler/projects/complete/Makefile>>
 @
+
+\subsection{Going further}
+
+\begin{itemize}
+\item Write \texttt{write\_stl} next to \texttt{write\_obj}, using the
+      STL layout above and \texttt{face\_normal} for each facet's
+      normal. \texttt{assimp info} should report the same number of
+      faces for your \texttt{.stl} as for the \texttt{.obj}.
+\item Let the modeler open an \texttt{.obj} file: if the path ends in
+      \texttt{.obj}, call \texttt{read\_obj} and put the result in a
+      \texttt{TriangleMesh}. Turn the culling on and see whether the
+      program that wrote the file wound its faces the same way you
+      do.
+\item Add up and down arrows that change \texttt{pitch}. Keep it
+      between 0 and about 1.5, or the table turns upside down. Then
+      swap \texttt{rotate\_x} and \texttt{rotate\_y} in
+      \texttt{view()} and turn the table: can you say in words what
+      went wrong?
+\end{itemize}
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch14-index>>=
+<<quiz:modeler-index>>=
 {
-  "question": "Why does the mesh store triangle corners as indexes into a point list, instead of storing three copies of each point?",
+  "question": "Why does a mesh store each face's corners as numbers into a vertex list, instead of storing three copies of each point?",
   "choices": [
     "OpenGL refuses to draw a point that is written more than once",
-    "So one point can be shared, and moving it moves every triangle that uses it",
+    "So a corner is stored once, and moving it moves every face that uses it",
     "Because a text file cannot store decimals",
     "Because the depth test requires indexes"
   ],
   "answer": 1,
-  "hint": "Think about what happens to a corner when you change one number.",
-  "context": "Indexed meshes are the ordinary way to store a shape. The alternative, three fresh points per triangle, duplicates corners and tears the surface when you edit one copy and forget the others."
+  "hint": "Think about what happens to a corner of a cube when you change one number.",
+  "context": "Indexed meshes are the ordinary way to store a shape. The alternative, three fresh points per triangle, is what STL does: it repeats each corner, and editing one copy and forgetting the others tears the surface."
 }
 @
 
-<<quiz:ch14-pipeline>>=
+<<quiz:modeler-order>>=
 {
-  "question": "In this modeler, which stage makes a near corner look bigger than a far one?",
+  "question": "The camera's view matrix is translate(0, 0, -distance) * rotate_x(pitch) * rotate_y(yaw). What happens to a vertex first?",
   "choices": [
-    "The event loop, because later keypresses are drawn larger",
-    "The perspective projection, which divides by depth after the camera transform",
+    "It is translated, then tipped, then turned, because translate is written first",
+    "It is turned about the table's vertical axis, then tipped, then pushed out in front of the camera",
+    "Both happen at once, so the order does not matter",
+    "Neither: a view matrix only changes the projection"
+  ],
+  "answer": 1,
+  "hint": "Read the product from right to left: the matrix next to the vector acts first.",
+  "context": "With column vectors, p' = T R p means R acts on p, and T acts on the result. In the other order the table would be pushed away first and then swung around the camera, as the chapter's (-4, 0, -2) example shows."
+}
+@
+
+<<quiz:modeler-obj>>=
+{
+  "question": "An OBJ file has three v lines and the line f 1 2 3. Which vertices does the face use, counting from 0 as C++ does?",
+  "choices": [
+    "Vertices 1, 2, and 3, and vertex 3 does not exist, so the file is broken",
+    "Vertices 0, 1, and 2",
+    "Vertices 0, 1, and 2, but only if the file says so in a header",
+    "It depends on whether the face is wound counterclockwise"
+  ],
+  "answer": 1,
+  "hint": "OBJ numbers its vertices one way and C++ arrays another.",
+  "context": "OBJ counts from 1, so subtract 1 on the way in and add 1 on the way out. PLY and this book's scene format count from 0. Forgetting the difference loads a mesh whose faces are all shifted by one corner, which looks like crumpled paper."
+}
+@
+
+<<quiz:modeler-pipeline>>=
+{
+  "question": "In this modeler, what makes a near corner look bigger than a far one?",
+  "choices": [
+    "The event loop, because later key presses are drawn larger",
+    "The perspective divide: the projection copies the distance into w, and x and y are divided by it",
     "SDL, because every window is perspective",
     "The save function, which writes larger numbers for nearby points"
   ],
   "answer": 1,
-  "hint": "glOrtho is the version that does not do this. The lab asks you to put it back.",
-  "context": "Perspective is a divide. Orthographic projection is the picture an architect draws when the lengths have to stay honest. A modeler usually wants the divide, because that is how a person sees a solid."
+  "hint": "In the chapter's example, (1, 0, -7) lands at 1/7 and (1, 0, -14) at 1/14.",
+  "context": "Perspective is a divide. Twice as far away means half as far from the center of the window. An orthographic projection, which an architect's drawing uses, skips the divide so lengths stay honest."
 }
 @
 
-<<quiz:ch14-save>>=
+<<quiz:modeler-cull>>=
+{
+  "question": "You typed a mesh, and with culling on, one face shows a hole when it faces you but appears when you turn the table around. What is wrong?",
+  "choices": [
+    "The depth buffer is too small",
+    "That face lists its corners clockwise as seen from outside, so OpenGL treats its outside as its back",
+    "The vertex numbers should start at 1",
+    "The light is behind the face"
+  ],
+  "answer": 1,
+  "hint": "Back-face culling decides by the order of the corners on the screen.",
+  "context": "Swap two of the face's three numbers. That reverses its winding order, turns its normal around, and makes the outside the front."
+}
+@
+
+<<quiz:modeler-save>>=
 {
   "question": "The modeler writes the scene file back, but it does not save the yaw angle. Why is that a reasonable split?",
   "choices": [
     "OpenGL deletes the angle when the window closes",
-    "The file describes the object. The yaw is how this run is looking at it.",
+    "The file describes the objects. The yaw is how this run is looking at them.",
     "A scene file is not allowed to contain decimals",
     "The ray tracer ignores cameras, so the number would be wasted"
   ],
   "answer": 1,
-  "hint": "Your friend should see the same object, not your last camera angle.",
-  "context": "The camera in the file is the one the ray tracer will use. The yaw in the modeler is a viewing convenience. Mixing the two makes a saved file depend on a gesture."
+  "hint": "Your friend should see the same objects, not your last camera angle.",
+  "context": "The camera line in the file is the one the ray tracer will use. The yaw in the modeler is a viewing convenience. Mixing the two makes a saved file depend on a gesture."
 }
 @
 
@@ -2049,59 +3260,104 @@ clean:
 % ===================================================================
 
 The short, friendly path through modern OpenGL is Joey de Vries's
-\emph{Learn OpenGL}, free at
-\url{https://learnopengl.com/}. It starts where this chapter stops:
-buffers and shaders instead of \texttt{glBegin}. The SDL wiki's
-tutorial list,
-\url{https://wiki.libsdl.org/SDL2/Tutorials},
-is the matching guide for the window and the events.
+\emph{Learn OpenGL}, free at \url{https://learnopengl.com/}. It
+starts where this chapter stops, with buffers and shaders instead of
+\texttt{glBegin}, and its ``Transformations'' and ``Coordinate
+Systems'' pages are this chapter's matrices again, in more depth.
+Song Ho Ahn's pages on OpenGL's matrices,
+\url{https://www.songho.ca/opengl/}, derive the perspective matrix
+one step at a time, and the normal matrix too.
 
-The list of shapes is in the comment at the top of \texttt{shapes.hpp}.
-The ray tracer in the next chapter hits those same equations. A torus
-is the usual thing people ask for next, and it is not on the list: its
-equation is degree four, so the quadratic solver in that header does
-not apply.
+For the linear algebra behind the matrices, Grant Sanderson's free
+video series \emph{Essence of Linear Algebra} (3Blue1Brown) shows a
+matrix as a transform you can watch. Paul Bourke's collection of
+file-format notes has readable descriptions of OBJ, PLY, and STL.
+
+The list of shapes is in the comment at the top of
+\texttt{shapes.hpp}. The ray tracer in Chapter~\ref{ch:trace} hits
+those same equations. A torus is the usual thing people ask for next,
+and it is not on the list: its equation is degree four, so the
+quadratic solver in that header does not apply.
 
 \subsection{References}
 
 \begin{itemize}
 \item Joey de Vries, \emph{Learn OpenGL}. \url{https://learnopengl.com/}
-\item Khronos Group, OpenGL specification and reference pages. \url{https://www.khronos.org/opengl/}
+\item Khronos Group, OpenGL 2.1 reference pages, including \texttt{glFrustum}, \texttt{glRotate}, \texttt{glLoadMatrix}, and \texttt{glCullFace}. \url{https://registry.khronos.org/OpenGL-Refpages/gl2.1/}
+\item Song Ho Ahn, OpenGL tutorials: transformations, the projection matrix, and the normal matrix. \url{https://www.songho.ca/opengl/}
+\item Grant Sanderson, \emph{Essence of Linear Algebra}. \url{https://www.3blue1brown.com/topics/linear-algebra}
+\item Paul Bourke, notes on the OBJ, PLY, and STL formats. \url{https://paulbourke.net/dataformats/}
+\item Open Asset Import Library (Assimp). \url{https://www.assimp.org/}
+\item Euclid, \emph{Elements}, Book XIII, which constructs the five regular solids and shows there are no others.
 \item SDL2 wiki. \url{https://wiki.libsdl.org/SDL2/FrontPage}
 \item Martin Newell, the Utah teapot, 1975. The photograph in the margin is a later rendering of that test model.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Class.} A user-defined type: data, plus the functions that operate on that data. \texttt{Model} is a class. A \texttt{Vec3} written as a struct with no functions is the same idea, halfway there.
+\paragraph{Back-face culling.} Skipping the triangles whose corners run clockwise on the screen, because on a closed solid those faces are turned away from you.
 
-\paragraph{Camera.} In this program, the yaw and the distance that decide how the mesh is transformed before it is drawn.
+\paragraph{Camera.} The eye a picture is seen from. In this program, the yaw, the pitch, and the distance that build the view matrix.
 
-\paragraph{Clip space.} The coordinate system after the projection matrix, where the pipeline can throw away anything outside the view.
+\paragraph{Class.} A user-defined type: data, plus the functions that operate on that data. \texttt{Scene} is a class. A \texttt{struct} in C++ is the same thing with its members public by default.
+
+\paragraph{Clip space.} The coordinates after the projection matrix, where the pipeline can throw away anything outside the view.
+
+\paragraph{Cross product.} An operation on two vectors that gives a third at right angles to both, with a length equal to the area of the parallelogram they make.
 
 \paragraph{Depth test.} The check that keeps the closer fragment when two triangles cover the same pixel.
 
+\paragraph{Dot product.} Two vectors multiplied number by number and added. For unit vectors it is 1 when they agree, 0 at right angles, and $-1$ when opposite.
+
+\paragraph{Edge.} The straight line between two vertices of a mesh.
+
+\paragraph{Face.} A flat piece of a mesh's surface bounded by edges. In this program every face is a triangle.
+
 \paragraph{Framebuffer.} The memory the finished pixels are written into. Swapping it puts the picture on the screen.
 
-\paragraph{Frustum.} The clipped pyramid of space the camera can see. Perspective projection maps the frustum onto the window.
+\paragraph{Frustum.} The cut-off pyramid of space the camera can see. Perspective projection maps the frustum onto the window.
 
-\paragraph{Mesh.} A list of points and a list of triangles that name those points. A Platonic solid in this program is a mesh whose points are known. A sphere is not.
+\paragraph{Homogeneous coordinates.} A fourth number, $w$, added to a point (1) or a direction (0), so that a $4 \times 4$ matrix can translate points and leave directions alone.
 
-\paragraph{Platonic solid.} One of the five convex regular polyhedra: tetrahedron, cube, octahedron, dodecahedron, icosahedron. Every face is the same regular polygon, and the same number of faces meet at every corner.
+\paragraph{Inverse transpose.} The matrix that carries normals when a matrix carries points, so that they stay at right angles to the surface after a stretch.
 
-\paragraph{Quadric.} A surface defined by a polynomial of degree two. The sphere, the cone, the cylinder, the paraboloids, and the hyperboloids are the familiar ones.
+\paragraph{Matrix.} A grid of numbers that holds a transform. Multiplying it by a vector applies the transform.
 
-\paragraph{Model-view matrix.} The transform from object coordinates into the camera's coordinates.
+\paragraph{Mesh.} A list of vertices and a list of faces that name those vertices by number. A Platonic solid in this program is a mesh whose corners are known. A sphere is not.
+
+\paragraph{Model, view, and projection matrices.} The three transforms a vertex passes through: object to world, world to camera, and camera to clip space. The old OpenGL pipeline joins the first two as the model-view matrix.
+
+\paragraph{Normal.} A unit vector at right angles to a surface, pointing out of one side of it.
+
+\paragraph{OBJ.} Wavefront's text mesh format: \texttt{v} lines for vertices, \texttt{f} lines for faces, numbered from 1.
 
 \paragraph{OpenGL.} The API that receives vertices and runs the graphics pipeline.
 
 \paragraph{Orthographic projection.} A projection that does not divide by depth, so parallel lines stay parallel.
 
+\paragraph{Perspective divide.} Dividing $x$, $y$, and $z$ by $w$ after the projection matrix, which makes far things smaller.
+
+\paragraph{Platonic solid.} One of the five convex regular polyhedra: tetrahedron, cube, octahedron, dodecahedron, icosahedron. Every face is the same regular polygon, and the same number of faces meet at every corner.
+
+\paragraph{PLY.} The Polygon File Format from Stanford, with a header that says what each vertex and face holds. Vertices are numbered from 0.
+
+\paragraph{Quadric.} A surface whose equation is a polynomial of degree two. The sphere, the cone, the cylinder, the paraboloids, and the hyperboloids are the familiar ones.
+
 \paragraph{Rasterization.} The stage that turns a triangle into the pixels it covers.
+
+\paragraph{Right-hand rule.} Curl the fingers of your right hand from the first vector toward the second; your thumb points along their cross product. It also gives the direction of a positive rotation about an axis.
 
 \paragraph{SDL.} Simple DirectMedia Layer. The library that opens the window and reports keyboard events.
 
-\paragraph{Vertex.} A point with a position, and often other attributes. This modeler sends a position and a color.
+\paragraph{STL.} The 3D-printing mesh format: each triangle written in full, with its normal, and no shared vertices.
+
+\paragraph{Transform.} A rule that moves points: a translation, a rotation, a scale, or a combination of them.
+
+\paragraph{Vector.} Three numbers that mean a move or a direction: how far along $x$, $y$, and $z$.
+
+\paragraph{Vertex.} A corner of a mesh: a position, and sometimes more, such as a color.
+
+\paragraph{Winding order.} The order in which a face lists its corners. Counterclockwise seen from outside makes the normal point out.
 @
 
 <<beamer:ch36>>=
@@ -2112,20 +3368,28 @@ not apply.
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Classes}
+\begin{frame}{Meshes}
   \begin{itemize}
-    \item \texttt{Vec3} is a point, shared with the ray tracer.
-    \item Quadrics, Platonic solids, planes, disks, rings, and meshes.
-    \item \texttt{Model} reads and writes the scene file.
-    \item \texttt{Camera} is the orbit, and it is not saved.
+    \item A mesh: a vertex list, and faces that name vertices.
+    \item The cross product of two edges is the normal.
+    \item Counterclockwise from outside points it out.
+    \item Back-face culling skips the faces turned away.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Matrices}
+  \begin{itemize}
+    \item A $4 \times 4$ matrix moves a point $(x, y, z, 1)$.
+    \item A direction has $w = 0$, so translation ignores it.
+    \item \texttt{push * turn}: turn first, then push.
+    \item Normals under a stretch need the inverse transpose.
   \end{itemize}
 \end{frame}
 \begin{frame}{The pipeline, in this program}
   \begin{itemize}
-    \item \texttt{glVertex3f} specifies vertices.
-    \item The projection matrix applies perspective.
+    \item Model, view, projection, then divide by $w$.
     \item Rasterization and the depth test fill pixels.
     \item SDL swaps the window.
+    \item OBJ counts vertices from 1; PLY and the scene file from 0.
   \end{itemize}
 \end{frame}
 \end{document}
