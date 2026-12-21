@@ -14,7 +14,7 @@ judgment about when to use them.
 
 Fred Brooks, in 1986, separated essential difficulty from accidental
 difficulty. The essential part is the problem: what the shooter should
-do when a bullet meets an invader, what a stack should do when it is
+do when a shot meets a rock, what a stack should do when it is
 empty, what a backup should refuse to overwrite. No tool removes that.
 The accidental part is the labor of expressing the decision in a
 language, a build, a file format. Good tools shrink the accidental
@@ -24,8 +24,8 @@ with a fast editor is not a design.
 \marginphoto{brooks.jpg}{Fred Brooks. His argument was that there is no single tool that removes the hard part of building software, because the hard part is deciding what the software should do.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
 Take the shooter. The essential decision is the overlap test and the
-rule that a hit scores one and respawns the invader. Everything else,
-the fixed arrays, the cooldown, the cleanup label, is a way of
+rule that a hit scores one and respawns the rock. Everything else,
+the fixed pool of shots, the cooldown, the cleanup label, is a way of
 expressing that decision so a frame stays predictable. If you cannot
 write the decision in a paragraph, you are not ready to add a feature.
 
@@ -46,7 +46,8 @@ write the decision in a paragraph, you are not ready to add a feature.
 % ===================================================================
 
 An interface is the set of facts a caller may rely on. \texttt{overlap}
-returns 0 or 1 and does not move the rectangles. \texttt{pop} on an
+returns 0 or 1, counts a shared edge as no hit, and does not move the
+rectangles. \texttt{pop} on an
 empty stack raises. \texttt{make} rebuilds when a listed prerequisite
 is newer. Callers are written against those sentences. Changing a
 sentence is a migration, not a cleanup. Chapter~\ref{ch:tdd}'s rule about not
@@ -87,9 +88,10 @@ date, and a price in cents, so the rest of the game ignores which
 envelope it was.
 
 A strategy is a choice among functions that share a shape. The
-frame loop calls \texttt{overlap}. The complete version measures
-the rectangles. The started version always returns 0. The loop
-stays. The function is the decision.
+shooter has two collision tests with the same shape: \texttt{overlap}
+compares boxes, and \texttt{circles\_overlap} compares circles. The
+game update calls one of them. The update stays. The function is
+the decision.
 
 <<py:eng-quote>>=
 def saved_quote():
@@ -158,7 +160,8 @@ belongs in the code.
 State is the memory a program is in the middle of. The shooter's
 score, the cash in an account, the pages in the wiki. State
 management is the decision about who is allowed to change that
-memory. In the shooter, the frame loop is the only writer. In
+memory. In the shooter, \texttt{game\_update} is the only writer;
+the drawing code gets a \texttt{const} pointer and can only read. In
 \texttt{withdraw}, the caller holds the cash and writes back the
 value the function returns. One writer, and the story is easy to
 read.
@@ -421,36 +424,38 @@ maintain.
 
 ## Behavior
 
-A ship moves left and right. Space fires a bullet, at most one new
-bullet every twelve frames. An invader that overlaps a bullet is
-removed, the score increases by one, and a new invader appears above
-the window. Escape ends the program and releases the window.
+A ship moves left and right. Space fires a shot, at most one new
+shot every 0.2 seconds, from a pool of eight. A rock that overlaps a
+shot is removed, the score increases by one, and a new rock appears
+above the window. A rock that reaches the ship costs a life; after
+the third, the game is over, and Enter starts a new game. Escape
+ends the program and releases the window.
 
 ## Interface
 
-overlap(a, b) is true when two rectangles meet.
-It does not modify them.
-The frame loop is the only caller.
+overlap(a, b) is true when two rectangles overlap; a shared edge
+is not a hit. It does not modify them.
+game_update is the only caller, and the only writer of the Game.
 
 ## Check
 
-Build with the SDL2 flags from Chapter 34.
-Play: a shot that meets an invader increases the title score.
-A build of the started overlap, which always returns 0, does not.
+make test runs the rules without a window.
+A shot that meets a rock increases the score by one.
+Losing the third life moves the game to the game-over state.
 
 ## Out of scope
 
-Sound, levels, a menu, a network.
+Sound, levels, a network.
 @
 
 <<quiz:essential>>=
 {
   "question": "In Brooks's terms, which of these is essential rather than accidental?",
   "choices": [
-    "Whether a hit scores one point and respawns the invader",
+    "Whether a hit scores one point and respawns the rock",
     "Whether the build uses Make or Ninja",
     "Whether the editor is vi or Emacs",
-    "Whether the bullets live in an array or a list, given the same visible behavior"
+    "Whether the shots live in an array or a list, given the same visible behavior"
   ],
   "answer": 0,
   "hint": "Which decision would still exist if the language and the tools were perfect?",

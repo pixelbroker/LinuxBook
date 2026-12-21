@@ -7,386 +7,1575 @@
 \section{Play it before you read it}
 % ===================================================================
 
-Build the complete program and play for a minute. Left and right move
-the ship. Space fires. Escape quits. The window title is the score.
-You are not looking for a finished arcade game. You are looking for a
-loop you can explain: input, motion, collision, draw.
+This chapter builds a small game called \texttt{shooter}. Your ship
+sits at the bottom of the window. Rocks fall from the top. You shoot
+them before they reach the ground. A rock that lands, or one that
+hits your ship, costs a life, and after three lives the game is over.
+
+Build it, run its tests, and play for a minute. You need the SDL2
+development package from Chapter~\ref{ch:graphics}.
 
 <<cookbook:play>>=
 {
-  "title": "Build and play",
+  "title": "Build, test, and play",
   "steps": [
     "make -C labs/ch35-space-shooter/projects/complete",
+    "make -C labs/ch35-space-shooter/projects/complete test",
     "labs/ch35-space-shooter/projects/complete/shooter"
   ],
-  "note": "The SDL2 development package from the previous chapter is required. If shots pass through the invaders, you are running the started program."
+  "note": "Enter starts a game. Left and Right move the ship, Space fires, and Escape quits. The test step needs only a C compiler, not SDL. Give the program a number, as in shooter 42, to get the same rocks every time."
 }
 @
 
 \marginphoto{blue-marble.jpg}{The Earth, photographed from Apollo 17. The shooter is a toy. The habit of a frame loop is not.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-The state is three arrays and a score. The ship is one rectangle.
-Bullets are a fixed array of eight. Invaders are a fixed array of
-six. Nothing is allocated with \texttt{malloc}. When a bullet leaves
-the top of the window it is marked dead and its slot may be reused.
-When an invader leaves the bottom, or is hit, it respawns above the
-window. A fixed table with a dead flag is the same idea as the word
-table in Chapter~\ref{ch:cpp}: a bound you can see.
+The window opens on a title screen: the word SHOOTER in large blocky
+letters, PRESS ENTER under it, and your ship, a white bar, at the
+bottom. Press Enter. Six orange rocks start falling, SCORE 0 appears
+at the top, and three small bars at the top right count your lives.
+Hold Space and the ship fires a stream of yellow shots. A shot that
+meets a rock adds one to the score, and the rock starts again above
+the window. When the last life goes, the falling stops, and GAME
+OVER appears in yellow over the frozen field, with your score and
+the best score so far. Enter starts a new game.
+
+The last line of \texttt{make test} should be:
+
+<<text:shooter-test-summary>>=
+21 checks, 0 failed
+@
+
+If you see it, the game's rules work, and you checked them without
+opening a window. The rest of the chapter explains how: the rules
+live in one file that knows nothing about the screen, time is
+measured in seconds rather than frames, and the game moves through
+three states, title, playing, and game over.
+
+% WORKBENCH: the author worked on real-time graphics hardware at
+% 3dfx and NVIDIA (doc/answers.md); a note in his words on frame
+% timing or game loops would fit here. Ask; do not invent it.
+
+% ===================================================================
+\section{Rules in one file, pictures in another}
+% ===================================================================
+
+The program is four C files:
+
+\begin{itemize}
+\item \texttt{game.h} and \texttt{game.c} hold the \emph{game logic}:
+  where everything is, how it moves, what counts as a hit, and when
+  the game ends. They do not include SDL.
+\item \texttt{draw.c} turns the game's state into a picture with SDL.
+  It reads the state and never changes it.
+\item \texttt{main.c} opens the window, reads the keyboard and the
+  clock, and calls the other two in a loop.
+\item \texttt{test\_game.c} calls the logic directly and checks the
+  answers. It has no window at all.
+\end{itemize}
+
+The split is the most useful idea in the chapter. A test that needs
+a window needs a screen, a person to press keys, and patience. A
+test that calls \texttt{game\_update} with a pretend key and a
+pretend amount of time runs in a millisecond, in a terminal, on a
+machine with no screen.
+
+\maxim{If the rules need a window to run, you cannot test them without one.}
+
+Here is the whole interface between the parts, \texttt{game.h}:
+
+<<cfrag:shooter-game-h>>=
+#ifndef GAME_H
+#define GAME_H
+
+#include <stdint.h>
+
+enum { W = 640, H = 480 };
+enum { MAX_SHOTS = 8, MAX_ROCKS = 6 };
+enum { START_LIVES = 3 };
+
+#define STEP (1.0f / 120.0f) /* seconds per step */
+#define MAX_DT 0.25f  /* the longest frame we accept */
+
+typedef enum { TITLE, PLAYING, GAME_OVER } Mode;
+
+typedef struct {
+    float x, y, w, h;  /* pixels */
+    float vx, vy;      /* pixels per second */
+    int alive;
+} Ent;
+
+typedef struct {
+    int left, right, fire;  /* keys held down now */
+} Input;
+
+typedef struct {
+    Mode mode;
+    Ent ship;
+    Ent shots[MAX_SHOTS];
+    Ent rocks[MAX_ROCKS];
+    int score, best, lives;
+    float cooldown;  /* seconds until the next shot */
+    float safe;      /* seconds of safety left */
+    uint32_t rng;    /* random-number state */
+} Game;
+
+void game_init(Game *g, unsigned seed);
+void game_press_enter(Game *g);
+void game_update(Game *g, const Input *in, float dt);
+int game_advance(Game *g, const Input *in,
+                 float frame_dt, float *acc);
+float clamp_dt(float dt);
+int overlap(const Ent *a, const Ent *b);
+int circles_overlap(float ax, float ay, float ar,
+                    float bx, float by, float br);
+int live_count(const Ent *list, int n);
+
+#endif
+@
+
+An \texttt{Ent}, short for entity, is anything on the screen that
+moves: the ship, a shot, or a rock. It is a rectangle with a corner
+at \texttt{(x, y)}, a width and a height, a velocity, and an
+\texttt{alive} flag. The \emph{velocity} \texttt{(vx, vy)} is how far
+it moves each second, in pixels; \texttt{y} grows downward, as it
+does everywhere in SDL, so a rock falls with a positive \texttt{vy}
+and a shot climbs with a negative one.
+
+An \texttt{Input} says which keys are held down right now. The logic
+never asks SDL about the keyboard; \texttt{main.c} fills in an
+\texttt{Input} and passes it in. A test fills one in by hand.
+
+A \texttt{Game} is everything else: the mode, the entities, the
+score, two timers, and the state of a random-number generator. All
+of it is in one struct, so a test can make two games side by side
+and compare them. The lines \texttt{\#ifndef GAME\_H} and
+\texttt{\#define GAME\_H} are an \emph{include guard}: if two files
+both include \texttt{game.h}, the second copy is skipped.
+
+The rest of \texttt{game.c} opens with the sizes and speeds:
+
+<<cfrag:shooter-constants>>=
+#include "game.h"
+
+#include <string.h>
+
+enum { SHIP_W = 32, SHIP_H = 16 };
+enum { SHOT_W = 4, SHOT_H = 10 };
+enum { ROCK_W = 28, ROCK_H = 20 };
+#define SHIP_SPEED 300.0f /* pixels per second */
+#define SHOT_SPEED 480.0f
+#define COOLDOWN 0.2f   /* seconds between shots */
+#define SAFE_TIME 1.5f  /* safe seconds after a hit */
+@
+
+Every speed is in pixels per second and every timer is in seconds.
+The next section is why.
+
+% ===================================================================
+\section{Time is in seconds, not frames}
+% ===================================================================
+
+A \emph{frame} is one trip around the game loop: read the keys, move
+things, draw one picture. The bounce program in
+Chapter~\ref{ch:graphics} moved its rectangle a fixed number of
+pixels each frame and slept 16 milliseconds to keep about sixty
+frames a second. That works on the machine you tested it on.
+
+Now imagine the ship moved 5 pixels per frame. On a 30-frame-a-second
+laptop, holding Right for one second moves it \(5 \times 30 = 150\)
+pixels. On a 144-hertz gaming monitor, where the loop waits for each
+screen refresh, the same second moves it \(5 \times 144 = 720\)
+pixels, off the edge of the window. The game is nearly five times
+faster on the better computer. Players notice.
+
+The repair is to measure how much time has passed and move by that
+much. Call the time since the last update \texttt{dt}, for ``delta
+time'', and keep it in seconds. Then each update is
+
+\[
+\textit{position} \mathrel{+}= \textit{velocity} \times dt
+\]
+
+and a second of game time moves the ship 300 pixels however many
+frames the second was cut into. In \texttt{game.c} that is one small
+function, used for every entity:
+
+<<cfrag:shooter-move>>=
+static void move(Ent *e, float dt) {
+    e->x += e->vx * dt;
+    e->y += e->vy * dt;
+}
+@
+
+The timers work the same way. \texttt{cooldown} and \texttt{safe}
+count down by \texttt{dt} each update, so ``0.2 seconds between
+shots'' means 0.2 seconds on every machine.
+
+\maxim{Move by speed times elapsed time, never by a fixed amount per frame.}
+
+Where does \texttt{dt} come from? From a clock, read once per frame.
+It must be a \emph{monotonic} clock: one that only counts forward.
+The time of day is the wrong clock, because it can jump. Your
+computer corrects its time of day over the network every so often,
+and a correction of half a second backward would give one frame a
+negative \texttt{dt}. SDL's \texttt{SDL\_GetPerformanceCounter}
+counts forward in small ticks (on Linux, SDL reads the kernel's
+monotonic clock), and \texttt{SDL\_GetPerformanceFrequency} says how
+many ticks make a second. The loop in \texttt{main.c} divides one by
+the other.
+
+Here is the test that holds the logic to this promise. It plays one
+second with Right held, once in 30 updates and once in 144, and
+compares where the ship and the first rock end up:
+
+<<cfrag:shooter-test-frame-rate>>=
+/* Hold Right for one second at a given frame rate. */
+static Game run_for_a_second(int fps) {
+    Game g;
+    Input right = {0, 1, 0};
+    int i;
+    game_init(&g, 42);
+    game_press_enter(&g);
+    for (i = 0; i < fps; i++) {
+        game_update(&g, &right, 1.0f / fps);
+    }
+    return g;
+}
+
+static void test_frame_rate(void) {
+    Game slow = run_for_a_second(30);
+    Game fast = run_for_a_second(144);
+    printf("     30 fps: ship x %.3f, rock y %.3f\n",
+           slow.ship.x, slow.rocks[0].y);
+    printf("    144 fps: ship x %.3f, rock y %.3f\n",
+           fast.ship.x, fast.rocks[0].y);
+    check(fabsf(slow.ship.x - fast.ship.x) < 0.01f,
+          "ship: same place at 30 and 144 fps");
+    check(fabsf(slow.rocks[0].y - fast.rocks[0].y)
+              < 0.01f,
+          "rock: same place at 30 and 144 fps");
+}
+@
+
+\texttt{check} prints \texttt{ok} or \texttt{FAIL} and counts
+failures; you will see it with the rest of the test file below. The
+run prints:
+
+<<text:shooter-run-frame-rate>>=
+     30 fps: ship x 604.000, rock y -224.220
+    144 fps: ship x 604.000, rock y -224.219
+ok   ship: same place at 30 and 144 fps
+ok   rock: same place at 30 and 144 fps
+@
+
+The ship starts at \(x = 304\) and moves 300 pixels, to 604, at
+both rates. The rock differs by a thousandth of a pixel. That is
+rounding: \(1/144\) cannot be written exactly in binary, so 144
+small additions do not land on quite the same number as 30 larger
+ones. Chapter~\ref{ch:float} explains why. That is why the test
+allows a hundredth of a pixel instead of asking for exact equality.
+
+% ===================================================================
+\section{Long frames, and a fixed step}
+% ===================================================================
+
+Measuring \texttt{dt} has a trap. Suppose you stop the game at a
+breakpoint in the debugger (Chapter~\ref{ch:debug}) and look around
+for thirty seconds. When you continue, the next \texttt{dt} is 30.
+Every rock moves 30 seconds' worth at once, most of them land in
+that one update, and the game ends before you see a frame. Dragging
+the window or a slow disk can do the same thing on a smaller scale.
+
+The first repair is a \emph{clamp}: a limit on how big \texttt{dt}
+may be. A frame longer than a quarter of a second counts as a
+quarter of a second. The game slows down for that moment instead of
+jumping.
+
+<<cfrag:shooter-clamp>>=
+float clamp_dt(float dt) {
+    if (dt < 0) {
+        return 0;
+    }
+    return dt > MAX_DT ? MAX_DT : dt;
+}
+@
+
+The second trap is subtler. A shot moves 480 pixels a second and a
+rock falls up to 100, so in a quarter-second update they close by
+up to 145 pixels. A rock is 20 pixels tall and a shot 10. In one
+big update a shot can go from below a rock to above it without the
+two rectangles ever overlapping at a moment the code looks. The shot
+passes through. Programmers call this \emph{tunneling}.
+
+The repair is a \emph{fixed timestep}. The logic always moves in
+small steps of exactly \texttt{STEP}, \(1/120\) of a second. Each
+frame, the measured time is added to an \emph{accumulator}, a
+variable that holds time not yet simulated, and the game takes as
+many whole steps as fit. What is left over waits for the next frame:
+
+<<cfrag:shooter-advance>>=
+int game_advance(Game *g, const Input *in,
+                 float frame_dt, float *acc) {
+    int steps = 0;
+    *acc += clamp_dt(frame_dt);
+    while (*acc >= STEP) {
+        game_update(g, in, STEP);
+        *acc -= STEP;
+        steps++;
+    }
+    return steps;
+}
+@
+
+At 60 frames a second each frame takes two steps. At 144 most
+frames take one and some take none. At 30 each takes four. In one
+step a shot moves 4 pixels, so it cannot skip a 20-pixel rock.
+
+A fixed step buys one more thing: the result depends only on how
+many steps ran, never on how the frames happened to fall. Two runs
+with the same keys at the same steps end in exactly the same state,
+which is what you want for a test, or for a replay.
+
+The clamp matters even more with a fixed step. Without it, a
+30-second frame would ask for 3600 steps at once. If a computer is
+too slow to keep up, each frame asks for more steps than the last,
+which make the frame slower, which asks for still more; game
+programmers call that the \emph{spiral of death}. With the clamp, a
+frame runs at most 30 steps, and a slow computer plays in slow
+motion instead of freezing.
+
+The tests check both:
+
+<<cfrag:shooter-test-clamp>>=
+static void test_clamp(void) {
+    Game g;
+    Input right = {0, 1, 0};
+    float acc = 0, x0;
+    int steps;
+    game_init(&g, 42);
+    game_press_enter(&g);
+    x0 = g.ship.x;
+    /* a 30-second frame, as after a breakpoint */
+    steps = game_advance(&g, &right, 30.0f, &acc);
+    printf("     30 s frame ran %d steps,"
+           " ship moved %.1f\n", steps, g.ship.x - x0);
+    check(clamp_dt(30.0f) == MAX_DT,
+          "a huge dt is clamped");
+    check(clamp_dt(-1.0f) == 0,
+          "a negative dt becomes 0");
+    check(steps <= 30,
+          "a huge frame runs at most 30 steps");
+}
+
+static int fixed_steps_in_a_second(int fps) {
+    Game g;
+    Input none = {0, 0, 0};
+    float acc = 0;
+    int i, steps = 0;
+    game_init(&g, 42);
+    game_press_enter(&g);
+    for (i = 0; i < fps; i++) {
+        steps += game_advance(&g, &none,
+                              1.0f / fps, &acc);
+    }
+    return steps;
+}
+
+static void test_fixed_step(void) {
+    int a = fixed_steps_in_a_second(30);
+    int b = fixed_steps_in_a_second(144);
+    printf("     fixed steps in 1 s: %d at 30 fps,"
+           " %d at 144 fps\n", a, b);
+    check(a >= 119 && a <= 120 && b >= 119 && b <= 120,
+          "fixed step: about 120 steps a second");
+}
+@
+
+<<text:shooter-run-clamp>>=
+     30 s frame ran 29 steps, ship moved 72.5
+ok   a huge dt is clamped
+ok   a negative dt becomes 0
+ok   a huge frame runs at most 30 steps
+     fixed steps in 1 s: 120 at 30 fps, 119 at 144 fps
+ok   fixed step: about 120 steps a second
+@
+
+Read those numbers closely, because two of them look wrong. The
+30-second frame became a quarter of a second, which is 30 steps,
+yet only 29 ran. The ship moved \(29 \times 300/120 = 72.5\)
+pixels. And one second at 144 frames ran 119 steps, not 120. In
+both cases the floating-point sum came out a hair under the last
+whole step, so that step's time is still in the accumulator, and it
+runs at the start of the next frame. No time is lost; it is late by
+one frame. This is why the test asks for 119 or 120 rather than
+exactly 120. If you wrote the test first and insisted on 120, it
+would have taught you this.
+
+The game in \texttt{main.c} uses \texttt{game\_advance}. The
+\texttt{game\_update} it calls still takes any \texttt{dt}, which is
+why the frame-rate test could call it directly with \(1/30\) and
+\(1/144\).
 
 % ===================================================================
 \section{Collision is a predicate}
 % ===================================================================
 
-Two rectangles overlap when each overlaps the other on both axes.
-The test rejects the cases that are clearly apart, and what remains
-is a hit. Write it as a function that returns 0 or 1 and does nothing
-else. The frame loop should not contain the geometry.
+A \emph{predicate} is a function that answers yes or no and changes
+nothing. Whether two things touch is a predicate, so write it as
+one, and keep the geometry out of the loop.
+
+Every entity is an \emph{axis-aligned bounding box}, or
+\emph{AABB}: a rectangle whose edges run parallel to the sides of
+the window. Two such boxes overlap when they overlap along
+\(x\) \emph{and} along \(y\). Along \(x\), box \(a\) spans from
+\(a.x\) to \(a.x + a.w\); it overlaps \(b\) when each one starts
+before the other ends.
 
 <<cfrag:shooter-overlap>>=
-static int overlap(SDL_Rect a, SDL_Rect b) {
-    if (a.x > b.x + b.w || b.x > a.x + a.w) {
-        return 0;
-    }
-    if (a.y > b.y + b.h || b.y > a.y + a.h) {
-        return 0;
-    }
-    return 1;
+int overlap(const Ent *a, const Ent *b) {
+    return a->x < b->x + b->w && b->x < a->x + a->w
+        && a->y < b->y + b->h && b->y < a->y + a->h;
 }
 
-static SDL_Rect box_of(float x, float y, float w, float h) {
-    SDL_Rect r;
-    r.x = (int)x;
-    r.y = (int)y;
-    r.w = (int)w;
-    r.h = (int)h;
-    return r;
+int circles_overlap(float ax, float ay, float ar,
+                    float bx, float by, float br) {
+    float dx = ax - bx, dy = ay - by, r = ar + br;
+    return dx * dx + dy * dy < r * r;
 }
 @
+
+The comparisons are strict, \texttt{<} and not \texttt{<=}, so two
+boxes that only share an edge do not count as a hit. A 10-pixel box
+at \(x = 0\) covers pixels 0 through 9, and one at \(x = 10\)
+starts at the next pixel; they touch but do not overlap.
+
+Round things fit boxes badly: the corners of the box stick out past
+the circle. For round sprites, compare the distance between the
+centers with the sum of the radii. That is what
+\texttt{circles\_overlap} does. It compares squared distances so it
+never needs a square root, which is slower and which the comparison
+does not need. The shooter's rocks are rectangles, so the game uses
+\texttt{overlap}; \texttt{circles\_overlap} is there so the tests
+can show the difference.
+
+<<cfrag:shooter-test-overlap>>=
+static void test_overlap(void) {
+    Ent a = box(0, 0, 10, 10);
+    Ent b = box(5, 5, 10, 10);
+    Ent c = box(20, 0, 10, 10);
+    Ent d = box(10, 0, 10, 10);
+    check(overlap(&a, &b), "overlapping boxes hit");
+    check(!overlap(&a, &c), "separate boxes miss");
+    check(!overlap(&a, &d),
+          "a shared edge is not a hit");
+    check(!circles_overlap(0, 0, 5, 8, 8, 5),
+          "circles miss where their boxes meet");
+}
+@
+
+The last check uses two circles of radius 5, centered at
+\((0, 0)\) and \((8, 8)\). Their boxes overlap in a 2-by-2 corner,
+but the centers are \(\sqrt{128} \approx 11.3\) apart, more than
+\(5 + 5\), so the circles do not touch.
 
 <<quiz:overlap>>=
 {
-  "question": "Two rectangles touch only at an edge. What should overlap return, in this game?",
+  "question": "Two rectangles touch only at an edge. What does overlap return?",
   "choices": [
-    "0, because a shared edge is not a hit in this test",
-    "1, because the tests use strict inequality and a shared edge fails every rejection",
-    "SDL's job, not ours",
+    "0, because the strict < comparison on that axis is false",
+    "1, because they touch",
+    "It depends on which one is passed first",
     "The score, incremented"
   ],
-  "answer": 1,
-  "hint": "Walk a shared edge through the four comparisons. Which one fires?",
-  "context": "The difference between > and >= is a one-pixel argument you will have again in the ray tracer, where the epsilon that rejects a self-intersection is the same kind of decision."
+  "answer": 0,
+  "hint": "Try a at x = 0 with width 10, and b at x = 10. Is 10 < 0 + 10?",
+  "context": "The difference between < and <= is a one-pixel decision you will meet again in the ray tracer, where a small tolerance keeps a ray from hitting the surface it just left."
 }
 @
 
 % ===================================================================
-\section{The frame}
+\section{Fixed pools, and dice you can replay}
 % ===================================================================
 
-<<cfrag:shooter-game>>=
-enum { W = 640, H = 480, MAX_B = 8, MAX_E = 6 };
+\emph{Spawning} is making a new entity; \emph{despawning} is
+removing one. A game that adds a shot to a growing list every time
+you press Space, and forgets to remove shots that leave the screen,
+gets slower the longer you play and eventually runs out of memory.
 
-typedef struct {
-    float x, y, w, h, vx, vy;
-    int alive;
-} Ent;
+The shooter never grows anything. Shots live in a \emph{pool}, a
+fixed array of eight slots, each with an \texttt{alive} flag. To
+fire, find a dead slot and fill it. If every slot is in flight,
+nothing happens:
 
-static Ent bullets[MAX_B];
-static Ent enemies[MAX_E];
-static int score;
-
-static void spawn_enemy(Ent *e) {
-    e->w = 28;
-    e->h = 16;
-    e->x = (float)(rand() % (W - 28));
-    e->y = (float)(-(rand() % 180) - 20);
-    e->vx = 0;
-    e->vy = 1.2f + (float)(rand() % 3);
-    e->alive = 1;
+<<cfrag:shooter-fire>>=
+static int fire_shot(Game *g) {
+    int i;
+    for (i = 0; i < MAX_SHOTS; i++) {
+        Ent *s = &g->shots[i];
+        if (!s->alive) {
+            s->w = SHOT_W;
+            s->h = SHOT_H;
+            s->x = g->ship.x + (SHIP_W - SHOT_W) / 2;
+            s->y = g->ship.y - SHOT_H;
+            s->vx = 0;
+            s->vy = -SHOT_SPEED;
+            s->alive = 1;
+            return 1;
+        }
+    }
+    return 0;  /* every slot is in flight */
 }
 
-static void fire(float x, float y) {
+int live_count(const Ent *list, int n) {
+    int i, count = 0;
+    for (i = 0; i < n; i++) {
+        count += list[i].alive;
+    }
+    return count;
+}
+@
+
+A shot that leaves the top of the window is marked dead, and its
+slot is free again. Rocks are never dead: there are always six, and
+a rock that is shot, or lands, starts again above the window. That
+is the same idea as the fixed word table in Chapter~\ref{ch:cpp}: a
+limit you can see in the source, and no \texttt{malloc} inside the
+frame loop, where an allocation could cause a sudden pause.
+
+Where a new rock appears is random. A computer's random numbers come
+from a \emph{pseudo-random number generator}: a small formula that
+turns one number, its \emph{state}, into the next. The first state is
+the \emph{seed}. The same seed always gives the same sequence. The
+shooter uses xorshift, a generator George Marsaglia published in
+2003: three shifts and three exclusive-ors.
+
+<<cfrag:shooter-rand>>=
+static uint32_t next_rand(uint32_t *state) {
+    uint32_t x = *state;  /* xorshift32 */
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static float rand_range(Game *g, float lo, float hi) {
+    uint32_t r = next_rand(&g->rng) % 1000;
+    return lo + (hi - lo) * (float)r / 1000.0f;
+}
+
+static void spawn_rock(Game *g, Ent *r) {
+    r->w = ROCK_W;
+    r->h = ROCK_H;
+    r->x = rand_range(g, 0, W - ROCK_W);
+    r->y = rand_range(g, -400, -ROCK_H);
+    r->vx = 0;
+    r->vy = rand_range(g, 40, 100);
+    r->alive = 1;
+}
+@
+
+Why not C's \texttt{rand}? Its formula is up to the C library. The
+same seed gives one sequence with Linux's library and another on a
+Mac, so a test that expects particular rocks would pass on one and
+fail on the other. Ten lines of xorshift give the same numbers
+everywhere. The state lives in the \texttt{Game}, so two games
+never disturb each other's dice. (A zero state would stay zero
+forever; \texttt{game\_init} turns a seed of 0 into 1.)
+
+The tests use seed 42, so they see the same rocks every run. The
+real game seeds from the time of day unless you give it a number,
+so each game is different, and \texttt{shooter 42} replays the
+first rocks of a game exactly.
+
+<<cfrag:shooter-test-pools>>=
+static void test_seed(void) {
+    Game a, b, c;
+    game_init(&a, 42);
+    game_init(&b, 42);
+    game_init(&c, 7);
+    game_press_enter(&a);
+    game_press_enter(&b);
+    game_press_enter(&c);
+    check(a.rocks[3].x == b.rocks[3].x,
+          "same seed, same rocks");
+    check(a.rocks[3].x != c.rocks[3].x,
+          "another seed, other rocks");
+}
+
+static void test_shots(void) {
+    Game g;
+    Input fire = {0, 0, 1}, none = {0, 0, 0};
+    int i, most = 0;
+    game_init(&g, 42);
+    game_press_enter(&g);
+    for (i = 0; i < 240; i++) {  /* hold Space 2 s */
+        game_update(&g, &fire, 1.0f / 120);
+        if (live_count(g.shots, MAX_SHOTS) > most) {
+            most = live_count(g.shots, MAX_SHOTS);
+        }
+    }
+    for (i = 0; i < 240; i++) {  /* let go for 2 s */
+        game_update(&g, &none, 1.0f / 120);
+    }
+    printf("     most shots in flight: %d of %d\n",
+           most, MAX_SHOTS);
+    check(most <= MAX_SHOTS,
+          "shots never exceed the pool");
+    check(live_count(g.shots, MAX_SHOTS) == 0,
+          "shots that leave the screen are freed");
+}
+@
+
+<<text:shooter-run-pools>>=
+ok   same seed, same rocks
+ok   another seed, other rocks
+     most shots in flight: 5 of 8
+ok   shots never exceed the pool
+ok   shots that leave the screen are freed
+@
+
+Holding Space for two seconds never had more than five shots in
+flight. The cooldown allows one shot every 0.2 seconds, and a shot
+takes about 0.9 seconds to cross 440 pixels at 480 pixels a second,
+so about five are in the air at once. The pool of eight is the
+guarantee for the day someone shortens the cooldown.
+
+% ===================================================================
+\section{Title, playing, game over}
+% ===================================================================
+
+A game is always in exactly one \emph{mode}: showing the title,
+being played, or showing that it is over. The modes and the events
+that move between them form a \emph{state machine}:
+
+<<text:shooter-states>>=
+          Enter                lives reach 0
+  TITLE --------> PLAYING ----------------> GAME_OVER
+                     ^                          |
+                     +--------------------------+
+                                Enter
+@
+
+Only two things change the mode. Pressing Enter on the title or the
+game-over screen starts a new game. Losing the last life ends one.
+Pressing Enter while playing does nothing, and in the title and
+game-over modes the update does nothing, so the field freezes where
+it was.
+
+<<cfrag:shooter-start>>=
+static void reset_ship(Ent *s) {
+    s->w = SHIP_W;
+    s->h = SHIP_H;
+    s->x = (W - SHIP_W) / 2.0f;
+    s->y = H - 40;
+    s->vx = 0;
+    s->vy = 0;
+    s->alive = 1;
+}
+
+void game_init(Game *g, unsigned seed) {
+    memset(g, 0, sizeof *g);
+    g->rng = seed != 0 ? seed : 1;
+    g->mode = TITLE;
+    reset_ship(&g->ship);
+}
+
+static void game_start(Game *g) {
     int i;
-    for (i = 0; i < MAX_B; i++) {
-        if (!bullets[i].alive) {
-            bullets[i].x = x;
-            bullets[i].y = y;
-            bullets[i].w = 4;
-            bullets[i].h = 10;
-            bullets[i].vy = -6;
-            bullets[i].alive = 1;
+    g->mode = PLAYING;
+    g->score = 0;
+    g->lives = START_LIVES;
+    g->cooldown = 0;
+    g->safe = 0;
+    reset_ship(&g->ship);
+    for (i = 0; i < MAX_SHOTS; i++) {
+        g->shots[i].alive = 0;
+    }
+    for (i = 0; i < MAX_ROCKS; i++) {
+        spawn_rock(g, &g->rocks[i]);
+    }
+}
+
+void game_press_enter(Game *g) {
+    if (g->mode == TITLE || g->mode == GAME_OVER) {
+        game_start(g);
+    }
+}
+@
+
+\texttt{game\_init} runs once, when the program starts.
+\texttt{memset} sets every byte of the struct to zero, so every
+field starts at 0 before the lines after it fill some in.
+\texttt{game\_start} runs at the start of every game. Notice what
+it does not reset: \texttt{best}, the best score, and \texttt{rng},
+so the next game gets new rocks. Deciding what a restart keeps is
+part of designing one.
+
+The mode changes to \texttt{GAME\_OVER} in one place, when a life
+is lost:
+
+<<cfrag:shooter-lose-life>>=
+static void lose_life(Game *g) {
+    g->lives--;
+    g->safe = SAFE_TIME;
+    if (g->lives <= 0) {
+        g->lives = 0;
+        g->mode = GAME_OVER;
+        if (g->score > g->best) {
+            g->best = g->score;
+        }
+    }
+}
+@
+
+\texttt{safe} gives the ship a second and a half in which rocks pass
+through it, so one bad moment does not cost every life at once. The
+ship is drawn grey while it lasts.
+
+Now the update itself. It runs only while playing, and it does its
+work in a fixed order: the ship, the timers, firing, the shots, the
+rocks, and last the hits.
+
+<<cfrag:shooter-update>>=
+void game_update(Game *g, const Input *in, float dt) {
+    int i, j;
+    if (g->mode != PLAYING) {
+        return;
+    }
+    g->ship.vx = SHIP_SPEED * (in->right - in->left);
+    move(&g->ship, dt);
+    if (g->ship.x < 0) {
+        g->ship.x = 0;
+    }
+    if (g->ship.x > W - SHIP_W) {
+        g->ship.x = W - SHIP_W;
+    }
+    g->cooldown -= dt;
+    g->safe -= dt;
+    if (in->fire && g->cooldown <= 0 && fire_shot(g)) {
+        g->cooldown = COOLDOWN;
+    }
+    for (i = 0; i < MAX_SHOTS; i++) {
+        Ent *s = &g->shots[i];
+        if (s->alive) {
+            move(s, dt);
+            if (s->y + s->h < 0) {
+                s->alive = 0;  /* off the top */
+            }
+        }
+    }
+    for (i = 0; i < MAX_ROCKS; i++) {
+        Ent *r = &g->rocks[i];
+        move(r, dt);
+        if (r->y > H) {  /* it reached the ground */
+            spawn_rock(g, r);
+            lose_life(g);
+        } else if (g->safe <= 0
+                   && overlap(r, &g->ship)) {
+            spawn_rock(g, r);
+            lose_life(g);
+        }
+        if (g->mode == GAME_OVER) {
             return;
         }
     }
-}
-
-static void update(float *px) {
-    const Uint8 *keys = SDL_GetKeyboardState(NULL);
-    int i, j;
-    if (keys[SDL_SCANCODE_LEFT]) {
-        *px -= 5;
-    }
-    if (keys[SDL_SCANCODE_RIGHT]) {
-        *px += 5;
-    }
-    if (*px < 0) {
-        *px = 0;
-    }
-    if (*px > W - 32) {
-        *px = W - 32;
-    }
-    for (i = 0; i < MAX_B; i++) {
-        if (!bullets[i].alive) {
-            continue;
-        }
-        bullets[i].y += bullets[i].vy;
-        if (bullets[i].y + bullets[i].h < 0) {
-            bullets[i].alive = 0;
-        }
-    }
-    for (i = 0; i < MAX_E; i++) {
-        enemies[i].y += enemies[i].vy;
-        if (enemies[i].y > H) {
-            spawn_enemy(&enemies[i]);
-        }
-    }
-    for (i = 0; i < MAX_B; i++) {
-        SDL_Rect b;
-        if (!bullets[i].alive) {
-            continue;
-        }
-        b = box_of(bullets[i].x, bullets[i].y,
-                   bullets[i].w, bullets[i].h);
-        for (j = 0; j < MAX_E; j++) {
-            SDL_Rect e = box_of(enemies[j].x, enemies[j].y,
-                                enemies[j].w, enemies[j].h);
-            if (overlap(b, e)) {
-                bullets[i].alive = 0;
-                score++;
-                spawn_enemy(&enemies[j]);
-                break;
+    for (i = 0; i < MAX_SHOTS; i++) {
+        Ent *s = &g->shots[i];
+        for (j = 0; s->alive && j < MAX_ROCKS; j++) {
+            if (overlap(s, &g->rocks[j])) {
+                s->alive = 0;
+                g->score++;
+                spawn_rock(g, &g->rocks[j]);
             }
         }
     }
-}
-
-static void draw(SDL_Renderer *renderer, float px) {
-    SDL_Rect ship = box_of(px, H - 40, 32, 16);
-    int i;
-    SDL_SetRenderDrawColor(renderer, 12, 14, 24, 255);
-    SDL_RenderClear(renderer);
-    SDL_SetRenderDrawColor(renderer, 220, 220, 230, 255);
-    SDL_RenderFillRect(renderer, &ship);
-    SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
-    for (i = 0; i < MAX_B; i++) {
-        SDL_Rect r;
-        if (!bullets[i].alive) {
-            continue;
-        }
-        r = box_of(bullets[i].x, bullets[i].y,
-                   bullets[i].w, bullets[i].h);
-        SDL_RenderFillRect(renderer, &r);
-    }
-    SDL_SetRenderDrawColor(renderer, 180, 70, 70, 255);
-    for (i = 0; i < MAX_E; i++) {
-        SDL_Rect r = box_of(enemies[i].x, enemies[i].y,
-                            enemies[i].w, enemies[i].h);
-        SDL_RenderFillRect(renderer, &r);
-    }
-    SDL_RenderPresent(renderer);
-}
-
-int main(void) {
-    float px = W / 2.0f - 16;
-    int cooldown = 0;
-    int i;
-    char title[64];
-    SDL_Window *window;
-    SDL_Renderer *renderer;
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-        return 1;
-    }
-    window = SDL_CreateWindow("shooter",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H, 0);
-    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-    if (window == NULL || renderer == NULL) {
-        return 1;
-    }
-    srand(1);
-    for (i = 0; i < MAX_E; i++) {
-        spawn_enemy(&enemies[i]);
-    }
-    for (;;) {
-        SDL_Event event;
-        const Uint8 *keys;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                goto done;
-            }
-            if (event.type == SDL_KEYDOWN &&
-                event.key.keysym.sym == SDLK_ESCAPE) {
-                goto done;
-            }
-        }
-        keys = SDL_GetKeyboardState(NULL);
-        if (cooldown > 0) {
-            cooldown--;
-        }
-        if (keys[SDL_SCANCODE_SPACE] && cooldown == 0) {
-            fire(px + 14, H - 50);
-            cooldown = 12;
-        }
-        update(&px);
-        draw(renderer, px);
-        snprintf(title, sizeof title, "score %d", score);
-        SDL_SetWindowTitle(window, title);
-        SDL_Delay(16);
-    }
-done:
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 0;
 }
 @
 
-\texttt{goto done} is the cleanup path. There is one exit, so the
-renderer and the window are destroyed on the way out. A \texttt{break}
-from inside the event loop would only leave the event loop. The flag
-you used in the bounce program is the other honest shape. Both are
-better than returning from the middle of \texttt{main} without
-destroying the window.
+\texttt{in->right - in->left} is 1, \(-1\), or 0, so the ship's
+velocity is 300 pixels a second to the right, to the left, or
+nothing; holding both keys cancels out. The \texttt{return} inside
+the rock loop matters: once the game is over, nothing else in this
+update should happen, not even a last hit that changes the score
+after it was recorded as the best.
 
-The cooldown is there because a key that is held would otherwise fire
-every frame, and eight bullets would be gone before you saw them.
-Twelve frames is a fifth of a second at this delay. It is a game
-design choice, and it is in the code rather than in a comment because
-the comment would lie the moment someone changed the number.
+The test plays a game to the end on purpose. It moves a rock below
+the ground four times, one more than there are lives, which is
+quicker than waiting for rocks to fall. The fourth landing checks
+that a game that is over stays over, with lives at 0 rather than
+\(-1\):
+
+<<cfrag:shooter-test-game-over>>=
+static void test_game_over(void) {
+    Game g;
+    Input none = {0, 0, 0};
+    int i;
+    float y;
+    game_init(&g, 42);
+    check(g.mode == TITLE,
+          "the game starts on the title");
+    game_press_enter(&g);
+    check(g.mode == PLAYING && g.lives == START_LIVES,
+          "Enter starts play with 3 lives");
+    g.score = 7;
+    /* land a rock once more than there are lives */
+    for (i = 0; i <= START_LIVES; i++) {
+        g.rocks[0].y = H + 1;
+        game_update(&g, &none, STEP);
+    }
+    check(g.mode == GAME_OVER,
+          "losing every life ends play");
+    check(g.lives == 0, "lives stop at 0");
+    check(g.best == 7, "the best score is kept");
+    y = g.rocks[1].y;
+    game_update(&g, &none, 1.0f);
+    check(g.rocks[1].y == y,
+          "nothing moves after game over");
+    game_press_enter(&g);
+    check(g.mode == PLAYING && g.lives == START_LIVES
+          && g.score == 0 && g.best == 7,
+          "Enter restarts with 3 lives and score 0");
+}
+@
+
+Setting \texttt{g.score} and \texttt{g.rocks[0].y} by hand is
+something only a test may do. It is the payoff of keeping the state
+in a plain struct: a test can put the game into any situation in
+one line and check what the rules do next.
+
+% ===================================================================
+\section{Keys you hold, and keys you press}
+% ===================================================================
+
+SDL reports the keyboard two ways, and the shooter uses both.
+
+The \emph{keyboard state} is an array with one entry per key, 1
+while the key is down and 0 while it is up.
+\texttt{SDL\_GetKeyboardState} returns it. It answers ``is Left held
+right now?'', which is the right question for moving and for
+autofire. If you hold Left, the ship keeps moving.
+
+A \emph{key event} is a message SDL puts in a queue when a key goes
+down or comes up. Events answer ``was Enter pressed?'', and they
+never miss a press. If you tap Enter quickly, the key can go down
+and up between two frames; the keyboard state then says ``up'' at
+both frames, and the tap is lost. The event is still in the queue.
+
+There is one catch. When you hold a key, your desktop repeats it,
+the way a held letter fills a line in an editor, and SDL delivers
+each repeat as another key-down event with its \texttt{repeat}
+field set. The loop ignores those, so holding Enter cannot start
+game after game.
+
+The mode changes on an event, straight away, through
+\texttt{game\_press\_enter}. That is deliberate. At 144 frames a
+second, \texttt{game\_advance} takes no step on some frames, and a
+press handed to the logic only through a step could vanish with
+that frame.
+
+Here is \texttt{main.c}:
+
+<<cfrag:shooter-main>>=
+#include <SDL.h>
+#include <stdlib.h>
+#include <time.h>
+
+#include "draw.h"
+#include "game.h"
+
+int main(int argc, char **argv) {
+    SDL_Window *window = NULL;
+    SDL_Renderer *renderer = NULL;
+    Game game;
+    float acc = 0;
+    int run = 1, status = 1;
+    Uint64 then, now, freq;
+    unsigned seed = (unsigned)time(NULL);
+    if (argc > 1) {
+        seed = (unsigned)strtoul(argv[1], NULL, 10);
+    }
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        SDL_Log("SDL_Init: %s", SDL_GetError());
+        return 1;
+    }
+    window = SDL_CreateWindow("shooter",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        W, H, 0);
+    if (window == NULL) {
+        SDL_Log("window: %s", SDL_GetError());
+        goto done;
+    }
+    renderer = SDL_CreateRenderer(window, -1,
+        SDL_RENDERER_PRESENTVSYNC);
+    if (renderer == NULL) {
+        SDL_Log("renderer: %s", SDL_GetError());
+        goto done;
+    }
+    game_init(&game, seed);
+    freq = SDL_GetPerformanceFrequency();
+    then = SDL_GetPerformanceCounter();
+    while (run) {
+        SDL_Event ev;
+        const Uint8 *keys;
+        Input in;
+        double dt;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) {
+                run = 0;
+            } else if (ev.type == SDL_KEYDOWN
+                       && !ev.key.repeat) {
+                SDL_Keycode key = ev.key.keysym.sym;
+                if (key == SDLK_ESCAPE) {
+                    run = 0;
+                } else if (key == SDLK_RETURN) {
+                    game_press_enter(&game);
+                }
+            }
+        }
+        keys = SDL_GetKeyboardState(NULL);
+        in.left = keys[SDL_SCANCODE_LEFT];
+        in.right = keys[SDL_SCANCODE_RIGHT];
+        in.fire = keys[SDL_SCANCODE_SPACE];
+        now = SDL_GetPerformanceCounter();
+        dt = (double)(now - then) / (double)freq;
+        then = now;
+        game_advance(&game, &in, (float)dt, &acc);
+        draw_game(renderer, &game);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(1);
+    }
+    status = 0;
+done:
+    if (renderer != NULL) {
+        SDL_DestroyRenderer(renderer);
+    }
+    if (window != NULL) {
+        SDL_DestroyWindow(window);
+    }
+    SDL_Quit();
+    return status;
+}
+@
+
+Read the frame from the top of the \texttt{while (run)} loop: empty
+the event queue, read the held keys, measure \texttt{dt}, advance
+the logic, draw, and show the picture. Drawing comes after the
+update, so the picture shows the state after this frame's keys, not
+the state from the frame before.
+
+The counter is a \texttt{Uint64}, a 64-bit whole number, and the
+subtraction happens in whole numbers before the division, so no
+precision is lost while the program has been running for hours.
+
+\texttt{SDL\_RENDERER\_PRESENTVSYNC} asks
+\texttt{SDL\_RenderPresent} to wait for the monitor's next refresh,
+which is called \emph{vertical sync}. On a 60-hertz monitor that
+makes 60 frames a second, and on a 144-hertz one, 144; the fixed
+step makes both play the same. The flag does not insist on a
+graphics card, so if there is no hardware renderer, SDL falls back
+to drawing in software. Where vertical sync is not available, the
+loop would run as fast as the processor allows;
+\texttt{SDL\_Delay(1)} gives up the processor for at least a
+millisecond each frame so the fan does not spin up for a toy.
+
+Every way out goes through \texttt{done}. A \texttt{goto} that jumps
+forward to cleanup code is ordinary C: there is one exit, and the
+renderer, the window, and SDL itself are released on the way out,
+whether the window failed to open or you pressed Escape after an
+hour. The \texttt{NULL} checks matter because the jump can come
+before the renderer exists. \texttt{status} stays 1 on the failure
+paths, so a script that runs the game can tell it failed.
+
+% ===================================================================
+\section{Drawing reads the state}
+% ===================================================================
+
+\texttt{draw.c} turns a \texttt{const Game *} into a picture. The
+\texttt{const} means the drawing code cannot change the game, and
+the compiler enforces it.
+
+SDL2 has no function that draws text. The SDL\_ttf library can, with
+real fonts, but the shooter only needs capital letters and digits,
+so it carries its own tiny \emph{bitmap font}: each character is a
+grid of pixels, 3 wide and 5 tall, drawn as filled squares.
+
+<<cfrag:shooter-font>>=
+/* Each glyph is 3 pixels wide and 5 tall. One octal
+   digit is one row; the 4 bit is the left pixel. */
+static const struct {
+    char c;
+    int rows;
+} FONT[] = {
+    {'0', 075557}, {'1', 026227}, {'2', 071747},
+    {'3', 071717}, {'4', 055711}, {'5', 074717},
+    {'6', 074757}, {'7', 071111}, {'8', 075757},
+    {'9', 075717}, {'A', 025755}, {'B', 065656},
+    {'C', 074447}, {'E', 074647}, {'G', 074557},
+    {'H', 055755}, {'M', 057755}, {'N', 065555},
+    {'O', 075557}, {'P', 075744}, {'R', 065655},
+    {'S', 074717}, {'T', 072222}, {'V', 055552},
+};
+@
+
+The numbers are written in \emph{octal}, base 8, which C reads when
+a number starts with 0. An octal digit runs from 0 to 7 and stands
+for exactly three bits, so each digit is one row of three pixels:
+7 is binary 111, all three pixels on; 5 is 101, the outer two; 4 is
+100, the left one; 1 is 001, the right one. The letter S is
+\texttt{074717}:
+
+<<text:shooter-glyph-s>>=
+7  ###
+4  #..
+7  ###
+1  ..#
+7  ###
+@
+
+<<cfrag:shooter-text>>=
+static int glyph(char c) {
+    size_t i, n = sizeof FONT / sizeof FONT[0];
+    for (i = 0; i < n; i++) {
+        if (FONT[i].c == c) {
+            return FONT[i].rows;
+        }
+    }
+    return 0;  /* a space, or a letter we lack */
+}
+
+/* Draw s centered across the window, top at y. */
+static void text(SDL_Renderer *r, const char *s,
+                 int y, int scale) {
+    int x = (W - (int)strlen(s) * 4 * scale) / 2;
+    int row, col;
+    for (; *s != '\0'; s++, x += 4 * scale) {
+        int bits = glyph(*s);
+        for (row = 0; row < 5; row++) {
+            int line = bits >> (3 * (4 - row)) & 7;
+            for (col = 0; col < 3; col++) {
+                if (line & (4 >> col)) {
+                    SDL_Rect px = {x + col * scale,
+                                   y + row * scale,
+                                   scale, scale};
+                    SDL_RenderFillRect(r, &px);
+                }
+            }
+        }
+    }
+}
+@
+
+Row 0 is the top digit, which sits 12 bits up, so
+\texttt{bits >> (3 * (4 - row)) \& 7} shifts that row's digit to the
+bottom and keeps its three bits. Then \texttt{4 >> col} is 4, 2, 1
+for the left, middle, and right pixel. Each character takes four
+columns, three for the glyph and one for the gap, times
+\texttt{scale}, the size of one font pixel on the screen.
+
+The rest draws each mode. Rectangles become \texttt{SDL\_Rect}s
+here, at the last moment; the logic keeps \texttt{float}s so slow
+things can move by fractions of a pixel.
+
+<<cfrag:shooter-draw>>=
+static void fill(SDL_Renderer *r, const Ent *e) {
+    SDL_Rect box = {(int)e->x, (int)e->y,
+                    (int)e->w, (int)e->h};
+    SDL_RenderFillRect(r, &box);
+}
+
+static void draw_play(SDL_Renderer *r, const Game *g) {
+    char line[32];
+    int i;
+    if (g->safe > 0) {
+        SDL_SetRenderDrawColor(r, 90, 90, 110, 255);
+    } else {
+        SDL_SetRenderDrawColor(r, 220, 220, 230, 255);
+    }
+    fill(r, &g->ship);
+    SDL_SetRenderDrawColor(r, 240, 200, 80, 255);
+    for (i = 0; i < MAX_SHOTS; i++) {
+        if (g->shots[i].alive) {
+            fill(r, &g->shots[i]);
+        }
+    }
+    SDL_SetRenderDrawColor(r, 180, 90, 60, 255);
+    for (i = 0; i < MAX_ROCKS; i++) {
+        fill(r, &g->rocks[i]);
+    }
+    SDL_SetRenderDrawColor(r, 220, 220, 230, 255);
+    snprintf(line, sizeof line, "SCORE %d", g->score);
+    text(r, line, 12, 3);
+    for (i = 0; i < g->lives; i++) {
+        SDL_Rect life = {W - 30 - i * 24, 14, 16, 8};
+        SDL_RenderFillRect(r, &life);
+    }
+}
+
+void draw_game(SDL_Renderer *r, const Game *g) {
+    char line[32];
+    SDL_SetRenderDrawColor(r, 12, 14, 24, 255);
+    SDL_RenderClear(r);
+    if (g->mode == TITLE) {
+        SDL_SetRenderDrawColor(r, 220, 220, 230, 255);
+        text(r, "SHOOTER", 120, 12);
+        text(r, "PRESS ENTER", 300, 4);
+        fill(r, &g->ship);
+        return;
+    }
+    draw_play(r, g);
+    if (g->mode == GAME_OVER) {
+        SDL_SetRenderDrawColor(r, 240, 200, 80, 255);
+        text(r, "GAME OVER", 150, 9);
+        snprintf(line, sizeof line,
+                 "SCORE %d  BEST %d",
+                 g->score, g->best);
+        text(r, line, 250, 4);
+        text(r, "PRESS ENTER", 300, 4);
+    }
+}
+@
+
+The game-over screen is the playing screen with three lines of text
+on top. Because \texttt{game\_update} does nothing after the game
+ends, the field stays frozen at the moment you lost, behind the
+words.
+
+The header, \texttt{draw.h}, is three lines between an include
+guard: it includes \texttt{SDL.h} and \texttt{game.h} and declares
+\texttt{draw\_game}.
+
+<<cfrag:shooter-draw-h>>=
+#ifndef DRAW_H
+#define DRAW_H
+
+#include <SDL.h>
+
+#include "game.h"
+
+void draw_game(SDL_Renderer *r, const Game *g);
+
+#endif
+@
+
+% ===================================================================
+\section{The tests, and the Makefile}
+% ===================================================================
+
+The test file starts with a tiny checker. \texttt{check} prints one
+line per check and counts the failures; \texttt{main} runs every
+test and exits with status 1 if any failed, so \texttt{make} and
+scripts notice.
+
+<<cfrag:shooter-test-check>>=
+#include "game.h"
+
+#include <math.h>
+#include <stdio.h>
+
+static int failures, checks;
+
+static void check(int ok, const char *what) {
+    checks++;
+    if (!ok) {
+        failures++;
+    }
+    printf("%s %s\n", ok ? "ok  " : "FAIL", what);
+}
+
+static Ent box(float x, float y, float w, float h) {
+    Ent e = {x, y, w, h, 0, 0, 1};
+    return e;
+}
+@
+
+<<cfrag:shooter-test-main>>=
+int main(void) {
+    test_overlap();
+    test_frame_rate();
+    test_clamp();
+    test_fixed_step();
+    test_seed();
+    test_shots();
+    test_game_over();
+    printf("%d checks, %d failed\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}
+@
+
+The Makefile builds the game and the tests separately. Only the
+game needs \texttt{sdl2-config}; the tests need nothing but a C
+compiler and the math library (\texttt{-lm}, for \texttt{fabsf}).
+
+<<make:shooter-makefile>>=
+CFLAGS = -std=c11 -Wall -Wextra -O2
+LOGIC = game.c game.h
+
+all: shooter test_game
+
+shooter: main.c draw.c draw.h $(LOGIC)
+	@command -v sdl2-config >/dev/null || { \
+	  echo "install the SDL2 dev package"; exit 1; }
+	$(CC) $(CFLAGS) $$(sdl2-config --cflags) -o $@ \
+	  main.c draw.c game.c $$(sdl2-config --libs)
+
+test_game: test_game.c $(LOGIC)
+	$(CC) $(CFLAGS) -o $@ test_game.c game.c -lm
+
+test: test_game
+	./test_game
+
+clean:
+	rm -f shooter test_game
+
+.PHONY: all test clean
+@
+
+\texttt{\$@} is Make's name for the target being built, and
+\texttt{\$\$} passes a single \texttt{\$} through to the shell, so
+the shell runs \texttt{sdl2-config}. Here is a complete run on
+Debian, with GCC:
+
+<<text:shooter-run-all>>=
+$ make -C labs/ch35-space-shooter/projects/complete test
+make: Entering directory '.../projects/complete'
+./test_game
+ok   overlapping boxes hit
+ok   separate boxes miss
+ok   a shared edge is not a hit
+ok   circles miss where their boxes meet
+     30 fps: ship x 604.000, rock y -224.220
+    144 fps: ship x 604.000, rock y -224.219
+ok   ship: same place at 30 and 144 fps
+ok   rock: same place at 30 and 144 fps
+     30 s frame ran 29 steps, ship moved 72.5
+ok   a huge dt is clamped
+ok   a negative dt becomes 0
+ok   a huge frame runs at most 30 steps
+     fixed steps in 1 s: 120 at 30 fps, 119 at 144 fps
+ok   fixed step: about 120 steps a second
+ok   same seed, same rocks
+ok   another seed, other rocks
+     most shots in flight: 5 of 8
+ok   shots never exceed the pool
+ok   shots that leave the screen are freed
+ok   the game starts on the title
+ok   Enter starts play with 3 lives
+ok   losing every life ends play
+ok   lives stop at 0
+ok   the best score is kept
+ok   nothing moves after game over
+ok   Enter restarts with 3 lives and score 0
+21 checks, 0 failed
+make: Leaving directory '.../projects/complete'
+@
+
+The book shortens the directory names to \texttt{...}; your
+terminal shows the full path. If you run \texttt{make test} before
+\texttt{make}, it first prints the compiler command that builds
+\texttt{test\_game}.
+
+The game itself was checked the same way a test would be, without a
+monitor: it ran under Xvfb, an X server that draws into memory
+instead of onto a screen, with the \texttt{xdotool} program pressing
+the keys and ImageMagick's \texttt{import} saving pictures of the
+title, a game in play, the game-over screen, and a restarted game.
+The descriptions in the first section come from those pictures. Sound
+was not tested, because the shooter has none.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch35-space-shooter}{Replace the collision test that always misses, so a shot can hit an invader.}
+\notebooklink{ch35-space-shooter}{Finish lose\_life so that losing the last life ends the game, and make the tests pass.}
 
-The started program is the same game with a collision test that
-always returns 0. Shots pass through invaders and the score stays 0.
-Replace the test. Do not change the spawn rate in order to hide a
-broken test.
+In the started copy, \texttt{lose\_life} takes a life away and
+nothing more. Lives go below zero, the game never ends, and the
+game-over screen is never seen. Run the tests first and read what
+fails:
+
+<<text:shooter-run-started>>=
+$ make -C labs/ch35-space-shooter/projects/started test
+make: Entering directory '.../projects/started'
+./test_game
+...
+ok   the game starts on the title
+ok   Enter starts play with 3 lives
+FAIL losing every life ends play
+FAIL lives stop at 0
+FAIL the best score is kept
+FAIL nothing moves after game over
+FAIL Enter restarts with 3 lives and score 0
+21 checks, 5 failed
+make: *** [Makefile:16: test] Error 1
+make: Leaving directory '.../projects/started'
+@
+
+The \texttt{...} stands for 19 lines that match the complete run
+in the previous section. Five failures, all from the one missing
+rule. Make reports
+\texttt{Error 1} because \texttt{test\_game} exited with status 1.
+Finish the \texttt{TODO} in \texttt{projects/started/game.c}. You
+are done when the last line says \texttt{0 failed}; then build the
+game and play until you lose, to see the screen your code turned on.
+
+Do not change the tests to make them pass. A test that you edit
+until it agrees with the code no longer tests anything.
 
 <<project:labs/ch35-space-shooter/README.md>>=
 # Lab: space shooter
 
+You need a C compiler. To play, you also need the SDL2
+development package (Chapter 34).
+
+    make -C labs/ch35-space-shooter/projects/complete test
     make -C labs/ch35-space-shooter/projects/complete
     labs/ch35-space-shooter/projects/complete/shooter
 
-In the started copy, shots do not hit. Fix `overlap` in
-`projects/started/shooter.c` so a bullet that meets an invader
-scores and respawns the invader.
+Enter starts, Left and Right move, Space fires, Escape quits.
+`shooter 42` uses seed 42, so the rocks repeat.
+
+In the started copy, losing the last life does not end the
+game. Finish the TODO in `projects/started/game.c` until
+
+    make -C labs/ch35-space-shooter/projects/started test
+
+ends with `21 checks, 0 failed`.
 
 Notebook: `notebooks/ch35-space-shooter.ipynb`.
 @
 
-<<project:labs/ch35-space-shooter/projects/complete/shooter.c>>=
-#include <SDL.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
+<<project:labs/ch35-space-shooter/projects/complete/game.h>>=
+<<cfrag:shooter-game-h>>
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/game.c>>=
+<<cfrag:shooter-constants>>
+
+<<cfrag:shooter-rand>>
+
+<<cfrag:shooter-start>>
 
 <<cfrag:shooter-overlap>>
-<<cfrag:shooter-game>>
+
+<<cfrag:shooter-move>>
+
+<<cfrag:shooter-fire>>
+
+<<cfrag:shooter-lose-life>>
+
+<<cfrag:shooter-update>>
+
+<<cfrag:shooter-clamp>>
+
+<<cfrag:shooter-advance>>
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/draw.h>>=
+<<cfrag:shooter-draw-h>>
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/draw.c>>=
+#include "draw.h"
+
+#include <stdio.h>
+#include <string.h>
+
+<<cfrag:shooter-font>>
+
+<<cfrag:shooter-text>>
+
+<<cfrag:shooter-draw>>
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/main.c>>=
+<<cfrag:shooter-main>>
+@
+
+<<project:labs/ch35-space-shooter/projects/complete/test_game.c>>=
+<<cfrag:shooter-test-check>>
+
+<<cfrag:shooter-test-overlap>>
+
+<<cfrag:shooter-test-frame-rate>>
+
+<<cfrag:shooter-test-clamp>>
+
+<<cfrag:shooter-test-pools>>
+
+<<cfrag:shooter-test-game-over>>
+
+<<cfrag:shooter-test-main>>
 @
 
 <<project:labs/ch35-space-shooter/projects/complete/Makefile>>=
-CFLAGS = -std=c11 -Wall -Wextra
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs)
-
-shooter: shooter.c
-	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
-	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o shooter shooter.c $(SDL_LIBS)
+<<make:shooter-makefile>>
 @
 
-<<project:labs/ch35-space-shooter/projects/started/shooter.c>>=
-#include <SDL.h>
-#include <stdbool.h>
+<<project:labs/ch35-space-shooter/projects/started/game.h>>=
+<<cfrag:shooter-game-h>>
+@
+
+<<project:labs/ch35-space-shooter/projects/started/game.c>>=
+<<cfrag:shooter-constants>>
+
+<<cfrag:shooter-rand>>
+
+<<cfrag:shooter-start>>
+
+<<cfrag:shooter-overlap>>
+
+<<cfrag:shooter-move>>
+
+<<cfrag:shooter-fire>>
+
+static void lose_life(Game *g) {
+    g->lives--;
+    g->safe = SAFE_TIME;
+    /* TODO: when no lives are left, keep lives at 0,
+       switch the mode to GAME_OVER, and if this score
+       beats g->best, record it there. */
+}
+
+<<cfrag:shooter-update>>
+
+<<cfrag:shooter-clamp>>
+
+<<cfrag:shooter-advance>>
+@
+
+<<project:labs/ch35-space-shooter/projects/started/draw.h>>=
+<<cfrag:shooter-draw-h>>
+@
+
+<<project:labs/ch35-space-shooter/projects/started/draw.c>>=
+#include "draw.h"
+
 #include <stdio.h>
-#include <stdlib.h>
+#include <string.h>
 
-static int overlap(SDL_Rect a, SDL_Rect b) {
-    /* TODO: return 1 when the rectangles overlap. */
-    (void)a;
-    (void)b;
-    return 0;
-}
+<<cfrag:shooter-font>>
 
-static SDL_Rect box_of(float x, float y, float w, float h) {
-    SDL_Rect r;
-    r.x = (int)x;
-    r.y = (int)y;
-    r.w = (int)w;
-    r.h = (int)h;
-    return r;
-}
+<<cfrag:shooter-text>>
 
-<<cfrag:shooter-game>>
+<<cfrag:shooter-draw>>
+@
+
+<<project:labs/ch35-space-shooter/projects/started/main.c>>=
+<<cfrag:shooter-main>>
+@
+
+<<project:labs/ch35-space-shooter/projects/started/test_game.c>>=
+<<cfrag:shooter-test-check>>
+
+<<cfrag:shooter-test-overlap>>
+
+<<cfrag:shooter-test-frame-rate>>
+
+<<cfrag:shooter-test-clamp>>
+
+<<cfrag:shooter-test-pools>>
+
+<<cfrag:shooter-test-game-over>>
+
+<<cfrag:shooter-test-main>>
 @
 
 <<project:labs/ch35-space-shooter/projects/started/Makefile>>=
-CFLAGS = -std=c11 -Wall -Wextra
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs)
-
-shooter: shooter.c
-	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
-	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o shooter shooter.c $(SDL_LIBS)
+<<make:shooter-makefile>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch13-fixed>>=
+<<quiz:shooter-dt>>=
 {
-  "question": "Why is the bullet list a fixed array with an alive flag, instead of a linked list that grows?",
+  "question": "A ship moves 4 pixels every frame. What happens when the game moves from a 60-hertz monitor to a 144-hertz one?",
+  "choices": [
+    "Nothing; SDL scales the speed",
+    "The ship moves 2.4 times as fast, because there are 2.4 times as many frames each second",
+    "The ship moves more slowly, because each frame is shorter",
+    "The game refuses to start"
+  ],
+  "answer": 1,
+  "hint": "Multiply pixels per frame by frames per second.",
+  "context": "Speeds in pixels per second, multiplied by the measured dt, make the frame rate stop mattering. The test in this chapter checks it by playing one second at 30 and at 144 frames."
+}
+@
+
+<<quiz:shooter-clamp>>=
+{
+  "question": "You pause the game in a debugger for a minute and continue. What does the clamp on dt do?",
+  "choices": [
+    "It counts the minute, so every rock lands at once",
+    "It treats the long frame as a quarter of a second, so the game picks up where it was",
+    "It crashes the game, to warn you",
+    "It resets the score"
+  ],
+  "answer": 1,
+  "hint": "Look at MAX_DT in game.h.",
+  "context": "With a fixed step, the clamp also caps the steps a single frame can ask for, which keeps a slow machine from falling further and further behind."
+}
+@
+
+<<quiz:shooter-pool>>=
+{
+  "question": "Why are the shots a fixed array of eight with an alive flag, instead of a list that grows each time you fire?",
   "choices": [
     "SDL cannot draw more than eight rectangles",
-    "The bound is visible, there is no allocation in the frame loop, and a dead slot is reusable",
+    "The limit is visible, nothing is allocated in the frame loop, and a shot that leaves the screen frees its slot",
     "C forbids malloc in a game",
     "The score is stored in the unused slots"
   ],
   "answer": 1,
-  "hint": "What would an unbounded fire button do to a list that only grows?",
-  "context": "Arcade games were written this way because the machine had a known amount of memory and a known number of sprites. The reason to keep the pattern is that a frame loop with allocation is a frame loop with a surprise pause."
+  "hint": "What would a list that only grows do over an hour of holding Space?",
+  "context": "Arcade games were written this way because the machine had a known amount of memory. The reason to keep the pattern is that a frame loop that allocates is a frame loop that can pause without warning."
 }
 @
 
-<<quiz:ch13-order>>=
+<<quiz:shooter-states>>=
+{
+  "question": "In the game-over state, what does game_update do?",
+  "choices": [
+    "Keeps moving the rocks, so the screen looks alive",
+    "Nothing; it returns at once, so the field freezes and the score cannot change",
+    "Starts a new game",
+    "Subtracts another life"
+  ],
+  "answer": 1,
+  "hint": "Read the first three lines of game_update.",
+  "context": "Only two things change the mode: losing the last life, and pressing Enter on the title or game-over screen. A small state machine like this is easy to test, because each arrow in the diagram is one check."
+}
+@
+
+<<quiz:shooter-keys>>=
+{
+  "question": "Why does the shooter read Enter from key events, but Left, Right, and Space from the keyboard state?",
+  "choices": [
+    "SDL only reports Enter as an event",
+    "Enter is one press that must not be missed; the others are held for as long as the action lasts",
+    "Events are faster",
+    "The keyboard state does not include Enter"
+  ],
+  "answer": 1,
+  "hint": "What happens to a quick tap that goes down and up between two frames?",
+  "context": "The loop also skips repeated key-down events, so holding Enter cannot start game after game."
+}
+@
+
+<<quiz:shooter-order>>=
 {
   "question": "The loop polls events, then updates, then draws. Why is drawing last?",
   "choices": [
     "SDL requires present to be the first call",
-    "The picture should show the state after this frame's input and motion, not the state from last time",
+    "The picture should show the state after this frame's input and motion, not the state from the frame before",
     "Drawing first is faster",
     "Events are produced by drawing"
   ],
   "answer": 1,
-  "hint": "A frame is a function from the previous state and the new input to a picture.",
-  "context": "Swapping the order is how you get a game that feels late by one frame, which is minor here and miserable in anything that aims. The order is part of the design, like the cooldown."
-}
-@
-
-<<quiz:ch13-goto>>=
-{
-  "question": "What is the goto in main for?",
-  "choices": [
-    "Restarting the level",
-    "Jumping to the single cleanup path that destroys the window and the renderer",
-    "Leaving the overlap test",
-    "Handling SIGKILL"
-  ],
-  "answer": 1,
-  "hint": "Count the ways the loop can end. How many of them free the SDL objects?",
-  "context": "A goto used as a cleanup label is ordinary C. A goto used as a loop is a for loop you have not written yet. The debugger from the debugging chapter will land on this label if you set a breakpoint there. That is a feature."
+  "hint": "A frame turns the previous state and the new input into a picture.",
+  "context": "Swapping the order gives a game that feels one frame late, which is minor here and miserable in anything you aim."
 }
 @
 
@@ -394,23 +1583,47 @@ shooter: shooter.c
 \section{For more information}
 % ===================================================================
 
-Lazy Foo's SDL2 game tutorials are the natural next week of work:
-\url{https://lazyfoo.net/tutorials/SDL2/}.
-The collision test in this chapter is the axis-aligned box test.
-When the sprites stop being rectangles, you will outgrow it, and
-you will know why, because you wrote the rectangle version.
+Glenn Fiedler's article ``Fix Your Timestep!'' is the classic
+explanation of the accumulator in this chapter, including how to
+draw smoothly between two steps, which the shooter does not do. Lazy
+Foo's SDL2 tutorials are a good next week of work; they cover
+images, sound, and text with real fonts.
+
+When your sprites stop being rectangles, you will outgrow the box
+test. Circles are the next step, as above; after that come shapes
+made of several boxes or circles, and then the separating axis test
+for rotated shapes.
 
 \subsection{References}
 
 \begin{itemize}
-\item SDL2 wiki, \texttt{SDL\_Rect}. \url{https://wiki.libsdl.org/SDL2/SDL_Rect}
+\item Glenn Fiedler, ``Fix Your Timestep!'', 2004.
+  \url{https://gafferongames.com/post/fix_your_timestep/}
+\item George Marsaglia, ``Xorshift RNGs'', \emph{Journal of
+  Statistical Software} 8(14), 2003.
+  \url{https://doi.org/10.18637/jss.v008.i14}
+\item SDL2 wiki, the performance counter.
+  \url{https://wiki.libsdl.org/SDL2/SDL_GetPerformanceCounter}
+\item SDL2 wiki, the keyboard state.
+  \url{https://wiki.libsdl.org/SDL2/SDL_GetKeyboardState}
+\item SDL2 wiki, key events and their repeat field.
+  \url{https://wiki.libsdl.org/SDL2/SDL_KeyboardEvent}
+\item Lazy Foo' Productions, SDL2 tutorials.
+  \url{https://lazyfoo.net/tutorials/SDL2/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{AABB.} Axis-aligned bounding box. A rectangle whose edges are parallel to the screen, which is the collision test in this game.
-\paragraph{Frame.} One trip around the game loop: read input, move, draw.
-\paragraph{SDL2.} The version of SDL this game is written against.
+\paragraph{AABB.} Axis-aligned bounding box: a rectangle whose edges are parallel to the sides of the screen. The shooter's collision test checks whether two of them overlap.
+\paragraph{Accumulator.} In a fixed-timestep loop, the variable that holds measured time not yet simulated.
+\paragraph{Delta time (dt).} The time since the last update, in seconds. Motion is velocity times dt.
+\paragraph{Fixed timestep.} Advancing the game logic in steps of one constant length, however long each frame took.
+\paragraph{Frame.} One trip around the game loop: read input, update, draw.
+\paragraph{Monotonic clock.} A clock that only counts forward, unlike the time of day, which can be corrected backward.
+\paragraph{Seed.} The first state of a pseudo-random number generator. The same seed gives the same sequence.
+\paragraph{State machine.} A set of modes and the events that move a program from one to another.
+\paragraph{Tunneling.} A fast object passing through another between two updates without ever being seen to overlap it.
+\paragraph{Vertical sync.} Waiting for the monitor's next refresh before showing a new picture.
 
 <<beamer:ch35>>=
 \title{Chapter 35}
@@ -420,18 +1633,25 @@ you will know why, because you wrote the rectangle version.
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{State}
+\begin{frame}{Logic apart from drawing}
   \begin{itemize}
-    \item One ship, eight bullet slots, six invaders, a score.
-    \item Dead slots are reused. Nothing is allocated per frame.
-    \item Collision is a pure test on two rectangles.
+    \item game.c knows nothing about SDL; draw.c only reads.
+    \item Tests run the rules with no window.
+    \item Title, playing, game over: a three-state machine.
   \end{itemize}
 \end{frame}
-\begin{frame}{Frame}
+\begin{frame}{Time}
   \begin{itemize}
-    \item Poll, update, draw, delay.
-    \item A cooldown keeps a held key from emptying the bullet list.
-    \item One cleanup path destroys the window.
+    \item Speeds in pixels per second; position += velocity * dt.
+    \item dt from a monotonic clock, clamped to 0.25 s.
+    \item Fixed steps of 1/120 s: no tunneling, same results.
+  \end{itemize}
+\end{frame}
+\begin{frame}{State}
+  \begin{itemize}
+    \item Eight shot slots, six rocks; nothing allocated per frame.
+    \item A seeded generator makes tests repeatable.
+    \item Key events for presses, keyboard state for held keys.
   \end{itemize}
 \end{frame}
 \end{document}
