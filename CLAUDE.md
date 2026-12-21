@@ -91,10 +91,13 @@ Chapters 2 and 4.
 
 - Questionnaire Part B (`doc/questionnaire.md`): go through it in
   chapter order, a few chapters at a time, when the author asks.
-- A writing pass across the book, then chapter batches by agents that
-  each own a range of chapters (so no two edit the same file):
-  technical errors, expansions, stronger labs and quizzes, and the
-  author's workbench material.
+- The writing pass is done for every chapter and appendix (finished
+  2026-12-21). Chapters hold `% WORKBENCH:` comments where an author
+  story would fit; fill them from new answers as he gives them.
+  Ch49 attributes opinions to the author (a "real science" second
+  subject, avoiding an AI degree, when to do a PhD, when to leave a
+  company) that are not in `doc/answers.md`; they await his
+  confirmation.
 - The agents chapter: LLM basics, prompt injection, academic integrity,
   age limits on hosted tools, a tutor that calls a local model, and the
   saved-context lab with llama.cpp.
