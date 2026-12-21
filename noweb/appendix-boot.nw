@@ -1,4 +1,5 @@
 @ \chapter{Boot managers}
+\label{app:boot}
 
 
 % ===================================================================
@@ -7,27 +8,414 @@
 
 \notebooklink{appendix-boot}{Follow the path from firmware to a login prompt.}
 
-Firmware runs first. On a current machine that firmware is UEFI. It
-looks for a boot loader on the EFI system partition. GRUB is the
-loader most of the distributions in Chapter~\ref{ch:install} set up.
-GRUB loads a kernel and an initial ramdisk, and passes a command
-line. The kernel starts, mounts a real root filesystem, and starts
-the first user process, which on a systemd distribution is
-\texttt{systemd}. Only then do you have a login.
+Your task in this appendix is to know what your computer does in the
+seconds between the power button and the login screen, well enough
+to read the menus it shows you, to boot it once with a different
+setting, and to get it going again when it stops partway. You do not
+need any of this to write the programs in this book. You need it the
+day a kernel update leaves you a list of versions, or a Windows
+update makes Linux disappear from a dual-boot laptop.
 
-You do not need to reconfigure this to write the programs in the
-book. You need to recognize it when a machine stops at a menu, or
-when a kernel update leaves you a list of versions. The menu is
-GRUB's. The newest kernel is usually the default. An older entry is
-how you boot last week's kernel when today's does not. Prefer the
-distribution's tool for changing the default (\texttt{grub-set-default},
-or the configuration in \texttt{/etc/default/grub} followed by
-\texttt{update-grub} on Debian) over editing a generated
-\texttt{grub.cfg} by hand. The generated file is replaced.
+Starting a computer is a relay. Each runner is a small program whose
+only job is to find, load, and start the next one:
+
+\begin{enumerate}
+\item The \emph{firmware}, a program stored on a chip on the
+      motherboard, checks the hardware and looks for something to
+      start. On a current machine the firmware is UEFI; on an old one
+      it is a BIOS.
+\item The \emph{boot loader}, GRUB on most Linux systems, shows a
+      menu and loads the chosen operating system.
+\item The \emph{kernel}, the core of Linux, starts with a small
+      temporary filesystem called the \emph{initramfs}, uses it to
+      find and mount the real one, and starts the first process.
+\item That first process, \texttt{systemd}, starts everything else
+      (the network, the sound, the login screen) until the system
+      reaches its \emph{target}.
+\end{enumerate}
+
+\begin{marginfigure}
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily, node distance=3mm,
+  box/.style={draw, rounded corners=1pt, minimum width=24mm, align=center}]
+  \node[box] (fw) {firmware (UEFI)};
+  \node[box, below=of fw] (gr) {boot loader (GRUB)};
+  \node[box, below=of gr] (k) {kernel + initramfs};
+  \node[box, below=of k] (s) {systemd (process 1)};
+  \node[box, below=of s] (l) {login screen};
+  \foreach \a/\b in {fw/gr, gr/k, k/s, s/l} \draw[-{Stealth}] (\a) -- (\b);
+\end{tikzpicture}
+\caption{The relay from power to login. Each stage loads the next and steps aside.}
+\end{marginfigure}
+
+The rest of the appendix takes the runners in order, then shows how
+to rescue a machine that stops, and what to do when a dual boot
+breaks. It ends with a script that asks a running system what each
+runner did. Practise anything that changes boot settings on the
+virtual machine from Chapter~\ref{ch:install}, never first on the
+computer you need tomorrow. The command transcripts here come from a
+Debian 13 virtual machine started with UEFI firmware, and from
+throwaway containers.
+
+% ===================================================================
+\section{Firmware: UEFI and the old BIOS}
+% ===================================================================
+
+The IBM PC of 1981 started from a \emph{BIOS}, a Basic Input/Output
+System, which ran the code in the first 512 bytes of a disk, the
+\emph{master boot record}. Every PC for twenty-five years worked
+that way.
+
+\emph{UEFI}, the Unified Extensible Firmware Interface, replaced it.
+It began at Intel in the late 1990s as EFI, and an industry group
+has maintained it as UEFI since 2005. UEFI can read a FAT filesystem
+by itself, so it loads a boot loader as an ordinary file from a
+special partition, the next section's subject. It keeps a list of
+\emph{boot entries} in its own memory (called NVRAM, memory that
+survives power-off), each naming a disk and a file. Machines sold
+since about 2012 use UEFI. Many could pretend to be a BIOS, a mode
+called \emph{legacy} or \emph{CSM}; new ones have dropped it.
+
+Linux tells you which kind started it. The kernel creates the
+directory \texttt{/sys/firmware/efi} only when UEFI started it:
+
+<<bashfrag:boot-is-efi>>=
+[ -d /sys/firmware/efi ] && echo UEFI || echo BIOS
+@
+
+\emph{Secure Boot} is a UEFI feature that starts only boot loaders
+signed with a key the firmware trusts. Microsoft signs a small
+program called \emph{shim} for the Linux distributions, and shim in
+turn checks the distribution's GRUB and kernel. That is how Debian,
+Ubuntu, and Fedora boot with Secure Boot on, which is how
+Chapter~\ref{ch:install} told you to leave it.
+
+You reach the firmware with a key pressed just after power-on. Which
+key depends on the maker: F2 or Delete usually opens the setup
+screens, and F12, F11, F9, or Esc usually opens a one-time
+\emph{boot menu}, a list of the boot entries from which you pick one
+for this start only. The first screen often says which, briefly.
+From Windows, Settings, System, Recovery, ``Advanced startup'' leads
+to ``UEFI Firmware Settings'' without any timing. GRUB on a UEFI
+machine also has a menu entry called ``UEFI Firmware Settings.''
+
+<<quiz:boot-uefi>>=
+{
+  "question": "On a running Linux system, /sys/firmware/efi does not exist. What does that tell you?",
+  "choices": [
+    "The EFI system partition is missing",
+    "The firmware started this kernel the BIOS way (or you are in a container that hides it)",
+    "Secure Boot is on",
+    "GRUB is not installed"
+  ],
+  "answer": 1,
+  "hint": "The kernel makes that directory only when UEFI handed it control.",
+  "context": "It says how this boot happened, not what is on the disk. Containers usually hide /sys/firmware, which is why the worked example cannot see it there."
+}
+@
+
+% ===================================================================
+\section{The EFI system partition}
+% ===================================================================
+
+The \emph{EFI system partition}, or ESP, is a small partition
+formatted with FAT32, which every operating system on the disk
+shares. Chapter~\ref{ch:install} warned you never to format it on a
+dual-boot disk: it holds Windows' boot loader as well as yours. Linux
+mounts it at \texttt{/boot/efi}. Each system keeps its files in a
+folder of its own under \texttt{EFI}:
+
+<<text:boot-esp>>=
+$ findmnt /boot/efi
+TARGET    SOURCE     FSTYPE OPTIONS
+/boot/efi /dev/vda15 vfat   rw,relatime,fmask=0077,dmask=0077,codepage=437,iocharset=ascii,shortname=mixed,utf8,errors=remount-ro
+$ sudo ls /boot/efi/EFI /boot/efi/EFI/debian
+/boot/efi/EFI:
+BOOT  debian
+
+/boot/efi/EFI/debian:
+BOOTAA64.CSV  fbaa64.efi  grub.cfg  grubaa64.efi  mmaa64.efi  shimaa64.efi
+@
+
+\texttt{shimaa64.efi} is shim and \texttt{grubaa64.efi} is GRUB.
+This machine is an ARM one; on an ordinary PC the names end in
+\texttt{x64.efi} instead. A dual-boot PC also has
+\texttt{EFI/Microsoft/Boot/bootmgfw.efi}, the Windows Boot Manager.
+\texttt{EFI/BOOT} is the \emph{fallback} folder: when no boot entry
+works, the firmware tries \texttt{EFI/BOOT/BOOTX64.EFI} (on PCs) on
+each disk, which is how a USB stick starts with no entry of its own.
+
+\subsection{Reading the boot entries: efibootmgr}
+
+\texttt{efibootmgr} reads and changes the firmware's list of boot
+entries from Linux. (Install it with \texttt{sudo apt install
+efibootmgr} if it is missing; Fedora has it already.) Here is the VM's
+list, with four network-boot entries (0002 to 0005) left out:
+
+<<text:boot-efibootmgr>>=
+$ sudo efibootmgr
+BootCurrent: 0001
+Timeout: 5 seconds
+BootOrder: 0007,0000,0001,0002,0003,0004,0005,0006
+Boot0000* UiApp	FvVol(64074afe-340a-4be6-94ba-91b5b4d0f71e)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+Boot0001* UEFI Misc Device	PciRoot(0x0)/Pci(0x2,0x0){auto_created_boot_option}
+Boot0006* EFI Internal Shell	FvVol(64074afe-340a-4be6-94ba-91b5b4d0f71e)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+Boot0007* debian	HD(15,GPT,47823d8f-6f6a-444f-9be7-80b88a956bc3,0x800,0x3f800)/File(\EFI\debian\shimaa64.efi)
+@
+
+Read it from the top. \texttt{BootCurrent} is the entry this boot
+used. \texttt{BootOrder} is the order the firmware tries them in
+next time. Each \texttt{Boot}\emph{NNNN} line is one entry: a
+number in hexadecimal, a \texttt{*} if it is active, a name, and the
+\emph{device path} to the file. Entry 0007, \texttt{debian}, says
+``partition 15 of the GPT disk with this id, file
+\texttt{\textbackslash EFI\textbackslash debian\textbackslash
+shimaa64.efi}.'' On a dual-boot PC you would see a line for
+\texttt{Windows Boot Manager} pointing at
+\texttt{\textbackslash EFI\textbackslash Microsoft\textbackslash
+Boot\textbackslash bootmgfw.efi}, usually with a name like
+\texttt{ubuntu} or \texttt{Fedora} for Linux.
+
+\texttt{efibootmgr -v} adds the raw bytes of each device path, which
+matters only when an entry is broken. Two changes are worth
+knowing, both run with \texttt{sudo}:
+
+<<bashfrag:boot-efibootmgr-change>>=
+# the next boot only:
+sudo efibootmgr --bootnext 0001
+# from now on:
+sudo efibootmgr --bootorder 0007,0001
+@
+
+\texttt{--bootnext} (\texttt{-n}) picks the entry for the next
+start only, like choosing it from the firmware's boot menu.
+\texttt{--bootorder} (\texttt{-o}) rewrites the order. Copy the
+numbers from your own listing: a wrong order can leave the machine
+starting nothing but the firmware screens, which you fix from those
+screens. The firmware setup can also change the order, and is the
+safer place to do it.
+
+<<quiz:boot-bootorder>>=
+{
+  "question": "efibootmgr shows BootOrder: 0000,0003 where 0000 is Windows Boot Manager and 0003 is ubuntu. What happens at the next start?",
+  "choices": [
+    "GRUB starts, because Linux was installed last",
+    "The firmware starts Windows Boot Manager first, so Windows starts without the GRUB menu",
+    "The firmware asks which to start",
+    "Nothing, until you run update-grub"
+  ],
+  "answer": 1,
+  "hint": "The firmware tries the entries in BootOrder, left to right.",
+  "context": "This is what a Windows update that moves itself to the front looks like. sudo efibootmgr --bootorder 0003,0000, or the firmware setup, puts GRUB first again."
+}
+@
+
+% ===================================================================
+\section{The boot loader: GRUB}
+% ===================================================================
+
+GRUB, the GRand Unified Bootloader, is a GNU project. The version
+every distribution now uses, GRUB 2, reads its menu from a file,
+\texttt{grub.cfg}, loads the kernel and the initramfs from disk, and
+passes the kernel a \emph{command line}: a list of options, separated
+by spaces, that tell the kernel which disk holds the root filesystem
+and how to behave.
+
+\subsection{Reading the menu}
+
+On a machine with more than one system, the menu appears for a few
+seconds at every start. This is the VM's, without the frame GRUB
+draws around the entries and the help lines under it. The arrow keys
+move the highlight, Enter starts the entry, and any key stops the
+countdown:
+
+<<text:boot-grub-menu>>=
+GNU GRUB  version 2.12-9+deb13u4
+
+*Debian GNU/Linux
+ Advanced options for Debian GNU/Linux
+ UEFI Firmware Settings
+
+The highlighted entry will be executed automatically in 5s.
+@
+
+The first entry starts the newest kernel. ``Advanced options'' opens
+a submenu with every installed kernel, each twice: once normally,
+and once in \emph{recovery mode}, explained below. An older kernel is
+how you start last week's system when an update broke today's. A
+dual-boot machine adds an entry for Windows Boot Manager.
+
+With only one system installed, Ubuntu and Fedora hide the menu. To
+see it, hold Shift while the machine starts (BIOS) or press Esc
+(UEFI) on Ubuntu; on Fedora, hold Shift or press Esc or F8. Fedora's
+\texttt{sudo grub2-editenv - unset menu\_auto\_hide} shows the menu
+every time.
+
+\subsection{Editing an entry for one boot}
+
+Highlight an entry and press \texttt{e}. GRUB shows the commands it
+would run, in a small editor. This is the VM's first entry, with a
+few lines of disk searching left out and the spacing tightened:
+
+<<text:boot-grub-edit>>=
+setparams 'Debian GNU/Linux'
+
+    load_video
+    insmod gzio
+    ...
+    echo 'Loading Linux 6.12.122+deb13-arm64 ...'
+    linux /boot/vmlinuz-6.12.122+deb13-arm64 root=PARTUUID=d4140f87-7cf6-419b-a747-095924b969fd ro
+    echo 'Loading initial ramdisk ...'
+    initrd /boot/initrd.img-6.12.122+deb13-arm64
+@
+
+The line that starts with \texttt{linux} is the one to change.
+Everything after the kernel's file name is the command line. Move to
+the end of that line with the arrow keys (or Ctrl-E), type a space
+and the option you want, and boot. GRUB's help line under the editor
+says how: ``Press Ctrl-x or F10 to boot, Ctrl-c or F2 for a
+command-line or ESC to discard edits and return to the GRUB menu.''
+Nothing is saved: the next start uses the menu as it was. Options you might add:
+
+\begin{itemize}
+\item \texttt{systemd.unit=multi-user.target} starts without the
+      graphical login, at a text prompt. Useful when the desktop
+      crashes on start.
+\item \texttt{nomodeset} tells the kernel not to set up the graphics
+      card itself. Useful when the screen goes black after GRUB, with
+      a new graphics card or an unusual laptop.
+\item \texttt{systemd.unit=rescue.target}, or just \texttt{rescue},
+      starts the rescue shell described below.
+\end{itemize}
+
+After the machine starts, \texttt{cat /proc/cmdline} shows the
+command line the kernel actually received, so you can check that the
+edit took. The worked example at the end does it.
+
+\subsection{Making a change permanent}
+
+\texttt{grub.cfg} is generated: a program writes it from settings
+and scripts, and writes it again at every kernel update. Never edit
+it by hand. Debian, Ubuntu, and Fedora keep the settings in
+\texttt{/etc/default/grub}. The ones you are most likely to change:
+
+<<text:boot-default-grub>>=
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=5
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+GRUB_CMDLINE_LINUX=""
+GRUB_DISABLE_OS_PROBER=true
+@
+
+\texttt{GRUB\_DEFAULT} is the entry to start, counted from 0.
+\texttt{GRUB\_TIMEOUT} is how many seconds the menu waits.
+\texttt{GRUB\_CMDLINE\_LINUX\_DEFAULT} holds options for the normal
+entries, and \texttt{GRUB\_CMDLINE\_LINUX} options for every entry,
+recovery mode included. \texttt{GRUB\_DISABLE\_OS\_PROBER} decides
+whether GRUB looks for other systems, such as Windows, to add to the
+menu. After editing the file, regenerate \texttt{grub.cfg}:
+
+<<bashfrag:boot-update-grub>>=
+# Debian and Ubuntu:
+sudo update-grub
+# Fedora:
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg
+@
+
+On Debian, \texttt{update-grub} is a three-line script that runs
+\texttt{grub-mkconfig -o /boot/grub/grub.cfg}. It reports what it
+found:
+
+<<text:boot-update-grub-run>>=
+$ sudo update-grub
+Generating grub configuration file ...
+Found linux image: /boot/vmlinuz-6.12.122+deb13-arm64
+Found initrd image: /boot/initrd.img-6.12.122+deb13-arm64
+Adding boot menu entry for UEFI Firmware Settings ...
+done
+@
+
+Fedora keeps one small file per kernel in \texttt{/boot/loader/entries}
+and changes them with \texttt{grubby}, which is simpler than
+regenerating:
+
+<<bashfrag:boot-grubby>>=
+# show every entry, then which one starts:
+sudo grubby --info=ALL
+sudo grubby --default-kernel
+# add an option to every entry, then take it away:
+sudo grubby --update-kernel=ALL --args="nomodeset"
+sudo grubby --update-kernel=ALL --remove-args="nomodeset"
+@
+
+To make a different entry the default on Debian, set
+\texttt{GRUB\_DEFAULT=saved} in \texttt{/etc/default/grub}, run
+\texttt{update-grub} once, and then \texttt{sudo grub-set-default}
+with the entry's number or title; \texttt{sudo grub-reboot} does the
+same for the next start only. On Fedora,
+\texttt{sudo grubby --set-default /boot/vmlinuz-}\emph{version}.
+
+\subsection{systemd-boot, briefly}
+
+\emph{systemd-boot} is a much smaller UEFI-only boot loader that is
+part of systemd. It does not generate a configuration; it reads one
+small text file per entry from the ESP, and \texttt{bootctl status}
+describes it. Pop!\_OS uses it, Debian packages it,
+and Fedora and Ubuntu still install GRUB. If \texttt{efibootmgr}
+shows \texttt{systemd-bootx64.efi} rather than \texttt{grubx64.efi},
+read \texttt{man bootctl} instead of the GRUB sections here.
+
+<<quiz:boot-grub-cfg>>=
+{
+  "question": "Why avoid hand-editing the generated grub.cfg?",
+  "choices": [
+    "GRUB cannot read it",
+    "The distribution regenerates it. Your edit disappears, or fights the next kernel install.",
+    "The file is the kernel",
+    "UEFI forbids text"
+  ],
+  "answer": 1,
+  "hint": "Generated files are downstream, as the tangled labs are downstream of noweb.",
+  "context": "The editable file is /etc/default/grub, plus any snippets in /etc/grub.d. Then update-grub or grub2-mkconfig rewrites grub.cfg. Editing the output is the same mistake as editing a file tangle will overwrite."
+}
+@
+
+% ===================================================================
+\section{The kernel and the initramfs}
+% ===================================================================
+
+The kernels live in \texttt{/boot}, next to their initramfs files:
+
+<<text:boot-ls-boot>>=
+$ ls -1 /boot
+System.map-6.12.122+deb13-arm64
+config-6.12.122+deb13-arm64
+efi
+grub
+initrd.img-6.12.122+deb13-arm64
+vmlinuz-6.12.122+deb13-arm64
+@
+
+\texttt{vmlinuz-}\emph{version} is the kernel, compressed.
+\texttt{initrd.img-}\emph{version} (\texttt{initramfs-}\emph{version}\texttt{.img}
+on Fedora) is the \emph{initramfs}, a small archive of programs and
+drivers that the kernel unpacks into memory and runs first. The
+kernel cannot read your root filesystem until it has the driver for
+your disk, and, if the disk is encrypted, until someone types the
+passphrase; the initramfs supplies both, then hands over to the real
+system. Package updates rebuild it for you. If you ever need to by
+hand: \texttt{sudo update-initramfs -u} on Debian and Ubuntu,
+\texttt{sudo dracut -f} on Fedora.
+
+Distributions keep more than one kernel, so that a bad update leaves
+an older one in the Advanced menu. Fedora keeps the last three. On Debian,
+\texttt{apt autoremove} removes old ones but always keeps the
+running kernel and the newest. \texttt{uname -r} names the one you are running.
 
 \marginphoto{grub.jpg}{A Linux console during boot, after the loader has handed the machine to the kernel.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-On Linux, the kernel's command line is visible after boot:
+The command line the kernel received is in \texttt{/proc/cmdline}.
+This script prints it, or says why it cannot:
 
 <<bash:cmdline>>=
 #!/bin/sh
@@ -35,35 +423,378 @@ if [ -r /proc/cmdline ]; then
   echo "kernel command line:"
   cat /proc/cmdline
 else
-  echo "This is not a Linux /proc. The command line lives with the kernel."
+  echo "No /proc/cmdline: this is not Linux."
 fi
 @
 
+The VM's normal menu entry gives its kernel this command line (the
+worked example shows the same three options, plus two typed in):
+
+<<text:boot-cmdline-run>>=
+BOOT_IMAGE=/boot/vmlinuz-6.12.122+deb13-arm64 root=PARTUUID=d4140f87-7cf6-419b-a747-095924b969fd ro
+@
+
+\texttt{BOOT\_IMAGE} is the file GRUB loaded; GRUB adds it.
+\texttt{root=} says which partition to mount as \texttt{/}, by an id
+that does not change when disks are added. \texttt{ro} mounts it
+read-only at first, so that it can be checked before the system
+writes to it. A desktop install usually adds \texttt{quiet}, which
+hides most kernel messages, and often \texttt{splash}, for a logo
+instead of text. The kernel's documentation lists hundreds more.
+
 <<cookbook:which-kernel>>=
 {
-  "title": "Which kernel booted",
+  "title": "Which kernel booted, and how",
   "steps": [
     "uname -r",
-    "cat /proc/cmdline"
+    "cat /proc/cmdline",
+    "ls /boot"
   ],
-  "note": "uname -r is the release string. The command line is the arguments GRUB handed over, including the root device. If /proc/cmdline does not exist, you are not looking at a Linux kernel's procfs."
+  "note": "uname -r is the release string. The command line is the arguments GRUB handed over, including the root device. ls /boot shows which other kernels are installed, and so which ones the Advanced options menu offers."
 }
 @
 
-Changing boot configuration can make a machine unbootable. Do it on
-the virtual machine from Chapter~\ref{ch:install}, and know how you
-will boot an older menu entry before you change the default. This
-book does not walk through disabling firmware security features.
-Those features are not in your way for any lab here.
+% ===================================================================
+\section{systemd and targets}
+% ===================================================================
+
+The kernel's last job is to start one program, with process id 1.
+On Debian, Ubuntu, and Fedora that program is \texttt{systemd}. It
+starts every other service, in parallel where it can, and it works
+toward a \emph{target}: a named stage that groups the services a
+kind of system needs. Four matter here:
+
+\begin{kaobox}[title={The targets you will meet}]
+\footnotesize\raggedright
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}p{0.6\linewidth}@{}}
+\toprule
+\textbf{Target} & \textbf{What you get} \\
+\midrule
+\texttt{graphical.target} & everything, and the graphical login screen \\
+\texttt{multi-user.target} & everything but the graphical login: a text login \\
+\texttt{rescue.target} & filesystems mounted, almost no services, a root shell \\
+\texttt{emergency.target} & only the root filesystem, read-only, and a root shell \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+\texttt{default.target} names the one to reach at a normal start.
+\texttt{systemctl get-default} prints it, and
+\texttt{sudo systemctl set-default multi-user.target} changes it, for
+example on a machine that should never start a desktop. The kernel
+option \texttt{systemd.unit=} overrides it for one boot, as in the
+GRUB section; the short forms \texttt{rescue} (or \texttt{single},
+or \texttt{1}), \texttt{emergency}, \texttt{3}, and \texttt{5} mean
+rescue, emergency, multi-user, and graphical, left over from the
+older numbered ``runlevels.''
+
+When a boot went wrong, the system's log usually says why.
+\texttt{journalctl -b} shows this boot's messages, \texttt{journalctl
+-b -1} the previous boot's, and \texttt{journalctl -b -p err} only
+the errors. \texttt{systemd-analyze blame} lists the services that
+took longest to start, when a machine boots slowly.
+
+<<quiz:boot-target>>=
+{
+  "question": "The desktop freezes every time the login screen appears. Which one-boot GRUB edit gets you to a text login to fix it?",
+  "choices": [
+    "Add systemd.unit=multi-user.target to the linux line",
+    "Delete the initrd line",
+    "Change root= to a different disk",
+    "Add systemd.unit=graphical.target"
+  ],
+  "answer": 0,
+  "hint": "Which target is everything except the graphical login?",
+  "context": "multi-user.target (or the short form 3) starts the services but not the display manager. Log in at the text prompt, look at journalctl -b -1 for the failed boot, fix it, and reboot. The edit is not saved."
+}
+@
+
+% ===================================================================
+\section{Rescue and recovery}
+% ===================================================================
+
+When a machine starts but something is wrong with its settings (a
+broken \texttt{/etc/fstab}, a sudoers file with a typo, a forgotten
+group membership), rescue mode gives you a root shell before most of
+the system starts, so you can fix files and reboot.
+
+On Debian, each kernel's ``recovery mode'' entry under Advanced
+options adds \texttt{single} to the command line: rescue mode.
+Ubuntu's recovery entry opens a menu first; its \texttt{root} item
+gives the shell. Fedora's menu has a ``rescue'' entry, but it
+starts a spare kernel normally, not rescue mode; to get rescue mode,
+edit the normal entry and add \texttt{rescue}. Rescue mode asks for the root password,
+then gives you a shell with \texttt{\#} at the end of the prompt.
+\texttt{exit} continues to a normal start, and \texttt{systemctl
+reboot} restarts.
+
+\textbf{If root has no password}, which is the default on Ubuntu and
+Fedora and on Debian if you left the installer's root password
+empty, rescue mode refuses: ``the root account is locked.'' Add a
+second option on the same \texttt{linux} line:
+
+<<text:boot-rescue-force>>=
+systemd.unit=rescue.target systemd.setenv=SYSTEMD_SULOGIN_FORCE=1
+@
+
+The variable tells systemd's rescue service to skip the password
+when root's is locked. This was tested on the Debian VM, whose root
+account is locked (\texttt{root:!*:...} in \texttt{/etc/shadow}):
+the boot stopped at ``Press Enter for system maintenance,'' and Enter
+gave a root shell. Anyone with the keyboard can do this, which is one
+reason physical access to a machine counts as access to everything
+on it, unless the disk is encrypted.
+
+Emergency mode (\texttt{emergency} on the command line) is for when
+rescue mode itself fails, usually because a filesystem will not
+mount. The root filesystem is read-only there; \texttt{mount -o
+remount,rw /} makes it writable.
+
+When the machine does not reach GRUB at all, start from the
+installer USB from Chapter~\ref{ch:install} instead. Its live system
+can mount your disk, copy files off it, and repair the boot loader,
+as the next section describes.
+
+<<quiz:boot-rescue>>=
+{
+  "question": "You booted with rescue on the command line and see: Cannot open access to console, the root account is locked. What now?",
+  "choices": [
+    "Reinstall Linux",
+    "Reboot, edit the entry again, and add systemd.setenv=SYSTEMD_SULOGIN_FORCE=1 as well",
+    "Type your own password at the prompt",
+    "Remove the ro option"
+  ],
+  "answer": 1,
+  "hint": "Fedora and Ubuntu lock root by default. Rescue mode wants root.",
+  "context": "With that variable set, systemd's rescue shell starts without a password when root's is locked. The live USB is the fallback if it does not."
+}
+@
+
+% ===================================================================
+\section{When Windows, or dual boot, breaks the boot loader}
+% ===================================================================
+
+Chapter~\ref{ch:install} listed what can go wrong with dual boot,
+and asked for a tested backup and the BitLocker recovery key before
+you started. These are the usual problems afterwards, roughly from
+most to least common, with the first thing to try.
+
+\begin{description}
+\item[Windows starts, with no GRUB menu.] A Windows update, or the
+  firmware, put Windows Boot Manager first in \texttt{BootOrder}.
+  Linux is still there. Open the firmware's one-time boot menu (F12,
+  F11, F9, or Esc at power-on) and pick the Linux entry. Once in
+  Linux, \texttt{sudo efibootmgr} shows the order, and
+  \texttt{sudo efibootmgr --bootorder} with your own numbers, or the
+  firmware setup, puts Linux first again.
+\item[GRUB has no Windows entry.] GRUB looks for other systems only
+  if \texttt{os-prober} is installed and allowed. On Debian, install
+  \texttt{os-prober}, set \texttt{GRUB\_DISABLE\_OS\_PROBER=false}
+  in \texttt{/etc/default/grub}, and run \texttt{sudo update-grub};
+  its output should include a line about Windows Boot Manager. On
+  Fedora, run \texttt{sudo grub2-mkconfig -o /boot/grub2/grub.cfg}.
+  Meanwhile the firmware's boot menu can start Windows directly.
+\item[``Verifying shim SBAT data failed: Security Policy
+  Violation.''] Secure Boot now refuses an old shim. The August 2024
+  Windows update did this to many dual-boot machines whose Linux was
+  not up to date. Microsoft's workaround: turn Secure Boot off in the
+  firmware, start Linux, run \texttt{sudo mokutil
+  --set-sbat-policy delete}, reboot into Linux once more, update it
+  fully, and then turn Secure Boot back on. Read your distribution's
+  notice first, and expect Windows to ask for the BitLocker key when
+  you change Secure Boot.
+\item[A \texttt{grub rescue>} prompt, or no boot loader at all.]
+  GRUB's files are damaged or gone. Start the installer USB's live
+  system and reinstall GRUB from inside your installed system. On
+  Debian, after mounting your partitions at \texttt{/mnt} (root, then
+  \texttt{/boot/efi}) and the system directories into it, the Debian
+  wiki's steps are \texttt{chroot /mnt}, \texttt{apt-get install
+  --reinstall grub-efi}, \texttt{grub-install}, and
+  \texttt{update-grub}. On Fedora, from the chroot,
+  \texttt{dnf reinstall shim-\textbackslash* grub2-efi-\textbackslash*
+  grub2-common}. Follow the page from the References, line by line;
+  this is the one repair where a typed device name matters.
+\item[Windows asks for a BitLocker recovery key.] Changing firmware
+  settings, Secure Boot, or the partitions can trigger it. Type the
+  key you wrote down before installing (Chapter~\ref{ch:install}).
+  Without it, the files on the Windows partition cannot be read.
+\end{description}
+
+Before any of these, check that the problem is the boot loader: if
+the firmware's boot menu starts each system when picked, the systems
+are fine, and only the order or the menu needs work.
+
+\maxim{Before you repair a boot loader, find out which runner in the relay stopped.}
+
+% ===================================================================
+\section{Worked example: boot facts}
+% ===================================================================
+
+The task: one script that asks a running Linux system what each
+runner in the relay did. It should report the firmware type, whether
+Secure Boot is on, the kernel, the command line one option per line,
+what process 1 is, and the default target. It should only read, so
+that it is safe to run anywhere, and it should say ``unknown''
+rather than fail when something is hidden.
+
+Each fact comes from a file or a command met earlier in this
+appendix; the comments in the script say which.
+
+<<bash:boot-facts>>=
+#!/bin/sh
+# Print what this Linux system says about how it
+# booted. It only reads; it changes nothing.
+
+# 1. Firmware. The kernel makes /sys/firmware/efi
+# only when UEFI started it.
+if [ -d /sys/firmware/efi ]; then
+  echo "firmware:     UEFI"
+else
+  echo "firmware:     legacy BIOS, or hidden from us"
+fi
+
+# 2. Secure Boot: the last byte of a UEFI variable.
+guid=8be4df61-93ca-11d2-aa0d-00e098032b8c
+sb=/sys/firmware/efi/efivars/SecureBoot-$guid
+if [ -r "$sb" ]; then
+  last=$(od -An -t u1 "$sb" | awk '{print $NF}')
+  if [ "$last" = 1 ]; then
+    echo "secure boot:  on"
+  else
+    echo "secure boot:  off"
+  fi
+else
+  echo "secure boot:  unknown (no SecureBoot variable)"
+fi
+
+# 3. The kernel, and what the boot loader told it.
+echo "kernel:       $(uname -r)"
+if [ -r /proc/cmdline ]; then
+  echo "command line:"
+  tr " " "\n" < /proc/cmdline | sed "/^$/d; s/^/  /"
+else
+  echo "command line: no /proc/cmdline (not Linux?)"
+fi
+
+# 4. The first process, and the target it aims at.
+echo "process 1:    $(cat /proc/1/comm 2>/dev/null)"
+if command -v systemctl >/dev/null 2>&1; then
+  target=$(systemctl get-default 2>/dev/null)
+  echo "default:      $target"
+else
+  echo "default:      no systemctl on this system"
+fi
+@
+
+\texttt{od -An -t u1} prints a file's bytes as unsigned numbers
+with no addresses, and \texttt{awk '\{print \$NF\}'} keeps the last
+one. (The first four bytes of every UEFI variable file are flags;
+the value comes after.) \texttt{sed "/\^{}\$/d; s/\^{}/  /"} deletes
+empty lines and indents the rest. \texttt{2>/dev/null} after
+\texttt{systemctl} hides a note it prints when the command line
+overrides the default.
+
+\subsection{In a container}
+
+First, in a throwaway Debian container on the author's Mac, as in
+Appendix~\ref{app:containers}:
+
+<<text:boot-facts-container>>=
+$ docker run --rm -v "$PWD":/lab debian:stable-slim sh /lab/boot-facts.sh
+firmware:     legacy BIOS, or hidden from us
+secure boot:  unknown (no SecureBoot variable)
+kernel:       6.12.54-linuxkit
+command line:
+  init=/initd
+  loglevel=1
+  root=/dev/vdb
+  rootfstype=erofs
+  ro
+  vsyscall=emulate
+  panic=0
+  eth0.dhcp
+  eth1.dhcp
+  linuxkit.unified_cgroup_hierarchy=1
+  console=hvc0
+  virtio_net.disable_csum=1
+  vpnkit.connect=connect://2/1999
+  com.docker.VMID=3e9c582f-e766-4253-8487-b02a1bb93035
+process 1:    sh
+default:      no systemctl on this system
+@
+
+Almost every line here describes the container's host, not a booted
+system, and that is the lesson. A container has no firmware, no boot
+loader, and no kernel of its own. It shares the host's kernel, which
+on a Mac is Docker's small Linux virtual machine,
+\texttt{linuxkit}, so \texttt{uname -r} and \texttt{/proc/cmdline}
+are that VM's. Docker hides \texttt{/sys/firmware} from containers,
+so the firmware line cannot tell. Process 1 is the \texttt{sh}
+running the script, because a container starts one program and
+nothing else, and the image has no systemd. On a Linux host with
+Docker or Podman, the kernel and command line would be the host's
+own.
+
+\subsection{On the VM, booted once with an edit}
+
+Then on the Debian 13 VM with UEFI firmware. At the GRUB menu,
+\texttt{e} on the first entry, Ctrl-E at the end of the
+\texttt{linux} line, the two rescue options from the previous
+section typed after a space, and Ctrl-X. At the rescue shell:
+
+<<text:boot-facts-vm>>=
+# sh boot-facts.sh
+firmware:     UEFI
+secure boot:  unknown (no SecureBoot variable)
+kernel:       6.12.122+deb13-arm64
+command line:
+  BOOT_IMAGE=/boot/vmlinuz-6.12.122+deb13-arm64
+  root=PARTUUID=d4140f87-7cf6-419b-a747-095924b969fd
+  ro
+  systemd.unit=rescue.target
+  systemd.setenv=SYSTEMD_SULOGIN_FORCE=1
+process 1:    systemd
+default:      graphical.target
+@
+
+This is a real boot. The firmware is UEFI. The VM's firmware has no
+Secure Boot keys at all (\texttt{mokutil --sb-state} said ``This
+system doesn't support Secure Boot''), so there is no variable to
+read; a laptop with Secure Boot on prints \texttt{on}. The command
+line starts with GRUB's \texttt{BOOT\_IMAGE} and ends with the two
+options typed into the editor, which is the proof that the one-boot
+edit reached the kernel. Process 1 is systemd, and the default is
+still \texttt{graphical.target}: the edit overrode it for this boot
+only. The next start, untouched, prints the same command line without
+the last two options.
+
+Run it on your own machine: \texttt{sh boot-facts.sh} needs no
+\texttt{sudo}. Success is six lines that you can explain, one per
+runner.
 
 <<project:labs/appendix-boot/README.md>>=
 # Lab: what did the firmware start
 
-    sh labs/appendix-boot/projects/complete/cmdline.sh
+Both scripts only read, so they are safe on any machine.
 
-On Linux this prints /proc/cmdline. The started script is a TODO
-until you point it at that file, with a fallback sentence when the
-file is absent.
+    sh labs/appendix-boot/projects/complete/cmdline.sh
+    sh labs/appendix-boot/projects/complete/boot-facts.sh
+
+`cmdline.sh` prints /proc/cmdline. `boot-facts.sh` prints the
+firmware type, Secure Boot, the kernel, the command line one option
+per line, process 1, and the default systemd target.
+
+In `projects/started`, `cmdline.sh` is a TODO until you point it at
+/proc/cmdline, with a fallback sentence when the file is absent, and
+`boot-facts.sh` has a TODO where it should decide between UEFI and
+BIOS.
+
+To compare, run it in a container too, from `projects/complete`:
+
+    docker run --rm -v "$PWD":/lab debian:stable-slim sh /lab/boot-facts.sh
+
+The container shows the host's kernel, hides the firmware, and has
+`sh` as process 1.
 @
 
 <<project:labs/appendix-boot/projects/complete/cmdline.sh>>=
@@ -77,48 +808,109 @@ file is absent.
 echo "TODO"
 @
 
+<<project:labs/appendix-boot/projects/complete/boot-facts.sh>>=
+<<bash:boot-facts>>
+@
+
+<<project:labs/appendix-boot/projects/started/boot-facts.sh>>=
+#!/bin/sh
+# Print what this Linux system says about how it
+# booted. It only reads; it changes nothing.
+
+# 1. Firmware.
+# TODO: print "firmware:     UEFI" if the kernel was
+# started by UEFI, and otherwise
+# "firmware:     legacy BIOS, or hidden from us".
+# Which directory exists only after a UEFI start?
+echo "firmware:     TODO"
+
+# 2.-4. Secure Boot, the kernel, process 1, target.
+echo "kernel:       $(uname -r)"
+echo "command line:"
+tr " " "\n" < /proc/cmdline | sed "/^$/d; s/^/  /"
+echo "process 1:    $(cat /proc/1/comm 2>/dev/null)"
+@
+
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:grub-cfg>>=
+<<quiz:boot-ch-edit>>=
 {
-  "question": "Why avoid hand-editing the generated grub.cfg?",
+  "question": "You pressed e in GRUB, added nomodeset to the linux line, and pressed Ctrl-X. What happens at the boot after that one?",
   "choices": [
-    "GRUB cannot read it",
-    "The distribution regenerates it. Your edit disappears, or fights the next kernel install.",
-    "The file is the kernel",
-    "UEFI forbids text"
+    "nomodeset is used again, because GRUB saved it",
+    "The normal menu entry is used, without nomodeset",
+    "GRUB asks whether to keep the change",
+    "The machine starts in rescue mode"
   ],
   "answer": 1,
-  "hint": "Generated files are downstream, as the tangled labs are downstream of noweb.",
-  "context": "The editable file is the one the distribution documents, often /etc/default/grub, plus any snippets in /etc/grub.d. Then the tool rewrites grub.cfg. Editing the output is the same mistake as editing a file tangle will overwrite."
+  "hint": "The editor changes the commands for this start only.",
+  "context": "To keep an option, add it to GRUB_CMDLINE_LINUX_DEFAULT in /etc/default/grub and run update-grub, or on Fedora use grubby --update-kernel=ALL --args."
 }
 @
+
+<<quiz:boot-ch-esp>>=
+{
+  "question": "On a dual-boot disk, why must you never format the EFI system partition?",
+  "choices": [
+    "It holds the Linux kernel",
+    "It holds the boot loaders of every system on the disk, Windows Boot Manager included",
+    "It holds the BitLocker key",
+    "Formatting it erases the firmware"
+  ],
+  "answer": 1,
+  "hint": "Look in /boot/efi/EFI on a dual-boot machine.",
+  "context": "EFI/Microsoft/Boot holds Windows' loader and EFI/debian, EFI/ubuntu, or EFI/fedora holds shim and GRUB. The kernels are in /boot, on the Linux side."
+}
 @
+
+<<quiz:boot-ch-container>>=
+{
+  "question": "boot-facts.sh in a container says process 1 is sh. Why not systemd?",
+  "choices": [
+    "The container booted in rescue mode",
+    "A container starts only the program you name, on the host's kernel; nothing booted",
+    "systemd crashed",
+    "Debian does not use systemd"
+  ],
+  "answer": 1,
+  "hint": "Does a container have firmware or a boot loader?",
+  "context": "A container is a process with its own view of the files. It shares the host's kernel, so uname -r and /proc/cmdline show the host's (or, on a Mac, Docker's virtual machine's)."
+}
+@
+
 
 % ===================================================================
 \section{For more information}
 % ===================================================================
 
-The GRUB manual is the reference, and the Debian Handbook's chapter
-on the bootloader is the one written for the distribution this book
-assumes:
-\url{https://www.gnu.org/software/grub/manual/grub/grub.html}
-and
-\url{https://www.debian.org/doc/manuals/debian-handbook/sect.starting-and-stopping.en.html}.
+The GRUB manual is the reference for GRUB, and its section on
+\texttt{/etc/default/grub} explains every setting. systemd's
+\texttt{bootup} manual page draws the whole boot as a diagram of
+targets. For dual-boot repairs, use your distribution's own page.
 
 \subsection{References}
 
 \begin{itemize}
-\item GNU GRUB manual. \url{https://www.gnu.org/software/grub/manual/}
+\item GNU GRUB manual. \url{https://www.gnu.org/software/grub/manual/grub/grub.html}
+\item Raphaël Hertzog and Roland Mas, \emph{The Debian Administrator's Handbook}, ``Configuring the Bootloader.'' \url{https://www.debian.org/doc/manuals/debian-handbook/sect.config-bootloader.en.html}
+\item Fedora Project, ``The GRUB2 Bootloader: Installation and Configuration.'' \url{https://docs.fedoraproject.org/en-US/quick-docs/grub2-bootloader/}
+\item Debian wiki, ``GrubEFIReinstall.'' \url{https://wiki.debian.org/GrubEFIReinstall}
+\item systemd's manual pages on the boot process, on special targets such as \texttt{rescue.target}, and on the kernel command line. \url{https://www.freedesktop.org/software/systemd/man/latest/bootup.html}
+\item The Linux kernel's list of command-line parameters. \url{https://www.kernel.org/doc/html/latest/admin-guide/kernel-parameters.html}
+\item \texttt{efibootmgr}. \url{https://github.com/rhboot/efibootmgr}
+\item Microsoft, KB5041585 (August 2024), on the SBAT update and dual boot. \url{https://support.microsoft.com/help/5041585}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Bootloader.} The program the firmware starts, which then starts the kernel. GRUB is the usual one on Debian.
-\paragraph{GRUB.} The GRand Unified Bootloader.
-\paragraph{Kernel command line.} The options the bootloader passes to the kernel. You can read the one you booted with from \texttt{/proc/cmdline}.
+\paragraph{BIOS.} The firmware of the original IBM PC and its successors, replaced by UEFI. It starts the code in a disk's first sector.
+\paragraph{Boot loader.} The small program that starts an operating system. On most Linux systems it is GRUB.
+\paragraph{EFI system partition.} The small FAT32 partition that holds the boot loaders of every system on a UEFI disk. Linux mounts it at \texttt{/boot/efi}.
+\paragraph{GRUB.} The GRand Unified Bootloader, the usual boot loader on Debian, Ubuntu, and Fedora.
+\paragraph{initramfs.} A small archive of programs and drivers the kernel runs first, to find and mount the real root filesystem.
+\paragraph{Kernel command line.} The options the boot loader passes to the kernel. You can read the one you booted with from \texttt{/proc/cmdline}.
+\paragraph{Secure Boot.} A firmware feature that starts only signed boot loaders. Debian, Ubuntu, and Fedora work with it on.
 \paragraph{UEFI.} The firmware interface that replaced the older BIOS on current machines.
-

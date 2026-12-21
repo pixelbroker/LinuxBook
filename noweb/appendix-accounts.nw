@@ -1,4 +1,5 @@
 @ \chapter{User accounts and groups}
+\label{app:accounts}
 
 
 % ===================================================================
@@ -7,16 +8,72 @@
 
 \notebooklink{appendix-accounts}{Map a login name to the numeric ids a process carries.}
 
-The kernel does not know your login name. It knows a numeric user id
-and a numeric group id. The files \texttt{/etc/passwd} and
-\texttt{/etc/group} are the maps from numbers to names, and
-\texttt{/etc/shadow} holds password hashes, readable by root. A
-process carries the ids of the user who started it. The permission
-bits on a file, from Chapter~\ref{ch:files}, are interpreted against those ids.
+Your task in this appendix is to understand who you are to the
+machine, and to use that to share a folder with someone without
+opening it to everyone. A Linux computer can have many people on it,
+each with their own files. It also has accounts nobody logs in to:
+the web server and the printing system each run as a user of their
+own, so that a bug in one cannot touch your homework.
 
-\texttt{sudo} runs a command as another user, usually root, after a
-policy check. It is not a shell you leave open. The habit is one
-command, then you are yourself again.
+Some words first. A \emph{user} is an account: a name, a password,
+a home directory, and a number. A \emph{group} is a named set of
+users. The \emph{superuser}, called \texttt{root}, is the account the
+permission rules do not stop. Chapter~\ref{ch:install} showed you
+\texttt{sudo}, the program that lets you run one command as root,
+and the administrators' group, \texttt{sudo} on Debian and Ubuntu and
+\texttt{wheel} on Fedora. This appendix explains what is underneath.
+
+The kernel does not know your login name. It knows a number, the
+\emph{user id} or \emph{UID}, and a few group numbers, called
+\emph{group ids} or \emph{GIDs}. Every process carries the ids of the
+user who started it, and every file records the UID and GID of its
+owner. When a process opens a file, the kernel compares the numbers
+and checks the permission bits from Chapter~\ref{ch:files}. Names
+are for people. A few files in \texttt{/etc} map the numbers to
+names, and the commands you type translate in both directions.
+
+The \texttt{id} command prints the numbers and the names together.
+Here it is for a user named \texttt{ada} on a fresh Debian system:
+
+<<text:accounts-id>>=
+$ id
+uid=1000(ada) gid=1000(ada) groups=1000(ada),27(sudo)
+$ groups
+ada sudo
+@
+
+Read it left to right. Ada's UID is 1000. Her \emph{primary group},
+the group a new file gets unless something says otherwise, is GID
+1000, also named \texttt{ada}. She is in two groups in all: her own,
+and \texttt{sudo}, number 27, which is what lets her use
+\texttt{sudo}. The groups after the primary one are her
+\emph{supplementary groups}. \texttt{groups} prints only the names.
+
+Why does Ada have a group with her own name? Debian, Ubuntu, and
+Fedora all give each new user a \emph{user private group}: a group
+of the same name and, when the number is free, the same number, with
+only that user in it. Your files belong to your own group by
+default, so nobody else gets group access to them by accident. When
+you want to share, you make a real group, as the worked example at
+the end of this appendix does.
+
+The numbers follow a plan, which \texttt{/etc/login.defs} records.
+UID 0 is root, and the kernel treats it specially: the permission
+checks let it through. UIDs from 1 to 999 are \emph{system
+accounts}, made by packages for programs that run on their own.
+People start at 1000, so the first account the installer creates is
+almost always 1000. One more is worth knowing: \texttt{nobody}, UID
+65534, a user that owns nothing and is used when a program needs to
+run with no rights at all.
+
+\marginphoto{punchcard.jpg}{A box of IBM punched cards. Identity on this machine is a number in a file, carried by the process.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Success, at the end, is a folder that two people can both edit and
+nobody else can look in. All the transcripts here were made in throwaway Debian 13
+containers, as in Appendix~\ref{app:containers}. Never practise
+adding and removing accounts on a computer someone depends on. A
+container, or the virtual machine from Chapter~\ref{ch:install}, is
+the place for it.
 
 <<bash:who>>=
 #!/bin/sh
@@ -27,32 +84,810 @@ echo "--- passwd entry (no shadow) ---"
 getent passwd "$(id -un)" || true
 @
 
+The script above only reads, so it is safe to run anywhere.
+
+<<quiz:accounts-uid>>=
+{
+  "question": "Two accounts on one machine have different names but the same UID. What does the kernel see?",
+  "choices": [
+    "Two different users, because the names differ",
+    "One user: the kernel checks numbers, so both names own the same files",
+    "An error at every login",
+    "Root, because a duplicate UID becomes 0"
+  ],
+  "answer": 1,
+  "hint": "Which does a file's inode store, the name or the number?",
+  "context": "The name is looked up in /etc/passwd for people's benefit. Two names with one number are one user as far as permissions go, which is why useradd refuses a duplicate UID unless you insist."
+}
+@
+
+% ===================================================================
+\section{Three files in /etc}
+% ===================================================================
+
+Accounts live in plain text files. You will rarely edit them by
+hand, because the commands in the next sections do it safely, but
+reading them is the quickest way to understand what those commands
+change.
+
+\subsection{/etc/passwd}
+
+\texttt{/etc/passwd} has one line per user and seven fields
+separated by colons. Anyone may read it, because every program that
+prints a file's owner has to turn a number into a name.
+\texttt{getent passwd} prints the line for one user:
+
+<<text:accounts-passwd>>=
+$ getent passwd ada
+ada:x:1000:1000:Ada Lovelace:/home/ada:/bin/bash
+$ getent passwd www-data
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+@
+
+\begin{kaobox}[title={The seven fields of /etc/passwd}]
+\footnotesize\raggedright
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Field} & \textbf{Ada's value} & \textbf{Meaning} \\
+\midrule
+1 & \texttt{ada} & login name \\
+2 & \texttt{x} & the hash is in \texttt{/etc/shadow} \\
+3 & \texttt{1000} & UID \\
+4 & \texttt{1000} & primary GID \\
+5 & \texttt{Ada Lovelace} & full name, or a comment \\
+6 & \texttt{/home/ada} & home directory \\
+7 & \texttt{/bin/bash} & login shell \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+The system accounts have \texttt{/usr/sbin/nologin} as their shell.
+That program prints ``This account is currently not available'' and
+exits, so nobody can log in as \texttt{www-data} even with a
+password. The account exists only so that the web server can run as
+it.
+
+\subsection{/etc/group}
+
+\texttt{/etc/group} has one line per group and four fields: the
+name, an \texttt{x} for a group password nobody uses, the GID, and
+a comma-separated list of the group's supplementary members.
+
+<<text:accounts-group>>=
+$ getent group sudo
+sudo:x:27:ada
+@
+
+A user's primary group is not repeated in the member list. Ada is
+in group \texttt{ada} because field 4 of her \texttt{passwd} line
+says 1000, not because \texttt{/etc/group} lists her there. The
+companion file \texttt{/etc/gshadow} holds group passwords and
+group administrators, and you can ignore it.
+
+\subsection{/etc/shadow, and why it is separate}
+
+Early Unix kept each password's hash in field 2 of
+\texttt{/etc/passwd}. A \emph{hash} is the output of a one-way
+function: easy to compute from the password, with no way back
+except guessing. Storing the hash rather than the password meant
+that reading the file did not reveal anyone's password directly. But
+the file had to be readable by everyone, and anyone could copy the
+hashes and try millions of guesses on their own computer, where no
+login prompt slows them down. The fix, which Unix-like systems had
+adopted by the early 1990s, was to move the hashes into a second
+file that only root can read, and leave an \texttt{x} behind.
+
+<<text:accounts-shadow>>=
+$ ls -l /etc/passwd /etc/group /etc/shadow
+-rw-r--r-- 1 root root   449 Dec 21 06:46 /etc/group
+-rw-r--r-- 1 root root   888 Dec 21 06:46 /etc/passwd
+-rw-r----- 1 root shadow 571 Dec 21 06:46 /etc/shadow
+$ cat /etc/shadow
+cat: /etc/shadow: Permission denied
+$ sudo getent shadow ada
+ada:$y$j9T$JHku3I5KjUFTEwnL8uBul/$msuRo/ww1w/Vdwi/51l8MqJ2ilLBbbtWPVt3sQb5Z05:20808:0:99999:7:::
+@
+
+\texttt{passwd} is readable by everyone; \texttt{shadow} only by
+root and group \texttt{shadow}. In Ada's line, \texttt{\$y\$} names
+the hashing method, yescrypt, the default on Debian since version 11
+and on Fedora since 35 (older systems show \texttt{\$6\$}, SHA-512).
+The next part is the \emph{salt}, random characters mixed in so that
+two people with the same password get different hashes, and then
+comes the hash itself. 20808 is the day the password was last
+changed, counted from 1~January 1970, and 0, 99999, and 7 are the
+rules for changing it: 99999 days means it never expires.
+
+A hash field that starts with \texttt{!}, or is just \texttt{*},
+means no password will ever match: the account is \emph{locked}
+for password logins. Root's line looks like that on Ubuntu, and on
+Fedora unless you set a root password at install time. You do
+everything as root through \texttt{sudo} instead.
+
+Do not edit these files with an ordinary editor. A typo in
+\texttt{/etc/passwd} can stop everyone, you included, from logging
+in. If you must, \texttt{sudo vipw} and \texttt{sudo vigr} lock the
+files while you edit. The commands in the next sections are better.
+
+Why \texttt{getent passwd ada} and not \texttt{grep ada /etc/passwd}?
+On a home machine they print the same line. On a school or company
+network, accounts often live on a directory server as well, and
+\texttt{getent} (``get entries'') asks every source listed in
+\texttt{/etc/nsswitch.conf}, as the login program does.
+
+<<quiz:accounts-shadow>>=
+{
+  "question": "Why are password hashes in /etc/shadow rather than /etc/passwd?",
+  "choices": [
+    "/etc/passwd is too small to hold them",
+    "Everyone must be able to read /etc/passwd to turn UIDs into names, and readable hashes can be guessed offline",
+    "The kernel reads only /etc/shadow at boot",
+    "Hashes are secret only on Fedora"
+  ],
+  "answer": 1,
+  "hint": "Who needs to read /etc/passwd, and what could they do with a copy of the hashes?",
+  "context": "A hash cannot be reversed, but guesses can be checked against it as fast as a computer can compute them. Moving the hashes to a file only root can read takes that away from ordinary users."
+}
+@
+
+% ===================================================================
+\section{Groups take effect when you log in}
+\label{sec:accounts-login}
+% ===================================================================
+
+A process gets its list of groups when it starts, and keeps it. The
+login program builds the list from the files. Adding you to a group
+changes \texttt{/etc/group}, but it does not change the processes
+you already have, your desktop and your terminals among them. Here
+Ada adds herself to a new group and asks twice:
+
+<<text:accounts-newgroup>>=
+$ sudo groupadd robotics
+$ sudo usermod -aG robotics ada
+$ id -nG
+ada sudo
+$ id -nG ada
+ada sudo robotics
+@
+
+\texttt{id} with no name describes the shell you are typing in,
+which started before the change. \texttt{id ada} looks Ada up in the
+files, which already say \texttt{robotics}. This is why
+Chapter~\ref{ch:install} told you to log out and back in after
+\texttt{usermod -aG sudo}. Log out of the whole desktop session, not
+just the terminal window, because the terminal inherits its groups
+from the desktop. A reboot also works. To try the new group in one
+terminal first, \texttt{su - ada} logs in again inside it and starts
+a shell with the new list.
+
+The commands to add yourself to \texttt{sudo} or \texttt{wheel} are in
+Chapter~\ref{ch:install}. If you have no administrator account at
+all, boot into rescue mode (Appendix~\ref{app:boot}) and run the same
+command there, without \texttt{sudo}.
+
+<<quiz:accounts-logout>>=
+{
+  "question": "You ran sudo usermod -aG wheel yourname, and groups still does not list wheel. What is the usual reason?",
+  "choices": [
+    "usermod failed silently",
+    "The shell started before the change; groups are read at login, so log out of the session and back in",
+    "Fedora needs the firmware reset",
+    "wheel only appears for root"
+  ],
+  "answer": 1,
+  "hint": "Compare groups with groups yourname.",
+  "context": "groups yourname reads the files and shows the new group at once. The running session keeps the list it was given when it started."
+}
+@
+
+% ===================================================================
+\section{Making and changing accounts}
+% ===================================================================
+
+These commands change the system. Use them on a machine you
+administer, and practise in a container first.
+
+\subsection{useradd, and Debian's adduser}
+
+\texttt{useradd} is the low-level tool, the same on every
+distribution. By default it does very little, so you say what you
+want:
+
+<<bashfrag:accounts-useradd>>=
+sudo useradd --create-home --shell /bin/bash \
+  --comment "Lin Wei" lin
+sudo passwd lin
+@
+
+\texttt{--create-home} (or \texttt{-m}) makes \texttt{/home/lin}
+and copies the starter files from \texttt{/etc/skel} into it.
+\texttt{--shell} picks the login shell; without it, Debian gives a
+new user \texttt{/bin/sh}. \texttt{--comment} fills field 5. The
+new account's password field is \texttt{!}, so it is locked until
+\texttt{passwd} sets a password. \texttt{passwd} asks for the new
+password twice and, like \texttt{sudo}, shows nothing as you type.
+Run with no name, \texttt{passwd} changes your own password, after
+asking for the current one.
+
+Debian and Ubuntu also have \texttt{adduser}, a friendlier program
+that calls \texttt{useradd} for you, asks for the full name, and sets
+a password. Its two-name form adds an existing user to an existing
+group:
+
+<<bashfrag:accounts-adduser>>=
+# a new user; it asks questions:
+sudo adduser lin
+# put lin in group robotics:
+sudo adduser lin robotics
+@
+
+On Fedora, \texttt{adduser} is only another name for
+\texttt{useradd}, so the two-name form does not work there. Use
+\texttt{usermod -aG} on both. GNOME and KDE also have a Users panel
+in Settings that does the same things with buttons.
+
+\subsection{Changing and removing}
+
+\begin{kaobox}[title={Account commands, all run with sudo}]
+\footnotesize\raggedright
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.5\linewidth}>{\raggedright\arraybackslash}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Command} & \textbf{What it does} \\
+\midrule
+\texttt{groupadd robotics} & make a group \\
+\texttt{usermod -aG robotics lin} & add lin to it (she logs in again) \\
+\texttt{gpasswd -d lin robotics} & take lin out of it \\
+\texttt{usermod -s /bin/zsh lin} & change lin's login shell \\
+\texttt{passwd -l lin} & lock lin's password \\
+\texttt{passwd -u lin} & unlock it \\
+\texttt{passwd -S lin} & show the password's status \\
+\texttt{userdel -r lin} & delete lin and her home \\
+\texttt{groupdel robotics} & delete the group \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+\texttt{userdel -r} deletes the home directory with no trash can, so
+back it up first. Locking is usually the better choice when someone
+leaves.
+
 <<cookbook:a-user>>=
 {
   "title": "Add a user, on a machine you administer",
   "steps": [
     "sudo useradd --create-home --shell /bin/bash learner",
-    "sudo passwd learner"
+    "sudo passwd learner",
+    "getent passwd learner",
+    "id learner"
   ],
-  "note": "useradd is the low-level tool. adduser on Debian asks questions and calls it. Do this on the practice machine. Giving that user sudo is a second decision, made in the sudoers policy, not by editing /etc/shadow."
+  "note": "useradd is the low-level tool. adduser on Debian asks questions and calls it; on Fedora it is the same program as useradd. Giving that user sudo is a second decision: add them to the sudo or wheel group, or write a file in /etc/sudoers.d with visudo."
 }
 @
 
-\marginphoto{punchcard.jpg}{A box of IBM punched cards. Identity on this machine is a number in a file, carried by the process.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+% ===================================================================
+\section{sudo and the sudoers policy}
+% ===================================================================
 
-A group is how you share a directory without making it world-writable.
-Create a group, add the people, \texttt{chgrp} the directory, and set
-the setgid bit if new files should inherit the group. World-writable
-directories are how a shared lab machine becomes a mess. Prefer the
-group.
+Chapter~\ref{ch:install} showed you how to use \texttt{sudo}. The
+question here is how \texttt{sudo} decides. Before it runs anything,
+it reads a \emph{policy}: the file \texttt{/etc/sudoers}, plus the
+files in \texttt{/etc/sudoers.d}. Each rule says who may run what,
+as whom, on which machine. \texttt{sudo -l} prints the rules that
+apply to you; for Ada it ends with \texttt{(ALL : ALL) ALL}.
+
+These are the lines in
+Debian's and Ubuntu's \texttt{/etc/sudoers} that grant it, with the
+comments left out. Fedora's say \texttt{(ALL)} where Debian says
+\texttt{(ALL:ALL)}, and \texttt{\%wheel} for \texttt{\%sudo}.
+
+<<text:accounts-sudoers-debian>>=
+root    ALL=(ALL:ALL) ALL
+%sudo   ALL=(ALL:ALL) ALL
+@includedir /etc/sudoers.d
+@
+
+Read a rule in four parts. First, \emph{who}: a user name, or a
+group name after \texttt{\%}. Then the \emph{host}, before the
+\texttt{=}, which on one machine is always \texttt{ALL}. Then, in
+parentheses, \emph{as whom}: \texttt{(ALL:ALL)} means as any user
+and any group. Last, \emph{what}: \texttt{ALL} means any command.
+So \texttt{\%sudo ALL=(ALL:ALL) ALL} says ``members of group
+\texttt{sudo} may run any command as anyone,'' after typing their
+own password. A narrower rule names a command by its full path:
+\texttt{lin ALL=(root) /usr/bin/apt update} would let Lin refresh
+the package lists and do nothing else as root.
+
+\subsection{Edit it with visudo}
+
+If \texttt{/etc/sudoers} has a syntax error, \texttt{sudo} refuses to
+run at all. If you have no root password, which is the default on
+Ubuntu and Fedora, you then cannot fix the file from your own
+account. So never open it with an ordinary editor.
+\texttt{visudo} opens a copy in your editor, checks the syntax when
+you save, and installs it only if it parses. On a mistake it says
+where, and asks what now: \texttt{e} to edit again, \texttt{x} to
+quit without saving.
+
+Better still, leave the main file alone and add a small file of
+your own in \texttt{/etc/sudoers.d}. The \texttt{@includedir} line
+reads every file there whose name has no dot and does not end in
+\texttt{\textasciitilde}, so \texttt{lin} is read and
+\texttt{lin.conf} is silently ignored.
+
+<<bashfrag:accounts-visudo>>=
+# edit one file, then check them all:
+sudo visudo -f /etc/sudoers.d/lin
+sudo visudo -c
+@
+
+Here is \texttt{visudo -c} finding a missing parenthesis in such a
+file, and then passing it after the fix:
+
+<<text:accounts-visudo>>=
+$ sudo visudo -c
+/etc/sudoers.d/lin:1:18: syntax error
+lin ALL=(ALL:ALL ALL
+                 ^~~
+$ sudo visudo -c
+/etc/sudoers: parsed OK
+/etc/sudoers.d/README: parsed OK
+/etc/sudoers.d/lin: parsed OK
+@
+
+To give one person full administrator rights, adding them to
+\texttt{sudo} or \texttt{wheel} is simpler than any file and easier
+to undo. Keep files in \texttt{sudoers.d} for narrow rules. If you
+ever do lock yourself out, rescue mode (Appendix~\ref{app:boot})
+gives you a root shell to repair the file.
+
+\texttt{sudo -i} starts a login shell as root, with root's home and
+a prompt that ends in \texttt{\#} instead of \texttt{\$}. It is handy
+for a run of administrative commands. It is also how people end up
+compiling their homework as root, and then cannot edit their own
+files without \texttt{sudo}. Leave the root shell with
+\texttt{exit} as soon as the job is done.
+
+\maxim{Use root for one command, then go back to being yourself.}
+
+<<quiz:accounts-sudoers>>=
+{
+  "question": "Why edit sudo's policy with visudo instead of a text editor?",
+  "choices": [
+    "visudo is the only program allowed to read /etc/sudoers",
+    "visudo checks the syntax before installing the file; a broken sudoers file makes sudo refuse to run, which can lock you out",
+    "visudo encrypts the file",
+    "A text editor would change the file's owner to you"
+  ],
+  "answer": 1,
+  "hint": "What happens to sudo, and to you, if the file does not parse?",
+  "context": "visudo also locks the file while you edit, so two administrators cannot overwrite each other. sudo visudo -c checks everything without changing anything."
+}
+@
+
+% ===================================================================
+\section{Permissions, in full}
+% ===================================================================
+
+Chapter~\ref{ch:files} introduced the three triples of permission
+bits: read, write, and execute, for the owner, the group, and
+everyone else. This section shows how to change them. A handy way
+to see them is \texttt{stat} with a format string: \texttt{\%A} is
+the bits as \texttt{ls -l} writes them, \texttt{\%a} the same bits as
+a number, \texttt{\%U:\%G} the owner and group, and \texttt{\%n} the
+name.
+
+\subsection{chmod, in letters}
+
+The \emph{symbolic} form of \texttt{chmod} says whose bits to
+change (\texttt{u} the user who owns the file, \texttt{g} the group,
+\texttt{o} others, \texttt{a} all three), then \texttt{+} to add,
+\texttt{-} to remove, or \texttt{=} to set exactly, then the bits
+(\texttt{r}, \texttt{w}, \texttt{x}). Several changes can be joined
+with commas.
+
+<<text:accounts-chmod-symbolic>>=
+$ touch report.txt
+$ stat -c '%A %a %U:%G %n' report.txt
+-rw-r--r-- 644 ada:ada report.txt
+$ chmod g+w report.txt
+$ stat -c '%A %a %U:%G %n' report.txt
+-rw-rw-r-- 664 ada:ada report.txt
+$ chmod o-r report.txt
+$ stat -c '%A %a %U:%G %n' report.txt
+-rw-rw---- 660 ada:ada report.txt
+$ chmod u=rw,g=r,o= report.txt
+$ stat -c '%A %a %U:%G %n' report.txt
+-rw-r----- 640 ada:ada report.txt
+@
+
+\texttt{o=} with nothing after the \texttt{=} removes every bit for
+others. The symbolic form is the safer one for small changes,
+because it leaves alone the bits you did not mention.
+
+\subsection{chmod, in numbers}
+
+The \emph{octal} form gives all nine bits at once as three digits,
+one each for user, group, and others. Each digit is a sum: read is
+4, write is 2, execute is 1. So 6 is read and write, 5 is read and
+execute, 7 is all three, and 0 is nothing.
+
+\begin{kaobox}[title={Octal modes you will meet}]
+\footnotesize\raggedright
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Mode} & \textbf{Bits} & \textbf{Typical use} \\
+\midrule
+\texttt{644} & \texttt{rw-r--r--} & an ordinary file \\
+\texttt{600} & \texttt{rw-------} & a private file, such as an SSH key \\
+\texttt{755} & \texttt{rwxr-xr-x} & a program, or an ordinary directory \\
+\texttt{700} & \texttt{rwx------} & a private directory \\
+\texttt{664} & \texttt{rw-rw-r--} & a file the group may edit \\
+\texttt{2770} & \texttt{rwxrws---} & a shared group folder (below) \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+<<text:accounts-chmod-octal>>=
+$ printf '#!/bin/sh\necho hi\n' > hello.sh
+$ ./hello.sh
+bash: ./hello.sh: Permission denied
+$ chmod u+x hello.sh
+$ ./hello.sh
+hi
+$ stat -c '%A %a %U:%G %n' hello.sh
+-rwxr--r-- 744 ada:ada hello.sh
+@
+
+A new file has no execute bit, which is why a script you have just
+written answers ``Permission denied'' until you \texttt{chmod u+x}
+it, or run it as \texttt{sh hello.sh}.
+
+For a directory, the bits mean something slightly different, as
+Chapter~\ref{ch:files} said: read lets you list the names, execute
+lets you go through it to the files inside, and write lets you
+create, rename, and delete names in it. Write on a directory is
+enough to delete a file in it that you do not own. \texttt{chmod -R}
+changes a whole tree, and makes it easy to mark every file
+executable by mistake. \texttt{chmod -R u+rwX,go-w} uses a capital
+\texttt{X}, which adds execute only to directories and to files that
+already had it for someone.
+
+\subsection{chgrp and chown}
+
+\texttt{chgrp} changes a file's group. You may give a file you own to
+any group you are in, and to no other. \texttt{chown} changes the
+owner, and only root may do that; otherwise you could hand a huge
+file to someone else and use up their disk quota, or plant a file
+that looks like theirs.
+
+<<text:accounts-chown>>=
+$ chgrp lin report.txt
+chgrp: changing group of 'report.txt': Operation not permitted
+$ chgrp robotics report.txt
+$ stat -c '%A %a %U:%G %n' report.txt
+-rw-r--r-- 644 ada:robotics report.txt
+$ chown lin report.txt
+chown: changing ownership of 'report.txt': Operation not permitted
+$ sudo chown lin:robotics report.txt
+$ stat -c '%A %a %U:%G %n' report.txt
+-rw-r--r-- 644 lin:robotics report.txt
+@
+
+\texttt{chown lin:robotics} sets both at once, and
+\texttt{sudo chown -R you: folder} gives back files you made as root by
+accident.
+
+\subsection{Three special bits}
+
+There is a fourth octal digit, written in front of the other three.
+It holds three more bits:
+
+\begin{itemize}
+\item \textbf{setuid} (4000) on a program makes it run as the file's
+      owner rather than as you. \texttt{passwd} is setuid root,
+      which is how it can write your new hash into
+      \texttt{/etc/shadow}. \texttt{ls -l} shows an \texttt{s} in
+      place of the owner's \texttt{x}.
+\item \textbf{setgid} (2000) on a directory makes every new file
+      inside it belong to the directory's group, rather than to the
+      creator's primary group. This is the bit a shared folder
+      needs. It shows as an \texttt{s} in the group's triple.
+\item \textbf{sticky} (1000) on a directory means you may delete only
+      your own files in it, even though everyone may write there.
+      \texttt{/tmp} has it, shown as a \texttt{t}.
+\end{itemize}
+
+<<text:accounts-special-bits>>=
+$ stat -c '%A %a %n' /usr/bin/passwd /tmp
+-rwsr-xr-x 4755 /usr/bin/passwd
+drwxrwxrwt 1777 /tmp
+@
+
+<<quiz:accounts-octal>>=
+{
+  "question": "Which chmod gives the owner read and write, the group read only, and others nothing?",
+  "choices": [
+    "chmod 640 file",
+    "chmod 460 file",
+    "chmod 750 file",
+    "chmod 604 file"
+  ],
+  "answer": 0,
+  "hint": "Read is 4, write is 2, execute is 1. The digits go user, group, others.",
+  "context": "6 is 4 plus 2, read and write. 4 is read. 0 is nothing. The symbolic form of the same thing is chmod u=rw,g=r,o= file."
+}
+@
+
+% ===================================================================
+\section{umask: the bits a new file starts without}
+% ===================================================================
+
+Where did \texttt{report.txt}'s 644 come from? A program that
+creates a file usually asks for 666 (read and write for everyone),
+and \texttt{mkdir} asks for 777. The kernel then removes the bits in
+the process's \emph{umask}, a mask of bits a new file must not have.
+With a umask of 022, the 2s remove write for the group and for
+others: 666 becomes 644, and 777 becomes 755.
+
+<<text:accounts-umask>>=
+$ umask
+0022
+$ touch a.txt
+$ mkdir a-dir
+$ stat -c '%A %a %n' a.txt a-dir
+-rw-r--r-- 644 a.txt
+drwxr-xr-x 755 a-dir
+$ umask 027
+$ touch b.txt
+$ mkdir b-dir
+$ stat -c '%A %a %n' b.txt b-dir
+-rw-r----- 640 b.txt
+drwxr-x--- 750 b-dir
+@
+
+The umask belongs to the shell and is inherited by every program it
+starts, which is why \texttt{umask} is a shell builtin
+(Chapter~\ref{ch:files}). Setting it at the prompt lasts until the
+shell exits. To keep a setting, put the \texttt{umask} line in
+\texttt{\textasciitilde/.profile}.
+
+Your umask at login depends on the distribution and its version, so
+check it rather than assume it. With user private groups, a umask of
+002 is safe, since your own group has only you in it, and it is what
+makes shared folders work. A fresh user in the containers used for
+this appendix got 022 on Debian 12, and 002 on Debian 13, Ubuntu
+24.04, and Fedora. The 002 comes from a login module, \texttt{pam\_umask}, which turns
+022 into 002 for a user whose primary group is a private one.
+Debian 12 does not run it. Type \texttt{umask} to see yours.
+
+<<quiz:accounts-umask>>=
+{
+  "question": "Your umask is 002. What mode does mkdir give a new directory?",
+  "choices": [
+    "775",
+    "755",
+    "777",
+    "002"
+  ],
+  "answer": 0,
+  "hint": "mkdir asks for 777. The umask removes bits.",
+  "context": "777 without write for others is 775: rwxrwxr-x. With 022 the group loses write too, and the result is 755. A new file asks for 666, so 002 gives 664."
+}
+@
+
+% ===================================================================
+\section{Worked example: a shared project folder}
+% ===================================================================
+
+Ada and Lin are building a robot. They want one folder where either
+of them can create a file and the other can edit it, and where
+nobody else on the machine can even list the names. The plan is a
+group, \texttt{robotics}, with both of them in it; a folder owned by
+that group with mode 2770, so that the group has everything, others
+have nothing, and the setgid bit gives every new file inside to
+\texttt{robotics}; and a umask that leaves new files group-writable.
+
+The script below does all three, then checks the result as each
+user. Because it adds users and a group, it refuses to run anywhere
+but inside a container, as root. Docker creates the file
+\texttt{/.dockerenv} in every container and Podman creates
+\texttt{/run/.containerenv}, so if neither exists, this is a real
+computer, and the script stops.
+
+<<bashfrag:accounts-shared-guard>>=
+#!/bin/sh
+# Build a shared folder for a group of two users.
+# It adds users and a group, so it refuses to run
+# anywhere but a throwaway container, as root.
+set -eu
+
+if [ ! -e /.dockerenv ] && [ ! -e /run/.containerenv ]
+then
+  echo "Run this only in a throwaway container." >&2
+  exit 1
+fi
+if [ "$(id -u)" != 0 ]; then
+  echo "Run this as root inside the container." >&2
+  exit 1
+fi
+
+# as USER 'COMMANDS': run COMMANDS as USER.
+as() {
+  runuser -u "$1" -- sh -c "$2"
+}
+@
+
+\texttt{runuser} is root's way to run a command as another user,
+like \texttt{sudo -u}, without a password. Each call starts a fresh
+process for that user, with the groups the files list at that
+moment, which is the same reason logging in again works in
+Section~\ref{sec:accounts-login}.
+
+First the users and the group. The users come first, so that each
+one's private group gets the same number as the user:
+
+<<bashfrag:accounts-shared-users>>=
+echo "== two users, then a group for both"
+for name in ada lin; do
+  useradd --create-home --shell /bin/sh "$name"
+done
+groupadd robotics
+usermod -aG robotics ada
+usermod -aG robotics lin
+id ada
+id lin
+getent group robotics
+@
+
+Then the folder. \texttt{/srv} is the directory the Filesystem
+Hierarchy Standard sets aside for data a machine serves to others.
+
+<<bashfrag:accounts-shared-dir>>=
+echo "== the folder: group robotics, mode 2770"
+d=/srv/robotics
+mkdir -p "$d"
+chgrp robotics "$d"
+chmod 2770 "$d"
+ls -ld "$d"
+@
+
+Now the test. Ada writes a file with a umask of 022, and Lin tries
+to add to it. Then they do the same with 002:
+
+<<bashfrag:accounts-shared-umask>>=
+echo "== ada writes plan.txt with umask 022"
+as ada "umask 022; echo motors > $d/plan.txt"
+ls -l "$d/plan.txt"
+echo "== lin tries to add a line"
+as lin "echo wheels >> $d/plan.txt" ||
+  echo "(lin was refused)"
+
+echo "== the same, with umask 002"
+as ada "umask 002; echo motors > $d/parts.txt"
+as lin "echo servos >> $d/parts.txt"
+as lin "umask 002; echo red > $d/wiring.txt"
+as ada "echo black >> $d/wiring.txt"
+ls -l "$d"
+cat "$d/parts.txt" "$d/wiring.txt"
+@
+
+To show what the setgid bit is for, a second folder gets the same
+group and mode without it:
+
+<<bashfrag:accounts-shared-plain>>=
+echo "== without the setgid bit"
+p=/srv/plain
+mkdir -p "$p"
+chgrp robotics "$p"
+chmod 0770 "$p"
+as ada "umask 002; echo draft > $p/notes.txt"
+ls -l "$p/notes.txt"
+as lin "echo more >> $p/notes.txt" ||
+  echo "(lin was refused)"
+@
+
+Last, a third user who is not in the group:
+
+<<bashfrag:accounts-shared-outsider>>=
+echo "== a third user, not in the group"
+useradd --create-home --shell /bin/sh guest
+as guest "ls $d" || echo "(guest was refused)"
+@
+
+The lab's \texttt{shared-folder.sh} is these six pieces in order.
+Run it from the lab's \texttt{projects/complete} folder, in a
+container that \texttt{--rm} throws away when it exits:
+
+<<text:accounts-shared-run>>=
+$ docker run --rm -v "$PWD":/lab debian:stable-slim sh /lab/shared-folder.sh
+== two users, then a group for both
+uid=1000(ada) gid=1000(ada) groups=1000(ada),1002(robotics)
+uid=1001(lin) gid=1001(lin) groups=1001(lin),1002(robotics)
+robotics:x:1002:ada,lin
+== the folder: group robotics, mode 2770
+drwxrws--- 2 root robotics 4096 Dec 21 06:45 /srv/robotics
+== ada writes plan.txt with umask 022
+-rw-r--r-- 1 ada robotics 7 Dec 21 06:45 /srv/robotics/plan.txt
+== lin tries to add a line
+sh: 1: cannot create /srv/robotics/plan.txt: Permission denied
+(lin was refused)
+== the same, with umask 002
+total 12
+-rw-rw-r-- 1 ada robotics 14 Dec 21 06:45 parts.txt
+-rw-r--r-- 1 ada robotics  7 Dec 21 06:45 plan.txt
+-rw-rw-r-- 1 lin robotics 10 Dec 21 06:45 wiring.txt
+motors
+servos
+red
+black
+== without the setgid bit
+-rw-rw-r-- 1 ada ada 6 Dec 21 06:45 /srv/plain/notes.txt
+sh: 1: cannot create /srv/plain/notes.txt: Permission denied
+(lin was refused)
+== a third user, not in the group
+ls: cannot open directory '/srv/robotics': Permission denied
+(guest was refused)
+@
+
+With Podman, write \texttt{podman} for \texttt{docker} and
+\texttt{"\$PWD":/lab:Z} for the volume. Debian 12 and Fedora
+containers gave the same results.
+
+Read it from the top. \texttt{drwxrws---} is the folder: the
+\texttt{s} where the group's \texttt{x} would be is the setgid bit.
+\texttt{plan.txt}, made with umask 022, belongs to \texttt{robotics}
+thanks to that bit, but is \texttt{rw-r--r--}, so Lin is in the right
+group and still refused. \texttt{parts.txt} and \texttt{wiring.txt},
+made with 002, are \texttt{rw-rw-r--}; each of them made one and the
+other added a line, and \texttt{cat} shows all four lines. In the
+folder without setgid, \texttt{notes.txt} went to group
+\texttt{ada}, which Lin is not in. And \texttt{guest} cannot even
+list the folder.
+
+So a shared folder needs three things: the group, the setgid bit,
+and a umask that leaves group write on. On Debian 13, Ubuntu, and
+Fedora the login umask is already 002, so only the first two need
+doing. On Debian 12, each member adds \texttt{umask 002} to their
+\texttt{\textasciitilde/.profile}. A program that sets its own modes
+can still create a file the group cannot write; \texttt{chmod g+w}
+on that one file fixes it.
+
+\maxim{A shared folder needs a group, the setgid bit, and a umask that leaves group write on.}
+
+On a real machine the steps are the same, with \texttt{sudo} in
+front of the account and folder commands, and with both users
+logging out and in after \texttt{usermod}. When mode bits are not
+enough, there are \emph{access control lists}, set with
+\texttt{setfacl}, which can, for example, give a group write access
+to everything later created in a folder, whatever each person's
+umask. The group and the setgid bit are simpler, and enough for two
+people and a robot.
 
 <<project:labs/appendix-accounts/README.md>>=
-# Lab: who is this process
+# Lab: who is this process, and a shared folder
+
+Part 1 is safe anywhere. It only reads.
 
     sh labs/appendix-accounts/projects/complete/who.sh
 
-The started script prints the user name only. Add the numeric id
+The started `who.sh` prints the user name only. Add the numeric id
 and the group list.
+
+Part 2 adds users and a group, so it runs only in a throwaway
+container, as root. The script stops if it is not in one. From
+`projects/complete` (or `projects/started`):
+
+    docker run --rm -v "$PWD":/lab debian:stable-slim sh /lab/shared-folder.sh
+
+With Podman: `podman run --rm -v "$PWD":/lab:Z debian:stable-slim
+sh /lab/shared-folder.sh`.
+
+In `projects/started`, the folder is made but has no group and no
+setgid bit: that is the TODO. Until you fill it in, the folder
+belongs to root, Ada's first write is refused, and the script stops
+there. Success: Lin appends to `parts.txt`, Ada appends to
+`wiring.txt`, and the only refusals are the umask 022 file, the
+folder without setgid, and `guest`.
 @
 
 <<project:labs/appendix-accounts/projects/complete/who.sh>>=
@@ -63,6 +898,40 @@ and the group list.
 #!/bin/sh
 # TODO: print the numeric uid and the group names as well.
 id -un
+@
+
+<<project:labs/appendix-accounts/projects/complete/shared-folder.sh>>=
+<<bashfrag:accounts-shared-guard>>
+
+<<bashfrag:accounts-shared-users>>
+
+<<bashfrag:accounts-shared-dir>>
+
+<<bashfrag:accounts-shared-umask>>
+
+<<bashfrag:accounts-shared-plain>>
+
+<<bashfrag:accounts-shared-outsider>>
+@
+
+<<project:labs/appendix-accounts/projects/started/shared-folder.sh>>=
+<<bashfrag:accounts-shared-guard>>
+
+<<bashfrag:accounts-shared-users>>
+
+echo "== the folder"
+d=/srv/robotics
+mkdir -p "$d"
+# TODO: give the folder to group robotics, and set
+# mode 2770: rwx for owner and group, nothing for
+# others, and the setgid bit.
+ls -ld "$d"
+
+<<bashfrag:accounts-shared-umask>>
+
+<<bashfrag:accounts-shared-plain>>
+
+<<bashfrag:accounts-shared-outsider>>
 @
 
 
@@ -84,26 +953,63 @@ id -un
   "context": "A shared root password, or a sudo policy that lets every user do everything, is how a programming lab loses the distinction between users that file ownership is built on. The files you compile do not need to be owned by root."
 }
 @
+
+<<quiz:accounts-ch-chgrp>>=
+{
+  "question": "Ada owns report.txt. Which of these can she do without sudo?",
+  "choices": [
+    "chown lin report.txt",
+    "chgrp to any group on the machine",
+    "chgrp to a group she is a member of",
+    "Nothing; only root can change groups"
+  ],
+  "answer": 2,
+  "hint": "Giving a file away is different from sharing it with a group you belong to.",
+  "context": "Only root may change a file's owner. An owner may change the group to any group she is in, which is all a shared folder needs."
+}
 @
+
+<<quiz:accounts-ch-setgid>>=
+{
+  "question": "In a folder that belongs to group robotics with mode 0770 (no setgid bit), Ada creates a file. Which group does the file get?",
+  "choices": [
+    "robotics, because the folder is robotics",
+    "Ada's primary group, usually her private group ada",
+    "root",
+    "No group at all"
+  ],
+  "answer": 1,
+  "hint": "Look at notes.txt in the worked example.",
+  "context": "Without the setgid bit, a new file takes its creator's primary group. With it (mode 2770), the file takes the folder's group, which is what lets the other members edit it."
+}
+@
+
 
 % ===================================================================
 \section{For more information}
 % ===================================================================
 
-\texttt{man 5 passwd} and \texttt{man sudoers} are the pages. The
-Debian Handbook's chapter on user accounts is the narrative version:
-\url{https://www.debian.org/doc/manuals/debian-handbook/unix-services.en.html}.
+The manual pages listed below are the reference; \texttt{man
+sudoers} is long and has good examples near the end.
 
 \subsection{References}
 
 \begin{itemize}
-\item \texttt{man useradd}, \texttt{man sudo}, \texttt{man 5 passwd}.
+\item Raphaël Hertzog and Roland Mas, \emph{The Debian Administrator's Handbook}, ``User and Group Databases.'' \url{https://www.debian.org/doc/manuals/debian-handbook/sect.user-group-databases.en.html}
+\item Sudo project, \emph{Sudoers Manual}. \url{https://www.sudo.ws/docs/man/sudoers.man/}
+\item Filesystem Hierarchy Standard 3.0, ``/srv: Data for services provided by this system.'' \url{https://refspecs.linuxfoundation.org/FHS_3.0/fhs/ch03s17.html}
+\item \texttt{man 5 passwd}, \texttt{man 5 shadow}, \texttt{man 5 group}, \texttt{man 5 login.defs}, \texttt{man useradd}, \texttt{man usermod}, \texttt{man adduser} (Debian), \texttt{man visudo}, \texttt{man chmod}, \texttt{man pam\_umask}.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{GID.} A group id: the number the kernel stores for a group. \texttt{/etc/group} maps it to a name.
 \paragraph{Group.} A name for a set of users, used in file permissions.
+\paragraph{Primary group.} The group a user's new files get by default, named in field 4 of \texttt{/etc/passwd}.
 \paragraph{Root.} The superuser account. \texttt{sudo} runs one command as root and then drops back.
+\paragraph{setgid.} A permission bit. On a directory, it makes new files inside take the directory's group.
 \paragraph{sudo.} A program that runs a single command with another user's privileges, usually root's, after checking a policy.
+\paragraph{sudoers.} The policy \texttt{sudo} checks: \texttt{/etc/sudoers} and the files in \texttt{/etc/sudoers.d}. Edit it with \texttt{visudo}.
 \paragraph{UID.} A user id. The number the kernel stores. The name is a convenience in a file.
-
+\paragraph{umask.} The permission bits a process's new files and directories start without. 022 removes write for group and others.
+\paragraph{User private group.} A group with the same name as a user and only that user in it, made when the user is created.
