@@ -60,6 +60,9 @@ Read `CHAPTER-STRUCTURE.md`. In short:
 
 ## Writing
 
+Read `WRITING.md`, the book's writing guide, before writing or
+revising any chapter. In short:
+
 - Second person to the reader. Define a term before using it, show what
   each command prints, and say what success looks like.
 - A maxim is set apart with `\maxim{...}` (centered italic, one source
