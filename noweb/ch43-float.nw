@@ -7,14 +7,20 @@
 \section{Add a dime and two dimes}
 % ===================================================================
 
-Ask Python for \(0.1 + 0.2\), and whether that is \(0.3\). Each
-comment shows what the line prints.
+Ask Python for \(0.1 + 0.2\), and whether that is \(0.3\). Then put
+a dime into an empty jar ten times. Each comment shows what the line
+prints.
 
 <<py:float-dime>>=
 from decimal import Decimal
 
 print(0.1 + 0.2)          # 0.30000000000000004
 print(0.1 + 0.2 == 0.3)   # False
+
+jar = 0.0
+for _ in range(10):       # ten dimes
+    jar += 0.1
+print(jar)                # 0.9999999999999999
 print(Decimal(0.1))
 @
 
@@ -25,16 +31,53 @@ computer works in base 2, and in base 2 the number \(1/10\) is
 \(0.0001100110011\ldots\), with \texttt{0011} repeating forever. The
 machine keeps as many bits as it has room for and stores the
 closest number it can. The last line prints that stored number
-exactly: \(0.1000000000000000055511\ldots\), 55 digits long. The
-\texttt{0.2} misses too, the misses add up, and the sum lands on a
-different stored number than \texttt{0.3} does.
+exactly, all 55 digits after the point:
+
+<<text:float-tenth-exact>>=
+0.1000000000000000055511151231257827021181583404541015625
+@
+
+The \texttt{0.2} misses too, the misses add up, and the sum lands on
+a different stored number than \texttt{0.3} does. The ten dimes
+miss in the same way, ten times over.
+
+C does the same arithmetic. Save this as \texttt{tenth.c}, build it
+with \texttt{gcc -o tenth tenth.c}, and run \texttt{./tenth}.
+
+<<c:float-tenth>>=
+#include <stdio.h>
+
+int main(void) {
+    double jar = 0.0;
+    for (int i = 0; i < 10; i++)
+        jar += 0.1;
+    printf("%.17g\n", 0.1);
+    printf("%.17g\n", 0.1 + 0.2);
+    printf("%.17g\n", jar);
+    return 0;
+}
+@
+
+<<text:float-tenth-c>>=
+0.10000000000000001
+0.30000000000000004
+0.99999999999999989
+@
+
+The numbers are the ones Python had; only the printing differs.
+Python prints the shortest decimal that reads back as the same
+stored number, so \texttt{0.1} looks like \texttt{0.1}. The C format
+\texttt{\%.17g} always prints 17 significant digits, which is
+enough to tell any two stored numbers apart, and so it shows the
+miss. \texttt{0.9999999999999999} and \texttt{0.99999999999999989}
+are one number, printed two ways.
 
 That is the whole subject. Most numbers you type cannot be stored,
 so the machine picks a neighbor. The rest of this chapter is what
 the neighbors look like, how far apart they are, and what to do
 about it.
 
-<<quiz:ch24-tenth>>=
+<<quiz:float-tenth>>=
 {
   "question": "Why is 0.1 + 0.2 == 0.3 False in Python?",
   "choices": [
@@ -55,31 +98,45 @@ about it.
 
 Scientific notation writes the mass of an electron as
 \(9.109 \times 10^{-31}\) kilograms: a sign, some significant
-digits, and a power of ten that says where the point floats to. A
-Python \texttt{float}, which is a C \texttt{double}, is the same
-idea in base 2, in 64 bits.
+digits, and a power of ten that says where the decimal point goes.
+The point moves, or floats, with the power, which is why a number
+stored this way is called a \emph{floating-point} number. A computer
+does the same thing in base 2.
+
+The rules for doing it are a standard, \emph{IEEE 754}, first
+published in 1985 and revised in 2008 and 2019. Nearly every
+processor made since follows it, so a float means the same thing on
+your laptop, your phone, and a graphics card. The standard defines
+several sizes. The one you use most is \emph{binary64}, 64 bits,
+also called \emph{double precision}: a Python \texttt{float} and a C
+\texttt{double}. It has three fields.
 
 \begin{itemize}
 \item The \emph{sign} is 1 bit: 0 for positive, 1 for negative.
 \item The \emph{exponent} is 11 bits holding the power of two. It
-      is stored with 1023 added, the \emph{bias}, so it never needs
-      a sign: stored 1023 means \(2^{0}\), stored 1019 means
-      \(2^{-4}\).
-\item The \emph{fraction} is 52 bits of significant digits. A
-      binary number in scientific notation always starts with
-      \texttt{1.}, so that 1 is not stored. The fraction is the
-      bits after the point. The 1 and the fraction together are
-      the \emph{mantissa}, which the standard calls the
-      significand.
+      is stored with 1023 added, the \emph{bias}, so the field
+      never needs a sign of its own: stored 1023 means \(2^{0}\),
+      stored 1019 means \(2^{-4}\).
+\item The \emph{fraction} is the other 52 bits: the binary digits
+      after the point.
 \end{itemize}
 
-So \(-6.5\), which is \(-110.1\) in binary, or
-\(-1.101 \times 2^{2}\), has sign 1, stored exponent
-\(2 + 1023 = 1025\), and fraction \texttt{101} followed by 49 zeros.
+In decimal scientific notation the first digit can be anything from
+1 to 9. In binary the only nonzero digit is 1, so every nonzero
+number, written in binary scientific notation, starts with
+\texttt{1.}, and the format does not spend a bit storing it. That
+always-there 1 is the \emph{hidden bit}. The hidden bit and the 52
+fraction bits together are the \emph{significand}: 53 significant
+binary digits. Many programmers call it the \emph{mantissa}; the
+standard says significand. An ordinary float, which the standard
+calls \emph{normal}, has the value
+\[
+(-1)^{\text{sign}} \times 1.\text{fraction} \times
+2^{\,\text{exponent} - 1023}.
+\]
+
 The \texttt{struct} module turns a float into its 8 bytes, and a
-few shifts pull the fields apart. The method \texttt{float.hex}
-prints base-2 scientific notation, with the digits in hexadecimal
-and the power after a \texttt{p}.
+few shifts pull the fields apart.
 
 <<py:float-fields>>=
 import struct
@@ -90,25 +147,80 @@ def fields(x):
     exponent = (word >> 52) & 0x7FF
     fraction = word & (2**52 - 1)
     return sign, exponent, fraction
-
-for x in [-6.5, 0.1]:
-    sign, exponent, fraction = fields(x)
-    print(x, sign, exponent, x.hex())
-    print(f"  {fraction:052b}")
 @
 
-For \texttt{-6.5} it prints sign 1, exponent 1025, and
-\texttt{1010000\ldots}. For \texttt{0.1} it prints exponent 1019,
-which is power \(-4\), and the fraction
-\texttt{100110011001\ldots10011010}: the repeating pattern, cut off
-after 52 bits, with the last group rounded up from \texttt{1001} to
-\texttt{1010}.
+Nothing prints yet; \texttt{fields} is a tool for the next cells.
+Use it on 1.0 and on 0.1. The method \texttt{float.hex} prints
+base-2 scientific notation, with the digits in hexadecimal and the
+power of two after a \texttt{p}. The fraction prints in hexadecimal
+too, 13 hex digits for 52 bits, because each hex digit is exactly
+four bits.
 
-The hardware that adds two floats is the integer adder of
-Chapter~\ref{ch:logic}. It shifts the smaller mantissa right until
-the exponents match, adds the mantissas as integers, and rounds the
-sum back into 52 fraction bits. Everything surprising below happens
-in that rounding.
+<<py:float-decode>>=
+for x in [1.0, 0.1]:
+    sign, exponent, fraction = fields(x)
+    print(x, x.hex())
+    print(f"  sign {sign}  exponent {exponent}"
+          f"  fraction {fraction:013x}")
+@
+
+<<text:float-decode-out>>=
+1.0 0x1.0000000000000p+0
+  sign 0  exponent 1023  fraction 0000000000000
+0.1 0x1.999999999999ap-4
+  sign 0  exponent 1019  fraction 999999999999a
+@
+
+\paragraph{Decoding 1.0.} The sign is 0, so the number is positive.
+The exponent is 1023; take away the bias and the power is
+\(1023 - 1023 = 0\). The fraction is all zeros, so the significand is
+the hidden bit alone, \texttt{1.000\ldots}. The value is
+\(1 \times 2^{0} = 1\). Written out, the 64 bits are \texttt{0},
+then \texttt{01111111111} (1023), then 52 zeros.
+
+\paragraph{Decoding 0.1.} The sign is 0. The power is
+\(1019 - 1023 = -4\). Each hex \texttt{9} is the four bits
+\texttt{1001} and the \texttt{a} is \texttt{1010}, so the 64 bits
+are:
+
+<<text:float-tenth-bits>>=
+sign  exponent     fraction (52 bits)
+0     01111111011  1001 1001 1001 1001 1001 1001 1001
+                   1001 1001 1001 1001 1001 1010
+@
+
+One tenth is \(1.6 \times 2^{-4}\), and \(1.6\) in binary is
+\(1.1001\,1001\,1001\ldots\). The fraction has room for thirteen
+groups of \texttt{1001}. The bits that do not fit start with
+\texttt{1001\ldots}, more than half of the last kept place, so the
+last group rounds up from \texttt{1001} to \texttt{1010}. That is
+why the stored tenth is a little more than one tenth, not a little
+less. The \texttt{fractions} module, which does arithmetic on
+fractions with no rounding at all, checks the decoding:
+
+<<py:float-decode-check>>=
+from fractions import Fraction
+
+sign, exponent, fraction = fields(0.1)
+significand = Fraction(2**52 + fraction, 2**52)
+value = significand * Fraction(2) ** (exponent - 1023)
+print(value == Fraction(0.1))   # True
+print(value - Fraction(1, 10))  # 1/180143985094819840
+@
+
+The decoded value is exactly the float Python holds. It is more
+than one tenth by \(1/(5 \times 2^{55})\), about
+\(5.55 \times 10^{-18}\): the \texttt{55511\ldots} that starts at the
+18th place of the long number in the first section.
+
+The hardware that adds two floats is built around the integer adder
+of Chapter~\ref{ch:logic}. It shifts the smaller significand right
+until the exponents match, adds the significands as integers, and
+rounds the sum back into 53 bits. IEEE 754 requires the answer to be
+the exact sum, rounded once, as if the adder had worked with
+unlimited digits. The same rule holds for subtraction,
+multiplication, division, and square root. Everything surprising
+below happens in that one rounding.
 
 % ===================================================================
 \section{The gaps between floats}
@@ -118,12 +230,18 @@ Between 1 and 2 the power stays at 0, so the \(2^{52}\) possible
 fractions give \(2^{52}\) evenly spaced floats, \(2^{-52}\) apart.
 Between 2 and 4 the same number of floats cover twice the distance.
 Each time the power goes up by one, the step doubles. That step is
-an \emph{ulp}, a unit in the last place: the distance from a float
-to the next larger one.
+an \emph{ulp}, short for unit in the last place: the distance from a
+float to the next larger one. The ulp of 1.0, \(2^{-52}\), has its
+own name, \emph{machine epsilon}, and Python keeps it in
+\texttt{sys.float\_info.epsilon}. (Some books use the name for half
+of it, \(2^{-53}\), the most that one rounding can be off near 1.
+Check which one a book means.)
 
 <<py:float-ulp>>=
 import math
+import sys
 
+print(sys.float_info.epsilon)  # 2.220446049250313e-16
 print(math.ulp(1.0))      # 2.220446049250313e-16
 print(math.ulp(1e16))     # 2.0
 print(float(2**53 + 1))   # 9007199254740992.0
@@ -131,21 +249,43 @@ print(1e16 + 1 == 1e16)   # True
 @
 
 Near \(10^{16}\) the gap is 2, and odd numbers do not exist. Every
-integer below \(2^{53}\) fits in 53 bits, the hidden 1 and the 52
+integer up to \(2^{53}\) fits in 53 bits, the hidden 1 and the 52
 of the fraction, so it is a float. The integer \(2^{53} + 1\) needs
-54 bits and becomes the float below it. Adding 1 to \(10^{16}\)
-changes nothing: 1 is half the gap, and the sum rounds back. A
-float is precise to about 16 leading digits, not to a fixed number
-of places after the point.
+54 bits and becomes a neighbor. Adding 1 to \(10^{16}\) changes
+nothing: 1 is half the gap, and the sum rounds back. A float is
+precise to about 16 significant digits, not to a fixed number of
+places after the point; the gap is always about \(10^{-16}\) times
+the number itself.
 
 % ===================================================================
 \section{Rounding}
 % ===================================================================
 
 An exact answer between two floats is stored as the closer one. An
-answer exactly halfway, as \(2^{53} + 1\) was, follows round half to
-even: pick the neighbor whose last digit is even. Python's
-\texttt{round} uses the same rule in decimal.
+answer exactly halfway follows \emph{round half to even}: pick the
+neighbor whose last bit is 0. The standard calls it round to
+nearest, ties to even, and it is the default everywhere.
+
+<<py:float-ties>>=
+import sys
+
+print(float(2**53 + 1))   # 9007199254740992.0
+print(float(2**53 + 3))   # 9007199254740996.0
+eps = sys.float_info.epsilon
+print(1 + eps / 2 == 1)   # True
+@
+
+Above \(2^{53}\) the floats are the even integers, and every odd
+integer is a tie between two of them. \(2^{53} + 1\) goes down to
+\(2^{53}\), whose significand ends in 0. \(2^{53} + 3\) goes up to
+\(2^{53} + 4\) for the same reason: of its two neighbors, that one
+ends in 0. And \(1 + \varepsilon/2\), where \(\varepsilon\) is
+machine epsilon, is exactly halfway between 1 and the next float,
+so it rounds to 1, the even one.
+
+Half the ties go up and half go down, so a long column of rounded
+numbers does not drift upward. Python's \texttt{round} uses the
+same rule for decimal places.
 
 <<py:float-round>>=
 from decimal import Decimal
@@ -155,19 +295,22 @@ print(round(2.675, 2))                      # 2.67
 print(Decimal(2.675))
 @
 
-Half the ties go up and half go down, so a long column of rounded
-numbers does not drift upward. The \texttt{2.67} is not a tie,
-though. The last line shows that typing \texttt{2.675} stored
-\(2.67499999999999982\ldots\), just below halfway, so it rounds
-down. Again, the decimal you type is usually not the number the
-machine holds.
+\texttt{0.5}, \texttt{1.5}, and \texttt{2.5} are stored exactly, so
+they are real ties, and each goes to the even neighbor. The
+\texttt{2.67} is not a tie, though. The last line shows that typing
+\texttt{2.675} stored \(2.67499999999999982\ldots\), slightly below
+halfway, so it rounds down. Again, the decimal you type is usually
+not the number the machine holds.
 
 % ===================================================================
 \section{Order and cancellation}
 % ===================================================================
 
-On paper, \((a + b) + c = a + (b + c)\). With floats, every \(+\)
-rounds, so moving the parentheses moves the roundings.
+On paper, \((a + b) + c = a + (b + c)\). That rule is called
+\emph{associativity}: where you put the parentheses does not
+matter. With floats, every \(+\) rounds, so moving the parentheses
+moves the roundings, and floating-point addition is not
+associative.
 
 <<py:float-order>>=
 import math
@@ -184,14 +327,16 @@ numbers = [1e16] + [1.0] * 1000
 print(math.fsum(numbers) - 1e16)   # 1000.0
 @
 
-The loop adds 1 to \(10^{16}\) a thousand times. Each 1 is half a
-gap and rounds away, so all thousand vanish. Added to each other
-first, they would have reached 1000 before meeting the big number,
-and survived. Add small numbers first when you can. When you
-cannot, \texttt{math.fsum} does the careful version for you: it
+The first two lines add the same three numbers and disagree in the
+last place. The loop adds 1 to \(10^{16}\) a thousand times. Each 1
+is half a gap and rounds away, so all thousand vanish. Added to each
+other first, they would have reached 1000 before meeting the big
+number, and survived. Add small numbers first when you can. When
+you cannot, \texttt{math.fsum} does the careful version for you: it
 keeps the bits each addition drops and puts them back at the end.
-(Python 3.12 and later do some of that inside \texttt{sum}. A
-\texttt{+=} loop never does.)
+Since Python 3.12 the built-in \texttt{sum} also keeps a running
+correction, so \texttt{sum([0.1] * 10)} is exactly \texttt{1.0}. A
+\texttt{+=} loop, like the jar of dimes, never does.
 
 Subtraction has its own trap. Take a tiny number, add 1, and take
 the 1 away again.
@@ -206,18 +351,48 @@ too big. The sum \(1 + x\) was rounded to a float near 1, where the
 gap is \(2.2 \times 10^{-16}\), and the part of \(x\) that fell
 between two floats was lost. Subtracting 1 removed the leading
 digits, which were right, and left the trailing ones, which were
-not. That is \emph{cancellation}: subtract two nearly equal numbers,
-and the old rounding error becomes most of the answer. When a
-formula does that, look for algebra that avoids the subtraction.
+not. That is \emph{catastrophic cancellation}: subtract two nearly
+equal numbers, and the old rounding error becomes most of the
+answer. The subtraction itself was exact; it only uncovered an
+error that was already there.
+
+When a formula subtracts nearly equal numbers, look for algebra
+that avoids the subtraction. For a big \(x\), \(\sqrt{x+1}\) and
+\(\sqrt{x}\) are nearly equal. Multiplying top and bottom by
+\(\sqrt{x+1} + \sqrt{x}\) gives the same number with no
+subtraction:
+\[
+\sqrt{x+1} - \sqrt{x} = \frac{1}{\sqrt{x+1} + \sqrt{x}}.
+\]
+
+<<py:float-sqrt-diff>>=
+import math
+
+x = 1e12
+print(math.sqrt(x + 1) - math.sqrt(x))
+print(1 / (math.sqrt(x + 1) + math.sqrt(x)))
+@
+
+<<text:float-sqrt-diff-out>>=
+5.00003807246685e-07
+4.999999999998749e-07
+@
+
+The true answer is \(4.99999999999875 \times 10^{-7}\), to 15
+digits. The second line agrees with it to 15 digits. The first is
+off by about 8 parts in a million, though both lines start from the
+same two square roots.
 
 % ===================================================================
-\section{Infinity and NaN}
+\section{Infinity, NaN, and subnormals}
 % ===================================================================
 
-An exponent of all ones marks a special value. With a zero fraction
-it is infinity, positive or negative by the sign. With any other
-fraction it is NaN, ``not a number.'' Overflow gives infinity. An
-operation with no sensible answer gives NaN.
+Two exponent values are kept for special jobs. An exponent of all
+ones (2047) marks a special value. With a zero fraction it is
+\emph{infinity}, positive or negative by the sign. With any other
+fraction it is \emph{NaN}, ``not a number.'' Overflow, an answer
+too big for any float, gives infinity. An operation with no
+sensible answer, such as infinity minus infinity, gives NaN.
 
 <<py:float-special>>=
 import math
@@ -226,17 +401,18 @@ print(1e308 * 10)              # inf
 nan = math.inf - math.inf
 print(nan, nan == nan)         # nan False
 print(math.isnan(nan))         # True
+print(nan + 1, math.inf * 0)   # nan nan
 try:
     1.0 / 0.0
 except ZeroDivisionError as error:
-    print(error)               # division by zero
+    print(type(error).__name__)   # ZeroDivisionError
 @
 
 A NaN is not equal to anything, not even itself, so test with
 \texttt{math.isnan}. Any arithmetic with a NaN in it gives NaN, so
-one bad value spreads. Python raises an error when you divide by
-zero. C follows the floating-point standard and returns a special
-value.
+one bad value spreads through everything computed from it. Python
+raises an error when you divide by zero. C follows the
+floating-point standard and returns a special value.
 
 <<c:float-divide>>=
 #include <math.h>
@@ -251,22 +427,54 @@ int main(void) {
 }
 @
 
-It prints \texttt{inf -inf}, then a NaN and 1. Many Linux machines
-print that NaN as \texttt{-nan}, because \(0/0\) on an x86
-processor sets the sign bit. The sign of a NaN means nothing.
+<<text:float-divide-out>>=
+inf -inf
+-nan 1
+@
+
+That is the output on an x86-64 PC. On an AArch64 machine, such as
+a Raspberry Pi running a 64-bit system, the second line is
+\texttt{nan 1}. Dividing 0 by 0 on an x86-64 processor makes a NaN
+with the sign bit set, and the C library prints the sign. On
+AArch64 the NaN's sign bit is clear. The sign of a NaN means
+nothing; \texttt{isnan} says 1, true, on both.
 
 An exponent of all zeros marks zero and the \emph{subnormal}
-numbers, values below about \(2.2 \times 10^{-308}\) whose hidden 1
-becomes a 0. The smallest is \texttt{5e-324}.
+numbers. A normal float has the hidden 1. Below the smallest
+normal float, about \(2.2 \times 10^{-308}\), the hidden bit becomes
+a 0 and the power stays at \(-1022\), so the numbers can creep down
+toward zero instead of jumping to it. They pay for it in digits:
+each halving loses a significant bit.
+
+<<py:float-tiny>>=
+import math
+import sys
+
+print(sys.float_info.min)  # 2.2250738585072014e-308
+print(math.ulp(0.0))       # 5e-324
+print(5e-324 / 2)          # 0.0
+print(1e-310 * 1e10)       # 9.999999999999969e-301
+print(-0.0 == 0.0, math.copysign(1, -0.0))  # True -1.0
+@
+
+\texttt{sys.float\_info.min} is the smallest normal float, and
+\texttt{5e-324}, a single 1 in the last place of the fraction, is
+the smallest subnormal. Half of it is a tie between it and zero,
+and the even neighbor is zero. The number \texttt{1e-310} is
+subnormal: it is stored with about 13 significant digits instead of
+16, and multiplying it back up shows the damage in the 14th digit.
+The last line shows that zero has a sign too. \texttt{-0.0} is
+equal to \texttt{0.0}, but the sign bit is there, and
+\texttt{math.copysign} can read it.
 
 % ===================================================================
-\section{Single and double precision}
+\section{Single precision, and a ship far from home}
 % ===================================================================
 
-The 64-bit float is \emph{double precision}. C's 32-bit
-\texttt{float} is \emph{single precision}: 1 sign bit, 8 exponent
-bits with bias 127, 23 fraction bits. Python can squeeze a number
-through 32 bits with \texttt{struct}.
+C's \texttt{float} is \emph{binary32}, or \emph{single precision}:
+1 sign bit, 8 exponent bits with bias 127, and 23 fraction bits,
+24 significant bits with the hidden one. Python can squeeze a
+number through 32 bits with \texttt{struct}.
 
 <<py:float-single>>=
 import struct
@@ -278,14 +486,254 @@ print(f"{single(0.1):.20f}")   # 0.10000000149011611938
 print(single(123456789.0))     # 123456792.0
 @
 
-The single-precision tenth is wrong in the 9th digit. Single
-precision runs out of exact integers at \(2^{24}\), so 123456789
-comes back as 123456792. Single holds about 7 significant digits,
-double about 16. Half the bits is half the memory, and seven
-digits is plenty for a ship on a screen, so the space shooter of
-Chapter~\ref{ch:shooter} keeps positions in C \texttt{float}s, and
-graphics cards, Section~\ref{ch:gpuarch}, do most of their work in
-single precision.
+The single-precision tenth is wrong in the 9th decimal place.
+Single precision runs out of exact integers at \(2^{24}\), about
+16.7 million, so 123456789 comes back as 123456792. Single holds
+about 7 significant digits, double about 16. Half the bits is half
+the memory, and graphics cards, Section~\ref{ch:gpuarch}, do most
+of their work in single precision.
+
+The space shooter of Chapter~\ref{ch:shooter} keeps each ship's
+position in C \texttt{float}s, measured in pixels on a 640 by 480
+screen. Near \(x = 640\) the gap between floats is \(2^{-14}\),
+about 0.00006 of a pixel, far too small to see. Now imagine a game
+whose world is a million pixels wide. This program flies a ship for
+one second, 60 frames, keeping its position once as a
+\texttt{float} and once as a \texttt{double}, and prints where it
+started and how far each one moved.
+
+<<c:float-far>>=
+#include <stdio.h>
+
+/* Fly one second at 60 frames a second. */
+void fly(double start, double speed) {
+    float xf = (float)start;
+    double xd = start;
+    for (int frame = 0; frame < 60; frame++) {
+        xf += (float)(speed / 60);
+        xd += speed / 60;
+    }
+    printf("%-8g %.17g %.17g\n", start, xf - start,
+           xd - start);
+}
+
+int main(void) {
+    fly(100, 1.5);
+    fly(1000000, 1.5);
+    fly(1000000, 3.0);
+    return 0;
+}
+@
+
+<<text:float-far-out>>=
+100      1.500091552734375 1.5000000000003411
+1e+06    0 1.5000000013969839
+1e+06    3.75 3.0000000027939677
+@
+
+Near 100, flying at 1.5 pixels a second, the float ship moves
+1.50009 pixels instead of 1.5. Nobody can see a ten-thousandth of a
+pixel. A million pixels out, the gap between floats is
+\(2^{-4} = 0.0625\). Each frame's step of 0.025 is less than half a
+gap, so every addition rounds back: the float ship never moves at
+all. At 3 pixels a second the step is 0.05, more than half a gap, so
+every addition rounds up to a whole gap: the ship moves 3.75
+pixels, 25 percent too fast. The \texttt{double} column is right to
+nine digits all the way out. This output is the same on x86-64 and
+AArch64, built with no options or with \texttt{-O2}.
+
+Games with big worlds fix this in one of two ways. They keep
+positions in \texttt{double}, or they keep each position relative
+to a nearby origin, such as the player, and move that origin as the
+player travels, so the numbers the game adds stay small.
+
+<<quiz:float-far>>=
+{
+  "question": "A ship at x = 1,000,000, stored in a C float, moves 0.025 pixels each frame. What happens?",
+  "choices": [
+    "It moves 0.025 pixels a frame, like a ship near 0",
+    "It stays put: the gap between floats there is 0.0625, and 0.025 is less than half a gap, so each sum rounds back",
+    "The program crashes with an overflow",
+    "The position becomes NaN"
+  ],
+  "answer": 1,
+  "hint": "Find the gap between floats near a million with 24 significant bits.",
+  "context": "A million is between 2 to the 19th and 2 to the 20th, where a float's 24 significant bits leave a gap of 2 to the -4, or 0.0625. An addition smaller than half a gap rounds back to where it started. A double, with 53 bits, has a gap about 500 million times smaller there."
+}
+@
+
+% ===================================================================
+\section{Fused multiply-add and compiler flags}
+% ===================================================================
+
+Many processors have a \emph{fused multiply-add} instruction,
+\emph{FMA}, that computes \(a \times b + c\) with one rounding at
+the end instead of one after the multiply and another after the
+add. IEEE 754 added it in 2008. Every AArch64 processor has one.
+Most Intel and AMD PCs made since about 2013 have one too, but the
+basic x86-64 instruction set, from 2003, does not, and GCC uses only
+the basic set unless you tell it otherwise.
+
+When a compiler turns your separate \texttt{a * b + c} into one FMA
+instruction, that is called \emph{contraction}, and it can change
+the answer. Here is a calculation whose answer should be exactly 0.
+
+<<c:float-square>>=
+#include <stdio.h>
+
+int main(void) {
+    volatile double x = 0.1, y = 0.1;
+    double d = x * x - y * y;   /* x equals y */
+    printf("%.17g\n", d);
+    return 0;
+}
+@
+
+The word \texttt{volatile} tells the compiler not to work the
+answer out ahead of time, so the arithmetic really happens when the
+program runs. This script, run from anywhere inside the book's
+folder, builds the lab's copy, \texttt{square.c}, three ways and
+runs each one.
+
+<<bash:float-contract>>=
+root=$(pwd)
+while [ ! -f "$root/main.tex" ] && [ "$root" != / ]; do
+  root=$(dirname "$root")
+done
+lab=$root/labs/ch43-float/projects/complete
+out=$(mktemp -d)
+for flags in "-O0" "-O2" "-O2 -ffp-contract=off"; do
+  gcc $flags -o "$out/square" "$lab/square.c"
+  echo "$flags: $("$out/square")"
+done
+rm -rf "$out"
+@
+
+On an AArch64 machine, with GCC 14:
+
+<<text:float-contract-arm>>=
+-O0: 0
+-O2: -8.3266726846886737e-19
+-O2 -ffp-contract=off: 0
+@
+
+On an x86-64 PC every line is \texttt{0}. With \texttt{-O2}, GCC on
+AArch64 fused \texttt{x * x - y * y} into one instruction that
+works out \(x \times x\) exactly, never rounding it, and subtracts
+the rounded \(y \times y\). The two products are no longer rounded
+the same way, and what is left is the rounding error of one of
+them: a tiny negative number. Pass that to \texttt{sqrt} and you
+get a NaN, from a calculation that could not go below zero on
+paper. On x86-64 the same \texttt{-O2} build has no FMA instruction
+to use, so nothing changes, until you add \texttt{-march=native} on
+a newer PC, or \texttt{-march=x86-64-v3}, and then GCC fuses there
+too. (We read the x86-64-v3 build's machine code and found the
+fused instruction, but did not run it.)
+
+GCC's default is \texttt{-ffp-contract=fast}, fuse wherever it can,
+in GCC's own dialect of C, which is what you get with no
+\texttt{-std} option. With a strict standard such as
+\texttt{-std=c17} the default is \texttt{off}. The notebook builds C
+with \texttt{-std=c11}, so there this program prints 0 on every
+machine. \texttt{-ffp-contract=off} says what you mean whatever the
+dialect. Neither answer is wrong. They answer two different
+calculations, and a test that expects one fails on the other.
+Chapter~\ref{ch:ide} runs another fused calculation through GCC's
+flags and puts the flag in a Makefile.
+
+\paragraph{Fast math.} The flag \texttt{-ffast-math} lets GCC break
+IEEE 754's rules for speed. Among other things, GCC may then regroup
+sums as if addition were associative, assume that no value is ever
+NaN or infinity, and treat subnormal numbers as zero. GCC's manual
+warns that it can give wrong output for programs that depend on the
+exact rules. Here is what that looks like.
+
+<<c:float-fast>>=
+#include <math.h>
+#include <stdio.h>
+
+int main(void) {
+    volatile double zero = 0.0, tiny = 1e-310;
+    double nothing = zero / zero;
+    printf("isnan:  %d\n", isnan(nothing) != 0);
+    printf("tiny/2: %.17g\n", tiny / 2);
+    return 0;
+}
+@
+
+Build it with \texttt{gcc -O2 -o fast fast.c} and run it; then
+build it again with \texttt{-ffast-math} added and run it again.
+Without the flag it prints the first two lines below; with it, the
+last two. x86-64 and AArch64 agree.
+
+<<text:float-fast-out>>=
+isnan:  1
+tiny/2: 5.0000000000002318e-311
+isnan:  0
+tiny/2: 0
+@
+
+With \texttt{-ffast-math}, the compiler assumed there were no NaNs
+and replaced \texttt{isnan} with 0, so the one check that would
+have caught the bad value is gone. And GCC linked in start-up code
+that tells the processor to flush subnormal answers to zero, for the
+whole program. The regrouping shows up too: the ship program of the
+last section, built with \texttt{-O2 -ffast-math} on AArch64, moves
+the float ship a million pixels out by 1.75 pixels instead of 0.
+(Turning off only the regrouping, with
+\texttt{-fno-associative-math}, brings back the 0.) None of these
+changes is announced. Use \texttt{-ffast-math} only on code you
+have tested with it, and never on code that checks for NaN.
+
+\paragraph{The 80-bit past.} Until 64-bit PCs arrived, around 2003,
+most PC programs did floating point on the \emph{x87} unit, which
+began as Intel's 8087 chip in 1980 and helped shape IEEE 754. The
+x87 keeps numbers in 80-bit registers with 64 significant bits, more
+than a \texttt{double}'s 53. On Linux a value is rounded to 53 bits
+only when it is stored to memory, and when that happens depends on
+the compiler and the optimization level, so the same program could
+print different digits at \texttt{-O0} and \texttt{-O2}. GCC still
+works this way when it builds for 32-bit x86: \texttt{gcc -m32}
+sets \texttt{FLT\_EVAL\_METHOD} to 2, which means ``work in long
+double.'' On x86-64, \texttt{double} arithmetic uses the SSE2
+instructions, which round every step to 53 bits, but C's
+\texttt{long double} is still the x87's 80-bit format. On AArch64
+Linux, \texttt{long double} is a 128-bit format worked in software.
+
+<<c:float-long>>=
+#include <float.h>
+#include <stdio.h>
+
+int main(void) {
+    printf("%d %d %d\n", FLT_MANT_DIG, DBL_MANT_DIG,
+           LDBL_MANT_DIG);
+    return 0;
+}
+@
+
+It prints the significant bits of \texttt{float}, \texttt{double},
+and \texttt{long double}: \texttt{24 53 64} on x86-64 and
+\texttt{24 53 113} on AArch64. Section~\ref{sec:ide-truth} tells, in
+the author's words, how one company's tests came to depend on an old
+Visual C++ compiler's floating-point settings, and what it took when
+GCC could not reproduce them.
+
+\maxim{Record the compiler, the flags, and the processor beside every floating-point answer you test against.}
+
+<<quiz:float-fma>>=
+{
+  "question": "The same C file, built with gcc -O2, prints 0 on an x86-64 PC and -8.3e-19 on an AArch64 machine. What most likely changed the answer?",
+  "choices": [
+    "The AArch64 processor's adder has a bug",
+    "GCC fused a multiply and a subtraction into one FMA instruction on AArch64, which rounds once instead of twice",
+    "AArch64 uses 32-bit doubles",
+    "x86-64 rounds toward zero"
+  ],
+  "answer": 1,
+  "hint": "Which of the two has an FMA instruction in its basic instruction set?",
+  "context": "GCC's default in GNU C is -ffp-contract=fast. Every AArch64 processor has FMA; basic x86-64 does not. -ffp-contract=off, or a strict -std such as -std=c17, makes both print 0."
+}
+@
 
 % ===================================================================
 \section{Rules you can use}
@@ -313,30 +761,31 @@ print(Fraction(1, 3) * 3)      # 1
 Compare floats with \texttt{math.isclose}, not \texttt{==}. It asks
 whether two numbers agree to about nine significant digits. Nothing
 is close to zero in that sense, so when one side may be zero, add
-\texttt{abs\_tol}.
+\texttt{abs\_tol}, the largest difference you are willing to call
+equal.
 
 Keep money in whole cents. Ten dimes as floats are
 \texttt{0.9999999999999999}. Ten dimes as cents are exactly 100,
 because Python integers are always exact. The stock game in
 Chapter~\ref{ch:webapps} keeps every price and balance in cents for
-this reason.
+this reason, and turns cents into dollars only to print them.
 
 When decimals must come out exactly, use \texttt{decimal}, and build
 each \texttt{Decimal} from a string, since \texttt{Decimal(0.1)}
 keeps the float's error. When you need \(1/3\) exactly, use
-\texttt{fractions}. Both are slower than floats, and exact.
+\texttt{fractions}. Both are exact, and both are much slower than
+floats.
 
 Expect small misses in geometry. The ray tracer in
 Chapter~\ref{ch:trace} starts each shadow ray a small step off the
 surface, because the hit point it computed is a float near the
 surface, not on it.
 
-Expect the compiler to matter too. The same source can round
-differently with different settings: extended-precision registers,
-\texttt{-ffast-math}, or a multiply and an add fused into one step.
-Section~\ref{sec:ide-truth} tells how one company's tests came to
-depend on a compiler's floating-point settings, and what it took to
-move them to another compiler.
+Keep a game's numbers near the origin, or use \texttt{double}. Add
+small numbers before big ones, or use \texttt{math.fsum}. When a
+formula subtracts nearly equal numbers, rewrite it. And when a test
+compares floating-point output digit for digit, build with
+\texttt{-ffp-contract=off} and without \texttt{-ffast-math}.
 
 % ===================================================================
 \section{Lab}
@@ -344,31 +793,14 @@ move them to another compiler.
 
 \notebooklink{ch43-float}{Finish the classifier so the program names zero, subnormal, normal, infinity, and NaN.}
 
-Finish \texttt{kind} so that it reads the fields and returns
-\texttt{zero}, \texttt{subnormal}, \texttt{normal},
-\texttt{infinity}, or \texttt{nan}. The six samples should come out
-normal, subnormal, zero, infinity, nan, zero. The last is
-\texttt{-0.0}: sign bit 1, every other bit 0, and still zero.
-
-<<project:labs/ch43-float/README.md>>=
-# Lab: name a float from its fields
-
-    python3 labs/ch43-float/projects/complete/classify.py
-
-Finish `kind` in `projects/started/classify.py`.
-An all-zero exponent and a zero fraction is zero.
-An all-zero exponent and any other fraction is subnormal.
-An all-ones exponent (2047) and a zero fraction is infinity.
-An all-ones exponent and any other fraction is nan.
-Anything else is normal.
-
-Notebook: `notebooks/ch43-float.ipynb`.
-@
-
-<<project:labs/ch43-float/projects/complete/classify.py>>=
-<<py:float-fields>>
-<<py:float-kind>>
-@
+The lab is in \texttt{labs/ch43-float}. Open \texttt{classify.py}
+in its \texttt{projects/started} folder, and finish \texttt{kind}
+so that it reads the fields
+and returns \texttt{zero}, \texttt{subnormal}, \texttt{normal},
+\texttt{infinity}, or \texttt{nan}. The rules are the ones in this
+chapter: an exponent field of 0 is zero or subnormal, an exponent
+field of 2047 is infinity or NaN, and the fraction tells each pair
+apart. Every other exponent is normal.
 
 <<py:float-kind>>=
 import math
@@ -381,34 +813,195 @@ def kind(x):
         return "infinity" if fraction == 0 else "nan"
     return "normal"
 
-samples = [1.5, 5e-324, 0.0, math.inf]
-samples += [math.inf - math.inf, -0.0]
-for value in samples:
-    print(value, kind(value))
+if __name__ == "__main__":
+    samples = [1.5, 5e-324, 0.0, math.inf]
+    samples += [math.inf - math.inf, -0.0]
+    for value in samples:
+        print(value, kind(value))
+@
+
+The complete program prints:
+
+<<text:float-kind-out>>=
+1.5 normal
+5e-324 subnormal
+0.0 zero
+inf infinity
+nan nan
+-0.0 zero
+@
+
+The last is \texttt{-0.0}: sign bit 1, every other bit 0, and still
+zero. The tests check those cases and the edges between them: the
+largest subnormal, the smallest and largest normal floats, negative
+infinity, and an overflow. Run them with pytest, which
+Chapter~\ref{ch:tdd} installs and explains, from the started
+folder:
+
+<<text:float-lab-run>>=
+cd labs/ch43-float/projects/started
+python3 -m pytest -q
+@
+
+Before you finish \texttt{kind}, all six tests fail, and each
+failure shows \texttt{'TODO'} where a name should be. When it is
+right, pytest prints \texttt{6 passed}.
+
+<<pyfrag:float-tests>>=
+import math
+import sys
+
+from classify import kind
+
+def test_zeros():
+    assert kind(0.0) == "zero"
+    assert kind(-0.0) == "zero"
+
+def test_subnormals():
+    assert kind(5e-324) == "subnormal"
+    assert kind(sys.float_info.min / 2) == "subnormal"
+    largest = sys.float_info.min - 5e-324
+    assert kind(largest) == "subnormal"
+
+def test_normals():
+    assert kind(1.0) == "normal"
+    assert kind(-6.5) == "normal"
+    assert kind(sys.float_info.min) == "normal"
+    assert kind(sys.float_info.max) == "normal"
+
+def test_infinities():
+    assert kind(math.inf) == "infinity"
+    assert kind(-math.inf) == "infinity"
+    assert kind(sys.float_info.max * 2) == "infinity"
+
+def test_nans():
+    assert kind(math.nan) == "nan"
+    assert kind(math.inf - math.inf) == "nan"
+
+def test_sign_does_not_matter():
+    names = {1e-310: "subnormal", 2.5: "normal",
+             math.inf: "infinity", math.nan: "nan"}
+    for x, name in names.items():
+        assert kind(-x) == name
+@
+
+The folder also holds the chapter's C programs, so you can try the
+flags yourself: \texttt{tenth.c}, \texttt{far.c},
+\texttt{square.c}, \texttt{fast.c}, and \texttt{divide.c}. The
+lab's \texttt{README.md} lists the commands.
+
+<<project:labs/ch43-float/README.md>>=
+# Lab: name a float from its fields
+
+The finished program:
+
+    python3 labs/ch43-float/projects/complete/classify.py
+
+Finish `kind` in `projects/started/classify.py`, then run
+the tests from that folder:
+
+    cd labs/ch43-float/projects/started
+    python3 -m pytest -q
+
+All six fail until `kind` is right. The rules:
+
+- An exponent of 0 and a fraction of 0 is zero.
+- An exponent of 0 and any other fraction is subnormal.
+- An exponent of 2047 and a fraction of 0 is infinity.
+- An exponent of 2047 and any other fraction is nan.
+- Anything else is normal.
+
+The C programs from the chapter are in both folders.
+Build and run one, then try the flags:
+
+    gcc -O2 -o far far.c && ./far
+    gcc -O2 -o square square.c && ./square
+    gcc -O2 -ffp-contract=off -o square square.c && ./square
+    gcc -O2 -o fast fast.c && ./fast
+    gcc -O2 -ffast-math -o fast fast.c && ./fast
+
+Notebook: `notebooks/ch43-float.ipynb`.
+@
+
+<<project:labs/ch43-float/projects/complete/classify.py>>=
+<<py:float-fields>>
+
+
+<<py:float-kind>>
 @
 
 <<project:labs/ch43-float/projects/started/classify.py>>=
 <<py:float-fields>>
 
+
 import math
 
 def kind(x):
     sign, exponent, fraction = fields(x)
-    # TODO: use exponent and fraction to return
-    # zero, subnormal, normal, infinity, or nan.
+    # TODO: use exponent and fraction to return "zero",
+    # "subnormal", "normal", "infinity", or "nan".
     return "TODO"
 
-samples = [1.5, 5e-324, 0.0, math.inf]
-samples += [math.inf - math.inf, -0.0]
-for value in samples:
-    print(value, kind(value))
+if __name__ == "__main__":
+    samples = [1.5, 5e-324, 0.0, math.inf]
+    samples += [math.inf - math.inf, -0.0]
+    for value in samples:
+        print(value, kind(value))
+@
+
+<<project:labs/ch43-float/projects/complete/test_classify.py>>=
+<<pyfrag:float-tests>>
+@
+
+<<project:labs/ch43-float/projects/started/test_classify.py>>=
+<<pyfrag:float-tests>>
+@
+
+<<project:labs/ch43-float/projects/complete/tenth.c>>=
+<<c:float-tenth>>
+@
+
+<<project:labs/ch43-float/projects/complete/far.c>>=
+<<c:float-far>>
+@
+
+<<project:labs/ch43-float/projects/complete/square.c>>=
+<<c:float-square>>
+@
+
+<<project:labs/ch43-float/projects/complete/fast.c>>=
+<<c:float-fast>>
+@
+
+<<project:labs/ch43-float/projects/complete/divide.c>>=
+<<c:float-divide>>
+@
+
+<<project:labs/ch43-float/projects/started/tenth.c>>=
+<<c:float-tenth>>
+@
+
+<<project:labs/ch43-float/projects/started/far.c>>=
+<<c:float-far>>
+@
+
+<<project:labs/ch43-float/projects/started/square.c>>=
+<<c:float-square>>
+@
+
+<<project:labs/ch43-float/projects/started/fast.c>>=
+<<c:float-fast>>
+@
+
+<<project:labs/ch43-float/projects/started/divide.c>>=
+<<c:float-divide>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch24-fields>>=
+<<quiz:float-fields>>=
 {
   "question": "A double holds 1.0. Its stored exponent field is 1023. What is the power of two, and what is in the fraction?",
   "choices": [
@@ -419,11 +1012,11 @@ for value in samples:
   ],
   "answer": 1,
   "hint": "Subtract the bias. Then remember which digit the format leaves out.",
-  "context": "1.0 is 1.0 times 2 to the 0. The 1 before the point is always 1 for an ordinary float, so it is not stored, and the 52 bits after it are zeros."
+  "context": "1.0 is 1.0 times 2 to the 0. The 1 before the point, the hidden bit, is always 1 for a normal float, so it is not stored, and the 52 bits after it are zeros."
 }
 @
 
-<<quiz:ch24-round>>=
+<<quiz:float-round>>=
 {
   "question": "round(2.5) is 2, and round(2.675, 2) is 2.67. Which explanation is right?",
   "choices": [
@@ -438,7 +1031,22 @@ for value in samples:
 }
 @
 
-<<quiz:ch24-nan>>=
+<<quiz:float-cancel>>=
+{
+  "question": "x = 1e-15. Why does (1 + x) - 1 print 1.1102230246251565e-15 instead of 1e-15?",
+  "choices": [
+    "The subtraction rounded badly",
+    "1 + x was rounded to a float near 1, losing part of x; subtracting 1 uncovered that error",
+    "Python stores 1e-15 as a subnormal",
+    "1 - 1 is not exactly 0 in floating point"
+  ],
+  "answer": 1,
+  "hint": "Near 1, floats are 2.2e-16 apart. Is 1e-15 a whole number of those gaps?",
+  "context": "Subtracting two floats this close together is exact. The error came from the earlier rounding of 1 + x; the cancellation removed the correct leading digits and left the error exposed."
+}
+@
+
+<<quiz:float-nan>>=
 {
   "question": "Which operation yields a NaN, and which yields an infinity?",
   "choices": [
@@ -466,24 +1074,37 @@ language a tool can turn into gates.
 
 \begin{itemize}
 \item \url{https://floating-point-gui.de/}, the friendly longer version of this chapter.
-\item \url{https://docs.python.org/3/tutorial/floatingpoint.html}, the same examples in the Python tutorial.
-\item David Goldberg, ``What Every Computer Scientist Should Know About Floating-Point Arithmetic,'' \emph{ACM Computing Surveys}, 1991. The reference when those are not enough.
-\item IEEE 754, the standard that fixes the fields, the special values, and round half to even.
+\item \url{https://docs.python.org/3/tutorial/floatingpoint.html}, the same examples in the Python tutorial, including why Python prints the shortest decimal.
+\item \url{https://docs.python.org/3/whatsnew/3.12.html}, which records that \texttt{sum} of floats became more accurate in Python 3.12.
+\item The GCC manual, ``Options That Control Optimization,'' \url{https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html}, for \texttt{-ffast-math}, \texttt{-ffp-contract}, and their defaults.
+\item David Goldberg, ``What Every Computer Scientist Should Know About Floating-Point Arithmetic,'' \emph{ACM Computing Surveys}, 1991. The reference when those are not enough; it also covers the x87's extended precision.
+\item IEEE 754-2019, \emph{IEEE Standard for Floating-Point Arithmetic}: the formats, the special values, round half to even, and fused multiply-add.
+\item Charles Severance, ``An Interview with the Old Man of Floating-Point,'' William Kahan on how the 8087 and IEEE 754 came about, 1998. \url{https://people.eecs.berkeley.edu/~wkahan/ieee754status/754story.html}
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Associativity.} The rule that \((a + b) + c = a + (b + c)\). It holds for real numbers and integers, but not for floating-point addition, because each addition rounds.
 \paragraph{Bias.} The constant added to a floating-point exponent so it can be stored unsigned: 1023 for a double, 127 for a single.
-\paragraph{Cancellation.} The loss of correct digits when two nearly equal floating-point numbers are subtracted. The old rounding error becomes most of the answer.
-\paragraph{Double precision.} The 64-bit floating-point format: 1 sign bit, 11 exponent bits, 52 fraction bits, about 16 significant digits. A Python \texttt{float} and a C \texttt{double}.
+\paragraph{Binary32.} IEEE 754's 32-bit format, single precision: 1 sign bit, 8 exponent bits, 23 fraction bits, about 7 significant digits. A C \texttt{float}.
+\paragraph{Binary64.} IEEE 754's 64-bit format, double precision: 1 sign bit, 11 exponent bits, 52 fraction bits, about 16 significant digits. A Python \texttt{float} and a C \texttt{double}.
+\paragraph{Catastrophic cancellation.} The loss of correct digits when two nearly equal floating-point numbers are subtracted. The old rounding error becomes most of the answer.
+\paragraph{Double precision.} The binary64 format.
 \paragraph{Exponent.} The power of two in a floating-point number, stored as an unsigned field plus a bias.
-\paragraph{Fraction.} The stored bits after the binary point of a float. The leading 1 before the point is not stored.
+\paragraph{Floating-point number.} A number stored as a sign, significant digits, and a power that says where the point goes, like scientific notation.
+\paragraph{Fraction.} The stored bits after the binary point of a float. The hidden bit before the point is not stored.
+\paragraph{Fused multiply-add.} FMA: one instruction that computes \(a \times b + c\) and rounds once, at the end.
+\paragraph{Hidden bit.} The leading 1 of a normal float's significand, which is always 1 and so is not stored.
+\paragraph{IEEE 754.} The standard for floating-point arithmetic that nearly every processor follows: its formats, its rounding, and its special values.
 \paragraph{Infinity.} A float with an all-ones exponent and a zero fraction. Overflow produces one.
-\paragraph{Mantissa.} The hidden leading 1 of a float followed by its fraction. The standard calls it the significand.
+\paragraph{Machine epsilon.} The gap between 1.0 and the next larger float: \(2^{-52}\) for a double. Some books use the name for half of that.
+\paragraph{Mantissa.} A common name for the significand.
 \paragraph{NaN.} Not a number. An all-ones exponent and a nonzero fraction, produced by operations such as infinity minus infinity. A NaN is not equal to itself.
 \paragraph{Round half to even.} The default rounding rule: pick the closer neighbor, and on an exact tie the one whose last digit is even.
-\paragraph{Single precision.} The 32-bit floating-point format: 1 sign bit, 8 exponent bits, 23 fraction bits, about 7 significant digits. A C \texttt{float}.
-\paragraph{Subnormal number.} A nonzero float with an all-zero exponent field and no hidden leading 1, smaller than any ordinary float. Also called denormalized.
+\paragraph{Sign bit.} The bit of a float that says whether it is negative.
+\paragraph{Significand.} The hidden bit and the fraction together: a double's 53 significant bits. Also called the mantissa.
+\paragraph{Single precision.} The binary32 format.
+\paragraph{Subnormal number.} A nonzero float with an all-zero exponent field and no hidden leading 1, smaller than any normal float, with fewer significant bits. Also called denormal.
 \paragraph{ulp.} A unit in the last place: the gap between a float and the next larger one. It doubles each time the exponent goes up by one.
 
 <<beamer:ch43>>=
@@ -498,6 +1119,7 @@ language a tool can turn into gates.
   \begin{itemize}
     \item One tenth repeats forever in binary, like one third in decimal.
     \item A float is a sign, an exponent, and a fraction: scientific notation in base 2.
+    \item The hidden bit: a normal float's leading 1 is not stored.
     \item The machine stores the nearest float. Most decimals you type are not one.
   \end{itemize}
 \end{frame}
@@ -510,9 +1132,17 @@ language a tool can turn into gates.
 \end{frame}
 \begin{frame}{Where the error shows}
   \begin{itemize}
-    \item Order matters: a big number can swallow many small ones. Use math.fsum.
+    \item Order matters: (0.1 + 0.2) + 0.3 is not 0.1 + (0.2 + 0.3).
+    \item A big number can swallow many small ones. Use math.fsum.
     \item Subtracting nearly equal numbers leaves mostly error.
-    \item inf, -inf, and NaN. NaN is not equal to itself: use math.isnan.
+    \item inf, -inf, NaN, and subnormals. NaN is not equal to itself.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Floats, doubles, and the compiler}
+  \begin{itemize}
+    \item A float ship a million pixels out cannot move 0.025 pixels.
+    \item FMA rounds once. GCC fuses by default on AArch64.
+    \item -ffast-math can delete isnan and flush subnormals to zero.
   \end{itemize}
 \end{frame}
 \begin{frame}{Rules}
@@ -520,7 +1150,7 @@ language a tool can turn into gates.
     \item Compare with math.isclose, not ==.
     \item Keep money in integer cents.
     \item Use decimal or fractions when the answer must be exact.
-    \item Single precision: 7 digits, half the memory. Double: 16 digits.
+    \item Keep game positions near the origin, or use double.
   \end{itemize}
 \end{frame}
 \end{document}
