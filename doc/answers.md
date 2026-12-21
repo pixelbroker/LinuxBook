@@ -166,6 +166,74 @@ the runner-up's 26.2% — and "by 2020 NVIDIA GPU designs powered most of
 the accelerated supercomputers on that list" instead of "75%-80% of the
 world's fastest computers".)
 
+## Ch48 Companies, startups, and equity (2026-12-20)
+
+In the author's words, by question number:
+
+1. "I have worked for both startups and big companies. Startups
+(especially early startups) often require employees to do things
+outside of their comfort zone/experience/job description -- I had to
+build PCs, learn how to configure a tunneling virtual private network
+and manage the firewall as well as the more-expected writing of
+simulator code and testbenches. While big companies tend to use
+industry standard tools and methodologies, startups by their nature
+try new unproven technologies or use unorthodox approaches to older
+technologies in hopes of finding a competitive edge (see Paul Graham's
+essay "Beating the Averages" about using Lisp in a startup setting).
+Established companies will teach new college graduates best practices,
+how their various tools and flows work, and the systems for reporting
+status and fixing bugs. Startups will expect new college graduates to
+help develop those tools, flows, and methodologies sometimes from
+scratch."
+
+3. "I think the very early stage is intimidating for new college
+graduates because generally the work is too greenfield and there are
+too many arguments about what is going to be done and how it's going to
+be done which require more experience than most new college graduates
+have. The growing stage is far better because what is being done and
+how it's being done is much clearer, but there are still opportunities
+to stake a claim to an important part of the company's early DNA. The
+later stage is generally only a good idea when the startup has
+demonstrated a clear path to a successful exit, but the kind of
+opportunities afforded by such companies to new college graduates
+isn't as substantive as early or growing phase."
+
+4. "The conventional wisdom is to sell equity as soon as you can and
+diversify. I didn't do that and it paid off handsomely. I held onto
+stock until I had to buy a house."
+
+5. "The way options were handled at the beginning of my career
+predate RSUs. RSUs got rid of a lot of risks associated with
+exercising-and-holding traditional stock options. Lots of people got
+hurt by exercising and holding stock in the 1990s."
+
+7. "I would tell them that they should figure out what their expenses
+will be and negotiate for a salary and equity package which is
+practical given the cost of living. The odds that the company will
+fail are much greater than it will succeed, and if it succeeds the
+value of the equity should be substantive. Salary is harder to
+negotiate after you are hired, whereas it has been my experience that
+you can get more equity after you get hired."
+
+8. "Things to avoid: startups which don't have a clear customer or a
+substantive product development plan, and avoid established companies
+if they aren't leading or growing."
+
+10. "Don't glamorize startups and don't make just any job in tech seem
+like the right play. Go for the hard problems and lucrative markets.
+When 3dfx folded at the end of the last century, a lot of my
+colleagues were contemplating joining networking startups because at
+this time Cisco was rapidly growing via acquisitions. Jensen Huang
+recruited a bunch of us and made a pitch for joining NVIDIA by saying
+(I'm paraphrasing from memory here) 'networks, by their nature, are
+bound by the constraints of the interface. If you make a gigabit router
+there's no points for making a one point two gigabit router. All you
+can compete on is cost. Real time graphics is a performance intensive
+problem, with plenty of runway for further improvements, and plenty of
+opportunities to distinguish your architecture from others.'"
+
+(Questions 2, 6, and 9 not answered.)
+
 ## scrimshell (Part A), 2026-12-15
 
 Recorded in `doc/scrimshell.md`. In the author's words: "The amount of
