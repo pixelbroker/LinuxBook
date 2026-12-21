@@ -80,10 +80,11 @@ HTTP route that calls \texttt{buy} is the facade. The lab and the
 route share one rule about cash. The table names stay inside the
 function.
 
-An adapter makes one source look like another. A saved JSON quote
-and a sample price do not arrive in the same envelope. A function
-that returns a symbol and a price in cents lets the rest of the
-game ignore which envelope it was.
+An adapter makes one source look like another. A live answer from
+the quote service and a saved sample answer do not arrive in the
+same envelope. \texttt{parse\_quote} turns either into a symbol, a
+date, and a price in cents, so the rest of the game ignores which
+envelope it was.
 
 A strategy is a choice among functions that share a shape. The
 frame loop calls \texttt{overlap}. The complete version measures
@@ -162,15 +163,17 @@ memory. In the shooter, the frame loop is the only writer. In
 value the function returns. One writer, and the story is easy to
 read.
 
-Concurrency is two writers whose steps can overlap. The trading
-game in Chapter~\ref{ch:webapps} finishes one order before it
-starts the next, so the cash check sees the balance the previous
-order left. The moment two orders can overlap, both of them can
-read 1000 cents, both can decide that 600 is affordable, and both
-can write 400 back. The account shows 400. Two purchases went
-through. The second read never saw the first write. That is a lost
-update, and the balance looks plausible while the share count is
-wrong.
+Concurrency is two writers whose steps can overlap. Picture a
+trading game that reads the balance, checks it, and then writes the
+new balance in three steps. The moment two orders can overlap,
+both of them can read 1000 cents, both can decide that 600 is
+affordable, and both can write 400 back. The account shows 400.
+Two purchases went through. The second read never saw the first
+write. That is a lost update, and the balance looks plausible while
+the share count is wrong. The \texttt{buy} in
+Chapter~\ref{ch:webapps} avoids it by putting the check inside the
+update itself, so the database does the read, the check, and the
+write as one step.
 
 <<py:eng-orders>>=
 def lost_update():
@@ -339,11 +342,11 @@ Leave one or two sentences the author can act on.
 Ward Cunningham coined technical debt in 1992, talking about a
 finance program. The metaphor is a loan. You ship a shortcut you
 understand, you gain the time, and every later change in that area
-pays interest. The started \texttt{buy} in
-Chapter~\ref{ch:webapps}, the one that spends cash the account
-does not hold, is a debt if the TODO is still there and you mean
-to close it. The interest is the next feature, a second player or
-a sale, built on a balance that can lie.
+pays interest. The started cache in
+Chapter~\ref{ch:webapps}, whose freshness rule is still a TODO, is
+a debt if you mean to close it. The interest is the next feature,
+a second player or a price chart, built on quotes that may be a day
+old or may spend the day's 25 requests in an hour.
 
 Debt you can name is a line next to the paragraph: what was
 simplified, which case the check skips, and what would repay it.
@@ -389,8 +392,11 @@ is room for the behavior, the interface, and the check. The page
 rots when the function changes and the page does not. The running
 program is what a user meets. The page is how the next author gets
 a confident wrong idea. Chapter~\ref{ch:webapps} builds a small
-wiki and spends its lab on the rule for page names. A page you do
-not revisit becomes a rumor with headings.
+wiki whose most important part is the rule for page names. Say the
+wiki says the game keeps quotes for an hour, and last month someone
+changed it to a day. The next person trusts the page and is wrong.
+A page is only worth keeping if someone updates it when the code
+changes; if nobody will, delete it.
 
 Use the tracker for the list of work, the repository for the
 decision, the chat for the question, and the wiki for a paragraph

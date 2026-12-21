@@ -3,50 +3,64 @@
 
 \presentationlink{21}
 
+% WORKBENCH: Ch21.1 in doc/questionnaire.md asks for "a web
+% application you built or ran". No answer yet; add a workbench box
+% from doc/answers.md when there is one.
+
 % ===================================================================
 \section{A site is a folder with rules}
+\label{sec:web-wiki}
 % ===================================================================
 
-A wiki is a set of pages that a reader can also edit. A message
-board is a set of threads and the replies under them. MediaWiki is
-the software behind the encyclopedia everyone uses. Discourse and
+A \emph{wiki} is a set of pages that a reader can also edit. A
+\emph{message board} is a set of threads and the replies under
+them. MediaWiki is the software behind Wikipedia. Discourse and
 phpBB are the software behind a lot of boards. All of them are
 large. The thing they share is small enough to write in an
 afternoon: a name, a body of text, and a rule about which names are
 allowed to exist.
 
-The rule is the part people skip. A page name that contains a slash
-is a path. A path can point outside the folder. The wiki below
-refuses that name before it reads or writes anything.
+The rule is the part people skip. This wiki keeps its pages in a
+Python dictionary, but the day it saves each page as a file named
+after the page, a name such as \texttt{../secret} becomes a path
+that climbs out of the wiki's folder. So the wiki refuses a slash,
+a leading dot, and an empty name before it reads or writes
+anything:
 
 <<py:wiki>>=
+def check_name(name):
+    slash = "/" in name
+    hidden = name.startswith(".")
+    if not name or slash or hidden:
+        raise ValueError(f"bad page name: {name!r}")
+
 class Wiki:
     def __init__(self):
         self.pages = {}
 
-    def _ok(self, name):
-        slash = "/" in name
-        hidden = name.startswith(".")
-        if not name or slash or hidden:
-            raise ValueError("bad page name")
-
     def write(self, name, body):
-        self._ok(name)
+        check_name(name)
         self.pages[name] = body
 
     def read(self, name):
-        self._ok(name)
+        check_name(name)
         return self.pages.get(name, "(empty)")
 
 wiki = Wiki()
 wiki.write("Shell", "A shell runs programs.")
 print(wiki.read("Shell"))
+try:
+    wiki.write("../secret", "no")
+except ValueError as err:
+    print(err)
 @
 
+It prints the page, then \texttt{bad page name: '../secret'}.
+
 A message board is the same object with one more level. A thread
-has a title and a list of replies. The name check is unchanged,
-because a thread named with a slash is the same mistake as a page
-named with a slash.
+has a title and a list of replies. The title goes through the same
+check, because a thread named with a slash is the same mistake as a
+page named with a slash:
 
 <<py:board>>=
 class Board:
@@ -54,8 +68,7 @@ class Board:
         self.threads = {}
 
     def post(self, title, body):
-        if not title or "/" in title:
-            raise ValueError("bad title")
+        check_name(title)
         self.threads.setdefault(title, []).append(body)
 
     def read(self, title):
@@ -67,6 +80,8 @@ board.post("Lab hours", "Bring the notes file.")
 print(board.read("Lab hours"))
 @
 
+It prints the two replies as a list, in the order they were posted.
+
 % ===================================================================
 \section{The large versions}
 % ===================================================================
@@ -76,11 +91,49 @@ server. Installing it is an afternoon of packages and a database
 password, which is a real project and a different chapter. The
 point of naming it here is so the small wiki has a relative. When
 the small one refuses a slash, the large one is doing the same
-check in more places, plus authentication, history, and search.
+check in more places, plus accounts, history, and search.
 
 A board such as Discourse or phpBB adds accounts and a front page
 of threads. The data is still a title and a list of bodies. If you
 can draw that on paper, you can read the schema when you meet one.
+
+% ===================================================================
+\section{How a web application talks}
+\label{sec:web-talk}
+% ===================================================================
+
+Section~\ref{sec:net-http} showed HTTP on the wire. Here is the part
+of it this chapter uses, in one place.
+
+A browser or a program, the \emph{client}, sends a \emph{request}: a
+\emph{method}, a path, some headers, and sometimes a body. The
+method says what kind of request it is. \texttt{GET} asks for
+something and changes nothing. \texttt{POST} sends data that may
+change something, such as an order to buy shares. The server sends
+back a \emph{response} with a three-digit \emph{status code}:
+\texttt{200} for success, \texttt{4xx} when the client asked for
+something wrong (\texttt{400} bad request, \texttt{404} not found),
+and \texttt{5xx} when the server failed (\texttt{502} means ``a
+server I depend on gave me a bad answer'').
+
+The body is often \emph{JSON}, JavaScript Object Notation: text that
+spells out numbers, strings, lists, and dictionaries, such as
+\texttt{\{"symbol": "IBM", "cents": 25000\}}. Python's \texttt{json}
+module reads and writes it (Chapter~\ref{ch:python}).
+
+An \emph{API}, an application programming interface, is a way for
+one program to ask another for something. A \emph{web API} is one
+you ask over HTTP, and the answers are meant for programs rather
+than for people. Most web APIs are in the \emph{REST} style: each
+thing has its own URL, and you use the ordinary HTTP methods on it.
+\texttt{GET /api/quotes/IBM} reads the quote for IBM; \texttt{POST
+/api/orders} creates a new order.
+
+On the server, a \emph{route} is the pair of a method and a path,
+joined to the function that answers it. A \emph{web framework} is
+the library that reads the request, finds the route, calls your
+function, and turns what it returns into a response. You write the
+functions; the framework does the HTTP.
 
 % ===================================================================
 \section{React and Next.js}
@@ -88,14 +141,14 @@ can draw that on paper, you can read the schema when you meet one.
 
 Chapter~\ref{ch:html} is a page: a tree of elements, and a script
 that can change the tree. A web application is that page plus a
-program that answers it. The JavaScript side of that program, in
-this chapter, is React and Next.js.
+program that answers it. The JavaScript side of that program is
+React and Next.js.
 
 React, released by Facebook in 2013 from work by Jordan Walke, is a
-library of components. A component is a function that returns a
-piece of the page. The personal site below is three of them: a CV,
-a set of photographs, and a list of hobbies. You change a hobby by
-changing that function, and the rest of the page stays put.
+library of components. A \emph{component} is a function that returns
+a piece of the page. The personal site below is three of them: a
+CV, a set of photographs, and a list of hobbies. You change a hobby
+by changing that function, and the rest of the page stays put.
 
 Next.js, released in 2016 by Vercel, is a framework on top of
 React. It gives each component a route, and it can render the page
@@ -105,21 +158,21 @@ as the HTML chapter. Next.js is the tool when the site is many
 pages and you want that rendering done for you. React is the
 library the pages are written in.
 
-<<package:nodejs>>=
+<<package:react-next>>=
 {
-  "name": "Node.js, React, and Next.js",
-  "install": "sudo apt install nodejs npm",
-  "fedora": "sudo dnf install nodejs npm",
+  "name": "npm, React, and Next.js",
+  "install": "sudo apt install npm",
+  "fedora": "sudo dnf install nodejs-npm",
   "home": "https://nextjs.org/",
   "docs": "https://react.dev/",
-  "tour": "https://nodejs.org/",
-  "note": "React and Next.js run on Node, so one install covers all three. The links are Next.js, React (the component library Next hosts), and Node. The lab checks an HTML page with Python and does not run npm. Create a Next app, when you want one, with npx create-next-app@latest; if your distribution's Node is too old for it, the Node site lists newer builds."
+  "tour": "https://nextjs.org/learn",
+  "note": "Node itself is installed in Chapter 17. npm is Node's package manager; React and Next.js are npm packages that live inside each project, so there is nothing else to install system-wide. Create a Next app, when you want one, with npx create-next-app@latest; if your distribution's Node is too old for it, the Node site lists newer builds. This chapter's lab does not run npm."
 }
 @
 
 The home route of a Next app is a component. The three sections are
-the same ones the HTML file uses. This listing is the shape. The
-notebook does not compile it.
+the same ones the HTML file uses. This listing is the shape; it was
+not compiled for this book, and the notebook does not run it.
 
 <<jsfrag:next-home>>=
 export default function Home() {
@@ -133,57 +186,91 @@ export default function Home() {
 }
 @
 
-A page that shows a quote asks the server. The function is small.
-The server, in the next section, is the part that owns the account.
+A page that shows a quote asks its own server, which asks the
+market-data service. The browser never holds the key to that
+service; you will see why later in the chapter.
 
 <<jsfrag:quote-fetch>>=
 async function quote(symbol) {
-  const response = await fetch("/quotes/" + symbol);
-  return response.json();
+  const answer = await fetch("/api/quotes/" + symbol);
+  if (!answer.ok) {
+    throw new Error("no quote: " + answer.status);
+  }
+  return answer.json();
 }
 @
 
 % ===================================================================
 \section{FastAPI}
+\label{sec:web-fastapi}
 % ===================================================================
 
-On the Python side, Flask is the small toolkit and Django is the
-large one, with accounts and an admin already built. FastAPI,
+On the Python side, Flask is the small framework and Django is the
+large one, with accounts and an admin page already built. FastAPI,
 released in 2018 by Sebasti\'an Ram\'irez, is the one this chapter
-uses for an API. You write a function, you mark the path, and
-Uvicorn serves it. The interactive docs come along. The function
-under the path is an ordinary Python function. The framework's job
-is the HTTP around it.
+uses. You write an ordinary Python function, you mark it with a
+method and a path, and a server program called Uvicorn runs it.
 
 <<package:fastapi>>=
 {
-  "name": "FastAPI",
-  "install": "sudo apt install python3-fastapi python3-uvicorn",
+  "name": "FastAPI, Uvicorn, Jinja2, and HTTPX",
+  "install": "sudo apt install python3-fastapi python3-uvicorn python3-jinja2 python3-httpx",
+  "fedora": "sudo dnf install python3-fastapi python3-uvicorn python3-jinja2 python3-httpx",
   "home": "https://fastapi.tiangolo.com/",
-  "docs": "https://fastapi.tiangolo.com/",
-  "tour": "https://fastapi.tiangolo.com/",
-  "note": "The lab plays the game with sqlite3, which is already in Python. Install FastAPI when you want the same functions on HTTP. Uvicorn is the server that loads the app.",
-  "fedora": "sudo dnf install python3-fastapi python3-uvicorn"
+  "docs": "https://jinja.palletsprojects.com/",
+  "tour": "https://fastapi.tiangolo.com/tutorial/",
+  "note": "FastAPI is the framework and Uvicorn the server that runs it. Jinja2 fills in the game's HTML page. HTTPX is what FastAPI's test client uses to send requests without a real server. This chapter was tested with Debian 13's packages: FastAPI 0.115, Uvicorn 0.32, Jinja2 3.1, HTTPX 0.28. The quote client, the cache, and the ledger need only Python itself."
 }
 @
 
-A quote route and an order route are the whole HTTP surface of the
-game. \texttt{paper} is true because the order is recorded in the
-database and is never sent to a broker.
+Save this as \texttt{hello.py}:
 
-<<pyfrag:fastapi-market>>=
+<<pyfrag:fastapi-hello>>=
 from fastapi import FastAPI
 
 app = FastAPI()
 
-@app.get("/quotes/{symbol}")
-def get_quote(symbol: str):
-    return {"symbol": symbol, "price": "10.00"}
-
-@app.post("/orders")
-def post_order(order: dict):
-    return {"status": "filled", "paper": True}
+@app.get("/hello/{name}")
+def hello(name: str):
+    return {"greeting": "Hello, " + name}
 @
+
+\texttt{@app.get("/hello/\{name\}")} is the route: a \texttt{GET}
+request whose path starts with \texttt{/hello/} calls
+\texttt{hello}, and the rest of the path arrives as the argument
+\texttt{name}. The function returns a dictionary, and FastAPI sends
+it as JSON. Start the server in one terminal, from the folder that
+holds the file:
+
+<<text:fastapi-serve>>=
+$ python3 -m uvicorn hello:app --host 127.0.0.1 --port 8000
+INFO:     Started server process [12]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+@
+
+\texttt{python3 -m uvicorn} runs Uvicorn as a Python module.
+(Debian puts a plain \texttt{uvicorn} command in a separate package,
+also named \texttt{uvicorn}; either works.) \texttt{hello:app}
+means ``the object \texttt{app} in \texttt{hello.py}''. \texttt{--host 127.0.0.1} keeps the server on
+the loopback address, so only this machine can reach it
+(Section~\ref{sec:net-ports}). In a second terminal:
+
+<<text:fastapi-curl>>=
+$ curl -s http://127.0.0.1:8000/hello/Mia
+{"greeting":"Hello, Mia"}
+$ curl -s -o /dev/null -w '%{http_code}\n' \
+    http://127.0.0.1:8000/nope
+404
+@
+
+A path with no route gets \texttt{404}, and you wrote no code for
+that. Visit \texttt{http://127.0.0.1:8000/docs} in a browser for a
+page FastAPI builds from your routes, where you can try each one.
+That page loads its own scripts from the internet, so it stays blank
+offline; the routes themselves do not need the network.
+Ctrl-C in the first terminal stops the server.
 
 % ===================================================================
 \section{Project: a personal website}
@@ -237,306 +324,1227 @@ page = """<main>
 print(sections_present(page))
 @
 
-The list is the three ids, in order. A page that forgets hobbies
-fails the check even if the CV is beautiful.
+It prints \texttt{['cv', 'photographs', 'hobbies']}. A page that
+forgets the hobbies fails the check even if the CV is beautiful.
+The check looks for text, not for real elements, so an
+\texttt{id="cv"} inside a comment would fool it; Python's
+\texttt{html.parser} module is the next step if that matters to you.
 
 % ===================================================================
 \section{Project: a stock trading game}
+\label{sec:web-stocks}
 % ===================================================================
 
-The second project is a game. Each player has an account, some
-cash, and a list of positions. A quote arrives as JSON from a
-market-data provider you are allowed to call. The sample below is
-a saved response for a real ticker, with a price chosen for the
-arithmetic. It is not today's price. Swap in a response you saved,
-and the same parser fills the order. Nothing in the cell opens the
-network.
+The second project is a game. You start with \$10,000 of pretend
+cash. You buy and sell shares of real companies at real prices, and
+the game keeps score: your cash, the shares you hold, what they are
+worth at the latest prices, and every trade you made. This is
+\emph{paper trading}: the orders go into the game's own database
+and nowhere else. No broker ever sees them, and no real money moves.
 
-Prices are an integer number of cents. Ten dollars is 1000.
-Chapter~\ref{ch:float} is why: a binary fraction will not hold
-every decimal price, and a trade that is off by a fraction of a
-cent is a bad game. The tables are the databases chapter again,
-with \texttt{?} for each value.
+Be clear about what the prices are. The free service this chapter
+uses gives the \emph{closing price}, the last price of the most
+recent trading day, not the price this second. Real markets are
+open only certain hours (the big US exchanges trade 9:30~a.m. to
+4~p.m. Eastern time, Monday to Friday, except holidays), and real
+trades have fees, delays, and prices that move while you click.
+The game ignores all of that. It is a game for learning how web
+applications work, and nothing in it is advice about buying a stock.
 
-The password column stores a hash, so a copy of the database is
-not a list of passwords. The hash here is SHA-256, which is enough
-to show the shape. A public site uses a slow password hash, and
-HTTPS, and you would not run a real brokerage on this file.
+The game is five small parts, each in its own subsection:
 
-Buying more than the cash allows raises an error. Selling more
-shares than the position holds raises an error. Either way the
-row does not change. The FastAPI route from the previous section
-would call these functions. The browser would call the route. The
-order stays in this database. A broker never sees it. The tickers
-can be real. The money is not. This is not advice about buying a
-stock.
+\begin{enumerate}
+\item a client that asks a quote service for a price;
+\item checks on the answer, because the answer comes from outside;
+\item a cache, so the game asks as seldom as it can;
+\item a ledger in SQLite that holds the cash, the shares, and the
+  trades;
+\item a FastAPI app with one HTML page around all of it.
+\end{enumerate}
 
-<<py:market>>=
-import hashlib
-import json
-import sqlite3
-from decimal import Decimal
+\subsection{Where the prices come from}
 
-def cents(price_text):
-    return int(Decimal(price_text) * 100)
+A \emph{quote} is the price of one share of a stock, named by its
+\emph{ticker symbol}: \texttt{IBM} for IBM, \texttt{MSFT} for
+Microsoft. Several companies sell quotes through web APIs and give
+a small amount away free. Here are four, as their own sites
+described them in December 2026:
 
-def parse_quote(payload):
-    data = json.loads(payload)
-    symbol = data["symbol"].strip().upper()
-    if not symbol:
-        raise ValueError("symbol")
-    price = cents(str(data["price"]))
-    if price <= 0:
-        raise ValueError("price")
-    return symbol, price
+\begin{itemize}
+\item \textbf{Alpha Vantage}: a free key, 25 requests a day; the
+  free quote is the last closing price. Its terms allow
+  ``personal, non-commercial use''.
+\item \textbf{Finnhub}: a free key, 60 requests a minute, prices
+  during the trading day. Its terms say every plan is ``strictly for
+  personal use'' and forbid sharing the data with anyone else.
+\item \textbf{Twelve Data} and \textbf{Financial Modeling Prep}:
+  free keys with daily limits, and similar personal-use terms.
+\end{itemize}
 
-def open_market():
-    con = sqlite3.connect(":memory:")
-    con.execute(
-        "create table player ("
-        "id integer primary key, "
-        "name text unique, "
-        "password_hash text)"
-    )
-    con.execute(
-        "create table account ("
-        "player_id integer primary key, "
-        "cash_cents integer)"
-    )
-    con.execute(
-        "create table position ("
-        "player_id integer, "
-        "symbol text, "
-        "shares integer, "
-        "primary key (player_id, symbol))"
-    )
-    return con
+This chapter uses \textbf{Alpha Vantage}. Its documentation shows
+every example with the key \texttt{demo}, so you can see a real
+answer before you sign up for anything; its terms plainly allow
+what you are doing, a private, individual project; and its tight
+limit of 25 a day makes the cache a necessity rather than a nicety.
+Closing prices are a fair trade for a game you play over days.
+\textbf{Finnhub} is the alternative if you want prices that move
+during the day; the client's \texttt{fetch\_json} and
+\texttt{parse\_quote} are the two functions you would rewrite for
+it.
 
-def register(con, name, password):
-    digest = hashlib.sha256(
-        password.encode()
-    ).hexdigest()
-    cur = con.execute(
-        "insert into player (name, password_hash) "
-        "values (?, ?)",
-        (name, digest),
-    )
-    con.execute(
-        "insert into account (player_id, cash_cents) "
-        "values (?, ?)",
-        (cur.lastrowid, 0),
-    )
+None of these services lets you pass its data on to other people.
+That is one more reason the game listens only on
+\texttt{127.0.0.1}: it is your game, on your machine. Neither
+Alpha Vantage's terms nor its privacy policy states a minimum age
+when this was written, but signing up means giving a company your
+email address, so ask a parent first.
 
-def login(con, name, password):
-    digest = hashlib.sha256(
-        password.encode()
-    ).hexdigest()
-    row = con.execute(
-        "select id from player "
-        "where name = ? and password_hash = ?",
-        (name, digest),
-    ).fetchone()
-    return row is not None
+Here is the shape of Alpha Vantage's answer to
+\texttt{function=GLOBAL\_QUOTE}. The field names are the ones its
+documentation and its demo key return. The prices here are made up,
+and so is every price this chapter prints:
 
-def set_cash(con, name, amount):
-    con.execute(
-        "update account set cash_cents = ? "
-        "where player_id = ("
-        "select id from player where name = ?)",
-        (amount, name),
-    )
-
-def _player_id(con, name):
-    row = con.execute(
-        "select id from player where name = ?",
-        (name,),
-    ).fetchone()
-    return row[0]
-
-def buy(con, name, symbol, shares, price_cents):
-    if shares <= 0:
-        raise ValueError("shares")
-    cost = shares * price_cents
-    player_id = _player_id(con, name)
-    row = con.execute(
-        "select cash_cents from account "
-        "where player_id = ?",
-        (player_id,),
-    ).fetchone()
-    cash = row[0]
-    if cash < cost:
-        raise ValueError("not enough cash")
-    con.execute(
-        "update account set cash_cents = ? "
-        "where player_id = ?",
-        (cash - cost, player_id),
-    )
-    _add_shares(con, player_id, symbol, shares)
-
-def sell(con, name, symbol, shares, price_cents):
-    if shares <= 0:
-        raise ValueError("shares")
-    player_id = _player_id(con, name)
-    have = shares_of(con, name, symbol)
-    if have < shares:
-        raise ValueError("not enough shares")
-    con.execute(
-        "update position set shares = ? "
-        "where player_id = ? and symbol = ?",
-        (have - shares, player_id, symbol),
-    )
-    con.execute(
-        "update account "
-        "set cash_cents = cash_cents + ? "
-        "where player_id = ?",
-        (shares * price_cents, player_id),
-    )
-
-def _add_shares(con, player_id, symbol, shares):
-    held = con.execute(
-        "select shares from position "
-        "where player_id = ? and symbol = ?",
-        (player_id, symbol),
-    ).fetchone()
-    if held is None:
-        con.execute(
-            "insert into position "
-            "(player_id, symbol, shares) "
-            "values (?, ?, ?)",
-            (player_id, symbol, shares),
-        )
-    else:
-        con.execute(
-            "update position set shares = ? "
-            "where player_id = ? and symbol = ?",
-            (held[0] + shares, player_id, symbol),
-        )
-
-def shares_of(con, name, symbol):
-    row = con.execute(
-        "select position.shares from position "
-        "join player "
-        "on player.id = position.player_id "
-        "where player.name = ? and symbol = ?",
-        (name, symbol),
-    ).fetchone()
-    if row is None:
-        return 0
-    return row[0]
-
-def cash_of(con, name):
-    row = con.execute(
-        "select account.cash_cents from account "
-        "join player "
-        "on player.id = account.player_id "
-        "where player.name = ?",
-        (name,),
-    ).fetchone()
-    return row[0]
-
-con = open_market()
-register(con, "mia", "correct horse")
-print(login(con, "mia", "correct horse"))
-set_cash(con, "mia", 1000)
-symbol, price = parse_quote(
-    '{"symbol": "AAPL", "price": "10.00"}'
-)
-try:
-    buy(con, "mia", symbol, 2, price)
-    print("accepted")
-except ValueError:
-    print("rejected")
-buy(con, "mia", symbol, 1, price)
-print(shares_of(con, "mia", symbol))
-print(cash_of(con, "mia"))
-sell(con, "mia", symbol, 1, price)
-print(shares_of(con, "mia", symbol))
-print(cash_of(con, "mia"))
+<<json:sample-quotes>>=
+{
+  "_note": "Made-up prices. Not real quotes.",
+  "IBM": {"Global Quote": {
+    "01. symbol": "IBM",
+    "02. open": "248.0000",
+    "03. high": "251.5000",
+    "04. low": "247.2500",
+    "05. price": "250.0000",
+    "06. volume": "1000000",
+    "07. latest trading day": "2026-01-02",
+    "08. previous close": "247.5000",
+    "09. change": "2.5000",
+    "10. change percent": "1.0101%"
+  }},
+  "MSFT": {"Global Quote": {
+    "01. symbol": "MSFT",
+    "05. price": "400.0000",
+    "07. latest trading day": "2026-01-02"
+  }},
+  "AAPL": {"Global Quote": {
+    "01. symbol": "AAPL",
+    "05. price": "200.0000",
+    "07. latest trading day": "2026-01-02"
+  }}
+}
 @
 
-Login succeeds. Two shares at 1000 cents would cost 2000, and the
-account holds 1000, so that buy is rejected and the position stays
-empty. One share costs exactly the cash, so the buy fills, the
-share count is 1, and the cash is 0. Selling that share puts the
-cash back to 1000 and the share count back to 0.
+The lab saves this as \texttt{sample\_quotes.json}. The game's
+\emph{offline mode} and its tests read it instead of the network.
+Notice that the price is a string, \texttt{"250.0000"}, not a
+number. That is good news: the game converts it to whole cents with
+Python's \texttt{decimal} module and never lets a binary fraction
+near your money (Chapter~\ref{ch:float}).
 
-<<cookbook:paper-trade>>=
+When something goes wrong, Alpha Vantage often still answers
+\texttt{200 OK}, and puts the problem in the JSON instead. Asking
+the demo key for a symbol it does not cover returned this:
+
+<<text:av-information>>=
 {
-  "title": "Run the site check and the paper market",
-  "steps": [
-    "python3 labs/ch21-webapps/projects/complete/site.py",
-    "python3 labs/ch21-webapps/projects/complete/market.py"
-  ],
-  "note": "The site check prints the three section ids. The market prints True, rejected, 1, 0, 0, 1000. Replace the quote string with JSON you saved from a data provider you are allowed to call. The parser is the same. No order leaves the process."
+    "Information": "The **demo** API key is for demo purposes only. Please claim your free API key at (https://www.alphavantage.co/support/#api-key) to explore our full API offerings. It takes fewer than 20 seconds."
 }
+@
+
+Going over the daily limit, or a key it does not accept, gets a
+similar answer under \texttt{"Information"}, \texttt{"Note"}, or
+\texttt{"Error Message"}. A status code of 200 tells you the
+message arrived. It does not tell you the message is a quote.
+
+The first piece of the client is the setup: the imports, the
+address, the name the client gives itself, and two small types.
+A \emph{dataclass} is a class that only holds values; Python writes
+its \texttt{\_\_init\_\_} and its printout for you.
+
+<<py:quote-setup>>=
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP
+from pathlib import Path
+
+URL = "https://www.alphavantage.co/query"
+AGENT = ("LinuxBook-stocks/1.0 "
+         "(+https://github.com/pixelbroker/LinuxBook)")
+KEY_NAME = "ALPHAVANTAGE_API_KEY"
+KEY_FILE = "alphavantage.key"
+MAX_AGE = 60 * 60    # seconds a saved quote is good
+
+class QuoteError(Exception):
+    """A quote we could not get, or will not trust."""
+
+@dataclass(frozen=True)
+class Quote:
+    symbol: str      # "IBM"
+    cents: int       # 25000 is $250.00
+    day: str         # trading day, "2026-01-02"
+
+def money(cents):
+    return f"${cents // 100:,}.{cents % 100:02d}"
+@
+
+\texttt{AGENT} is the \texttt{User-Agent} header the client sends.
+It names the program and where to read about it, and nothing about
+you: not your name, not your email. A service that sees odd traffic
+can find out what sent it without learning who you are.
+
+\subsection{The key stays out of Git}
+
+An \emph{API key} is a password for a program: a long random string
+that tells the service which account a request belongs to. Anyone
+who has your key can use up your 25 requests, or get your account
+closed. Keys leak in one common way: someone types the key into the
+program, commits it, and pushes it to a public repository, where
+programs that scan GitHub for keys find it within minutes.
+
+So the key never goes in the code. The client reads it from an
+\emph{environment variable} (Chapter~\ref{ch:shell}), or from a file
+next to the program that Git is told to ignore:
+
+<<py:quote-key>>=
+def api_key(environ, folder):
+    key = environ.get(KEY_NAME, "").strip()
+    path = folder / KEY_FILE
+    if not key and path.exists():
+        key = path.read_text().strip()
+    if not key:
+        raise QuoteError(
+            f"no API key: set {KEY_NAME}, "
+            f"or put the key in {path}")
+    return key
+@
+
+The function takes the environment and the folder as arguments,
+rather than reaching for \texttt{os.environ} itself, so you can try
+it with made-up values:
+
+<<py:quote-key-demo>>=
+print(api_key({KEY_NAME: "demo"}, Path("nowhere")))
+try:
+    api_key({}, Path("nowhere"))
+except QuoteError as err:
+    print(err)
+@
+
+<<text:quote-key-out>>=
+demo
+no API key: set ALPHAVANTAGE_API_KEY, or put the key in nowhere/alphavantage.key
+@
+
+The message says what is missing and both ways to fix it. The lab
+folder has a \texttt{.gitignore} file with these lines, so
+\texttt{git status} never offers to commit the key or the game's
+databases:
+
+<<text:stocks-gitignore>>=
+alphavantage.key
+*.db
+@
+
+If you copy the game into a repository of your own, copy that file
+too, and run \texttt{git status} before your first commit to check
+that the key is not listed.
+
+\subsection{Asking politely: the client}
+
+Before the symbol goes into a URL, the client checks it. A ticker
+is a letter followed by up to nine letters, digits, or dots. Text
+such as \texttt{IBM\&apikey=x} is not a ticker, and if it reached the
+URL it could change the request:
+
+<<py:quote-symbol>>=
+SYMBOL = re.compile(r"[A-Z][A-Z0-9.]{0,9}")
+
+def check_symbol(text):
+    symbol = text.strip().upper()
+    if not SYMBOL.fullmatch(symbol):
+        raise QuoteError(
+            f"not a ticker symbol: {text!r}")
+    return symbol
+@
+
+<<py:quote-symbol-demo>>=
+print(check_symbol(" ibm "))
+try:
+    check_symbol("IBM&apikey=x")
+except QuoteError as err:
+    print(err)
+@
+
+It prints \texttt{IBM}, then \texttt{not a ticker symbol:
+'IBM\&apikey=x'}.
+
+Now the request itself. \texttt{urlencode} builds the query string
+and escapes anything odd in it. The request carries the
+\texttt{User-Agent}. The \emph{timeout} is how long to wait before
+giving up: without one, a service that never answers would freeze
+the game forever. And the client reads at most 100,000 bytes, far
+more than a quote needs, so a broken answer cannot fill the memory.
+
+<<py:quote-fetch>>=
+def fetch_json(symbol, key,
+               opener=urllib.request.urlopen):
+    query = urllib.parse.urlencode({
+        "function": "GLOBAL_QUOTE",
+        "symbol": symbol,
+        "apikey": key,
+    })
+    request = urllib.request.Request(
+        URL + "?" + query,
+        headers={"User-Agent": AGENT})
+    try:
+        with opener(request, timeout=10) as answer:
+            raw = answer.read(100_000)
+    except urllib.error.HTTPError as err:
+        raise QuoteError(
+            f"HTTP {err.code} from Alpha Vantage"
+        ) from None
+    except OSError as err:
+        reason = getattr(err, "reason", err)
+        raise QuoteError(
+            f"cannot reach Alpha Vantage: {reason}"
+        ) from None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise QuoteError(
+            "Alpha Vantage sent something that "
+            "is not JSON") from None
+@
+
+Three details are worth a second look.
+
+\begin{itemize}
+\item \texttt{HTTPError} covers a status such as \texttt{503}. The
+  next \texttt{except} catches everything else that can go wrong
+  on a network: no Wi-Fi, a name that does not resolve, a timeout.
+  Each becomes a \texttt{QuoteError} with a sentence a person can
+  read.
+\item \texttt{from None} drops Python's long chain of ``during
+  handling of the above exception'' messages. That matters here,
+  because the full URL contains your key, and an error message is
+  exactly the kind of thing people paste into a forum when they ask
+  for help. No message this client prints contains the URL.
+\item \texttt{opener} is an argument. In the game it is
+  \texttt{urlopen}, the real network. In a test it is a function
+  you write, which hands back a made-up answer.
+\end{itemize}
+
+That last trick has a name, \emph{dependency injection}: instead of
+a function reaching out for the thing it depends on, the caller
+hands it in. Here is the client with a fake opener. It prints what
+the client sent, and nothing touches the network:
+
+<<py:quote-fetch-demo>>=
+import io
+
+def fake_opener(request, timeout):
+    print(request.get_header("User-agent"))
+    print("timeout", timeout)
+    return io.BytesIO(b'{"Global Quote": {}}')
+
+print(fetch_json("IBM", "demo", fake_opener))
+@
+
+<<text:quote-fetch-out>>=
+LinuxBook-stocks/1.0 (+https://github.com/pixelbroker/LinuxBook)
+timeout 10
+{'Global Quote': {}}
+@
+
+(\texttt{urllib} stores header names with only the first letter
+capitalized, which is why the lookup says \texttt{User-agent}.
+HTTP header names ignore case.)
+
+\subsection{Trust the content, not the status}
+
+The answer came from outside the program, so the client checks
+what it says before the game uses it. These are \emph{content
+checks}: does the answer contain a quote, for the symbol we asked
+about, with a price above zero and a date that makes sense? A
+checksum would be no help here. A checksum proves a file is the
+exact one you expected, and a price is supposed to change.
+
+<<py:quote-parse>>=
+def parse_quote(data, symbol, today):
+    if not isinstance(data, dict):
+        raise QuoteError("the answer is not an object")
+    for word in ("Error Message", "Information",
+                 "Note"):
+        if word in data:
+            raise QuoteError(
+                f"Alpha Vantage says: {data[word]}")
+    body = data.get("Global Quote")
+    if not isinstance(body, dict) or not body:
+        raise QuoteError(f"no quote for {symbol}")
+    got = str(body.get("01. symbol", "")).upper()
+    if got != symbol:
+        raise QuoteError(
+            f"asked for {symbol}, got {got!r}")
+    try:
+        price = Decimal(str(body["05. price"]))
+        day = date.fromisoformat(
+            str(body["07. latest trading day"]))
+    except (KeyError, InvalidOperation, ValueError):
+        raise QuoteError(
+            f"unreadable quote for {symbol}") from None
+    if not price.is_finite():
+        raise QuoteError(f"bad price for {symbol}")
+    cents = int((price * 100).to_integral_value(
+        ROUND_HALF_UP))
+    if cents <= 0:
+        raise QuoteError(
+            f"price {price} for {symbol} is not "
+            "above zero")
+    if day > today + timedelta(days=1):
+        raise QuoteError(
+            f"quote for {symbol} is dated {day}")
+    return Quote(symbol, cents, day.isoformat())
+@
+
+\texttt{today} is an argument for the same reason \texttt{opener}
+was: a test can say what day it is. The date check allows one day
+of slack, because the market's date (New York's) can be a day ahead
+of yours. \texttt{is\_finite} refuses \texttt{NaN} and
+\texttt{Infinity}, which \texttt{Decimal} will happily read from a
+string. Rounding happens before the zero check, so a price of a
+tenth of a cent, which would round to nothing, is refused too.
+
+Try it on one good answer and six bad ones:
+
+<<py:quote-parse-demo>>=
+sample = {"Global Quote": {
+    "01. symbol": "IBM",
+    "05. price": "250.0000",
+    "07. latest trading day": "2026-01-02",
+}}
+today = date(2026, 1, 5)
+print(parse_quote(sample, "IBM", today))
+
+def broken(field, value):
+    body = dict(sample["Global Quote"])
+    body[field] = value
+    return {"Global Quote": body}
+
+answers = [
+    {"Information": "25 requests a day."},
+    {"Global Quote": {}},
+    broken("01. symbol", "IBMX"),
+    broken("05. price", "-3.00"),
+    broken("05. price", "NaN"),
+    broken("07. latest trading day", "2027-01-02"),
+]
+for answer in answers:
+    try:
+        parse_quote(answer, "IBM", today)
+    except QuoteError as err:
+        print(err)
+@
+
+<<text:quote-parse-out>>=
+Quote(symbol='IBM', cents=25000, day='2026-01-02')
+Alpha Vantage says: 25 requests a day.
+no quote for IBM
+asked for IBM, got 'IBMX'
+price -3.00 for IBM is not above zero
+bad price for IBM
+quote for IBM is dated 2027-01-02
+@
+
+The rate-limit message in the first bad answer is made up; the
+real one is longer, and its wording changes. The check does not
+depend on the wording, only on the key it arrives under.
+
+\subsection{A cache, because 25 is not many}
+
+A \emph{rate limit} is the number of requests a service allows in a
+period: for Alpha Vantage's free key, 25 a day. A page that shows
+five stocks, reloaded five times, would use them all before lunch.
+And the free quote is the day's closing price, which does not
+change until the next trading day ends. Asking again in a minute
+would spend a request to learn nothing.
+
+A \emph{cache} is a store of answers kept so the same question need
+not be asked again. The game keeps each quote in a SQLite table,
+with the time it was fetched, and uses the saved copy while it is
+younger than \texttt{MAX\_AGE}, an hour. Times are seconds since
+1970, the number \texttt{time.time()} returns.
+
+The rule for ``fresh'' gets its own function, because it is easy
+to get wrong:
+
+<<py:quote-fresh>>=
+def is_fresh(fetched, now, max_age):
+    age = now - fetched
+    return 0 <= age < max_age
+@
+
+\texttt{0 <= age} matters. If the computer's clock is set back, a
+saved quote can look as if it was fetched in the future, and
+without that test it would stay ``fresh'' until the clock caught up.
+
+<<py:quote-cache>>=
+def open_cache(con):
+    con.execute(
+        "create table if not exists quote ("
+        "symbol text primary key, "
+        "cents integer not null, "
+        "day text not null, "
+        "fetched real not null)")
+
+def get_quote(con, symbol, fetch, now, today,
+              max_age=MAX_AGE):
+    symbol = check_symbol(symbol)
+    row = con.execute(
+        "select cents, day, fetched from quote "
+        "where symbol = ?", (symbol,)).fetchone()
+    if row and is_fresh(row[2], now, max_age):
+        return Quote(symbol, row[0], row[1])
+    quote = parse_quote(fetch(symbol), symbol, today)
+    with con:
+        con.execute(
+            "insert or replace into quote "
+            "values (?, ?, ?, ?)",
+            (symbol, quote.cents, quote.day, now))
+    return quote
+@
+
+\texttt{fetch} is one more injected function: give it a symbol, and
+it returns the service's answer as a dictionary. Only an answer that
+passed \texttt{parse\_quote} is saved, so a rate-limit message is
+never cached as if it were a price. Watch the cache count the trips
+to the service:
+
+<<py:quote-cache-demo>>=
+calls = []
+
+def counting_fetch(symbol):
+    calls.append(symbol)
+    return sample
+
+con = sqlite3.connect(":memory:")
+open_cache(con)
+for now in (0, 60, 3599, 3600):
+    get_quote(con, "IBM", counting_fetch, now, today)
+    print(now, len(calls))
+@
+
+<<text:quote-cache-out>>=
+0 1
+60 1
+3599 1
+3600 2
+@
+
+The first question fetches. The next two, a minute and nearly an
+hour later, use the saved copy. At exactly an hour the copy is
+stale, and the cache fetches again.
+
+\maxim{Ask a slow or limited service once, save the answer, and say how long it stays true.}
+
+\subsection{The ledger}
+
+The game's money lives in three SQLite tables
+(Chapter~\ref{ch:db}): \texttt{account}, one row with the cash;
+\texttt{position}, one row per stock you hold; and \texttt{trade},
+one row per order that went through, with the price and the trading
+day it used. All money is whole cents, as integers, for the reason
+Chapter~\ref{ch:float} gives: ten dimes as floats do not add up to a
+dollar.
+
+Every value reaches SQL through a \texttt{?} placeholder, never by
+pasting text into the statement. Pasting is how \emph{SQL injection}
+happens (Section~\ref{sec:python-sqlite}): a symbol typed as
+\texttt{X'; drop table trade; --} would become part of the program.
+With a placeholder it stays a value.
+
+<<py:game-ledger>>=
+START = 1_000_000        # $10,000.00 in cents
+
+class TradeError(Exception):
+    """An order the game refuses."""
+
+def open_game(con):
+    open_cache(con)
+    con.executescript("""
+        create table if not exists account (
+          id integer primary key check (id = 1),
+          cash integer not null check (cash >= 0));
+        create table if not exists position (
+          symbol text primary key,
+          shares integer not null
+            check (shares >= 0));
+        create table if not exists trade (
+          id integer primary key,
+          at text not null,
+          side text not null,
+          symbol text not null,
+          shares integer not null,
+          cents integer not null,
+          day text not null);
+    """)
+    con.execute("insert or ignore into account "
+                "values (1, ?)", (START,))
+    con.commit()
+
+def whole(shares):
+    if type(shares) is not int or shares <= 0:
+        raise TradeError(
+            "shares must be a whole number above 0")
+    return shares
+
+def record(con, at, side, quote, shares):
+    con.execute(
+        "insert into trade (at, side, symbol, "
+        "shares, cents, day) "
+        "values (?, ?, ?, ?, ?, ?)",
+        (at, side, quote.symbol, shares,
+         quote.cents, quote.day))
+
+def buy(con, quote, shares, at):
+    cost = whole(shares) * quote.cents
+    with con:
+        paid = con.execute(
+            "update account set cash = cash - ? "
+            "where id = 1 and cash >= ?",
+            (cost, cost)).rowcount
+        if paid != 1:
+            raise TradeError(
+                f"not enough cash for {shares} "
+                f"{quote.symbol}")
+        con.execute(
+            "insert into position values (?, ?) "
+            "on conflict (symbol) do update "
+            "set shares = shares + excluded.shares",
+            (quote.symbol, shares))
+        record(con, at, "buy", quote, shares)
+
+def sell(con, quote, shares, at):
+    whole(shares)
+    with con:
+        sold = con.execute(
+            "update position "
+            "set shares = shares - ? "
+            "where symbol = ? and shares >= ?",
+            (shares, quote.symbol, shares)).rowcount
+        if sold != 1:
+            raise TradeError(
+                f"you do not hold {shares} "
+                f"{quote.symbol}")
+        con.execute(
+            "update account set cash = cash + ? "
+            "where id = 1", (shares * quote.cents,))
+        con.execute(
+            "delete from position where shares = 0")
+        record(con, at, "sell", quote, shares)
+@
+
+The checks are inside the \texttt{update} statements. \texttt{buy}
+does not read the cash, decide, and then write it back; it says
+``take the cost from the cash, \emph{if} the cash is at least the
+cost'' in one statement, and \texttt{rowcount} says whether a row
+changed. That matters once the game is a web app, because two
+orders can arrive at the same moment. If each read the balance
+first, both could see \$10,000, both could decide \$7,500 was
+affordable, and both could spend it. A single statement cannot be
+split that way: SQLite finishes one before it starts the other.
+
+\texttt{with con:} makes each order a \emph{transaction}
+(Chapter~\ref{ch:db}): the cash, the position, and the trade row
+change together, or, if anything raises an exception, none of them
+do. The \texttt{check} constraints are a last guard. If a bug ever
+tried to make the cash negative, SQLite would refuse the change.
+
+\texttt{whole} insists on a real \texttt{int}. \texttt{True} is an
+\texttt{int} to Python (it equals 1), and \texttt{1.5} shares is
+not a thing this game sells, so \texttt{type(shares) is not int}
+refuses both.
+
+The report adds up what the shares are worth. \texttt{price} is a
+function that gives a \texttt{Quote}; if one quote cannot be had,
+the total is honest about it rather than wrong:
+
+<<py:game-report>>=
+def cash(con):
+    return con.execute(
+        "select cash from account").fetchone()[0]
+
+def holdings(con):
+    return con.execute(
+        "select symbol, shares from position "
+        "order by symbol").fetchall()
+
+def portfolio(con, price):
+    report = {"cash": cash(con), "rows": [],
+              "total": cash(con), "problems": []}
+    for symbol, shares in holdings(con):
+        row = {"symbol": symbol, "shares": shares,
+               "quote": None, "value": None}
+        try:
+            row["quote"] = price(symbol)
+        except QuoteError as err:
+            report["problems"].append(str(err))
+            report["total"] = None
+        else:
+            row["value"] = shares * row["quote"].cents
+            if report["total"] is not None:
+                report["total"] += row["value"]
+        report["rows"].append(row)
+    return report
+
+def trades(con):
+    names = ("at", "side", "symbol", "shares",
+             "cents", "day")
+    rows = con.execute(
+        "select at, side, symbol, shares, cents, "
+        "day from trade order by id").fetchall()
+    return [dict(zip(names, row)) for row in rows]
+@
+
+Play a few turns with made-up prices:
+
+<<py:game-demo>>=
+con = sqlite3.connect(":memory:")
+open_game(con)
+ibm = Quote("IBM", 25000, "2026-01-02")
+buy(con, ibm, 10, "turn 1")
+print(money(cash(con)), holdings(con))
+for order in (lambda: buy(con, ibm, 40, "turn 2"),
+              lambda: sell(con, ibm, 11, "turn 3")):
+    try:
+        order()
+    except TradeError as err:
+        print(err)
+higher = Quote("IBM", 26000, "2026-01-05")
+sell(con, higher, 4, "turn 4")
+print(money(cash(con)), holdings(con))
+report = portfolio(con, lambda symbol: higher)
+print("worth", money(report["total"]))
+print(len(trades(con)), "trades")
+@
+
+<<text:game-demo-out>>=
+$7,500.00 [('IBM', 10)]
+not enough cash for 40 IBM
+you do not hold 11 IBM
+$8,540.00 [('IBM', 6)]
+worth $10,100.00
+2 trades
+@
+
+Ten shares at \$250.00 cost \$2,500.00, leaving \$7,500.00. Forty
+more would cost \$10,000.00, so that order is refused, and so is
+selling eleven when you hold ten. Neither refusal changed a row.
+Selling four at the new price of \$260.00 brings in \$1,040.00. The
+six shares left are worth \$1,560.00, so the whole account is worth
+\$10,100.00: a \$100 paper gain. Only the two orders that went
+through are in the trade history.
+
+\subsection{The web app around it}
+
+The game's web app is one HTML page and two API routes:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+Method & Path & What it does\\\hline
+\texttt{GET} & \texttt{/} & the game's page\\
+\texttt{GET} & \texttt{/api/quotes/\{symbol\}} & one quote, as JSON\\
+\texttt{POST} & \texttt{/api/orders} & place an order sent as JSON\\
+\end{tabular}
+\end{center}
+
+The page is built from a \emph{template}: an HTML file with holes in
+it, which a template library fills in for each request. FastAPI
+uses Jinja2. \texttt{\{\{ report.cash | money \}\}} is a hole: it
+puts in the cash, passed through the \texttt{money} function.
+\texttt{\{\% for row in report.rows \%\}} repeats a part of the page
+once for each holding. Here is the template's table and form; the
+lab has the whole file, with its headings and the list of trades:
+
+<<html:stocks-template>>=
+<p>Cash: {{ report.cash | money }}</p>
+<table>
+<tr><th>Symbol</th><th>Shares</th>
+<th>Price</th><th>Close of</th><th>Value</th></tr>
+{% for row in report.rows %}
+<tr><td>{{ row.symbol }}</td>
+<td>{{ row.shares }}</td>
+{% if row.quote %}
+<td>{{ row.quote.cents | money }}</td>
+<td>{{ row.quote.day }}</td>
+<td>{{ row.value | money }}</td>
+{% else %}
+<td colspan="3">no quote</td>
+{% endif %}
+</tr>
+{% endfor %}
+</table>
+{% for problem in report.problems %}
+<p class="problem">{{ problem }}</p>
+{% endfor %}
+<form id="order">
+<select name="side">
+<option>buy</option><option>sell</option>
+</select>
+<input name="symbol" placeholder="IBM" required>
+<input name="shares" type="number" min="1"
+       value="1" required>
+<button>Place order</button>
+</form>
+<p id="note"></p>
+@
+
+Look at \texttt{\{\{ problem \}\}}. A problem is the text of a
+\texttt{QuoteError}, and some of that text came from Alpha Vantage.
+If a message ever contained \texttt{<script>}, and the template
+pasted it into the page as it is, the browser would run it. That is
+\emph{cross-site scripting}, XSS: data from outside treated as part
+of the page's program. Chapter~\ref{ch:html} avoided it in the
+browser with \texttt{textContent}. On the server the defense is
+\emph{escaping}: every \texttt{<} becomes \texttt{\&lt;}, every
+\texttt{\&} becomes \texttt{\&amp;}, and so on, so the browser
+shows the characters instead of obeying them. FastAPI's Jinja2 setup
+escapes every hole in an \texttt{.html} template, and the lab's
+tests check that it does.
+
+The script at the bottom of the page sends the form as JSON and
+shows any refusal with \texttt{textContent}:
+
+<<jsfrag:stocks-order>>=
+const form = document.querySelector("#order");
+const note = document.querySelector("#note");
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const order = {
+    side: form.side.value,
+    symbol: form.symbol.value.trim(),
+    shares: Number(form.shares.value),
+  };
+  const answer = await fetch("/api/orders", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(order),
+  });
+  if (answer.ok) {
+    location.reload();
+    return;
+  }
+  const data = await answer.json();
+  note.textContent = typeof data.detail === "string"
+    ? data.detail : "Check the symbol and shares.";
+});
+@
+
+Now the server, \texttt{app.py}. \texttt{make\_app} builds the
+whole application from three things it is handed: the function that
+fetches quotes, the database file, and the clock. The real game
+hands it the network, \texttt{stocks.db}, and \texttt{time.time};
+the tests hand it fakes.
+
+<<pyfrag:stocks-app-top>>=
+"""app.py: the paper-trading game on FastAPI.
+
+  python3 app.py                   real quotes
+  STOCKS_OFFLINE=1 python3 app.py  made-up quotes
+
+Then visit http://127.0.0.1:8000/
+"""
+import os
+import sqlite3
+import time
+from contextlib import closing
+from datetime import date, datetime
+from pathlib import Path
+from typing import Literal
+
+from fastapi import Depends, FastAPI
+from fastapi import HTTPException, Request
+from fastapi.middleware.trustedhost import (
+    TrustedHostMiddleware)
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+
+import game
+import quotes
+
+HERE = Path(__file__).resolve().parent
+LOCAL = ["127.0.0.1", "localhost"]
+SYMBOL = r"^[A-Za-z][A-Za-z0-9.]{0,9}$"
+JSON = "application/json"
+
+class Order(BaseModel):
+    side: Literal["buy", "sell"]
+    symbol: str = Field(pattern=SYMBOL)
+    shares: int = Field(gt=0, le=1_000_000)
+
+def json_only(request: Request):
+    kind = request.headers.get("content-type", "")
+    if kind.split(";")[0].strip() != JSON:
+        raise HTTPException(
+            415, "send the order as JSON")
+@
+
+\texttt{Order} is a \emph{model} from the Pydantic library, which
+FastAPI uses to check request bodies. It says what an order must
+look like: a side that is \texttt{buy} or \texttt{sell}, a symbol
+that matches the pattern, and a number of shares from 1 to a
+million. A body that does not fit never reaches your function;
+FastAPI answers \texttt{422} with a list of what was wrong.
+\texttt{json\_only} is explained below, under CSRF.
+
+<<pyfrag:stocks-app-make>>=
+def make_app(fetch, db_path, clock=time.time,
+             hosts=LOCAL, banner=""):
+    app = FastAPI(title="Paper stocks")
+    app.add_middleware(TrustedHostMiddleware,
+                       allowed_hosts=hosts)
+    pages = Jinja2Templates(HERE / "templates")
+    pages.env.filters["money"] = quotes.money
+
+    def connect():
+        con = sqlite3.connect(db_path)
+        game.open_game(con)
+        return con
+
+    def price(con, symbol):
+        now = clock()
+        return quotes.get_quote(
+            con, symbol, fetch, now,
+            date.fromtimestamp(now))
+
+    def lookup(con, symbol):
+        try:
+            return price(con, symbol)
+        except quotes.QuoteError as err:
+            raise HTTPException(502, str(err))
+
+    @app.get("/", response_class=HTMLResponse)
+    def home(request: Request):
+        with closing(connect()) as con:
+            report = game.portfolio(
+                con, lambda s: price(con, s))
+            history = game.trades(con)
+        return pages.TemplateResponse(
+            request, "index.html",
+            {"report": report, "trades": history,
+             "banner": banner})
+
+    @app.get("/api/quotes/{symbol}")
+    def one_quote(symbol: str):
+        try:
+            symbol = quotes.check_symbol(symbol)
+        except quotes.QuoteError as err:
+            raise HTTPException(400, str(err))
+        with closing(connect()) as con:
+            q = lookup(con, symbol)
+        return {"symbol": q.symbol,
+                "cents": q.cents, "day": q.day}
+
+    @app.post("/api/orders",
+              dependencies=[Depends(json_only)])
+    def place(order: Order):
+        stamp = datetime.fromtimestamp(
+            clock()).isoformat(timespec="seconds")
+        trade = {"buy": game.buy,
+                 "sell": game.sell}[order.side]
+        with closing(connect()) as con:
+            q = lookup(con, order.symbol)
+            try:
+                trade(con, q, order.shares, stamp)
+            except game.TradeError as err:
+                raise HTTPException(400, str(err))
+            left = game.cash(con)
+        return {"side": order.side,
+                "symbol": q.symbol,
+                "shares": order.shares,
+                "cents": q.cents, "cash": left}
+
+    return app
+@
+
+Each route opens its own connection to the database and closes it
+when the answer is ready (\texttt{closing} does the closing, even
+after an error). FastAPI runs ordinary \texttt{def} routes on
+several threads at once, and a SQLite connection is meant to be
+used by one thread, so sharing one connection among all requests
+would fail. The conditional \texttt{update} in \texttt{buy} is what
+keeps two simultaneous orders honest.
+
+Each failure gets its own status code. A bad symbol is the
+client's mistake, \texttt{400}. An order the game refuses is also
+\texttt{400}, with the reason as the \texttt{detail}, which the
+page's script shows. When Alpha Vantage fails or sends nonsense,
+the route answers \texttt{502}: the game is fine, the service behind
+it is not.
+
+The bottom of the file picks the real or the offline game. Offline,
+it reads the made-up quotes and keeps its own database,
+\texttt{offline.db}, so made-up prices never mix with real ones:
+
+<<pyfrag:stocks-app-run>>=
+if os.environ.get("STOCKS_OFFLINE") == "1":
+    app = make_app(
+        quotes.offline_fetch, HERE / "offline.db",
+        banner="Offline: made-up sample prices.")
+else:
+    app = make_app(quotes.live_fetch,
+                   HERE / "stocks.db")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)
+@
+
+\texttt{live\_fetch} and \texttt{offline\_fetch} are the two
+\texttt{fetch} functions, at the end of \texttt{quotes.py}:
+
+<<pyfrag:quote-sources>>=
+HERE = Path(__file__).resolve().parent
+SAMPLES = HERE / "sample_quotes.json"
+
+def live_fetch(symbol):
+    key = api_key(os.environ, HERE)
+    return fetch_json(symbol, key)
+
+def offline_fetch(symbol):
+    samples = json.loads(SAMPLES.read_text())
+    if symbol not in samples:
+        raise QuoteError(
+            f"no sample quote for {symbol}")
+    return samples[symbol]
+@
+
+\paragraph{Sessions, and why this game has none.} A site with many
+players must know which player sent each request. It does that with
+a \emph{session}: after you log in, the server gives your browser a
+\emph{cookie}, a small piece of text the browser sends back with
+every request to that site, and the cookie names your session on
+the server. This game has one player, you, and it listens only on
+\texttt{127.0.0.1}, so it skips logins, passwords, and sessions. If
+you put a game like this on the internet for your friends, you would
+need all three, and passwords stored with a slow password hash such
+as \texttt{hashlib.scrypt}, never as plain text.
+
+\paragraph{CSRF.} Even a game on \texttt{127.0.0.1} has one visitor
+you did not invite: any other web page open in your browser. A page
+on some other site can contain a hidden form that sends a
+\texttt{POST} to \texttt{http://127.0.0.1:8000/api/orders}, and your
+browser will send it. That is \emph{cross-site request forgery},
+CSRF: another site makes your browser send a request you never
+meant to. On a real site, the browser would attach your session
+cookie too, and the forged order would be yours.
+
+An HTML form can send its body as only three content types, and
+\texttt{application/json} is not one of them. A script on another
+site can send JSON to your server only if your server first says
+yes to a ``may I?'' request the browser sends, called a
+\emph{preflight}, and this app never says yes. So \texttt{json\_only}
+refuses any order whose \texttt{Content-Type} is not
+\texttt{application/json}, with \texttt{415 Unsupported Media
+Type}. Sites with logins use a second defense as well: a secret
+\emph{CSRF token} placed in each page's form, which another site
+cannot read and so cannot copy.
+
+\texttt{TrustedHostMiddleware} closes a related trick, \emph{DNS
+rebinding}, in which a stranger's domain name is made to point at
+\texttt{127.0.0.1} so that their page counts as the same site as
+yours. The browser still sends the stranger's name in the
+\texttt{Host} header, and the middleware refuses any request whose
+\texttt{Host} is not \texttt{127.0.0.1} or \texttt{localhost}.
+
+\subsection{Playing the game}
+
+From the lab folder, start the offline game:
+
+<<text:stocks-offline-serve>>=
+$ cd labs/ch21-webapps/projects/complete
+$ STOCKS_OFFLINE=1 python3 app.py
+INFO:     Started server process [14]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+@
+
+Visit \texttt{http://127.0.0.1:8000/} and buy a few shares, or talk
+to the API from a second terminal with \texttt{curl}. \texttt{-d}
+sends a body, which makes the request a \texttt{POST}, and
+\texttt{-H} adds a header:
+
+<<text:stocks-curl>>=
+$ curl -s http://127.0.0.1:8000/api/quotes/ibm
+{"symbol":"IBM","cents":25000,"day":"2026-01-02"}
+$ curl -s -H 'Content-Type: application/json' \
+    -d '{"side":"buy","symbol":"IBM","shares":3}' \
+    http://127.0.0.1:8000/api/orders
+{"side":"buy","symbol":"IBM","shares":3,"cents":25000,"cash":925000}
+$ curl -s -H 'Content-Type: application/json' \
+    -d '{"side":"sell","symbol":"MSFT","shares":1}' \
+    http://127.0.0.1:8000/api/orders
+{"detail":"you do not hold 1 MSFT"}
+$ curl -s -o /dev/null -w '%{http_code}\n' \
+    -H 'Content-Type: text/plain' \
+    -d '{"side":"buy","symbol":"IBM","shares":3}' \
+    http://127.0.0.1:8000/api/orders
+415
+$ curl -s http://127.0.0.1:8000/api/quotes/TSLA
+{"detail":"no sample quote for TSLA"}
+@
+
+Three shares at \$250.00 cost \$750.00, leaving 925,000 cents.
+Selling a stock you do not hold is refused with the game's reason.
+The same order sent as \texttt{text/plain}, the way a forged form
+would send it, is refused with \texttt{415}, and the cash does not
+change. Offline mode knows only the three sample symbols, so
+\texttt{TSLA} gets \texttt{502} and a sentence saying so.
+
+To play with real closing prices, claim a free key at
+\texttt{https://www.alphavantage.co/support/\#api-key}, then:
+
+<<cookbook:stocks-live>>=
+{
+  "title": "Play with real closing prices",
+  "steps": [
+    "cd labs/ch21-webapps/projects/complete",
+    "read -rs ALPHAVANTAGE_API_KEY",
+    "export ALPHAVANTAGE_API_KEY",
+    "python3 quotes.py IBM MSFT",
+    "python3 app.py"
+  ],
+  "note": "read -rs reads the key without showing it on the screen or saving it in your shell history; paste it and press Enter. To keep it between sessions, put it alone in alphavantage.key in this folder instead (the .gitignore there keeps it out of Git) and run chmod 600 alphavantage.key so only you can read it. Each new symbol costs one of your 25 daily requests; the cache makes repeats free for an hour. The prices are the last close, not live."
+}
+@
+
+\texttt{quotes.py} on its own prints each quote, for example
+\texttt{IBM \$250.00 (close of 2026-01-02)} when run as
+\texttt{python3 quotes.py --offline IBM}. With a key it prints the
+real close instead. The book's own test runs used only the made-up
+quotes and the \texttt{demo} key's example answer; no live game was
+played with a personal key while writing this chapter, so if Alpha
+Vantage has changed its answer since, the content checks will say
+so in a sentence instead of trading at a wrong price.
+
+\subsection{Tests that never touch the network}
+
+The lab's \texttt{test\_stocks.py} has 41 tests, and none of
+them opens a network connection or reads your key. Every outside
+thing the game depends on, the network, the clock, the database
+file, the environment, is passed in, so a test passes in something
+made up. Here is one test, for the cache:
+
+<<pyfrag:stocks-test-cache>>=
+def test_second_ask_uses_cache(self):
+    calls = []
+
+    def fetch(symbol):
+        calls.append(symbol)
+        return sample()
+
+    con = sqlite3.connect(":memory:")
+    quotes.open_cache(con)
+    quotes.get_quote(con, "IBM", fetch, 0, DAY)
+    quotes.get_quote(con, "IBM", fetch, 60, DAY)
+    self.assertEqual(calls, ["IBM"])
+@
+
+The web app's tests use FastAPI's \texttt{TestClient}, which sends
+requests straight to \texttt{make\_app}'s application without a
+server or a port. They check the CSRF refusal, the \texttt{Host}
+check, and that a message containing \texttt{<script>} reaches the
+page as \texttt{\&lt;script\&gt;}. If FastAPI is not installed,
+those tests are skipped and the rest still run. In the lab folder:
+
+<<text:stocks-tests>>=
+$ python3 -m unittest test_stocks 2>&1 | tail -3
+Ran 41 tests in 0.673s
+
+OK
 @
 
 % ===================================================================
 \section{Lab}
+\label{sec:web-lab}
 % ===================================================================
 
-\notebooklink{ch21-webapps}{Reject a bad wiki name, require the hobbies section, and refuse a buy that costs too much.}
+\notebooklink{ch21-webapps}{Write is\_fresh, the cache's rule for a saved quote, until the cache tests pass.}
 
-The complete wiki rejects a name that contains a slash and returns
-the body it stored. The started \texttt{write} stores anything.
-Make it reject a slash, a leading dot, and an empty name.
+The started copy of the game is complete except for one function.
+Its \texttt{is\_fresh} always says no, so the cache never uses a
+saved quote: every page view spends one of your 25 daily requests.
+Run the tests in \texttt{projects/started}:
 
-The personal page must report hobbies as well as the CV and the
-photographs. The market must reject a buy that costs more than the
-cash. The started buy spends the cash anyway.
+<<text:stocks-started-tests>>=
+$ python3 -m unittest test_stocks 2>&1 | grep -E '^(FAIL|Ran|FAILED)'
+FAIL: test_fresh_rule (test_stocks.Cache.test_fresh_rule)
+FAIL: test_second_ask_uses_cache (test_stocks.Cache.test_second_ask_uses_cache)
+Ran 41 tests in 0.635s
+FAILED (failures=2)
+@
+
+Write \texttt{is\_fresh(fetched, now, max\_age)} so that a quote
+fetched at \texttt{fetched} is fresh at time \texttt{now} when it is
+less than \texttt{max\_age} seconds old, and not fresh when the clock
+reads earlier than \texttt{fetched}. When all 41 tests pass, play
+the offline game and buy something; then reload the page and check,
+with \texttt{sqlite3 offline.db 'select * from quote'}, that the
+\texttt{fetched} time did not change.
+
+If you finish early: add a \texttt{GET /api/trades} route that
+returns the trade history as JSON, and a test for it.
 
 <<project:labs/ch21-webapps/README.md>>=
-# Lab: names, a personal site, and a paper market
+# Lab: names, a personal site, and a paper-trading game
 
-    python3 labs/ch21-webapps/projects/complete/wiki.py
-    python3 labs/ch21-webapps/projects/complete/site.py
-    python3 labs/ch21-webapps/projects/complete/market.py
+Chapter: Web applications. Notebook: `notebooks/ch21-webapps.ipynb`.
 
-The wiki must reject a slash. The site check must print
-cv, photographs, and hobbies. The market must print:
+    cd labs/ch21-webapps/projects/started
+    python3 wiki.py
+    python3 site.py
+    python3 game.py
+    python3 -m unittest -v test_stocks
 
-    True
-    rejected
-    1
-    0
-    0
-    1000
+The one TODO is `is_fresh` in `quotes.py`, the cache's rule
+for when a saved quote may be used again. Until it is written,
+two tests fail. `projects/complete` has the finished game.
 
-Finish projects/started/wiki.py, site.py, and market.py
-until they match.
+Play offline, with made-up prices (needs FastAPI, Uvicorn,
+and Jinja2):
 
-Notebook: `notebooks/ch21-webapps.ipynb`.
+    STOCKS_OFFLINE=1 python3 app.py
+
+then visit http://127.0.0.1:8000/ . To play with real
+closing prices, get a free key from Alpha Vantage, put it in
+the environment variable ALPHAVANTAGE_API_KEY or alone in a
+file named `alphavantage.key` here, and run `python3 app.py`.
+The `.gitignore` here keeps the key and the databases out of
+Git.
+
+`sample_quotes.json` holds made-up prices in the shape of
+Alpha Vantage's answer. The tests use it and never the
+network. This is a game, not investment advice.
 @
 
 <<project:labs/ch21-webapps/projects/complete/wiki.py>>=
 <<py:wiki>>
-try:
-    wiki.write("../secret", "no")
-    print("accepted")
-except ValueError:
-    print("rejected")
+<<py:board>>
 @
 
 <<project:labs/ch21-webapps/projects/started/wiki.py>>=
-class Wiki:
-    def __init__(self):
-        self.pages = {}
-
-    def write(self, name, body):
-        # TODO: reject an empty name, a leading dot, and any name containing /.
-        self.pages[name] = body
-
-    def read(self, name):
-        return self.pages.get(name, "(empty)")
-
-wiki = Wiki()
-wiki.write("Shell", "A shell runs programs.")
-print(wiki.read("Shell"))
-try:
-    wiki.write("../secret", "no")
-    print("accepted")
-except ValueError:
-    print("rejected")
+<<py:wiki>>
+<<py:board>>
 @
 
 <<project:labs/ch21-webapps/projects/complete/site.py>>=
@@ -544,264 +1552,719 @@ except ValueError:
 @
 
 <<project:labs/ch21-webapps/projects/started/site.py>>=
-def sections_present(html):
-    # TODO: hobbies is a required section, with cv and photographs.
-    needed = ("cv", "photographs")
-    found = []
-    for name in needed:
-        needle = 'id="' + name + '"'
-        if needle in html:
-            found.append(name)
-    return found
+<<py:site-sections>>
+@
 
-page = """<main>
-<section id="cv">
-<h1>Mia Alden</h1>
-<p>Studying the shell, and the labs in this book.</p>
-</section>
-<section id="photographs">
-<img src="robot.jpg" alt="A robot on the bench">
-</section>
-<section id="hobbies">
-<p>Robotics on Thursday.</p>
-</section>
-</main>
+<<project:labs/ch21-webapps/projects/complete/.gitignore>>=
+<<text:stocks-gitignore>>
+@
+
+<<project:labs/ch21-webapps/projects/started/.gitignore>>=
+<<text:stocks-gitignore>>
+@
+
+<<project:labs/ch21-webapps/projects/complete/sample_quotes.json>>=
+<<json:sample-quotes>>
+@
+
+<<project:labs/ch21-webapps/projects/started/sample_quotes.json>>=
+<<json:sample-quotes>>
+@
+
+<<project:labs/ch21-webapps/projects/complete/quotes.py>>=
+#!/usr/bin/env python3
+"""quotes.py: stock quotes from Alpha Vantage, checked
+and cached in SQLite.
+
+  quotes.py SYMBOL...            ask Alpha Vantage
+  quotes.py --offline SYMBOL...  use sample_quotes.json
+
+The key comes from ALPHAVANTAGE_API_KEY or from the file
+alphavantage.key beside this script. Quotes are the last
+close. This is a game, not investment advice.
 """
-print(sections_present(page))
+<<py:quote-setup>>
+
+<<py:quote-key>>
+
+<<py:quote-symbol>>
+
+<<py:quote-fetch>>
+
+<<py:quote-parse>>
+
+<<py:quote-fresh>>
+
+<<py:quote-cache>>
+
+<<pyfrag:quote-sources>>
+
+def main(args):
+    offline = args[:1] == ["--offline"]
+    if offline:
+        args = args[1:]
+    if not args:
+        sys.exit("usage: quotes.py [--offline] "
+                 "SYMBOL...")
+    fetch, db = live_fetch, "stocks.db"
+    if offline:
+        fetch, db = offline_fetch, "offline.db"
+    con = sqlite3.connect(HERE / db)
+    open_cache(con)
+    for symbol in args:
+        try:
+            q = get_quote(con, symbol, fetch,
+                          time.time(), date.today())
+        except QuoteError as err:
+            sys.exit(f"quotes.py: {err}")
+        print(f"{q.symbol} {money(q.cents)} "
+              f"(close of {q.day})")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
 @
 
-<<project:labs/ch21-webapps/projects/complete/market.py>>=
-<<py:market>>
+<<project:labs/ch21-webapps/projects/started/quotes.py>>=
+#!/usr/bin/env python3
+"""quotes.py: stock quotes from Alpha Vantage, checked
+and cached in SQLite.
+
+  quotes.py SYMBOL...            ask Alpha Vantage
+  quotes.py --offline SYMBOL...  use sample_quotes.json
+
+The key comes from ALPHAVANTAGE_API_KEY or from the file
+alphavantage.key beside this script. Quotes are the last
+close. This is a game, not investment advice.
+"""
+<<py:quote-setup>>
+
+<<py:quote-key>>
+
+<<py:quote-symbol>>
+
+<<py:quote-fetch>>
+
+<<py:quote-parse>>
+
+def is_fresh(fetched, now, max_age):
+    """True if a quote fetched at time `fetched` may
+    still be used at time `now`: it is less than
+    max_age seconds old, and not from the future."""
+    # TODO: write the rule. While this says False, the
+    # cache never reuses a quote, and every page view
+    # spends one of the day's 25 requests.
+    return False
+
+<<py:quote-cache>>
+
+<<pyfrag:quote-sources>>
+
+def main(args):
+    offline = args[:1] == ["--offline"]
+    if offline:
+        args = args[1:]
+    if not args:
+        sys.exit("usage: quotes.py [--offline] "
+                 "SYMBOL...")
+    fetch, db = live_fetch, "stocks.db"
+    if offline:
+        fetch, db = offline_fetch, "offline.db"
+    con = sqlite3.connect(HERE / db)
+    open_cache(con)
+    for symbol in args:
+        try:
+            q = get_quote(con, symbol, fetch,
+                          time.time(), date.today())
+        except QuoteError as err:
+            sys.exit(f"quotes.py: {err}")
+        print(f"{q.symbol} {money(q.cents)} "
+              f"(close of {q.day})")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
 @
 
-<<project:labs/ch21-webapps/projects/started/market.py>>=
-import hashlib
+<<project:labs/ch21-webapps/projects/complete/game.py>>=
+#!/usr/bin/env python3
+"""game.py: the paper-trading game's ledger in SQLite.
+Money is whole cents. No order leaves this computer."""
+import sqlite3
+
+from quotes import Quote, QuoteError, money, open_cache
+
+<<py:game-ledger>>
+
+<<py:game-report>>
+
+if __name__ == "__main__":
+    <<py:game-demo>>
+@
+
+<<project:labs/ch21-webapps/projects/started/game.py>>=
+<<project:labs/ch21-webapps/projects/complete/game.py>>
+@
+
+<<project:labs/ch21-webapps/projects/complete/app.py>>=
+<<pyfrag:stocks-app-top>>
+
+<<pyfrag:stocks-app-make>>
+
+<<pyfrag:stocks-app-run>>
+@
+
+<<project:labs/ch21-webapps/projects/started/app.py>>=
+<<project:labs/ch21-webapps/projects/complete/app.py>>
+@
+
+<<project:labs/ch21-webapps/projects/complete/templates/index.html>>=
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paper stocks</title>
+</head>
+<body>
+<h1>Paper stocks</h1>
+<p>A game: no order leaves this computer. Prices are
+the last close, not live, and nothing here is advice.</p>
+{% if banner %}<p><strong>{{ banner }}</strong></p>{% endif %}
+<<html:stocks-template>>
+<p>Worth: {% if report.total is none %}unknown
+{% else %}{{ report.total | money }}{% endif %}</p>
+<h2>Trades</h2>
+<ol>
+{% for t in trades %}
+<li>{{ t.at }}: {{ t.side }} {{ t.shares }}
+{{ t.symbol }} at {{ t.cents | money }}
+(close of {{ t.day }})</li>
+{% endfor %}
+</ol>
+<script>
+<<jsfrag:stocks-order>>
+</script>
+</body>
+</html>
+@
+
+<<project:labs/ch21-webapps/projects/started/templates/index.html>>=
+<<project:labs/ch21-webapps/projects/complete/templates/index.html>>
+@
+
+<<project:labs/ch21-webapps/projects/complete/test_stocks.py>>=
+"""test_stocks.py: tests for the paper-trading game.
+None of them uses the network or a real key.
+
+  python3 -m unittest -v test_stocks
+"""
+import io
 import json
 import sqlite3
-from decimal import Decimal
+import tempfile
+import unittest
+import urllib.error
+import urllib.parse
+from datetime import date
+from pathlib import Path
 
-def cents(price_text):
-    return int(Decimal(price_text) * 100)
+import game
+import quotes
+from quotes import Quote, QuoteError
 
-def parse_quote(payload):
-    data = json.loads(payload)
-    symbol = data["symbol"].strip().upper()
-    if not symbol:
-        raise ValueError("symbol")
-    price = cents(str(data["price"]))
-    if price <= 0:
-        raise ValueError("price")
-    return symbol, price
-
-def open_market():
-    con = sqlite3.connect(":memory:")
-    con.execute(
-        "create table player ("
-        "id integer primary key, "
-        "name text unique, "
-        "password_hash text)"
-    )
-    con.execute(
-        "create table account ("
-        "player_id integer primary key, "
-        "cash_cents integer)"
-    )
-    con.execute(
-        "create table position ("
-        "player_id integer, "
-        "symbol text, "
-        "shares integer, "
-        "primary key (player_id, symbol))"
-    )
-    return con
-
-def register(con, name, password):
-    digest = hashlib.sha256(
-        password.encode()
-    ).hexdigest()
-    cur = con.execute(
-        "insert into player (name, password_hash) "
-        "values (?, ?)",
-        (name, digest),
-    )
-    con.execute(
-        "insert into account (player_id, cash_cents) "
-        "values (?, ?)",
-        (cur.lastrowid, 0),
-    )
-
-def login(con, name, password):
-    digest = hashlib.sha256(
-        password.encode()
-    ).hexdigest()
-    row = con.execute(
-        "select id from player "
-        "where name = ? and password_hash = ?",
-        (name, digest),
-    ).fetchone()
-    return row is not None
-
-def set_cash(con, name, amount):
-    con.execute(
-        "update account set cash_cents = ? "
-        "where player_id = ("
-        "select id from player where name = ?)",
-        (amount, name),
-    )
-
-def _player_id(con, name):
-    row = con.execute(
-        "select id from player where name = ?",
-        (name,),
-    ).fetchone()
-    return row[0]
-
-def buy(con, name, symbol, shares, price_cents):
-    if shares <= 0:
-        raise ValueError("shares")
-    cost = shares * price_cents
-    player_id = _player_id(con, name)
-    row = con.execute(
-        "select cash_cents from account "
-        "where player_id = ?",
-        (player_id,),
-    ).fetchone()
-    cash = row[0]
-    # TODO: refuse the buy when cash < cost.
-    con.execute(
-        "update account set cash_cents = ? "
-        "where player_id = ?",
-        (cash - cost, player_id),
-    )
-    _add_shares(con, player_id, symbol, shares)
-
-def sell(con, name, symbol, shares, price_cents):
-    if shares <= 0:
-        raise ValueError("shares")
-    player_id = _player_id(con, name)
-    have = shares_of(con, name, symbol)
-    if have < shares:
-        raise ValueError("not enough shares")
-    con.execute(
-        "update position set shares = ? "
-        "where player_id = ? and symbol = ?",
-        (have - shares, player_id, symbol),
-    )
-    con.execute(
-        "update account "
-        "set cash_cents = cash_cents + ? "
-        "where player_id = ?",
-        (shares * price_cents, player_id),
-    )
-
-def _add_shares(con, player_id, symbol, shares):
-    held = con.execute(
-        "select shares from position "
-        "where player_id = ? and symbol = ?",
-        (player_id, symbol),
-    ).fetchone()
-    if held is None:
-        con.execute(
-            "insert into position "
-            "(player_id, symbol, shares) "
-            "values (?, ?, ?)",
-            (player_id, symbol, shares),
-        )
-    else:
-        con.execute(
-            "update position set shares = ? "
-            "where player_id = ? and symbol = ?",
-            (held[0] + shares, player_id, symbol),
-        )
-
-def shares_of(con, name, symbol):
-    row = con.execute(
-        "select position.shares from position "
-        "join player "
-        "on player.id = position.player_id "
-        "where player.name = ? and symbol = ?",
-        (name, symbol),
-    ).fetchone()
-    if row is None:
-        return 0
-    return row[0]
-
-def cash_of(con, name):
-    row = con.execute(
-        "select account.cash_cents from account "
-        "join player "
-        "on player.id = account.player_id "
-        "where player.name = ?",
-        (name,),
-    ).fetchone()
-    return row[0]
-
-con = open_market()
-register(con, "mia", "correct horse")
-print(login(con, "mia", "correct horse"))
-set_cash(con, "mia", 1000)
-symbol, price = parse_quote(
-    '{"symbol": "AAPL", "price": "10.00"}'
-)
 try:
-    buy(con, "mia", symbol, 2, price)
-    print("accepted")
-except ValueError:
-    print("rejected")
-buy(con, "mia", symbol, 1, price)
-print(shares_of(con, "mia", symbol))
-print(cash_of(con, "mia"))
-sell(con, "mia", symbol, 1, price)
-print(shares_of(con, "mia", symbol))
-print(cash_of(con, "mia"))
+    from fastapi.testclient import TestClient
+    import app as webapp
+except ImportError:
+    webapp = None
+
+HERE = Path(__file__).resolve().parent
+SAMPLES = json.loads(
+    (HERE / "sample_quotes.json").read_text())
+DAY = date(2026, 1, 5)
+IBM = Quote("IBM", 25000, "2026-01-02")
+
+def sample(symbol="IBM", changes=None):
+    answer = json.loads(json.dumps(SAMPLES[symbol]))
+    answer["Global Quote"].update(changes or {})
+    return answer
+
+class Parse(unittest.TestCase):
+    def test_good_answer(self):
+        got = quotes.parse_quote(sample(), "IBM", DAY)
+        self.assertEqual(got, IBM)
+
+    def test_rounds_half_up_to_cents(self):
+        answer = sample(changes={"05. price": "1.005"})
+        got = quotes.parse_quote(answer, "IBM", DAY)
+        self.assertEqual(got.cents, 101)
+
+    def test_refuses_bad_answers(self):
+        bad = [
+            [],
+            {"Information": "limit"},
+            {"Note": "slow down"},
+            {"Error Message": "bad call"},
+            {"Global Quote": {}},
+            {"Global Quote": ["IBM"]},
+            sample(changes={"01. symbol": "MSFT"}),
+            sample(changes={"05. price": "0.004"}),
+            sample(changes={"05. price": "-1"}),
+            sample(changes={"05. price": "NaN"}),
+            sample(changes={"05. price": "Infinity"}),
+            sample(changes={"05. price": "ten"}),
+            sample(changes={"05. price": None}),
+            sample(changes={
+                "07. latest trading day": "soon"}),
+            sample(changes={
+                "07. latest trading day": "2026-01-07"}),
+        ]
+        for answer in bad:
+            with self.subTest(answer=answer):
+                with self.assertRaises(QuoteError):
+                    quotes.parse_quote(answer, "IBM", DAY)
+
+    def test_missing_field(self):
+        answer = sample()
+        del answer["Global Quote"]["05. price"]
+        with self.assertRaises(QuoteError):
+            quotes.parse_quote(answer, "IBM", DAY)
+
+    def test_symbols(self):
+        self.assertEqual(
+            quotes.check_symbol(" brk.b "), "BRK.B")
+        for text in ("", "1BM", "IBM&apikey=x",
+                     "A" * 11, "IB M", "../x"):
+            with self.subTest(text=text):
+                with self.assertRaises(QuoteError):
+                    quotes.check_symbol(text)
+
+class Fetch(unittest.TestCase):
+    def test_request_shape(self):
+        seen = {}
+
+        def opener(request, timeout):
+            seen["request"] = request
+            seen["timeout"] = timeout
+            return io.BytesIO(b'{"ok": 1}')
+
+        got = quotes.fetch_json("IBM", "k3y", opener)
+        self.assertEqual(got, {"ok": 1})
+        request = seen["request"]
+        self.assertEqual(seen["timeout"], 10)
+        self.assertEqual(
+            request.get_header("User-agent"),
+            quotes.AGENT)
+        url = urllib.parse.urlsplit(request.full_url)
+        self.assertEqual(url.hostname,
+                         "www.alphavantage.co")
+        self.assertEqual(
+            urllib.parse.parse_qs(url.query),
+            {"function": ["GLOBAL_QUOTE"],
+             "symbol": ["IBM"], "apikey": ["k3y"]})
+
+    def test_agent_names_no_person(self):
+        self.assertTrue(quotes.AGENT.startswith(
+            "LinuxBook-stocks/1.0 "))
+        self.assertNotIn("@", quotes.AGENT)
+
+    def test_http_error_hides_key(self):
+        def opener(request, timeout):
+            raise urllib.error.HTTPError(
+                request.full_url, 503, "busy", {}, None)
+
+        with self.assertRaises(QuoteError) as caught:
+            quotes.fetch_json("IBM", "s3cret", opener)
+        self.assertIn("503", str(caught.exception))
+        self.assertNotIn("s3cret", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(
+            caught.exception.__suppress_context__)
+
+    def test_no_network(self):
+        def opener(request, timeout):
+            raise urllib.error.URLError("no route")
+
+        with self.assertRaises(QuoteError) as caught:
+            quotes.fetch_json("IBM", "k", opener)
+        self.assertIn("cannot reach",
+                      str(caught.exception))
+
+    def test_timeout(self):
+        def opener(request, timeout):
+            raise TimeoutError("timed out")
+
+        with self.assertRaises(QuoteError):
+            quotes.fetch_json("IBM", "k", opener)
+
+    def test_not_json(self):
+        def opener(request, timeout):
+            return io.BytesIO(b"<html>busy</html>")
+
+        with self.assertRaises(QuoteError):
+            quotes.fetch_json("IBM", "k", opener)
+
+class Key(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def test_environment_wins(self):
+        (self.folder / quotes.KEY_FILE).write_text("f")
+        env = {quotes.KEY_NAME: " e \n"}
+        self.assertEqual(
+            quotes.api_key(env, self.folder), "e")
+
+    def test_file(self):
+        (self.folder / quotes.KEY_FILE).write_text(
+            "from-file\n")
+        self.assertEqual(
+            quotes.api_key({}, self.folder), "from-file")
+
+    def test_missing_says_how_to_fix(self):
+        with self.assertRaises(QuoteError) as caught:
+            quotes.api_key({}, self.folder)
+        self.assertIn(quotes.KEY_NAME,
+                      str(caught.exception))
+
+    def test_offline_samples(self):
+        self.assertEqual(
+            quotes.offline_fetch("MSFT"), sample("MSFT"))
+        with self.assertRaises(QuoteError):
+            quotes.offline_fetch("TSLA")
+
+class Cache(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.answer = sample()
+        self.con = sqlite3.connect(":memory:")
+        quotes.open_cache(self.con)
+
+    def fetch(self, symbol):
+        self.calls.append(symbol)
+        return self.answer
+
+    def ask(self, now):
+        return quotes.get_quote(
+            self.con, "ibm", self.fetch, now, DAY)
+
+    def test_fresh_rule(self):
+        fresh = quotes.is_fresh
+        self.assertTrue(fresh(100, 100, 60))
+        self.assertTrue(fresh(100, 159, 60))
+        self.assertFalse(fresh(100, 160, 60))
+        self.assertFalse(fresh(100, 99, 60))
+
+    <<pyfrag:stocks-test-cache>>
+
+    def test_old_quote_is_fetched_again(self):
+        self.ask(0)
+        self.ask(quotes.MAX_AGE)
+        self.assertEqual(self.calls, ["IBM", "IBM"])
+
+    def test_clock_set_back_fetches_again(self):
+        self.ask(1000)
+        self.ask(500)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_bad_answer_is_not_saved(self):
+        self.answer = {"Information": "limit"}
+        with self.assertRaises(QuoteError):
+            self.ask(0)
+        rows = self.con.execute(
+            "select count(*) from quote").fetchone()
+        self.assertEqual(rows, (0,))
+
+class Ledger(unittest.TestCase):
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:")
+        game.open_game(self.con)
+
+    def test_starts_with_ten_thousand(self):
+        self.assertEqual(game.cash(self.con), 1_000_000)
+        game.open_game(self.con)
+        self.assertEqual(game.cash(self.con), 1_000_000)
+
+    def test_buy_and_sell(self):
+        game.buy(self.con, IBM, 4, "t1")
+        self.assertEqual(game.cash(self.con), 900_000)
+        self.assertEqual(game.holdings(self.con),
+                         [("IBM", 4)])
+        game.sell(self.con, IBM, 4, "t2")
+        self.assertEqual(game.cash(self.con), 1_000_000)
+        self.assertEqual(game.holdings(self.con), [])
+        sides = [t["side"]
+                 for t in game.trades(self.con)]
+        self.assertEqual(sides, ["buy", "sell"])
+
+    def test_overdraft_changes_nothing(self):
+        with self.assertRaises(game.TradeError):
+            game.buy(self.con, IBM, 41, "t1")
+        self.assertEqual(game.cash(self.con), 1_000_000)
+        self.assertEqual(game.holdings(self.con), [])
+        self.assertEqual(game.trades(self.con), [])
+
+    def test_exactly_all_the_cash(self):
+        game.buy(self.con, IBM, 40, "t1")
+        self.assertEqual(game.cash(self.con), 0)
+
+    def test_oversell_changes_nothing(self):
+        game.buy(self.con, IBM, 2, "t1")
+        with self.assertRaises(game.TradeError):
+            game.sell(self.con, IBM, 3, "t2")
+        self.assertEqual(game.holdings(self.con),
+                         [("IBM", 2)])
+        self.assertEqual(len(game.trades(self.con)), 1)
+
+    def test_whole_shares_only(self):
+        for shares in (0, -1, 1.5, True, "2", None):
+            with self.subTest(shares=shares):
+                with self.assertRaises(game.TradeError):
+                    game.buy(self.con, IBM, shares, "t")
+
+    def test_database_refuses_negative_cash(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.con.execute(
+                "update account set cash = -1")
+
+    def test_second_connection_sees_spending(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "g.db"
+        one = sqlite3.connect(path)
+        two = sqlite3.connect(path)
+        self.addCleanup(one.close)
+        self.addCleanup(two.close)
+        game.open_game(one)
+        game.open_game(two)
+        game.buy(one, IBM, 30, "t1")
+        with self.assertRaises(game.TradeError):
+            game.buy(two, IBM, 30, "t2")
+        self.assertEqual(game.cash(two), 250_000)
+
+    def test_portfolio(self):
+        game.buy(self.con, IBM, 2, "t1")
+        up = Quote("IBM", 30000, "2026-01-05")
+        report = game.portfolio(self.con, lambda s: up)
+        self.assertEqual(report["total"], 1_010_000)
+        self.assertEqual(report["rows"][0]["value"],
+                         60000)
+
+    def test_portfolio_without_a_quote(self):
+        game.buy(self.con, IBM, 2, "t1")
+
+        def price(symbol):
+            raise QuoteError("no quote for IBM")
+
+        report = game.portfolio(self.con, price)
+        self.assertIsNone(report["total"])
+        self.assertEqual(report["problems"],
+                         ["no quote for IBM"])
+
+    def test_money(self):
+        self.assertEqual(quotes.money(123456789),
+                         "$1,234,567.89")
+        self.assertEqual(quotes.money(5), "$0.05")
+
+@unittest.skipIf(webapp is None, "FastAPI not installed")
+class App(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.answers = dict(SAMPLES)
+        self.now = 1_767_600_000.0     # 2026-01-05
+
+        def fetch(symbol):
+            if symbol not in self.answers:
+                raise QuoteError(f"no quote for {symbol}")
+            return self.answers[symbol]
+
+        app = webapp.make_app(
+            fetch, Path(folder.name) / "t.db",
+            clock=lambda: self.now,
+            hosts=["testserver"])
+        self.client = TestClient(app)
+
+    def order(self, side, symbol, shares):
+        return self.client.post("/api/orders", json={
+            "side": side, "symbol": symbol,
+            "shares": shares})
+
+    def test_home_page(self):
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("$10,000.00", page.text)
+
+    def test_quote(self):
+        got = self.client.get("/api/quotes/ibm")
+        self.assertEqual(got.json(), {
+            "symbol": "IBM", "cents": 25000,
+            "day": "2026-01-02"})
+
+    def test_bad_symbol_is_400(self):
+        got = self.client.get("/api/quotes/IBM%26x")
+        self.assertEqual(got.status_code, 400)
+
+    def test_unknown_symbol_is_502(self):
+        got = self.client.get("/api/quotes/TSLA")
+        self.assertEqual(got.status_code, 502)
+
+    def test_buy_shows_on_page(self):
+        got = self.order("buy", "IBM", 2)
+        self.assertEqual(got.status_code, 200)
+        self.assertEqual(got.json()["cash"], 950_000)
+        page = self.client.get("/").text
+        self.assertIn("$9,500.00", page)
+        self.assertIn("buy 2\nIBM", page)
+
+    def test_refusals_are_400(self):
+        got = self.order("buy", "IBM", 41)
+        self.assertEqual(got.status_code, 400)
+        self.assertIn("not enough cash",
+                      got.json()["detail"])
+        got = self.order("sell", "MSFT", 1)
+        self.assertEqual(got.status_code, 400)
+
+    def test_malformed_orders_are_422(self):
+        for body in ({"side": "short", "symbol": "IBM",
+                      "shares": 1},
+                     {"side": "buy", "symbol": "<b>",
+                      "shares": 1},
+                     {"side": "buy", "symbol": "IBM",
+                      "shares": 0}):
+            with self.subTest(body=body):
+                got = self.client.post("/api/orders",
+                                       json=body)
+                self.assertEqual(got.status_code, 422)
+
+    def test_form_post_is_refused(self):
+        body = json.dumps({"side": "buy",
+                           "symbol": "IBM", "shares": 2})
+        for kind in ("text/plain",
+                     "application/x-www-form-urlencoded",
+                     None):
+            headers = {"content-type": kind} if kind else {}
+            with self.subTest(kind=kind):
+                got = self.client.post(
+                    "/api/orders", content=body,
+                    headers=headers)
+                self.assertEqual(got.status_code, 415)
+        page = self.client.get("/").text
+        self.assertIn("$10,000.00", page)
+
+    def test_other_hosts_are_refused(self):
+        got = self.client.get(
+            "/", headers={"host": "evil.example"})
+        self.assertEqual(got.status_code, 400)
+
+    def test_outside_text_is_escaped(self):
+        self.order("buy", "IBM", 1)
+        self.answers["IBM"] = {
+            "Information": "<script>alert(1)</script>"}
+        self.now += quotes.MAX_AGE
+        page = self.client.get("/").text
+        self.assertIn("&lt;script&gt;alert(1)", page)
+        self.assertNotIn("<script>alert", page)
+        self.assertIn("Worth: unknown", page)
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch21-webapps/projects/started/test_stocks.py>>=
+<<project:labs/ch21-webapps/projects/complete/test_stocks.py>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch33-slash>>=
+<<quiz:webapps-slash>>=
 {
   "question": "Why does the wiki refuse a page name that contains a slash?",
   "choices": [
     "Slashes are slow to store",
-    "The name would be a path, and a path can point outside the page folder",
+    "Once pages are saved as files, the name would be a path, and a path can point outside the wiki's folder",
     "MediaWiki uses slashes for headings",
     "A message board cannot have threads"
   ],
   "answer": 1,
-  "hint": "The name is a key. A path is a place on disk.",
-  "context": "A wiki page and a board thread are both a title plus text. The check on the title is what keeps the program inside its own folder. MediaWiki and a full board add accounts and history on top of that shape."
+  "hint": "Think about the day each page becomes a file named after the page.",
+  "context": "A wiki page and a board thread are both a title plus text. The check on the title is what keeps the program inside its own folder."
 }
 @
 
-<<quiz:ch33-framework>>=
+<<quiz:webapps-status>>=
 {
-  "question": "In this chapter, what is Next.js for, and what is FastAPI for?",
+  "question": "Alpha Vantage answers 200 OK with {\"Information\": \"...rate limit...\"}. What should the client do?",
   "choices": [
-    "Next.js stores the SQLite file, and FastAPI draws the CV",
-    "Next.js is the React site, with a route per page. FastAPI is the Python HTTP API in front of the game",
-    "Both are databases",
-    "FastAPI is a JavaScript component, and Next.js is a broker"
+    "Trust it: 200 means success",
+    "Treat it as a failed quote, and do not save it in the cache",
+    "Save it in the cache so the next request is faster",
+    "Retry in a loop until a price arrives"
   ],
   "answer": 1,
-  "hint": "React components are the page. FastAPI functions are the routes the page calls.",
-  "context": "The personal site is three sections. The trading game is accounts, positions, and a quote parser. The framework is the HTTP and the routing around those pieces."
+  "hint": "The status says a message arrived. Does this message contain a price?",
+  "context": "parse_quote checks the content: a quote for the symbol asked for, a price above zero, a sensible date. Only an answer that passes is cached. Retrying in a loop would use up the day's 25 requests."
 }
 @
 
-<<quiz:ch33-trade>>=
+<<quiz:webapps-key>>=
 {
-  "question": "The account holds 1000 cents. A buy of two shares at 1000 cents each arrives. What happens?",
+  "question": "Where should the game's API key live?",
   "choices": [
-    "The order is sent to a broker, and the game waits",
-    "The buy is rejected, and the position does not change",
-    "The cash goes negative and the shares are added",
-    "The price is stored as a binary fraction so the cost can shrink"
+    "In quotes.py, so the program always has it",
+    "In the page's JavaScript, so the browser can ask Alpha Vantage directly",
+    "In an environment variable, or a file that .gitignore keeps out of Git",
+    "In the URL of every page on the site"
+  ],
+  "answer": 2,
+  "hint": "Who can read a file you commit and push? Who can read the JavaScript a page sends?",
+  "context": "A key in committed code is public as soon as it is pushed. A key in the page's script is sent to every visitor. The server holds the key and asks on the browser's behalf."
+}
+@
+
+<<quiz:webapps-race>>=
+{
+  "question": "buy says \"update account set cash = cash - ? where id = 1 and cash >= ?\" instead of reading the cash first. Why?",
+  "choices": [
+    "It is shorter to type",
+    "Two orders arriving at once cannot both see the old balance and both spend it",
+    "SQLite cannot read and write in the same function",
+    "It makes the cache faster"
   ],
   "answer": 1,
-  "hint": "The cost is 2000 cents. The account does not hold that much. The row stays as it was.",
-  "context": "Prices are integer cents. The quote JSON may name a real ticker. The order is written only in this database. Selling shares you do not hold is the same kind of refusal."
+  "hint": "Imagine two requests on two threads, each reading $10,000.",
+  "context": "The check and the change are one statement, so SQLite finishes one before it starts the other. rowcount says whether the money was there."
+}
+@
+
+<<quiz:webapps-csrf>>=
+{
+  "question": "Why does POST /api/orders refuse a body sent as text/plain, even when the text is valid JSON?",
+  "choices": [
+    "FastAPI cannot read text/plain",
+    "A form on another site can send text/plain, but not application/json",
+    "text/plain is slower",
+    "So that curl cannot be used"
+  ],
+  "answer": 1,
+  "hint": "Which content types can a plain HTML form send?",
+  "context": "That forged request is cross-site request forgery (CSRF). Sites with logins also put a secret CSRF token in each form."
+}
+@
+
+<<quiz:webapps-escape>>=
+{
+  "question": "A quote error contains <script>alert(1)</script>. What does the game's page show?",
+  "choices": [
+    "An alert box",
+    "Nothing; the line is removed",
+    "The characters themselves, because the template escapes < as &lt;",
+    "A 500 error"
+  ],
+  "answer": 2,
+  "hint": "Jinja2, as FastAPI sets it up, escapes every hole in an .html template.",
+  "context": "Cross-site scripting (XSS) is outside text treated as part of the page's program. Escaping on the server and textContent in the browser are the two defenses this book uses."
 }
 @
 
@@ -809,38 +2272,68 @@ print(cash_of(con, "mia"))
 \section{For more information}
 % ===================================================================
 
-MediaWiki's installation guide is the large version of the wiki,
-once you want accounts and history. React's documentation and the
-Next.js site are the JavaScript side of the personal page.
-FastAPI's tutorial is the HTTP side of the game. The Python
-tutorial's chapter on classes is the language the wiki is written
-in. When you save a live quote, use a provider you have the right
-to call, and keep treating the result as a paper order.
+FastAPI's tutorial goes route by route through everything this
+chapter used, and its page on templates shows the Jinja2 setup.
+OWASP, the Open Worldwide Application Security Project, keeps short
+``cheat sheets'' on exactly the attacks in this chapter: XSS, CSRF,
+and SQL injection. Read Alpha Vantage's documentation for the other
+things the same key can ask for, such as a year of daily prices for
+a chart, and read the terms of any service before you build on it.
+MediaWiki's installation guide is the large version of the wiki.
+React's documentation and the Next.js site are the JavaScript side
+of the personal page.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://www.mediawiki.org/}
-\item \url{https://react.dev/}
-\item \url{https://nextjs.org/}
-\item \url{https://fastapi.tiangolo.com/}
-\item \url{https://docs.python.org/3/tutorial/}
-\item Chapter~\ref{ch:html}, Chapter~\ref{ch:db}, and Chapter~\ref{ch:float}.
+\item Alpha Vantage, API documentation (\texttt{GLOBAL\_QUOTE}).
+  \url{https://www.alphavantage.co/documentation/}
+\item Alpha Vantage, free key and limits (25 requests a day).
+  \url{https://www.alphavantage.co/support/}
+\item Alpha Vantage, Terms of Service (personal, non-commercial use).
+  \url{https://www.alphavantage.co/terms_of_service/}
+\item Finnhub, pricing and terms of service.
+  \url{https://finnhub.io/pricing},
+  \url{https://finnhub.io/terms-of-service}
+\item FastAPI documentation, including templates and testing.
+  \url{https://fastapi.tiangolo.com/}
+\item Jinja2 documentation, on autoescaping.
+  \url{https://jinja.palletsprojects.com/}
+\item OWASP, Cross Site Scripting Prevention Cheat Sheet.
+  \url{https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html}
+\item OWASP, Cross-Site Request Forgery Prevention Cheat Sheet.
+  \url{https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html}
+\item MDN, ``Using HTTP cookies'' and ``Cross-Origin Resource Sharing
+  (CORS)''. \url{https://developer.mozilla.org/en-US/docs/Web/HTTP}
+\item \url{https://www.mediawiki.org/}, \url{https://react.dev/},
+  \url{https://nextjs.org/}
+\item Chapter~\ref{ch:net}, Chapter~\ref{ch:db},
+  Chapter~\ref{ch:python}, Chapter~\ref{ch:html}, and
+  Chapter~\ref{ch:float}.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{API key.} A long random string that tells a web API which account a request belongs to. Keep it out of code and out of Git, as you would a password.
 \paragraph{Component.} A function, in React, that returns a piece of a page. The personal site is three of them.
-\paragraph{FastAPI.} A Python framework that maps a function to an HTTP path. Uvicorn is a server that runs it.
+\paragraph{Cross-site request forgery (CSRF).} A page on another site making your browser send a request to a site you use, without your meaning to. Refusing anything but JSON, and secret tokens in forms, are defenses.
+\paragraph{Cross-site scripting (XSS).} Text from outside a program reaching a page as markup or script, so the browser runs it. Escaping output and \texttt{textContent} prevent it.
+\paragraph{Dependency injection.} Handing a function the things it depends on (the network, the clock, a database) as arguments, so a test can hand it made-up ones.
+\paragraph{Escaping.} Replacing characters that mean something in a format, such as \texttt{<} in HTML, with a spelling that shows the character instead (\texttt{\&lt;}).
+\paragraph{FastAPI.} A Python web framework that maps a function to an HTTP method and path. Uvicorn is a server that runs it.
 \paragraph{Message board.} A set of threads, each thread a list of replies. The name check is the same one a wiki needs.
 \paragraph{Next.js.} A framework that hosts React components on routes and can render them on the server.
-\paragraph{Paper trading.} A game that uses quote data and keeps the orders in its own database. No order is sent to a broker.
+\paragraph{Paper trading.} A game that uses real or sample prices and keeps the orders in its own database. No order is sent to a broker.
+\paragraph{Rate limit.} How many requests a service allows in a period. Alpha Vantage's free key allows 25 a day.
 \paragraph{React.} A JavaScript library of components, released in 2013, used here for the personal site.
-\paragraph{Wiki.} A set of named pages that a reader can change. The lab is a dictionary with a rule about names. MediaWiki is the full application.
+\paragraph{Route.} An HTTP method and a path, joined to the function on the server that answers them.
+\paragraph{Web session.} The server's memory of who is logged in, found through a cookie the browser sends with each request.
+\paragraph{Web template.} An HTML file with holes that a template library such as Jinja2 fills in for each request.
+\paragraph{Wiki.} A set of named pages that a reader can change. The lab's is a dictionary with a rule about names. MediaWiki is the full application.
 
 <<beamer:ch21>>=
 \title{Web applications}
-\subtitle{Pages, an API, and a paper market}
+\subtitle{Pages, an API, and a paper-trading game}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
@@ -849,21 +2342,30 @@ to call, and keep treating the result as a paper order.
 \begin{frame}{Small on purpose}
   \begin{itemize}
     \item A wiki is pages. A board is threads and replies.
-    \item A slash in the name is a path. Refuse it.
+    \item A slash in a name is a path. Refuse it.
   \end{itemize}
 \end{frame}
 \begin{frame}{Frameworks}
   \begin{itemize}
+    \item A route is a method and a path, joined to a function.
     \item React is components. Next.js puts them on routes.
-    \item FastAPI maps a Python function to an HTTP path.
-    \item The function underneath is still yours.
+    \item FastAPI maps a Python function to an HTTP route.
   \end{itemize}
 \end{frame}
-\begin{frame}{Two projects}
+\begin{frame}{Real quotes, carefully}
   \begin{itemize}
-    \item A personal site: CV, photographs, hobbies.
-    \item A paper market: accounts, real tickers, integer cents.
-    \item A buy that costs more than the cash is rejected. No broker is called.
+    \item Alpha Vantage: free key, 25 requests a day, last close.
+    \item The key lives in the environment, never in Git.
+    \item Check the content: 200 OK can still mean ``no''.
+    \item Cache for an hour; tests use made-up answers.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The game}
+  \begin{itemize}
+    \item Cash, shares, and trades in SQLite, in whole cents.
+    \item The cash check is inside the \texttt{update}.
+    \item Templates escape; JSON-only orders stop CSRF.
+    \item A game on 127.0.0.1, not investment advice.
   \end{itemize}
 \end{frame}
 \end{document}
