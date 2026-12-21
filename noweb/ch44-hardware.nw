@@ -5,28 +5,430 @@
 
 Chapter~\ref{ch:logic} built an adder out of gates and wrote it as
 Python. The function ran when you called it, then it was gone.
-This chapter writes the same adder in Verilog. A module is not a
-function you call. It is a circuit. The wires have values for as
-long as the inputs do, and a tool can turn the text into gates.
+This chapter writes the same adder in Verilog, one of the hardware
+description languages (HDLs) of that chapter, whose text describes a
+circuit instead of a list of steps. A Verilog module is not a
+function you call. It is a circuit. Its wires have values for as
+long as its inputs do, and a tool can turn the text into gates.
 
 Here is the task. By the end of the chapter, a four-bit multiplier
 written in Verilog takes all 256 pairs of four-bit numbers, one
 pair at a time, through a handshake, and a simulator on your own
 machine prints \texttt{ok} because every product matched. Nothing
 is soldered, and no board is bought. On the way, the half adder,
-the full adder, and the ALU from the machine of
+the full adder, and an ALU like the one in the machine of
 Chapter~\ref{ch:arch} become modules, and a clock gives them a
 memory.
+
+Before you write a circuit, look at the ones you already own.
+
+% WORKBENCH: Ch44.1 in doc/questionnaire.md (the author's experience
+% with hardware description languages or hardware teams) is not yet
+% answered. Add a workbench box here when doc/answers.md has it.
+
+% ===================================================================
+\section{The circuits in your own machine}
+% ===================================================================
+
+Linux will tell you what hardware it is running on. Type these two
+commands. \texttt{nproc} prints how many processors Linux can hand
+work to. \texttt{lscpu} describes them, and \texttt{head -12} keeps
+the first twelve lines.
+
+<<bash:hw-cores>>=
+nproc
+lscpu | head -12
+@
+
+Every output in this section comes from the machine the book was
+tested on: a Debian container on a Mac with an Apple M4 Pro chip.
+On a Mac, Docker runs Linux inside a \emph{virtual machine}, a
+program that pretends to be a computer, so each number below
+describes either the real Mac or the pretend computer. The text
+says which. Your laptop will print different numbers, and that is
+the point of running the commands yourself.
+
+<<text:hw-cores-out>>=
+14
+Architecture:                            aarch64
+CPU op-mode(s):                          64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  14
+On-line CPU(s) list:                     0-13
+Vendor ID:                               Apple
+Model name:                              -
+Model:                                   0
+Thread(s) per core:                      1
+Core(s) per cluster:                     14
+Socket(s):                               -
+Cluster(s):                              1
+@
+
+\subsection{CPU, cores, threads, and the clock}
+
+The \emph{CPU} (central processing unit) is the chip that runs your
+programs' instructions. A \emph{core} is one complete
+instruction-running unit inside it: it fetches an instruction,
+works out what it means, does it, and moves on, as in
+Chapter~\ref{ch:arch}. A chip with 14 cores can run 14 streams of
+instructions at the same moment. Some cores can also keep two
+streams going at once by sharing their parts between them. Each
+stream is a \emph{hardware thread}, and \texttt{lscpu} reports
+them as \texttt{Thread(s) per core}. Here that is 1, so
+\texttt{CPU(s): 14} is 14 cores. On a chip that runs two threads
+per core, \texttt{CPU(s)} is twice the number of cores.
+
+The 14 is real. Docker on that Mac is set to pass every core of
+the M4 Pro through to the virtual machine, and Apple lists the chip as 10 performance
+cores and 4 efficiency cores (as of 2026). The virtual machine
+hides the rest. \texttt{Model name} is a dash, and nothing says
+which cores are which. \texttt{aarch64} is the instruction set,
+64-bit ARM. Laptops with Intel or AMD chips print \texttt{x86\_64} there
+instead, with a model name such as an Intel Core or AMD Ryzen part.
+
+The same facts are in a file. \texttt{/proc/cpuinfo} is not stored
+on any disk. The kernel writes it fresh each time a program reads
+it, with one block per processor.
+
+<<bash:hw-cpuinfo>>=
+grep -c '^processor' /proc/cpuinfo
+grep -m1 'CPU implementer' /proc/cpuinfo
+@
+
+<<text:hw-cpuinfo-out>>=
+14
+CPU implementer	: 0x61
+@
+
+\texttt{grep -c} counts matching lines, one per processor: 14
+again. On an ARM chip, \texttt{CPU implementer} is the maker's
+code, and \texttt{0x61} is Apple's. On an x86 laptop, try
+\texttt{grep -m1 'model name' /proc/cpuinfo} instead. It prints
+the chip's full name.
+
+A core does its work in steps timed by a clock, the signal of
+Chapter~\ref{ch:logic} that goes 0, 1, 0, 1 at a steady rate. On
+each rising edge every flip-flop in the core takes its new value,
+exactly as the flip-flops later in this chapter do. The
+\emph{clock speed} is how many rising edges come each second. At
+3~GHz (3 billion a second) one cycle lasts a third of a
+nanosecond, and in that time light travels about 10 centimeters.
+How much a core gets done also depends on its \emph{IPC},
+instructions per clock: how many instructions it finishes, on
+average, in each cycle. A core at 3~GHz finishing 4 instructions a
+clock does 12 billion a second. One at 4~GHz finishing 2 a clock
+does 8 billion, so the faster clock loses. This \texttt{lscpu}
+shows no clock speed at all, because the virtual machine does not
+report one. On many laptops \texttt{lscpu} prints a line
+\texttt{CPU max MHz}.
+
+\subsection{Memory and storage}
+
+\emph{RAM} (random-access memory) holds the programs that are
+running and the data they are using. It is fast, and it forgets
+everything when the power goes off. \texttt{free -h} reports it in
+sizes a person can read.
+
+<<bash:hw-memory>>=
+free -h
+grep MemTotal /proc/meminfo
+@
+
+<<text:hw-memory-out>>=
+               total        used        free      shared  buff/cache   available
+Mem:           7.7Gi       694Mi       3.3Gi       696Ki       3.9Gi       7.0Gi
+Swap:          1.0Gi          0B       1.0Gi
+MemTotal:        8024304 kB
+@
+
+\texttt{Gi} is a gibibyte, $2^{30}$ bytes, and \texttt{kB} in
+\texttt{/proc/meminfo} means kibibytes, $2^{10}$ bytes. The two
+totals agree: 8,024,304 / 1,048,576 is 7.65, which rounds to 7.7.
+This number describes the pretend computer, not the Mac. The Mac
+has 24~GB. Docker gave its virtual machine about 8. The
+\texttt{used}, \texttt{free}, and \texttt{buff/cache} columns
+change from one run to the next. \texttt{buff/cache} is memory
+Linux is using to keep recently read files handy, and it gives
+that memory back when a program needs it. That is why
+\texttt{available}, not \texttt{free}, is the column to read.
+
+\emph{Storage} keeps files when the power is off. A hard disk drive
+(HDD) stores bits on spinning magnetic platters, read by an arm
+that moves across them. A solid-state drive (SSD) stores them in
+flash memory chips and has no moving parts. NVMe is the way most
+current SSDs talk to the rest of the machine, over the PCIe bus
+described below. A spinning disk's slowness is easy to work out.
+At 7,200 revolutions a minute the platter turns 120 times a
+second, so one turn takes 8.3 milliseconds. On average the data
+you want is half a turn away: 4.2 milliseconds of waiting before
+the first byte, during which a 3~GHz core runs 12.5 million
+cycles. An SSD has no platter to wait for.
+
+<<bash:hw-disks>>=
+lsblk -d -o NAME,SIZE,ROTA,TYPE
+@
+
+\texttt{lsblk} lists block devices (disks). \texttt{-d} leaves out
+the partitions, and \texttt{ROTA} is 1 for a disk that rotates and
+0 for one that does not. In the container the list also has
+sixteen lines for \texttt{nbd0} to \texttt{nbd15}, empty 0-byte
+placeholders the virtual machine creates. Here are the other two.
+
+<<text:hw-disks-out>>=
+NAME    SIZE ROTA TYPE
+vda   926.4G    1 disk
+vdb   600.5M    1 disk
+@
+
+\texttt{vda} is the virtual machine's disk, which is a file on the
+Mac's SSD. It says \texttt{ROTA 1} anyway, because the pretend disk
+does not tell Linux what is underneath it. The tools report what
+they are told. On a laptop with an NVMe SSD you see a line such as
+\texttt{nvme0n1 476.9G 0 disk}, like the example in
+Chapter~\ref{ch:install}.
+
+\subsection{Buses, lanes, and bandwidth}
+
+A \emph{bus} is a set of wires that carries data between parts of
+a machine. The four-wire \texttt{a[3:0]} later in this chapter is a
+tiny bus inside one circuit. \emph{Memory bandwidth} is how many
+bytes a second the bus between the processor and RAM can carry. It
+is the bus width in bytes times the number of transfers each wire
+makes in a second. The program below does that multiplication for
+three memory systems and one PCIe slot.
+
+\emph{PCIe} (PCI Express) is the bus that connects graphics cards,
+NVMe drives, and network cards to the processor. It is built from
+\emph{lanes}. A lane is two pairs of wires, one pair for each
+direction, and a slot has 1, 4, 8, or 16 of them. A PCIe 4.0 lane
+makes 16 billion transfers a second, and 130 bits on the wire carry
+128 bits of data, so one lane moves about 1.97~GB a second each
+way.
+
+<<py:hw-bandwidth>>=
+def gb_per_s(bus_bits, megatransfers):
+    # bytes per transfer, times transfers per second
+    return bus_bits / 8 * megatransfers / 1000
+
+print("DDR5-5600, one channel",
+      round(gb_per_s(64, 5600), 1))
+print("M4 Pro, 256-bit, 8533",
+      round(gb_per_s(256, 8533), 1))
+print("RTX 5090, 512-bit, 28000",
+      round(gb_per_s(512, 28000), 1))
+lane = 16000 * 128 / 130 / 8 / 1000
+print("PCIe 4.0 x16", round(16 * lane, 1))
+@
+
+<<text:hw-bandwidth-out>>=
+DDR5-5600, one channel 44.8
+M4 Pro, 256-bit, 8533 273.1
+RTX 5090, 512-bit, 28000 1792.0
+PCIe 4.0 x16 31.5
+@
+
+One 64-bit channel of DDR5-5600, the memory in many PC laptops,
+moves 8 bytes 5,600 million times a second: 44.8~GB/s. Laptops
+usually have two channels, so 89.6. Apple gives the M4 Pro's
+bandwidth as 273~GB/s and does not publish its bus width.
+Reviewers report memory running at 8,533 million transfers a
+second. 273 divided by 8.533 is 32 bytes, which is a 256-bit bus,
+and the program's 273.1 is that calculation checked the other way.
+The last memory line is a graphics card, below.
+
+\texttt{lspci} lists the devices on the PCI and PCIe buses, and
+\texttt{lsusb} lists the devices on USB. Both come from Debian's
+\texttt{pciutils} and \texttt{usbutils} packages. In the container,
+the first four lines of \texttt{lspci} are:
+
+<<text:hw-lspci-out>>=
+00:00.0 Host bridge: Apple Inc. Device 1a05
+00:01.0 Ethernet controller: Red Hat, Inc. Virtio 1.0 network device (rev 01)
+00:05.0 Communication controller: Red Hat, Inc. Virtio 1.0 console (rev 01)
+00:06.0 Mass storage controller: Red Hat, Inc. Virtio 1.0 block device (rev 01)
+@
+
+Almost every device in that list is pretend. \emph{Virtio} is a set
+of standard imaginary devices that virtual machines offer: a
+network card, a console, disks. On a laptop, \texttt{lspci} shows
+real parts instead, such as a \texttt{VGA compatible controller}
+(the graphics chip), a \texttt{Non-Volatile memory controller}
+(the NVMe SSD), and a \texttt{Network controller} (the Wi-Fi).
+\texttt{lsusb} in the container shows only two virtual USB
+controllers. On a laptop it lists the webcam, the keyboard, and
+whatever you have plugged in.
+
+\subsection{The GPU, and why it has thousands of lanes}
+
+A \emph{GPU} (graphics processing unit) is a chip built from a
+great many simple arithmetic units that all run the same
+instruction on different data, as Section~\ref{ch:gpuarch}
+explains. \emph{VRAM} (video RAM) is the GPU's own memory, on the
+graphics card next to the chip. The reason for so many simple units
+is arithmetic you can do yourself. A 4K screen is
+$3840 \times 2160$ pixels, and a game redraws it 60 times a second.
+Suppose each pixel needs 1,000 arithmetic operations. That is a
+round number made up for this example; real games vary widely.
+
+<<py:hw-lanes>>=
+pixels = 3840 * 2160 * 60
+ops = pixels * 1000
+print("pixels per second", pixels)
+core = 4e9 * 4  # 4 GHz, 4 operations a clock
+print("fast cores needed", round(ops / core))
+gpu = 21760 * 2.41e9  # lanes times clock
+print("GPU lane-cycles", f"{gpu:.2e}")
+print("times over", round(gpu / ops))
+@
+
+<<text:hw-lanes-out>>=
+pixels per second 497664000
+fast cores needed 31
+GPU lane-cycles 5.24e+13
+times over 105
+@
+
+Half a billion pixels a second at 1,000 operations each would keep
+31 very fast CPU cores busy. The GeForce RTX 5090, NVIDIA's top
+gaming card when it launched in January 2025, has 21,760 lanes (NVIDIA calls them CUDA
+cores) at up to 2.41~GHz. That is more than 100 times the work this
+example needs. Each lane is far simpler than a CPU core, with no
+branch prediction and no reordering, so many thousands of them fit
+on one chip. The card's 32~GB of VRAM sits on a 512-bit bus.
+Reviewers report the memory at 28 billion transfers a second per
+wire, which is the 1,792~GB/s in the bandwidth program: more than
+six times the M4 Pro's, because a GPU's lanes read memory at a
+furious rate.
+
+\subsection{Power, heat, and firmware}
+
+Every switching transistor turns electrical energy into heat.
+\emph{Power} is energy per second, in watts. \emph{TDP} (thermal
+design power) is the heat a chip's cooling is designed to carry
+away while the chip works flat out. NVIDIA rates the RTX 5090 at
+575~W of total graphics power and asks for a 1,000~W power supply
+for the whole PC. A laptop cannot carry that much heat away, which
+is one reason a laptop's chip is smaller and slower.
+
+\texttt{sensors}, from the \texttt{lm-sensors} package, prints the
+temperature and fan readings a machine's monitoring chips report.
+In the container it prints \texttt{No sensors found!}, because the
+virtual machine has no such chips. On a laptop it prints a few
+temperatures in degrees Celsius. On a machine with an NVIDIA card
+and NVIDIA's driver, \texttt{nvidia-smi} prints a table with the
+driver version, each GPU's name, temperature, power draw against
+its limit, VRAM used out of total, and which programs are using
+it. The machine this book was tested on has no NVIDIA card, so
+that table is described here, not shown.
+
+\emph{Firmware} is software stored in a chip on the board or the
+device itself, not on your disk. The UEFI firmware is what runs
+when you press the power button. It checks the
+hardware and starts the boot loader, which starts Linux. SSDs, GPUs,
+and Wi-Fi cards run firmware of their own, and Linux loads some of
+it from \texttt{/lib/firmware} at boot.
+
+<<cookbook:inspect-hardware>>=
+{
+  "title": "What hardware is this?",
+  "steps": [
+    "nproc",
+    "lscpu",
+    "free -h",
+    "lsblk -o NAME,SIZE,ROTA,TYPE,TRAN",
+    "lspci",
+    "lsusb",
+    "sensors"
+  ],
+  "note": "lspci, lsusb, and sensors come from pciutils, usbutils, and lm-sensors (lm_sensors on Fedora). None of these needs sudo. Inside a container or a virtual machine, the core count is usually real, the memory total is the virtual machine's share, and the devices are pretend."
+}
+@
+
+<<quiz:hw-vm-memory>>=
+{
+  "question": "On a Mac with 24 GB of memory, free -h inside a Docker container reports total 7.7Gi. Why?",
+  "choices": [
+    "free -h rounds down to the nearest 8",
+    "Docker's virtual machine was given about 8 GB",
+    "Linux cannot use more than 8 GB on an ARM chip",
+    "The other 16 GB is buff/cache"
+  ],
+  "answer": 1,
+  "hint": "Ask which computer free is describing.",
+  "context": "On a Mac, Docker runs Linux in a virtual machine. Tools inside it report the virtual machine: its memory share, its pretend disks, its virtio devices. The core count happened to be real here, because Docker was set to pass every core through."
+}
+@
+
+% ===================================================================
+\section{Why chips are written, not drawn}
+% ===================================================================
+
+The Intel 4004, sold from 1971 and usually called the first
+commercial microprocessor, had 2,300 transistors. It worked on 4 bits at a
+time, the same width as the adder in this chapter. NVIDIA's
+Blackwell B200, announced in 2024, has 208 billion, on two pieces
+of silicon joined in one package. Count how many times the number
+doubled, and how often.
+
+<<py:hw-moore>>=
+import math
+doublings = math.log2(208e9 / 2300)
+years = 2024 - 1971
+print("doublings", round(doublings, 1))
+print("years per doubling",
+      round(years / doublings, 1))
+@
+
+<<text:hw-moore-out>>=
+doublings 26.4
+years per doubling 2.0
+@
+
+Twenty-six doublings in 53 years is one every two years. Gordon
+Moore saw this coming. In 1965 he noticed that the number of
+components on the cheapest-to-make chip was doubling every year,
+and predicted it would go on for at least ten. In 1975 he revised
+the rate to a doubling every two years. That pattern is
+\emph{Moore's law}. It is not a law of physics. It is an
+observation about manufacturing and money that the industry worked
+for decades to keep true.
+
+More transistors were half the gift. The other half was
+\emph{Dennard scaling}, from a 1974 paper by Robert Dennard and his
+colleagues at IBM. Shrink a transistor's length, width, and voltage
+all by the same factor, they showed, and it switches faster while
+using less power, and the power falls exactly as fast as its area
+does. The power per square millimeter stays the same. So each new
+generation gave more transistors, at a higher clock speed, for the
+same heat. Around the middle of the 2000s that stopped. Voltages
+could not keep falling, because a transistor built for a very low
+voltage leaks current even when it is switched off. Clock speeds
+leveled off at a few gigahertz, and designers spent the new
+transistors on more cores and wider GPUs instead of faster ones.
+The author's own account of what that meant for GPUs is in
+Section~\ref{sec:ai-why}.
+
+Nobody places 208 billion transistors, or even 2,300, by hand
+anymore. Engineers write a description of registers and the logic
+between them, called \emph{RTL} (register-transfer level), and
+tools turn it into transistors. The rest of this chapter writes
+RTL.
 
 % ===================================================================
 \section{One description, two chips}
 % ===================================================================
 
-An FPGA is a chip that has already been manufactured. Inside it is
-a grid of gates and a fabric that can connect them. What you
-``program'' is the connections. The transistors do not change. An
-ASIC is a chip whose gates will be manufactured for this design.
-A foundry builds the transistors you described. One of these is a
+An \emph{FPGA} (field-programmable gate array) is a chip that has
+already been manufactured. Inside it is a grid of small logic
+blocks and a web of switchable wires between them. Each block holds
+a \emph{lookup table} (LUT): a tiny memory, 16 bits in a Lattice
+iCE40, that stores the output for every combination of its four
+inputs, so it can act as any four-input gate. Each block also has a
+flip-flop. What you ``program'' is the tables and the connections.
+The transistors do not change. An \emph{ASIC}
+(application-specific integrated circuit) is a chip whose gates
+will be manufactured for this design. A \emph{foundry}, a chip
+factory, builds the transistors you described. One of these is a
 configuration of a part you can buy. The other is a part that does
 not exist until someone fabricates it.
 
@@ -40,20 +442,36 @@ enough to say in one pass.
       \texttt{vvp} runs it. You find out whether the adder adds,
       on your own machine, with no chip involved.
 \item Synthesize it. Yosys reads the same text and produces a
-      netlist of gates.
-\item For an FPGA, place and route that netlist onto the grid.
+      \emph{netlist}: a list of gates, or of an FPGA's blocks, and
+      the wires between them.
+\item For an FPGA, \emph{place and route} that netlist: choose
+      which block does each job, and which wires connect them.
       The free path for a Lattice iCE40 is Yosys, nextpnr, and
-      Project IceStorm. The result is a bitstream. You load it
+      Project IceStorm. The result is a \emph{bitstream}, the
+      file of bits that sets every table and switch. You load it
       onto the board.
-\item For an ASIC, the netlist goes on toward a layout. OpenLane
-      and OpenROAD are the free tools that carry a design in that
-      direction. A foundry is the last step. This book stops at
-      simulation. The description is the part both targets share.
+\item For an ASIC, the netlist goes on toward a layout, the
+      drawing of every transistor and wire. OpenLane and OpenROAD
+      are free tools that carry a design in that direction. A
+      foundry is the last step. This book stops at simulation and
+      synthesis. The description is the part both targets share.
 \end{enumerate}
 
 You do not need a board to do the work in this chapter. You need
-a simulator. GTKWave opens a waveform if you want to see the wires
-against the clock instead of reading a printout.
+a simulator. GTKWave draws the waveform, each wire's value against
+time as in Chapter~\ref{ch:logic}, if you would rather see the
+wires against the clock than read a printout.
+
+Verilog was created in 1984 at Gateway Design Automation and became
+the IEEE 1364 standard in 1995. Its successor, SystemVerilog, is
+IEEE 1800, which took in all of Verilog in 2009. The flag
+\texttt{-g2012} in the commands below tells Icarus Verilog to read
+the 2012 edition of IEEE 1800. One surprise comes with it:
+SystemVerilog reserves more words than Verilog did, and
+\texttt{expect} is one of them. An earlier draft of this chapter's
+testbench named an array \texttt{expect}, and \texttt{iverilog}
+stopped with \texttt{syntax error} on every line that used it. If a
+plain-looking name will not compile, check whether it is a keyword.
 
 <<package:iverilog>>=
 {
@@ -105,8 +523,8 @@ The four rows are the whole module. \texttt{0 0} gives sum 0,
 carry 0. \texttt{1 1} gives sum 0, carry 1, which is the two's
 place of \texttt{1 + 1}.
 
-A testbench is the part that \emph{is} a program. It pokes the
-inputs and prints the wires. The circuit under test does not
+A testbench, as in Chapter~\ref{ch:logic}, is the part that
+\emph{is} a program. It pokes the inputs and prints the wires. The circuit under test does not
 contain the print. The delay is there so the continuous
 assignments settle before the print reads them.
 
@@ -136,7 +554,7 @@ endmodule
     "iverilog -g2012 -s tb -o /tmp/hw *.v",
     "vvp /tmp/hw"
   ],
-  "note": "A line that says ok means every check in the testbench passed. gtkwave dump.vcd is the same run as a picture, once the testbench writes a vcd. The Python in the lab checks the multiplier without iverilog."
+  "note": "A line that says ok means every check in the testbench passed; a failed check prints FAIL and its name. vvp /tmp/hw +vcd also writes dump.vcd in this folder, and gtkwave dump.vcd shows the same run as a picture. The Python in the lab checks the multiplier without iverilog."
 }
 @
 
@@ -311,19 +729,54 @@ print("15+1", ripple(15, 1))
 @
 
 Add prints \texttt{(8, 0)}. Subtract prints \texttt{(2, 1)}: the
-low four bits are 2, and the carry out is 1 because 5 was large
-enough that the unsigned subtraction did not wrap. AND prints
+low four bits are 2, and the carry out is 1 because $5 \ge 3$, so
+the unsigned subtraction did not need to borrow. AND prints
 \texttt{(1, 0)}. OR prints \texttt{(7, 0)}. Fifteen plus one
 prints \texttt{(0, 1)}.
+
+Now let a tool count the gates. Yosys reads a script of commands
+from a file whose name ends in \texttt{.ys}. This one, in the lab's
+\texttt{complete} folder, reads the three adder files, synthesizes
+\texttt{ripple4} with the module boundaries flattened away, maps
+it onto plain AND, OR, and XOR gates, and prints statistics.
+
+<<text:hw-ripple-ys>>=
+read_verilog half_adder.v full_adder.v ripple4.v
+synth -flatten -top ripple4
+abc -g simple
+opt_clean
+tee -o /dev/stdout stat
+@
+
+<<bashfrag:hw-yosys-ripple>>=
+cd labs/ch44-hardware/projects/complete
+yosys -q ripple4.ys | grep '\$_'
+@
+
+<<text:hw-yosys-ripple-out>>=
+     $_AND_                          8
+     $_OR_                           4
+     $_XOR_                          8
+@
+
+\texttt{-q} keeps Yosys quiet except for what the script prints,
+and \texttt{grep} keeps the lines that name a gate type. Twenty
+gates is four full adders of five gates each: two XORs, two ANDs,
+and an OR, exactly the drawing from Chapter~\ref{ch:logic}. The
+full statistics also list twelve \texttt{\$scopeinfo} cells. Those
+are notes recording where the module boundaries were, not gates.
+This run used Yosys 0.52 from Debian 13; another version may lay
+the gates out differently.
 
 % ===================================================================
 \section{A flip-flop, a register, and a counter}
 % ===================================================================
 
-Everything above is combinational. The output is a function of the
-inputs right now. A processor also has to remember. A D flip-flop
-copies its input to its output on the rising edge of a clock, and
-holds that bit until the next rising edge.
+Everything above is combinational: the output is a function of the
+inputs right now. A processor also has to remember. The D
+flip-flop of Chapter~\ref{ch:logic} copies its input to its output
+on the clock's rising edge and holds that bit until the next one.
+Here it is in Verilog.
 
 <<vfrag:hw-dff>>=
 module dff (
@@ -388,7 +841,10 @@ in a block that describes combinational logic, if you write one.
 The half adder did not need a block at all. \texttt{assign} was
 enough.
 
-A register is the flip-flop widened to a bus, with a load enable.
+\maxim{On a clock edge, write \texttt{<=}: every flip-flop reads the old values before any of them changes.}
+
+A register is the flip-flop widened to a bus. This one adds a load
+enable.
 When \texttt{load} is 0, the rising edge leaves \texttt{q} alone.
 
 <<vfrag:hw-reg>>=
@@ -473,17 +929,18 @@ second stage is the previous bit. The counter prints
 \section{A traffic light, and a UART transmitter}
 % ===================================================================
 
-A controller is a register that holds a state, and combinational
-logic that decides the next state and the outputs. The register is
-the flip-flop above. The decision is the kind of logic the half
-adder was made of. Put together, they are a finite state machine.
+A controller is a finite-state machine, like the turnstile in
+Chapter~\ref{ch:logic}: a register that holds a state, and
+combinational logic that decides the next state and the outputs.
+In Verilog the register is a clocked \texttt{always} block, and
+the decision is the \texttt{if} inside it.
 
 The traffic light has three states, and the state \emph{is} the
 color. Green lasts four clocks, yellow two, red four, then green
 again. The counter \texttt{ticks} is a second register. This is a
-Moore machine: the color depends on the state, not on a separate
-input. There is no input besides the clock and reset. The machine's
-whole job is to walk that cycle.
+\emph{Moore machine}: its outputs depend only on the state, never
+directly on an input. Here there is no input besides the clock and
+reset, and the machine's whole job is to walk that cycle.
 
 <<vfrag:hw-traffic>>=
 module traffic (
@@ -528,8 +985,13 @@ the increment. That is the same rule as the shift register. Several
 non-blocking assignments to one register, and the last one is the
 value that lands.
 
-A UART transmitter is the same shape with a job to do. The line
-idles at 1. A byte goes out as a start bit of 0, then eight data
+A \emph{UART} (universal asynchronous receiver-transmitter) is the
+circuit behind a serial port: it sends a byte one bit at a time
+down a single wire, with no clock wire beside it. The receiver
+knows where each bit is because both ends agree on the
+\emph{baud rate}, the number of bits per second, such as 115,200.
+A UART transmitter is the same shape as the traffic light, with a
+job to do. The line idles at 1. A byte goes out as a start bit of 0, then eight data
 bits, least significant bit first, then a stop bit of 1. A real
 transmitter divides the clock down to the baud rate with a counter
 like \texttt{counter4}. This one sends one bit per clock, so the
@@ -751,6 +1213,38 @@ print("mismatches", bad)
 Three times five is 15. Fifteen times fifteen is 225. The mismatch
 count is 0, which is all 256 pairs.
 
+The same multiplier can be synthesized for an iCE40 FPGA without
+owning one. \texttt{synth\_ice40} maps the design onto the parts
+an iCE40 really has: \texttt{SB\_LUT4} is a four-input lookup
+table, \texttt{SB\_DFFESR} and \texttt{SB\_DFFSR} are flip-flops
+with a reset (the first also has an enable), and
+\texttt{SB\_CARRY} is the fast carry logic for adders.
+
+<<text:hw-mul-ys>>=
+read_verilog mul4.v
+synth_ice40 -top mul4
+tee -o /dev/stdout stat
+@
+
+<<bashfrag:hw-yosys-mul>>=
+cd labs/ch44-hardware/projects/complete
+yosys -q mul4_ice40.ys | grep SB_
+@
+
+<<text:hw-yosys-mul-out>>=
+     SB_CARRY                        7
+     SB_DFFESR                      30
+     SB_DFFSR                        2
+     SB_LUT4                        44
+@
+
+Count the flip-flops in the Verilog: \texttt{state} is 1 bit,
+\texttt{out\_valid} 1, \texttt{product} 8, \texttt{mcand} 8,
+\texttt{mpl} 4, \texttt{acc} 8, and \texttt{step} 2. That is 32,
+and $30 + 2$ is 32. Every register you declared became that many
+flip-flops, and the logic between them fits in 44 lookup tables.
+The iCE40 HX1K, a small and common part, has 1,280.
+
 <<quiz:hw-valid>>=
 {
   "question": "When does a ready/valid handshake transfer a value?",
@@ -772,12 +1266,44 @@ count is 0, which is all 256 pairs.
 
 \notebooklink{ch44-hardware}{Finish the four-bit shift-and-add so every product matches.}
 
-The complete program prints 15, 225, and a mismatch count of 0.
-The started program shifts, and never adds, so the products are 0
-whenever the multiplier is not zero. Put the add back. The Verilog
-in \texttt{projects/complete/} is the same multiply, and the
-testbench there runs it if \texttt{iverilog} is installed. The
-check you have to turn in is the Python.
+The lab is the multiplier, in Python first. The started copy,
+\texttt{projects/started/shift\_add.py}, shifts and never adds. Its
+\texttt{acc} stays 0, so every product is 0, and the report counts
+225 mismatches: every pair of the 256 except the 31 that contain a
+zero. The tests say the same thing more loudly. From the top of
+the repository, run them in the started folder:
+
+<<bashfrag:hw-lab-test>>=
+cd labs/ch44-hardware/projects/started
+python3 test_shift_add.py
+@
+
+Before you change anything, three of the four tests fail. The
+first lines of the report are:
+
+<<text:hw-lab-test-out>>=
+FFF.
+======================================================================
+FAIL: test_every_pair (__main__.ShiftAddTest.test_every_pair)
+@
+
+Each character in \texttt{FFF.} is one test, in alphabetical
+order: \texttt{F} failed and \texttt{.} passed. The one that passes
+is the last, \texttt{test\_zero}. Shifting without adding still gets
+$0 \times b$ right, which is why a test that only tried zeros would
+have let this bug through. Put the add back where the \texttt{TODO}
+is, and keep the accumulator to 8 bits. When you are done, the
+tests print four dots, then \texttt{OK} on the last line, and the
+program prints
+\texttt{3*5 15}, \texttt{15*15 225}, and \texttt{mismatches 0}.
+
+The Verilog in \texttt{projects/complete/} is the same multiply,
+and \texttt{tb.v} there checks every module in this chapter. If
+\texttt{iverilog} is installed, run the cookbook commands above in
+that folder. It prints \texttt{ok}, and then a line from
+\texttt{vvp} giving the file, line, and simulated time where
+\texttt{\$finish} stopped the run. The check you have to turn in is
+the Python.
 
 <<project:labs/ch44-hardware/README.md>>=
 # Lab: shift and add
@@ -786,21 +1312,33 @@ check you have to turn in is the Python.
     python3 labs/ch44-hardware/projects/started/shift_add.py
 
 The complete run prints mismatches 0.
-Finish shift_add in projects/started/shift_add.py.
+Finish shift_add in projects/started/shift_add.py at the TODO.
+The tests fail until it is done:
+
+    python3 labs/ch44-hardware/projects/started/test_shift_add.py
 
 With Icarus Verilog installed, from projects/complete:
 
     iverilog -g2012 -s tb -o /tmp/hw *.v
     vvp /tmp/hw
 
-That prints ok when the Verilog matches the same products.
+That prints ok when every Verilog module passes its checks,
+including all 256 products. vvp /tmp/hw +vcd also writes
+dump.vcd for gtkwave.
+
+With Yosys installed, from projects/complete:
+
+    yosys -q ripple4.ys
+    yosys -q mul4_ice40.ys
 
 Notebook: `notebooks/ch44-hardware.ipynb`.
 @
 
 <<project:labs/ch44-hardware/projects/complete/shift_add.py>>=
 <<py:hw-mul>>
-<<py:hw-mul-report>>
+
+if __name__ == "__main__":
+    <<py:hw-mul-report>>
 @
 
 <<project:labs/ch44-hardware/projects/started/shift_add.py>>=
@@ -815,7 +1353,50 @@ def shift_add(a, b):
         mpl >>= 1
     return acc
 
-<<py:hw-mul-report>>
+if __name__ == "__main__":
+    <<py:hw-mul-report>>
+@
+
+<<project:labs/ch44-hardware/projects/complete/test_shift_add.py>>=
+"""Tests for shift_add. Run this file with python3."""
+import unittest
+
+from shift_add import shift_add
+
+
+class ShiftAddTest(unittest.TestCase):
+    def test_zero(self):
+        self.assertEqual(shift_add(0, 9), 0)
+        self.assertEqual(shift_add(9, 0), 0)
+
+    def test_small(self):
+        self.assertEqual(shift_add(3, 5), 15)
+
+    def test_largest(self):
+        self.assertEqual(shift_add(15, 15), 225)
+
+    def test_every_pair(self):
+        wrong = [(a, b, shift_add(a, b))
+                 for a in range(16) for b in range(16)
+                 if shift_add(a, b) != a * b]
+        self.assertEqual(wrong[:3], [],
+                         f"{len(wrong)} of 256 pairs wrong")
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch44-hardware/projects/started/test_shift_add.py>>=
+<<project:labs/ch44-hardware/projects/complete/test_shift_add.py>>
+@
+
+<<project:labs/ch44-hardware/projects/complete/ripple4.ys>>=
+<<text:hw-ripple-ys>>
+@
+
+<<project:labs/ch44-hardware/projects/complete/mul4_ice40.ys>>=
+<<text:hw-mul-ys>>
 @
 
 <<project:labs/ch44-hardware/projects/complete/half_adder.v>>=
@@ -890,7 +1471,7 @@ module tb;
     reg rcin;
     wire [3:0] rsum;
     wire rcout;
-    ripple4 ura (
+    ripple4 urip (
         .a(ra), .b(rb), .cin(rcin),
         .sum(rsum), .cout(rcout)
     );
@@ -936,8 +1517,7 @@ module tb;
 
     reg mvalid, mready;
     reg [3:0] ma, mb;
-    wire min_ready;
-    wire mout_valid;
+    wire min_ready, mout_valid;
     wire [7:0] mprod;
     mul4 umul (
         .clk(clk), .rst(rst),
@@ -947,6 +1527,8 @@ module tb;
         .product(mprod)
     );
 
+    // One clock: wait for the rising edge, then
+    // 1 time unit so the <= updates have landed.
     task tick;
         begin
             @(posedge clk);
@@ -954,129 +1536,117 @@ module tb;
         end
     endtask
 
+    // Count a failure and say which check it was.
+    task check(input ok, input [8*24-1:0] what);
+        begin
+            if (!ok) begin
+                errors = errors + 1;
+                $display("FAIL %0s", what);
+            end
+        end
+    endtask
+
+    integer i, ia, ib, guard;
+    reg [1:0] lights [0:9];
+    reg [9:0] frame;
+
     initial begin
+        // vvp /tmp/hw +vcd writes dump.vcd for gtkwave
+        if ($test$plusargs("vcd")) begin
+            $dumpfile("dump.vcd");
+            $dumpvars(0, tb);
+        end
         errors = 0;
         ha = 0; hb = 0; fa = 0; fb = 0; fcin = 0;
         ra = 0; rb = 0; rcin = 0; op = 0;
         sd = 0; rst = 1; load = 0; rd = 0;
         uvalid = 0; udata = 0;
         mvalid = 0; mready = 0; ma = 0; mb = 0;
-        tick;
-        rst = 0;
 
+        // Combinational checks first, while reset
+        // holds the clocked modules still.
         ha = 0; hb = 0; #1;
-        if (hs !== 0 || hc !== 0) errors = errors + 1;
+        check(hs === 0 && hc === 0, "half 0+0");
         ha = 1; hb = 1; #1;
-        if (hs !== 0 || hc !== 1) errors = errors + 1;
+        check(hs === 0 && hc === 1, "half 1+1");
 
         fa = 1; fb = 1; fcin = 1; #1;
-        if (fsum !== 1 || fcout !== 1) errors = errors + 1;
+        check(fsum === 1 && fcout === 1, "full 1+1+1");
 
         ra = 4'd5; rb = 4'd3; rcin = 0; #1;
-        if (rsum !== 4'd8 || rcout !== 0) errors = errors + 1;
+        check(rsum === 8 && rcout === 0, "ripple 5+3");
         ra = 4'd15; rb = 4'd1; #1;
-        if (rsum !== 4'd0 || rcout !== 1) errors = errors + 1;
+        check(rsum === 0 && rcout === 1,
+              "ripple 15+1");
 
         ra = 4'd5; rb = 4'd3; op = 2'b00; #1;
-        if (y !== 4'd8) errors = errors + 1;
+        check(y === 8, "alu add");
         op = 2'b01; #1;
-        if (y !== 4'd2 || acout !== 1) errors = errors + 1;
+        check(y === 2 && acout === 1, "alu sub");
         op = 2'b10; #1;
-        if (y !== 4'd1) errors = errors + 1;
+        check(y === 1, "alu and");
         op = 2'b11; #1;
-        if (y !== 4'd7) errors = errors + 1;
+        check(y === 7, "alu or");
 
-        if (cq !== 0) errors = errors + 1;
         tick;
-        if (cq !== 1) errors = errors + 1;
+        rst = 0;
+        check(cq === 0, "counter after reset");
+        tick;
+        check(cq === 1, "counter one clock");
 
         load = 1; rd = 4'd5; tick;
         load = 0; rd = 4'd9; tick;
-        if (rq !== 4'd5) errors = errors + 1;
+        check(rq === 5, "reg4 holds");
 
         sd = 1; tick;
-        if (sq1 !== 1 || sq2 !== 0) errors = errors + 1;
-        if (bq1 !== 1 || bq2 !== 1) errors = errors + 1;
+        check(sq1 === 1 && sq2 === 0, "shift_good 1");
+        check(bq1 === 1 && bq2 === 1, "shift_bad 1");
         sd = 0; tick;
-        if (sq1 !== 0 || sq2 !== 1) errors = errors + 1;
-        if (bq1 !== 0 || bq2 !== 0) errors = errors + 1;
+        check(sq1 === 0 && sq2 === 1, "shift_good 2");
+        check(bq1 === 0 && bq2 === 0, "shift_bad 2");
 
-        // reset already consumed; walk ten lights from here
-        // by resetting again so the count starts clean
+        // Reset again: light starts green, count 0.
         rst = 1; tick; rst = 0;
-        begin : lights
-            reg [9:0] got;
-            integer i;
-            got = 10'b0;
-            for (i = 0; i < 10; i = i + 1) begin
-                got = {got[8:0], color[0]};
-                // color is 2 bits; record green as 0 later
-                tick;
-            end
+        lights[0] = 0; lights[1] = 0;
+        lights[2] = 0; lights[3] = 0;
+        lights[4] = 1; lights[5] = 1;
+        lights[6] = 2; lights[7] = 2;
+        lights[8] = 2; lights[9] = 2;
+        for (i = 0; i < 10; i = i + 1) begin
+            check(color === lights[i], "light");
+            tick;
         end
 
-        rst = 1; tick; rst = 0;
-        begin : colors
-            integer i;
-            reg [1:0] expect [0:9];
-            expect[0] = 0; expect[1] = 0;
-            expect[2] = 0; expect[3] = 0;
-            expect[4] = 1; expect[5] = 1;
-            expect[6] = 2; expect[7] = 2;
-            expect[8] = 2; expect[9] = 2;
-            for (i = 0; i < 10; i = i + 1) begin
-                if (color !== expect[i])
-                    errors = errors + 1;
-                tick;
-            end
-        end
-
+        // The frame for 0xB1, read from bit 0 up:
+        // start 0, data low bit first, stop 1.
+        frame = {1'b1, 8'hB1, 1'b0};
+        check(uready === 1, "uart ready when idle");
         udata = 8'hB1; uvalid = 1; tick;
         uvalid = 0;
-        begin : frame
-            integer i;
-            reg [9:0] expectbits;
-            expectbits = 10'b1101000101;
-            // stop, bit7 .. bit0, start, listed high to low
-            // samples are start first: rebuild below
-            for (i = 0; i < 10; i = i + 1) begin
-                tick;
-            end
+        check(uready === 0, "uart busy");
+        for (i = 0; i < 10; i = i + 1) begin
+            tick;
+            check(utx === frame[i], "uart frame bit");
         end
-        udata = 8'hB1; uvalid = 1; tick;
-        uvalid = 0;
-        begin : frame2
-            integer i;
-            reg expbit;
-            reg [9:0] bits;
-            bits = 10'b1_1000_1101_0;
-            for (i = 0; i < 10; i = i + 1) begin
-                tick;
-                expbit = bits[i];
-                if (utx !== expbit) errors = errors + 1;
-            end
-        end
+        tick;
+        check(uready === 1, "uart ready again");
 
-        begin : products
-            integer ia, ib, guard;
-            for (ia = 0; ia < 16; ia = ia + 1)
-            for (ib = 0; ib < 16; ib = ib + 1) begin
-                ma = ia[3:0];
-                mb = ib[3:0];
-                mvalid = 1;
+        for (ia = 0; ia < 16; ia = ia + 1)
+        for (ib = 0; ib < 16; ib = ib + 1) begin
+            ma = ia[3:0];
+            mb = ib[3:0];
+            mvalid = 1;
+            tick;
+            mvalid = 0;
+            guard = 0;
+            while (!mout_valid && guard < 20) begin
                 tick;
-                mvalid = 0;
-                guard = 0;
-                while (!mout_valid && guard < 20) begin
-                    tick;
-                    guard = guard + 1;
-                end
-                if (mprod !== ia * ib)
-                    errors = errors + 1;
-                mready = 1;
-                tick;
-                mready = 0;
+                guard = guard + 1;
             end
+            check(mprod === ia * ib, "mul4 product");
+            mready = 1;
+            tick;
+            mready = 0;
         end
 
         if (errors == 0)
@@ -1088,7 +1658,11 @@ module tb;
 endmodule
 @
 
-The light check and the UART check reset the machine so the count
+The testbench checks the combinational modules first, while reset
+holds the clocked ones still. An earlier version of it checked the
+counter after nine one-unit delays, and nine units had quietly
+carried the simulation past the next rising edge of the clock. The
+light check and the UART check reset the machine so the count
 starts at a known clock. The product loop is all 256 pairs. A
 printed \texttt{ok} is the Verilog agreeing with multiplication.
 
@@ -1096,22 +1670,22 @@ printed \texttt{ok} is the Verilog agreeing with multiplication.
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch50-chip>>=
+<<quiz:hw-fpga-connections>>=
 {
   "question": "You program an FPGA. What changes?",
   "choices": [
     "The transistors a foundry will build for this design",
-    "Which of the gates already on the chip are connected",
+    "What the lookup tables already on the chip hold, and which wires connect them",
     "The syntax of Verilog",
     "The simulator's clock, and nothing on the chip"
   ],
   "answer": 1,
-  "hint": "The chip left the factory as a grid. The bitstream chooses paths through that grid.",
+  "hint": "The chip left the factory as a grid of blocks. The bitstream fills in their tables and chooses paths between them.",
   "context": "An ASIC is the other target. Its gates are manufactured for the design, and OpenROAD is the free path toward a layout. Both targets can start from the Verilog in this chapter. Simulation with Icarus Verilog is the step this book actually runs."
 }
 @
 
-<<quiz:ch50-handshake>>=
+<<quiz:hw-hold-product>>=
 {
   "question": "The multiplier has a product ready, and out_ready is still low. What should it do?",
   "choices": [
@@ -1126,6 +1700,35 @@ printed \texttt{ok} is the Verilog agreeing with multiplication.
 }
 @
 
+<<quiz:hw-dennard>>=
+{
+  "question": "Clock speeds stopped climbing in the mid-2000s even though transistor counts kept doubling. Why?",
+  "choices": [
+    "Moore's law ended in 2005",
+    "Lower voltages made transistors leak, so faster clocks meant too much heat",
+    "Programs could not use more than 4 GHz",
+    "Verilog could not describe faster circuits"
+  ],
+  "answer": 1,
+  "hint": "Dennard scaling kept power per area constant only while voltage shrank with size.",
+  "context": "Moore's law is about how many transistors fit. Dennard scaling was about keeping them cool as they shrank. When it ended, designers spent new transistors on more cores and wider GPUs instead of faster clocks."
+}
+@
+
+<<quiz:hw-bandwidth>>=
+{
+  "question": "A memory bus is 128 bits wide and makes 6,400 million transfers a second. What is its bandwidth?",
+  "choices": [
+    "6.4 GB/s",
+    "51.2 GB/s",
+    "102.4 GB/s",
+    "819.2 GB/s"
+  ],
+  "answer": 2,
+  "hint": "Convert bits to bytes first.",
+  "context": "Bandwidth is the bus width in bytes times the transfers per second: 16 bytes times 6.4 billion is 102.4 billion bytes a second. 819.2 forgot to divide the width by 8."
+}
+@
 
 % ===================================================================
 \section{For more information}
@@ -1137,23 +1740,56 @@ and Yosys are the tools this chapter actually runs. Project
 IceStorm is where the FPGA story goes if you have an iCE40 board.
 OpenROAD is where the ASIC story goes. The Wallace tree in
 Chapter~\ref{ch:logic} is the multiplier you build when four clocks
-is too many.
+is too many. Chapter~\ref{ch:arch} is what the cores counted by
+\texttt{lscpu} do with their clock cycles.
 
 \subsection{References}
 
 \begin{itemize}
-\item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}.
+\item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}, Morgan Kaufmann (editions for MIPS, ARM, and RISC-V).
 \item Stephen Williams, Icarus Verilog, \url{https://steveicarus.github.io/iverilog/}.
 \item Claire Wolf, Yosys, \url{https://yosyshq.net/yosys/}.
+\item Project IceStorm (iCE40 bitstream documentation and tools), \url{https://github.com/YosysHQ/icestorm}.
+\item Lattice Semiconductor, \emph{iCE40 LP/HX Family Data Sheet} (logic cells per device, including 1,280 in the HX1K).
 \item The OpenROAD Project, \url{https://theopenroadproject.org/}.
+\item IEEE 1364-1995, Verilog hardware description language; IEEE 1800-2012, SystemVerilog (the edition \texttt{-g2012} selects).
+\item Gordon E. Moore, ``Cramming more components onto integrated circuits,'' \emph{Electronics}, 19 April 1965; and ``Progress in digital integrated electronics,'' IEEE International Electron Devices Meeting, 1975.
+\item Robert H. Dennard et al., ``Design of ion-implanted MOSFET's with very small physical dimensions,'' \emph{IEEE Journal of Solid-State Circuits} 9(5), 1974. Mark Bohr, ``A 30 year retrospective on Dennard's MOSFET scaling paper,'' \emph{IEEE Solid-State Circuits Society Newsletter}, 2007, on why the scaling ended.
+\item Intel, ``The story of the Intel 4004'' (2,300 transistors), \url{https://www.intel.com/content/www/us/en/history/museum-story-of-intel-4004.html}.
+\item NVIDIA, ``NVIDIA Blackwell platform arrives to power a new era of computing'' (208 billion transistors), March 2024, \url{https://nvidianews.nvidia.com/news/nvidia-blackwell-platform-arrives-to-power-a-new-era-of-computing}.
+\item NVIDIA, GeForce RTX 5090 specifications (21,760 CUDA cores, 2.41~GHz boost, 32~GB GDDR7, 512-bit, 575~W), \url{https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/}, checked December 2026. The 28~Gbit/s memory speed is from launch reviews, such as Tom's Hardware's.
+\item Apple, ``Apple introduces M4 Pro and M4 Max'' (up to 14 CPU cores, 273~GB/s), 30 October 2024, \url{https://www.apple.com/newsroom/2024/10/apple-introduces-m4-pro-and-m4-max/}. The 8,533 MT/s memory speed is from reviews; Apple does not publish it.
+\item PCI-SIG, PCI Express Base Specification 4.0 (16 GT/s per lane, 128b/130b encoding), \url{https://pcisig.com/specifications}.
+\item The Linux kernel's documentation of \texttt{/proc}, \url{https://docs.kernel.org/filesystems/proc.html}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{FPGA.} A chip manufactured as a grid of gates and a programmable way to connect them. Loading a bitstream chooses the connections.
-\paragraph{ASIC.} A chip whose gates are manufactured for one design. A foundry builds the transistors the description asked for.
-\paragraph{RTL.} Register-transfer language. Registers, and the logic between them, which is the Verilog in this chapter.
+\paragraph{CPU.} Central processing unit. The chip that runs a program's instructions.
+\paragraph{Core.} One complete instruction-running unit in a CPU. Each core runs its own stream of instructions.
+\paragraph{Hardware thread.} One instruction stream a core keeps going. Some cores keep two, sharing their parts between them.
+\paragraph{Clock speed.} Rising clock edges per second, in gigahertz. Each edge is one step for every flip-flop.
+\paragraph{IPC.} Instructions per clock: how many instructions a core finishes, on average, each cycle.
+\paragraph{RAM.} The memory that holds running programs and their data. Fast, and erased when the power goes off.
+\paragraph{SSD, HDD, NVMe.} An SSD stores files in flash chips; an HDD on spinning platters. NVMe is how most SSDs talk to the machine, over PCIe.
+\paragraph{Bus.} A set of wires that carries data between parts of a circuit or a machine.
+\paragraph{Memory bandwidth.} Bytes per second between processor and memory: bus width in bytes times transfers per second.
+\paragraph{PCIe lane.} One pair of wire pairs in PCI Express, one pair for each direction. A slot has 1, 4, 8, or 16.
+\paragraph{GPU.} Graphics processing unit. Thousands of simple lanes running the same instruction on different data.
+\paragraph{VRAM.} The GPU's own memory, on the graphics card.
+\paragraph{TDP.} Thermal design power. The heat, in watts, a chip's cooling is designed to remove under sustained load.
+\paragraph{Firmware.} Software stored in a chip on a board or device, such as the UEFI firmware that starts the machine.
+\paragraph{Moore's law.} Gordon Moore's observation that the number of transistors on a chip doubles about every two years.
+\paragraph{Dennard scaling.} Shrinking a transistor and its voltage together keeps power per area constant. It ended in the mid-2000s.
+\paragraph{RTL.} Register-transfer level. Registers, and the logic between them, which is the Verilog in this chapter.
+\paragraph{FPGA.} Field-programmable gate array. A chip manufactured as a grid of lookup tables, flip-flops, and switchable wires. Loading a bitstream sets them.
+\paragraph{LUT.} Lookup table. A small memory holding a gate's output for every input combination, so it can act as any gate of that many inputs.
+\paragraph{ASIC.} Application-specific integrated circuit. A chip whose gates are manufactured for one design.
+\paragraph{Netlist.} The output of synthesis: a list of gates or blocks, and the wires between them.
+\paragraph{Bitstream.} The file that configures an FPGA: every table's contents and every switch.
 \paragraph{Non-blocking assignment.} The \texttt{<=} update in a clocked block. Every right-hand side is read before any left-hand side changes, so a row of flip-flops shifts by one stage per clock.
+\paragraph{Moore machine.} A state machine whose outputs depend only on its state.
+\paragraph{UART.} Universal asynchronous receiver-transmitter. Sends a byte one bit at a time on one wire, at an agreed baud rate.
 
 <<beamer:ch44>>=
 \title{Hardware engineering in Verilog}
@@ -1163,10 +1799,26 @@ is too many.
 \begin{frame}
   \titlepage
 \end{frame}
+\begin{frame}{The circuits you already own}
+  \begin{itemize}
+    \item nproc, lscpu, free -h, lsblk, lspci: cores, memory, disks, buses.
+    \item Inside a container, some numbers describe the virtual machine, not the laptop.
+    \item Bandwidth = bus width in bytes $\times$ transfers per second.
+    \item A GPU trades a few fast cores for thousands of simple lanes.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Why chips are written, not drawn}
+  \begin{itemize}
+    \item Intel 4004 (1971): 2,300 transistors. NVIDIA B200 (2024): 208 billion.
+    \item That is a doubling about every two years: Moore's law.
+    \item Dennard scaling kept the heat in check until the mid-2000s.
+    \item Engineers write RTL; tools make the transistors.
+  \end{itemize}
+\end{frame}
 \begin{frame}{FPGA or ASIC}
   \begin{itemize}
     \item Write Verilog. Simulate it with Icarus Verilog. Synthesize it with Yosys.
-    \item An FPGA is already built. The bitstream chooses the connections.
+    \item An FPGA is already built. The bitstream fills its lookup tables and chooses the connections.
     \item An ASIC is manufactured for this design. This book stops at simulation.
   \end{itemize}
 \end{frame}
@@ -1182,6 +1834,7 @@ is too many.
     \item A traffic light and a UART transmitter are state, plus the next state.
     \item The slow multiply shifts and adds for four clocks.
     \item A transfer happens when valid and ready are both high.
+    \item Yosys counts the result: 20 gates for the adder, 44 LUTs and 32 flip-flops for the multiplier.
   \end{itemize}
 \end{frame}
 \end{document}
