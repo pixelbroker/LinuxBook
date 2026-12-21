@@ -7,45 +7,161 @@
 \section{A window, then a moving rectangle}
 % ===================================================================
 
-A graphics program is a loop. Poll events, update a little state,
-draw, wait until the next frame. SDL is a library that gives you the
-window, the events, and a rectangle renderer without asking you to
-talk to the window system yourself. SDL2 is the version most existing
-games speak. SDL3 is the rewrite: the same ideas, a callback-shaped
-main, and floating-point rectangles in the renderer. This chapter's
-code is SDL2, and the differences are named so you can read SDL3 when
-you meet it.
+By the end of this section a yellow square is bouncing around a
+dark window on your screen, and you can press Escape to close it.
+Build it first. The rest of the chapter explains every line, and
+then sends a triangle through the graphics card.
 
-The first program draws one rectangle and bounces it off the edges.
-There is no game yet. There is a frame.
+SDL, the Simple DirectMedia Layer, is a C library that opens a
+window, reports the keys you press, and draws rectangles into the
+window. It hides the differences between the window systems (X11,
+Wayland, Windows, macOS), so the same program runs on all of them.
+You installed it in Chapter~\ref{ch:install}, and
+Chapter~\ref{ch:dsa} already used it to open a window. This
+chapter is where it is explained. The second half also needs
+\emph{libepoxy}, a small library that finds the OpenGL functions in
+your graphics driver; the sidebar below installs it.
 
-<<cfrag:bounce>>=
+<<package:epoxy>>=
+{
+  "name": "libepoxy",
+  "install": "sudo apt install libsdl2-dev libepoxy-dev pkgconf",
+  "home": "https://github.com/anholt/libepoxy",
+  "docs": "https://github.com/anholt/libepoxy#readme",
+  "tour": "https://learnopengl.com/Getting-started/Hello-Triangle",
+  "note": "libepoxy looks up OpenGL's functions in the driver when the program starts, so you write glCreateShader and it works. The install line also names SDL2 and pkg-config, in case you skipped them. Your desktop already has the OpenGL driver itself, from Mesa or your GPU vendor.",
+  "fedora": "sudo dnf install SDL2-devel libepoxy-devel pkgconf"
+}
+@
+
+<<cookbook:sdl-build>>=
+{
+  "title": "Build and run the bounce program",
+  "steps": [
+    "make -C labs/ch34-graphics/projects/complete",
+    "./labs/ch34-graphics/projects/complete/bounce",
+    "make -s -C labs/ch34-graphics/projects/complete test"
+  ],
+  "note": "The first line builds three programs: bounce, its test, and the triangle from later in the chapter. A yellow square bounces around a dark 640 by 480 window. Escape or the close button quits. The last line runs the test, which needs no window and should end with PASSED. If make says to install a package, install the one it names and run it again."
+}
+@
+
+\marginphoto{sgi.jpg}{A Silicon Graphics Spaceball. The machines OpenGL grew up on were driven by tools like this, not by a mouse alone.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+The program is in three files. \texttt{frame.h} holds the state:
+where the box is, and how fast it is moving. \texttt{frame.c} moves
+the box one step and draws one picture. \texttt{bounce.c} opens the
+window and runs the loop. The split is there so a test can call the
+first two without opening a window, later in this chapter.
+
+<<cfrag:bounce-header>>=
+/* frame.h: the bounce program's state, one step,
+   and one drawing. No window in here. */
+#ifndef FRAME_H
+#define FRAME_H
+
 #include <SDL.h>
+
+enum { WIDTH = 640, HEIGHT = 480 };
+
+typedef struct {
+    SDL_Rect box; /* x, y, w, h in pixels */
+    int vx;       /* pixels per frame, + is right */
+    int vy;       /* pixels per frame, + is down */
+} Bouncer;
+
+void step(Bouncer *b);
+void draw(SDL_Renderer *renderer, const Bouncer *b);
+
+#endif
+@
+
+\texttt{SDL\_Rect} is SDL's rectangle: a left edge \texttt{x}, a
+top edge \texttt{y}, a width \texttt{w}, and a height \texttt{h}.
+\texttt{vx} and \texttt{vy} are the \emph{velocity}, how far the box
+moves each time the picture is redrawn. The box starts at (40, 40),
+24 pixels on a side, moving 4 to the right and 3 down.
+
+<<cfrag:bounce-step>>=
+/* Move the box one frame. If it crossed an edge, put
+   it back on the edge and reverse that velocity. */
+void step(Bouncer *b) {
+    b->box.x += b->vx;
+    b->box.y += b->vy;
+    if (b->box.x < 0) {
+        b->box.x = 0;
+        b->vx = -b->vx;
+    }
+    if (b->box.x + b->box.w > WIDTH) {
+        b->box.x = WIDTH - b->box.w;
+        b->vx = -b->vx;
+    }
+    if (b->box.y < 0) {
+        b->box.y = 0;
+        b->vy = -b->vy;
+    }
+    if (b->box.y + b->box.h > HEIGHT) {
+        b->box.y = HEIGHT - b->box.h;
+        b->vy = -b->vy;
+    }
+}
+@
+
+Follow the numbers down the right-hand side. After 138 steps the
+top is at \(40 + 3 \times 138 = 454\) and the bottom at
+\(454 + 24 = 478\), still inside a window 480 pixels tall. Step 139
+puts the top at 457 and the bottom at 481, one pixel past the edge.
+The last \texttt{if} moves the box back to \(480 - 24 = 456\) and
+turns \texttt{vy} from 3 into \(-3\), so the next step goes up.
+Reversing alone, without putting the box back, would draw it
+hanging off the edge for one frame.
+
+<<cfrag:bounce-draw>>=
+/* Paint the whole frame: background, then the box. */
+void draw(SDL_Renderer *renderer, const Bouncer *b) {
+    SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+    SDL_RenderFillRect(renderer, &b->box);
+}
+@
+
+A \emph{renderer} is SDL's drawing object. You set a color, then
+clear the whole picture to it or fill a rectangle with it. The four
+numbers in each color are explained in the next section. The last
+file is the loop.
+
+<<cfrag:bounce-main>>=
+/* bounce.c: open a window and run the frame loop. */
+#include "frame.h"
+
 #include <stdbool.h>
 
-int main(void) {
+int main(int argc, char *argv[]) {
+    (void)argc;
+    (void)argv;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
         return 1;
     }
-    SDL_Window *window = SDL_CreateWindow(
-        "bounce",
+    SDL_Window *window = SDL_CreateWindow("bounce",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        640, 480, 0);
+        WIDTH, HEIGHT, 0);
     if (window == NULL) {
         SDL_Log("window: %s", SDL_GetError());
+        SDL_Quit();
         return 1;
     }
-    SDL_Renderer *renderer = SDL_CreateRenderer(
-        window, -1, SDL_RENDERER_ACCELERATED);
+    SDL_Renderer *renderer =
+        SDL_CreateRenderer(window, -1, 0);
     if (renderer == NULL) {
         SDL_Log("renderer: %s", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
         return 1;
     }
 
-    SDL_Rect box = {40, 40, 24, 24};
-    int vx = 4;
-    int vy = 3;
+    Bouncer b = {{40, 40, 24, 24}, 4, 3};
     bool run = true;
     while (run) {
         SDL_Event event;
@@ -58,21 +174,12 @@ int main(void) {
                 run = false;
             }
         }
-        box.x += vx;
-        box.y += vy;
-        if (box.x < 0 || box.x + box.w > 640) {
-            vx = -vx;
-        }
-        if (box.y < 0 || box.y + box.h > 480) {
-            vy = -vy;
-        }
-        SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
-        SDL_RenderClear(renderer);
-        SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
-        SDL_RenderFillRect(renderer, &box);
+        step(&b);
+        draw(renderer, &b);
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
     }
+
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
@@ -80,142 +187,150 @@ int main(void) {
 }
 @
 
-\marginphoto{sgi.jpg}{A Silicon Graphics Spaceball. The machines OpenGL grew up on were driven by tools like this, not by a mouse alone.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+Every SDL call that can fail is checked. When one fails, it returns
+\texttt{NULL} (or a nonzero number, for \texttt{SDL\_Init}), and
+\texttt{SDL\_GetError} returns a sentence saying why.
+\texttt{SDL\_Log} prints it: run the program with
+\texttt{SDL\_VIDEODRIVER=x11} on a machine with no X display and it
+prints \texttt{INFO: SDL\_Init: x11 not available} and exits with
+status 1. Each failure path gives
+back what was already made, in the reverse order it was made:
+renderer, then window, then \texttt{SDL\_Quit} last. The normal exit
+at the bottom does the same.
 
-Install the development package before you compile. On Debian and
-Ubuntu the package is \texttt{libsdl2-dev}. On Fedora it is
-\texttt{SDL2-devel}. The Makefile asks \texttt{sdl2-config} for the
-flags, so you do not copy them by hand.
+\texttt{main} takes \texttt{argc} and \texttt{argv} even though it
+ignores them, because SDL asks for exactly that signature: on some
+systems its header renames \texttt{main} and calls it from its own
+startup code. The two \texttt{(void)} lines tell the compiler the
+unused arguments are on purpose, so \texttt{-Wextra} does not warn.
 
-<<cookbook:sdl-build>>=
+% ===================================================================
+\section{Pixels, the framebuffer, and color}
+% ===================================================================
+
+A \emph{pixel}, short for picture element, is one dot of the
+picture, the smallest piece that has a single color. The bounce
+window is 640 pixels wide and 480 tall, which is
+\(640 \times 480 = 307{,}200\) pixels.
+
+A pixel's color is three numbers, one for each \emph{color channel}:
+how much red, green, and blue light to mix. Each channel is one
+byte, 0 to 255, so there are \(256^{3}\), about 16.7 million,
+colors. The box is \texttt{240, 200, 80}: a lot of red, a fair
+amount of green, a little blue, which your eye sees as warm yellow.
+The background, \texttt{16, 18, 28}, is nearly black with a little
+blue. Many libraries, OpenGL among them, write a channel as a
+number from 0.0 to 1.0 instead; 240 is then
+\(240 / 255 \approx 0.94\).
+
+The fourth number in \texttt{SDL\_SetRenderDrawColor} is
+\emph{alpha}, how opaque the color is: 255 covers what is
+underneath, 0 is invisible. Alpha only matters when the renderer is
+told to blend. After
+\texttt{SDL\_SetRenderDrawBlendMode(renderer, SDL\_BLENDMODE\_BLEND)},
+drawing the yellow at alpha 128 (about half, \(128/255 \approx
+0.50\)) over the background mixes each channel half and half. The
+red channel becomes
+\(240 \times 0.50 + 16 \times 0.50 \approx 128\). The bounce program
+never turns blending on, so its 255 means ``replace''.
+
+A \emph{framebuffer} is the block of memory that holds every pixel
+of one picture, row after row. Pixels are usually stored in four
+bytes, red, green, blue, and alpha, so one 640 by 480 frame is
+\(307{,}200 \times 4 = 1{,}228{,}800\) bytes, about 1.2 megabytes.
+The number of bytes from the start of one row to the start of the
+next is the \emph{pitch}: here \(640 \times 4 = 2560\).
+
+SDL's \emph{coordinates} name a pixel by its column \(x\), counted
+from the left edge, and its row \(y\), counted down from the top.
+The top-left pixel is (0, 0). A bigger \(y\) is lower on the screen,
+the opposite of a graph in math class, which is why \texttt{vy = 3}
+moves the box down. People call this \emph{y-down}. Finding pixel
+\((x, y)\) in the framebuffer is two multiplications: skip \(y\)
+whole rows, then \(x\) pixels along the row.
+
+<<cfrag:bounce-pixel>>=
+/* Byte offset of pixel (x, y): whole rows, then
+   4 bytes (R, G, B, A) per pixel along the row. */
+static Uint8 *pixel(SDL_Surface *s, int x, int y) {
+    return (Uint8 *)s->pixels + y * s->pitch + x * 4;
+}
+@
+
+Pixel (50, 50) starts \(50 \times 2560 + 50 \times 4 = 128{,}200\)
+bytes into the frame. That function is part of the lab's test, which
+reads pixels back to check the drawing.
+
+<<quiz:pixel-offset>>=
 {
-  "title": "Build the bounce program",
-  "steps": [
-    "sudo apt install libsdl2-dev",
-    "sudo dnf install SDL2-devel",
-    "make -C labs/ch34-graphics/projects/complete",
-    "./labs/ch34-graphics/projects/complete/bounce"
+  "question": "A frame is 640 pixels wide at 4 bytes per pixel. How many bytes into the framebuffer does pixel (2, 1) start?",
+  "choices": [
+    "6",
+    "2568",
+    "1282",
+    "3"
   ],
-  "note": "Use the apt line on Debian or Ubuntu, or the dnf line on Fedora or RHEL. Escape quits. If sdl2-config is missing, the Makefile stops before it invents a compiler line."
+  "answer": 1,
+  "hint": "Skip one whole row of 640 pixels, then two pixels along the next row.",
+  "context": "One row is 640 times 4, which is 2560 bytes, the pitch. Two more pixels are 8 bytes, so 2560 + 8 = 2568. y is counted down from the top, so row 1 is the second row from the top."
 }
 @
 
 % ===================================================================
-\section{SDL2 and SDL3}
+\section{The frame loop}
 % ===================================================================
 
-SDL2 programs poll. Your \texttt{while} loop calls
-\texttt{SDL\_PollEvent} until the queue is empty, then draws. SDL3
-prefers callbacks: you define \texttt{SDL\_AppInit},
-\texttt{SDL\_AppEvent}, \texttt{SDL\_AppIterate}, and
-\texttt{SDL\_AppQuit}, and the library owns the loop. The iterate
-callback is your frame. Events arrive one at a time in the event
-callback. You can still poll in SDL3, and a great deal of SDL2 code
-has a mechanical translation, but the types moved. A rectangle passed
-to the SDL3 renderer is an \texttt{SDL\_FRect}, with floating-point
-coordinates. Several functions gained an extra parameter or a clearer
-name. When you port, change one call, compile, and read the error.
-Do not port from memory.
+One trip around the \texttt{while (run)} loop draws one picture, a
+\emph{frame}. Each frame does three things, in order: handle input,
+update the state, draw.
 
-The event model is the part worth understanding in either version.
-The window system posts events. Your program drains them. If you
-stop draining, the window manager decides the application is stuck.
-Input, a request to close, and a resize are all events. The rectangle
-moving is not an event. It is your state, advanced once per frame.
+An \emph{event} is a message from the window system to your
+program: a key went down, the mouse moved, the user clicked the
+close button, the window was resized. The window system puts events
+in a queue, and \texttt{SDL\_PollEvent} hands you the oldest one, or
+returns 0 when the queue is empty. A loop that waits for events and
+handles them is an \emph{event loop}. A game's event loop never
+waits: it empties the queue, then goes on to draw, so the picture
+keeps moving even when nobody touches a key. \texttt{SDL\_QUIT} is
+the close button. \texttt{SDL\_KEYDOWN} with \texttt{SDLK\_ESCAPE}
+is the Escape key.
 
-% ===================================================================
-\section{Classic OpenGL and modern OpenGL}
-% ===================================================================
+If your program stops emptying the queue, the desktop notices that
+its messages are not being read, and after a few seconds it offers
+to kill the window as ``not responding''. The box moving is not an
+event. It is your program's own state, advanced once per frame by
+\texttt{step}.
 
-OpenGL is an API for drawing, originally from Silicon Graphics, later
-a multi-vendor standard. It is not a window. SDL (or GLFW, or the
-platform itself) creates a window and an OpenGL context, and then
-you issue GL calls.
+\maxim{Empty the event queue every frame, or the desktop decides your program has hung.}
 
-Classic OpenGL, the kind taught for a decade with \texttt{glBegin},
-is an immediate-mode API. You announce a primitive, you list
-vertices, you stop. The library remembers a matrix stack and a fixed
-set of lights. It is easy to read and it is not how a modern driver
-wants to be used. The profile that still accepts \texttt{glBegin} is
-the compatibility profile, and on some platforms it is simply gone.
+The window you see is not the memory \texttt{draw} writes into. SDL
+keeps two framebuffers. The one on the screen is the \emph{front
+buffer}. The one you draw into is the \emph{back buffer}.
+\texttt{SDL\_RenderPresent} swaps them, so the finished frame
+appears all at once. This is \emph{double buffering}. Without it you
+would see the clear and then the box, a flicker every frame.
 
-<<cfrag:gl-classic>>=
-glBegin(GL_TRIANGLES);
-glColor3f(1.f, 0.8f, 0.2f);
-glVertex2f(-0.4f, -0.4f);
-glVertex2f( 0.4f, -0.4f);
-glVertex2f( 0.0f,  0.4f);
-glEnd();
-@
+A monitor redraws itself a fixed number of times a second, its
+refresh rate: 60 times a second (60 Hz) on most screens, so one
+refresh every \(1000 / 60 \approx 16.7\) milliseconds. If the swap
+happens while the monitor is halfway down the screen, the top half
+shows the old frame and the bottom the new one, a visible seam
+called \emph{tearing}. \emph{Vsync}, vertical synchronization, makes
+the swap wait for the moment between two refreshes. SDL2 asks for
+it with the flag \texttt{SDL\_RENDERER\_PRESENTVSYNC} in place of
+the \texttt{0} in \texttt{SDL\_CreateRenderer}.
 
-Modern OpenGL, from about version 3.3 in the core profile, does not
-have that path. You put vertices in a buffer object, you describe
-their layout with a vertex array object, and you write two programs
-that run on the GPU: a vertex shader, which transforms each vertex,
-and a fragment shader, which chooses the color of each pixel the
-triangle covers. The CPU's job is to load those programs and to
-update the uniforms (the small values, such as a transformation
-matrix) once per frame.
-
-<<cfrag:gl-modern>>=
-/* A vertex shader transforms one vertex.
-   in_pos arrives from a buffer. u_mvp arrives from the CPU. */
-const char *vertex_shader =
-    "#version 330 core\n"
-    "layout (location = 0) in vec2 in_pos;\n"
-    "uniform mat4 u_mvp;\n"
-    "void main() {\n"
-    "  gl_Position = u_mvp * vec4(in_pos, 0.0, 1.0);\n"
-    "}\n";
-@
-
-You will not memorize the boilerplate that compiles a shader. You
-will memorize the division of labor. The buffer is geometry. The
-vertex shader is the transform. The fragment shader is the color.
-
-% ===================================================================
-\section{The stages, in order}
-% ===================================================================
-
-A triangle does not jump from your program onto the screen. It walks
-a pipeline. The names below are the ones you will meet again in the
-modeler and in any modern tutorial. This is not the OpenGL
-specification. It is the map you want before you read one.
-
-\begin{enumerate}
-\item \textbf{Vertex specification.} You hand over points. With
-      \texttt{glBegin} you hand them over one call at a time. In the
-      modern path you upload them to a buffer once and reuse them.
-\item \textbf{Vertex shader.} Each point is transformed, usually by
-      a matrix, into clip space. A camera orbit is this stage.
-\item \textbf{Tessellation and geometry shaders.} Optional stages
-      that can manufacture new vertices. Ignore them until you need
-      them. Most programs never write one.
-\item \textbf{Primitive assembly.} Three vertices become a triangle.
-      The pipeline, not your loop, does this.
-\item \textbf{Clipping and the perspective divide.} Anything outside
-      the view is cut. What remains is divided by depth, which is
-      why a near corner looks bigger.
-\item \textbf{Rasterization.} The triangle becomes fragments, one
-      per pixel it covers.
-\item \textbf{Fragment shader.} Each fragment gets a color. Lighting,
-      textures, and the flat colors in the modeler are this stage.
-\item \textbf{Tests and blending.} The depth test keeps the closer
-      fragment. Blending mixes a transparent fragment with the pixel
-      already there.
-\item \textbf{Framebuffer.} The surviving pixels sit in memory. SDL
-      swapping buffers is what puts that memory on the display.
-\end{enumerate}
-
-The bounce program earlier in this chapter never enters this
-pipeline. SDL's rectangle renderer is a different, simpler path, and
-that is why the game loop is easy to see. Chapter~\ref{ch:modeler}
-sends triangles through the stages above. Chapter~\ref{ch:trace}
-does the same job in ordinary C++: one ray per pixel is a fragment
-shader you can read, running on the CPU because the point of that
-chapter is to see the arithmetic. A compute shader is how OpenGL
-runs that kind of loop on the GPU without first turning it into a
-triangle.
+The bounce program does not ask for vsync. It naps for 16
+milliseconds with \texttt{SDL\_Delay(16)} instead, which gives a
+little under 60 frames a second on any machine. With vsync, the
+present itself would wait for the refresh, and the nap on top of it
+would make each frame miss the next refresh too: 30 frames a second.
+And because the box moves 4 pixels per frame, a 144 Hz monitor with
+vsync would move it \(144 / 60 = 2.4\) times as fast. A real game
+fixes both by measuring the time since the last frame with
+\texttt{SDL\_GetTicks64} and moving the box by speed times time. The
+shooter in Chapter~\ref{ch:shooter} is where a loop like this grows
+up.
 
 <<quiz:frame>>=
 {
@@ -228,9 +343,736 @@ triangle.
   ],
   "answer": 1,
   "hint": "Events are input and window requests. Motion is state you update.",
-  "context": "A frame loop that does input, update, and draw, in that order, is the structure of the shooter in the next chapter and of most games written since the arcade. The delay is a crude way to avoid drawing a thousand frames a second. A real game measures the elapsed time and steps the simulation by that amount."
+  "context": "A frame loop that does input, update, and draw, in that order, is the structure of the shooter in the next chapter and of most games written since the arcade. The delay keeps the loop from drawing a thousand frames a second. A real game measures the elapsed time and steps the simulation by that amount."
 }
 @
+
+% ===================================================================
+\section{Testing a frame without a window}
+% ===================================================================
+
+A program that opens a window is awkward to test: a test runs
+without a screen, often on a machine that has none. The way around
+it is to draw into memory you own. An \texttt{SDL\_Surface} is a
+framebuffer in ordinary memory, and
+\texttt{SDL\_CreateSoftwareRenderer} gives you a renderer that draws
+into it with the CPU. The same \texttt{draw} function then paints
+memory instead of a window, and the test reads the pixels back.
+
+<<cfrag:bounce-surface>>=
+    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(
+        0, WIDTH, HEIGHT, 32, SDL_PIXELFORMAT_RGBA32);
+    if (surface == NULL) {
+        printf("surface: %s\n", SDL_GetError());
+        return 1;
+    }
+    SDL_Renderer *renderer =
+        SDL_CreateSoftwareRenderer(surface);
+    if (renderer == NULL) {
+        printf("renderer: %s\n", SDL_GetError());
+        SDL_FreeSurface(surface);
+        return 1;
+    }
+    Bouncer still = {{40, 40, 24, 24}, 0, 0};
+    draw(renderer, &still);
+    SDL_RenderFlush(renderer);
+
+    failures += expect(surface, 10, 10, 16, 18, 28);
+    failures += expect(surface, 40, 40, 240, 200, 80);
+    failures += expect(surface, 63, 63, 240, 200, 80);
+    failures += expect(surface, 64, 64, 16, 18, 28);
+@
+
+\texttt{SDL\_PIXELFORMAT\_RGBA32} promises the byte order red,
+green, blue, alpha in memory, which is what \texttt{pixel} assumes.
+\texttt{SDL\_RenderFlush} makes the renderer finish the drawing it
+has queued before the test looks. The four pixels are chosen at the
+edges. A box at (40, 40) that is 24 pixels wide covers columns 40
+through 63, so (63, 63) is its last pixel and (64, 64) is
+background. A box drawn one pixel too big or too small fails.
+
+Before that, the test calls \texttt{step} a thousand times and
+checks after each one that the box is inside the window. At the end
+it writes the frame to \texttt{frame.ppm}. PPM is the simplest image
+format there is: a short text header, \texttt{P6}, the width and
+height, and 255, then three bytes for each pixel, top row first.
+Most image viewers open it. Run the test:
+
+<<text:bounce-test-run>>=
+$ make -s -C labs/ch34-graphics/projects/complete test
+ok: 1000 frames inside the window
+ok: pixel (10, 10) is 16 18 28
+ok: pixel (40, 40) is 240 200 80
+ok: pixel (63, 63) is 240 200 80
+ok: pixel (64, 64) is 16 18 28
+ok: wrote frame.ppm
+PASSED
+@
+
+Open \texttt{labs/ch34-graphics/projects/complete/frame.ppm} and
+you see the box at its starting place: a dark rectangle with a
+yellow square near the top-left corner.
+
+You can also run the window program itself with no screen. SDL
+reads the environment variable \texttt{SDL\_VIDEODRIVER}, and its
+\texttt{offscreen} driver opens a window that exists only in memory.
+\texttt{SDL\_VIDEODRIVER=offscreen timeout 2 ./bounce} runs the loop
+for two seconds and stops; the exit status 124 is \texttt{timeout}
+saying it had to stop the program. That is how this chapter's
+programs were run for the book, in a Debian 13 container with no
+display.
+
+% ===================================================================
+\section{SDL2 and SDL3}
+% ===================================================================
+
+SDL 3.2, the first release of SDL3, came out in January 2025. It is
+a rewrite with the same ideas and many renamed functions. This
+chapter teaches SDL2, version 2.32, for three reasons you can check:
+
+\begin{itemize}
+\item Every distribution this book uses has SDL2. Debian 13 ships
+      \texttt{libsdl2-dev} 2.32.4. Ubuntu 24.04 LTS ships 2.30 and
+      has no SDL3 package at all.
+\item The algorithms lab, the shooter, and the modeler are SDL2
+      programs, and this chapter is where they point for the
+      explanation.
+\item SDL2 programs keep working on SDL3 systems. Fedora 45 has no
+      separate SDL2 any more: \texttt{SDL2-devel} installs
+      \texttt{sdl2-compat}, which is SDL2's interface built on top
+      of SDL3. The lab in this chapter builds and passes its test
+      there unchanged.
+\end{itemize}
+
+SDL3 is where new code is going, so read one SDL3 program now. The
+headers move to \texttt{SDL3/}, and \texttt{SDL\_Init} returns
+\texttt{true} for success instead of 0. A window no longer takes a
+position. Rectangles given to the renderer are \texttt{SDL\_FRect},
+with \texttt{float} coordinates. Events are renamed:
+\texttt{SDL\_QUIT} is \texttt{SDL\_EVENT\_QUIT}, and the key is
+\texttt{event->key.key}.
+
+The biggest change is optional. In SDL2 your \texttt{main} owns the
+loop. SDL3 also lets the library own it: you write four
+\emph{callbacks}, functions that SDL calls for you. \texttt{SDL\_AppInit}
+runs once at the start, \texttt{SDL\_AppEvent} once for each event,
+\texttt{SDL\_AppIterate} once per frame, and \texttt{SDL\_AppQuit}
+at the end. Each returns whether to keep going. Here is the bounce
+program in that style, with the edge test shortened by
+\texttt{SDL\_clamp}, which pins a number between a low and a high
+limit:
+
+<<cfrag:bounce-sdl3>>=
+/* bounce3.c: the bounce program in SDL3's callback
+   style. SDL owns the loop and calls these four. */
+#define SDL_MAIN_USE_CALLBACKS 1
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+static SDL_Window *window;
+static SDL_Renderer *renderer;
+static SDL_FRect box = {40, 40, 24, 24};
+static float vx = 4;
+static float vy = 3;
+
+SDL_AppResult SDL_AppInit(void **state, int argc,
+                          char *argv[]) {
+    (void)state;
+    (void)argc;
+    (void)argv;
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Log("SDL_Init: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    if (!SDL_CreateWindowAndRenderer("bounce",
+            640, 480, 0, &window, &renderer)) {
+        SDL_Log("window: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    SDL_SetRenderVSync(renderer, 1);
+    return SDL_APP_CONTINUE;
+}
+
+SDL_AppResult SDL_AppEvent(void *state,
+                           SDL_Event *event) {
+    (void)state;
+    if (event->type == SDL_EVENT_QUIT) {
+        return SDL_APP_SUCCESS;
+    }
+    if (event->type == SDL_EVENT_KEY_DOWN &&
+        event->key.key == SDLK_ESCAPE) {
+        return SDL_APP_SUCCESS;
+    }
+    return SDL_APP_CONTINUE;
+}
+
+SDL_AppResult SDL_AppIterate(void *state) {
+    (void)state;
+    box.x += vx;
+    box.y += vy;
+    if (box.x < 0 || box.x + box.w > 640) {
+        vx = -vx;
+        box.x = SDL_clamp(box.x, 0, 640 - box.w);
+    }
+    if (box.y < 0 || box.y + box.h > 480) {
+        vy = -vy;
+        box.y = SDL_clamp(box.y, 0, 480 - box.h);
+    }
+    SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
+    SDL_RenderFillRect(renderer, &box);
+    SDL_RenderPresent(renderer);
+    return SDL_APP_CONTINUE;
+}
+
+void SDL_AppQuit(void *state, SDL_AppResult r) {
+    (void)state;
+    (void)r;
+    /* SDL destroys the window and renderer itself. */
+}
+@
+
+There is no \texttt{main} and no \texttt{while}. The SDL3 version
+turns vsync on with \texttt{SDL\_SetRenderVSync} and has no
+\texttt{SDL\_Delay}, so the present paces the loop; on a 144 Hz
+monitor it runs faster, for the reason in the previous section.
+SDL3 has no \texttt{sdl3-config} script, so you build it with
+\texttt{pkg-config}, as in Chapter~\ref{ch:toolkits}:
+\texttt{make bounce3} in the lab does
+\texttt{cc bounce3.c \$(pkg-config --cflags --libs sdl3)}, after you
+install \texttt{libsdl3-dev} (Debian 13) or \texttt{SDL3-devel}
+(Fedora). It was built and run with SDL 3.2.10 on Debian 13 and
+3.4.22 on Fedora 45.
+
+When you port a larger program, change one call, compile, and read
+the error. Do not port from memory. SDL's migration guide lists
+every rename; it is in the References.
+
+% ===================================================================
+\section{The GPU and OpenGL}
+% ===================================================================
+
+A \emph{GPU}, graphics processing unit, is a processor built to run
+the same small program on thousands of points or pixels at once. A
+CPU core runs one stream of instructions very fast; a GPU runs one
+instruction across many lanes side by side, which is the subject of
+Section~\ref{ch:gpuarch}. Drawing is that shape of work: every pixel
+of a triangle gets the same arithmetic with different numbers. Your
+GPU may be a separate card or part of the same chip as the CPU.
+Without one, Mesa, the open-source OpenGL implementation on Linux,
+runs the same work on the CPU with its \texttt{llvmpipe} driver,
+slower but correct. That is the driver this chapter's pictures came
+from.
+
+OpenGL is an API for drawing, a set of C functions, originally from
+Silicon Graphics and now a standard kept by the Khronos Group. It is
+not a window. SDL creates a window and an OpenGL \emph{context}, the
+bundle of settings and objects that OpenGL calls act on, and then
+you issue GL calls.
+
+Classic OpenGL, the kind taught for a decade with \texttt{glBegin},
+draws in \emph{immediate mode}. You announce a shape, list its
+corners one call at a time, and stop.
+
+<<cfrag:gl-classic>>=
+glBegin(GL_TRIANGLES);
+glColor3f(1.f, 0.8f, 0.2f);
+glVertex2f(-0.4f, -0.4f);
+glVertex2f( 0.4f, -0.4f);
+glVertex2f( 0.0f,  0.4f);
+glEnd();
+@
+
+It reads well, and it is not how a modern driver wants to be used:
+every corner is a function call, every frame. OpenGL 3.2, in 2009,
+split the API into two \emph{profiles}. The \emph{compatibility
+profile} keeps \texttt{glBegin} and the rest of the old fixed path;
+Mesa supports it, and the algorithms lab and the modeler use it.
+The \emph{core profile} removes it. On a Mac, the core profile is
+the only way past OpenGL 2.1. This chapter's triangle uses core
+profile 3.3, the version most tutorials start from.
+
+One practical problem comes before the first triangle. Your program
+links against an OpenGL library, but the functions newer than
+OpenGL 1.x live in the driver, and the program must ask the driver
+for their addresses when it runs. A \emph{loader} does that asking.
+libepoxy does it the first time you call each function, so
+\texttt{\#include <epoxy/gl.h>} is all the code you write. Learn
+OpenGL uses \emph{glad}, which generates a loader source file for
+the version you choose. GLEW is an older loader you will see in many tutorials.
+Any of the three works; libepoxy is the one with no setup step.
+
+% ===================================================================
+\section{The stages, in order}
+% ===================================================================
+
+A triangle does not jump from your program onto the screen. It goes
+through a fixed series of steps called the \emph{graphics pipeline}.
+Three words come first. A \emph{vertex} is one corner of a shape,
+with a position and often a color. A \emph{shader} is a small
+program you write that the GPU runs for every vertex or every pixel.
+A \emph{fragment} is one pixel's worth of a triangle: a candidate
+color for one pixel, not yet written into the framebuffer. The
+names below are the ones you will meet again in the modeler and in
+any modern tutorial. This is not the OpenGL specification. It is
+the map you want before you read one.
+
+\begin{enumerate}
+\item \textbf{Vertex specification.} You hand over vertices. With
+      \texttt{glBegin} you hand them over one call at a time. In the
+      core profile you copy them into a buffer on the GPU once and
+      reuse them.
+\item \textbf{Vertex shader.} Your program, run once per vertex. It
+      moves the vertex, usually by multiplying it by a matrix, into
+      \emph{clip space}: coordinates where the visible part of the
+      picture runs from \(-1\) to \(1\) across and up. A camera
+      orbit is this stage.
+\item \textbf{Tessellation and geometry shaders.} Optional stages
+      that can make new vertices. Most programs never write one.
+\item \textbf{Primitive assembly.} Every three vertices become a
+      triangle. The pipeline, not your loop, does this.
+\item \textbf{Clipping and the perspective divide.} Anything outside
+      the view is cut off. What remains is divided by its depth,
+      which is why a near corner looks bigger.
+\item \textbf{Rasterization.} The triangle becomes fragments, one
+      for each pixel it covers. Values given at the corners, such as
+      color, are blended across the triangle by how close each pixel
+      is to each corner.
+\item \textbf{Fragment shader.} Your second program, run once per
+      fragment. It chooses the color. Lighting, textures, and the
+      flat colors in the modeler are this stage.
+\item \textbf{Tests and blending.} The depth test keeps the closer
+      fragment. Blending mixes a see-through fragment with the pixel
+      already there, the alpha arithmetic from earlier.
+\item \textbf{Framebuffer.} The surviving fragments become pixels in
+      the back buffer. Swapping buffers puts them on the display.
+\end{enumerate}
+
+The bounce program never enters this pipeline by hand. SDL's
+renderer draws rectangles for you, and that is why the frame loop
+stays in plain view there. The rest of this chapter sends one triangle
+through the stages. Chapter~\ref{ch:modeler} sends many.
+Chapter~\ref{ch:trace} does the job without a GPU, in ordinary C++:
+computing one ray per pixel is a fragment shader you can read,
+running on the CPU because the point of that chapter is to see the
+arithmetic.
+
+% ===================================================================
+\section{A triangle in the core profile}
+% ===================================================================
+
+\texttt{triangle.c} in the lab draws one triangle with a red, a
+green, and a blue corner, turned by a matrix. Run it with no
+argument to get a window; give it a file name and it saves one frame
+as a PPM and exits.
+
+<<text:triangle-run>>=
+$ cd labs/ch34-graphics/projects/complete
+$ ./triangle triangle.ppm
+OpenGL 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+GLSL 4.50
+@
+
+The two lines name the OpenGL version your driver gave you and its
+shading language version. Yours will differ with your GPU; anything
+from 3.3 up runs this program. The picture is a dark square, 256
+pixels on a side, with a triangle whose red corner points up and to
+the right, its green corner at the left, and its blue corner near
+the bottom, the colors fading into each other across the middle.
+
+\subsection{The two shaders}
+
+Shaders are written in GLSL, the OpenGL Shading Language, which
+looks like C. The program keeps them as strings, and the driver
+compiles them when the program runs. The first line,
+\texttt{\#version 330 core}, says which GLSL to compile: version
+3.30, the one that goes with OpenGL 3.3, core profile.
+
+<<cfrag:triangle-shaders>>=
+static const char *vertex_src =
+    "#version 330 core\n"
+    "layout (location = 0) in vec2 in_pos;\n"
+    "layout (location = 1) in vec3 in_color;\n"
+    "uniform mat2 u_turn;\n"
+    "out vec3 color;\n"
+    "void main() {\n"
+    "    color = in_color;\n"
+    "    gl_Position = vec4(u_turn * in_pos, 0.0, 1.0);\n"
+    "}\n";
+
+static const char *fragment_src =
+    "#version 330 core\n"
+    "in vec3 color;\n"
+    "out vec4 out_color;\n"
+    "void main() {\n"
+    "    out_color = vec4(color, 1.0);\n"
+    "}\n";
+@
+
+The vertex shader runs once for each corner. \texttt{in\_pos} (two
+numbers) and \texttt{in\_color} (three) arrive from the buffer; the
+\texttt{location} numbers say which slot each comes from. A
+\emph{uniform} is a value the CPU sets that stays the same for every
+vertex in a draw, here the 2 by 2 matrix \texttt{u\_turn}. The
+shader writes the turned position to \texttt{gl\_Position} and
+passes the color along. Rasterization blends \texttt{color} across
+the triangle, and the fragment shader receives the blended value
+and writes it out with alpha 1.0.
+
+The GPU's compiler can reject a shader the way \texttt{cc} rejects
+C. OpenGL does not stop your program when that happens; it records
+a log that you have to ask for. Leave out a semicolon and the log
+says which line. Always print it.
+
+<<cfrag:triangle-compile>>=
+/* Compile one shader. On failure, print the
+   driver's log and return 0. */
+static GLuint compile(GLenum kind, const char *src) {
+    GLuint shader = glCreateShader(kind);
+    glShaderSource(shader, 1, &src, NULL);
+    glCompileShader(shader);
+    GLint ok = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[1024];
+        glGetShaderInfoLog(shader, sizeof log, NULL, log);
+        fprintf(stderr, "compile: %s\n", log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+/* Compile both shaders, then link them. */
+static GLuint build_program(void) {
+    GLuint vs = compile(GL_VERTEX_SHADER, vertex_src);
+    GLuint fs = compile(GL_FRAGMENT_SHADER, fragment_src);
+    GLuint program = 0;
+    if (vs != 0 && fs != 0) {
+        program = glCreateProgram();
+        glAttachShader(program, vs);
+        glAttachShader(program, fs);
+        glLinkProgram(program);
+        GLint ok = GL_FALSE;
+        glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char log[1024];
+            glGetProgramInfoLog(program, sizeof log,
+                                NULL, log);
+            fprintf(stderr, "link: %s\n", log);
+            glDeleteProgram(program);
+            program = 0;
+        }
+    }
+    glDeleteShader(vs); /* deleting 0 does nothing */
+    glDeleteShader(fs);
+    return program;
+}
+@
+
+Linking joins the two shaders into one \emph{program} and checks
+that what the vertex shader sends out (\texttt{color}) matches what
+the fragment shader takes in. Once linked, the program keeps its own
+copy, so the shader objects can be deleted at once.
+
+\subsection{Vertices, buffers, and the matrix}
+
+The vertices are fifteen \texttt{float}s: for each corner, \(x\) and
+\(y\), then red, green, and blue from 0.0 to 1.0. They go into a
+\emph{buffer object}, memory the GPU can read. A \emph{vertex array
+object} remembers how to read it: two calls to
+\texttt{glVertexAttribPointer} say that slot 0 is two floats at the
+start of each corner and slot 1 is three floats after those, and
+that each corner is five floats, the \emph{stride}, long.
+
+<<cfrag:triangle-vertices>>=
+    /* Each vertex: x, y, then red, green, blue. */
+    static const float vertices[] = {
+         0.75f,  0.0f,  1.0f, 0.3f, 0.2f,
+        -0.5f,   0.5f,  0.2f, 0.9f, 0.3f,
+        -0.5f,  -0.5f,  0.3f, 0.4f, 1.0f,
+    };
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    glGenVertexArrays(1, &vao);
+    glBindVertexArray(vao);
+    glGenBuffers(1, &vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof vertices,
+                 vertices, GL_STATIC_DRAW);
+    GLsizei stride = 5 * sizeof(float);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE,
+                          stride, (void *)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE,
+                          stride,
+                          (void *)(2 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+
+    /* The 3-4-5 turn, one column at a time. */
+    static const float turn[] = {0.6f, 0.8f,
+                                 -0.8f, 0.6f};
+    glUseProgram(program);
+    GLint where = glGetUniformLocation(program, "u_turn");
+    glUniformMatrix2fv(where, 1, GL_FALSE, turn);
+@
+
+A \emph{transform} is a rule that moves every point the same way:
+turn, stretch, slide. A \emph{matrix} is a grid of numbers that
+writes a turn or a stretch so that a GPU can apply it with
+multiplications and additions alone. Chapter~\ref{ch:math} turned
+points with the 3-4-5 rotation,
+\(\left(\tfrac{3}{5}x - \tfrac{4}{5}y,\;
+\tfrac{4}{5}x + \tfrac{3}{5}y\right)\). Write the four numbers in a
+grid and that rule is a matrix times the point:
+\[
+\begin{pmatrix} 0.6 & -0.8 \\ 0.8 & 0.6 \end{pmatrix}
+\begin{pmatrix} x \\ y \end{pmatrix}
+=
+\begin{pmatrix} 0.6x - 0.8y \\ 0.8x + 0.6y \end{pmatrix}.
+\]
+Each row of the matrix times the column \((x, y)\) gives one number
+of the answer. The red corner \((0.75, 0)\) goes to
+\((0.6 \times 0.75,\; 0.8 \times 0.75) = (0.45, 0.6)\), turned about
+53 degrees counterclockwise. OpenGL wants a matrix one column at a
+time, so the C array is \texttt{0.6, 0.8} (the first column) and
+then \texttt{-0.8, 0.6}. Typing it row by row turns the triangle the
+other way, a common first bug. In 3D the matrices are 4 by 4, so
+that one matrix can also slide and apply perspective; the modeler
+builds those.
+
+The turned corner is in clip space, which is \emph{y-up}: \(x\)
+runs from \(-1\) at the left edge to \(1\) at the right, and \(y\)
+from \(-1\) at the bottom to \(1\) at the top, the way a math-class
+graph runs. OpenGL then stretches clip space over the window's
+pixels. This Python does the same arithmetic for all three corners
+of the 256 by 256 picture, converting to SDL's y-down rows at the
+end.
+
+<<py:ndc-to-pixel>>=
+def turn(x, y):
+    """The 3-4-5 rotation from the math chapter."""
+    return 0.6 * x - 0.8 * y, 0.8 * x + 0.6 * y
+
+def to_pixel(x, y, size=256):
+    """Clip space (-1 to 1, y up) to a pixel
+    column and row (row 0 at the top)."""
+    column = (x + 1) / 2 * size
+    row = (1 - y) / 2 * size
+    return column, row
+
+corners = [(0.75, 0.0), (-0.5, 0.5), (-0.5, -0.5)]
+for x, y in corners:
+    tx, ty = turn(x, y)
+    col, row = to_pixel(tx, ty)
+    print(f"({tx:5.2f}, {ty:5.2f}) -> "
+          f"column {col:5.1f}, row {row:5.1f}")
+@
+
+<<text:ndc-to-pixel-out>>=
+( 0.45,  0.60) -> column 185.6, row  51.2
+(-0.70, -0.10) -> column  38.4, row 140.8
+( 0.10, -0.70) -> column 140.8, row 217.6
+@
+
+Clip-space \(x = 0.45\) is \(1.45 / 2 = 72.5\) percent of the way
+across, column 185.6. \(y = 0.6\) is 80 percent of the way up, which
+is 20 percent of the way down, row 51.2. Open the saved picture and
+the red corner is there, about 186 pixels in and 51 down; the green
+corner is at the left edge's middle and the blue one near the
+bottom.
+
+<<quiz:y-up>>=
+{
+  "question": "In a 256 by 256 window, a vertex has clip-space position (0, 1). Which pixel row is it on, counting SDL's way?",
+  "choices": [
+    "Row 256, the bottom",
+    "Row 0, the top",
+    "Row 128, the middle",
+    "Row 1"
+  ],
+  "answer": 1,
+  "hint": "Clip space is y-up, so y = 1 is the top edge. SDL counts rows down from the top.",
+  "context": "Row = (1 - y) / 2 times the size, so (1 - 1) / 2 x 256 = 0. The same top edge is OpenGL's highest row number when you read pixels back, because glReadPixels counts rows up from the bottom."
+}
+@
+
+\subsection{The frame, and reading it back}
+
+The loop is the bounce loop with OpenGL calls in the drawing step:
+clear the back buffer to the background color, draw three vertices
+as one triangle, check for errors, and swap.
+
+<<cfrag:triangle-frame>>=
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                running = false;
+            }
+            if (event.type == SDL_KEYDOWN &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                running = false;
+            }
+        }
+        glClearColor(16 / 255.0f, 18 / 255.0f,
+                     28 / 255.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        GLenum err = glGetError();
+        if (err != GL_NO_ERROR) {
+            fprintf(stderr, "GL error 0x%04x\n", err);
+            status = 1;
+            running = false;
+        }
+        if (save != NULL && status == 0) {
+            status = save_ppm(save);
+            running = false;
+        }
+        SDL_GL_SwapWindow(window);
+    }
+@
+
+\texttt{glClearColor} takes channels from 0.0 to 1.0, so the
+bounce background \texttt{16, 18, 28} is written as fractions of
+255. \texttt{glGetError} returns the oldest error OpenGL has
+recorded, or \texttt{GL\_NO\_ERROR}; like the shader log, an error
+is silent until you ask. \texttt{SDL\_GL\_SwapWindow} is the OpenGL
+version of \texttt{SDL\_RenderPresent}: it swaps the front and back
+buffers. Before the loop, \texttt{main} asked for vsync with
+\texttt{SDL\_GL\_SetSwapInterval(1)}, so on a real display the swap
+waits for the next refresh and the loop needs no
+\texttt{SDL\_Delay}. When a driver cannot do vsync, as with no
+display, the program logs that and runs anyway.
+
+When saving, the program reads the back buffer before the swap.
+\texttt{glReadPixels} counts rows the OpenGL way, from the bottom
+up, and a PPM starts at the top, so the loop that writes the file
+goes through the rows backward. Leave that out and your saved
+triangle is upside down.
+
+<<cfrag:triangle-save>>=
+/* Copy the back buffer to a PPM. OpenGL's row 0
+   is the bottom of the picture; a PPM's is the top. */
+static int save_ppm(const char *path) {
+    static unsigned char rgb[SIZE * SIZE * 3];
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, SIZE, SIZE, GL_RGB,
+                 GL_UNSIGNED_BYTE, rgb);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) {
+        perror(path);
+        return 1;
+    }
+    fprintf(f, "P6\n%d %d\n255\n", SIZE, SIZE);
+    for (int row = SIZE - 1; row >= 0; row--) {
+        fwrite(rgb + row * SIZE * 3, 1, SIZE * 3, f);
+    }
+    return fclose(f) != 0;
+}
+@
+
+\texttt{glPixelStorei(GL\_PACK\_ALIGNMENT, 1)} tells OpenGL to pack
+the rows tightly. Its default pads each row to a multiple of 4
+bytes; 256 pixels of 3 bytes is 768, already a multiple of 4, but a
+255-pixel-wide picture would come back with a padding byte on every
+row.
+
+\subsection{The context}
+
+\texttt{main} asks SDL for the kind of context the shaders need
+before it creates the window: OpenGL 3.3, core profile, double
+buffered. Then it creates the window with
+\texttt{SDL\_WINDOW\_OPENGL}, creates the context, and checks each
+step as the bounce program did. At the end it undoes them in
+reverse.
+
+<<cfrag:triangle-context>>=
+int main(int argc, char *argv[]) {
+    const char *save = argc > 1 ? argv[1] : NULL;
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        SDL_Log("SDL_Init: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                        SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_Window *window = SDL_CreateWindow("triangle",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        SIZE, SIZE, SDL_WINDOW_OPENGL);
+    if (window == NULL) {
+        SDL_Log("window: %s", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+    SDL_GLContext context = SDL_GL_CreateContext(window);
+    if (context == NULL) {
+        SDL_Log("context: %s", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    if (SDL_GL_SetSwapInterval(1) != 0) {
+        SDL_Log("no vsync: %s", SDL_GetError());
+    }
+    printf("OpenGL %s\n", glGetString(GL_VERSION));
+    printf("GLSL %s\n",
+           glGetString(GL_SHADING_LANGUAGE_VERSION));
+
+    int status = run(window, save);
+
+    SDL_GL_DeleteContext(context);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return status;
+}
+@
+
+If the driver cannot give you 3.3 core, \texttt{SDL\_GL\_CreateContext}
+fails and \texttt{SDL\_GetError} says so; that is the message to
+read on an old machine. The function \texttt{run} between them
+builds the program, sets up the vertices, runs the frame loop, and
+deletes the buffer, the vertex array, and the program with
+\texttt{glDeleteBuffers}, \texttt{glDeleteVertexArrays}, and
+\texttt{glDeleteProgram} before it returns, while the context still
+exists.
+
+\subsection{Textures}
+
+A flat color per corner only goes so far. A \emph{texture} is an
+image stored on the GPU that a fragment shader can look colors up
+in: a brick wall, a face, a font. Each vertex carries a
+\emph{texture coordinate} \((u, v)\), each from 0.0 to 1.0 across
+the image, and rasterization blends it across the triangle the same
+way it blends color. The fragment shader then asks for the color at
+that spot.
+
+<<text:texture-glsl>>=
+#version 330 core
+in vec2 uv;
+uniform sampler2D u_image;
+out vec4 out_color;
+void main() {
+    out_color = texture(u_image, uv);
+}
+@
+
+The numbers work like the pixel arithmetic before. In a texture 4
+pixels wide, \(u = 0.6\) lands at \(0.6 \times 4 = 2.4\), inside the
+third pixel (pixels 0 through 3), so with nearest-pixel filtering
+the fragment gets that pixel's color; with linear filtering it gets
+a blend of its neighbors. The pixels of a texture are often called
+\emph{texels}. SDL uses the same word: an \texttt{SDL\_Texture} is
+an image the renderer keeps on the GPU, and \texttt{SDL\_RenderCopy}
+draws it.
+
+% WORKBENCH: the author's GPU and graphics-architecture career (3dfx,
+% NVIDIA) is a natural box here, e.g. what one frame of the pipeline
+% looked like from the hardware side. Ask him; nothing in
+% doc/answers.md covers it yet.
 
 % ===================================================================
 \section{Compute shaders}
@@ -238,22 +1080,22 @@ triangle.
 
 A compute shader is a program on the GPU that is not a stage of the
 pipeline above. Nothing is a vertex, nothing is rasterized, and
-nothing is a fragment. You hand the GPU a grid of invocations, and
-each invocation is one lane of the machine in
-Section~\ref{ch:gpuarch}. OpenGL has had this since version 4.3,
-in 2012. The 3.3 core profile that draws the triangles in this
-book does not include it. Debian's Mesa does. The OpenGL Apple
-ships stops at 4.1, so a Mac will not run this shader. Metal, in
-the last section, is how that machine does the same job.
+nothing is a fragment. You hand the GPU a grid of
+\emph{invocations}, runs of the shader, and each invocation is one
+lane of the machine in Section~\ref{ch:gpuarch}. OpenGL has had
+compute shaders since version 4.3, in 2012. The 3.3 core profile of
+the triangle does not include them. Mesa on Debian 13 does; its
+llvmpipe driver reports 4.5. The OpenGL Apple ships stops at 4.1,
+so a Mac will not run this shader. Metal, in the last section, is
+how that machine does the same job.
 
-The shader names the shape of one work group. Sixty-four
-invocations side by side is a common choice, one thread per lane
-of a small group. \texttt{gl\_GlobalInvocationID} is that
-invocation's index across the whole dispatch.
-\texttt{gl\_LocalInvocationID} is its index inside the group.
-Neighbors in a group can share a small array, the scratchpad the
-GPU chapter calls shared memory, and a barrier inside the shader
-waits until every neighbor has written its slot.
+The shader names the shape of one \emph{work group}. Sixty-four
+invocations side by side is a common choice.
+\texttt{gl\_GlobalInvocationID} is an invocation's index across the
+whole dispatch. \texttt{gl\_LocalInvocationID} is its index inside
+the group. Neighbors in a group can share a small array, the
+scratchpad the GPU section calls shared memory, and a barrier inside
+the shader waits until every neighbor has written its slot.
 
 <<text:compute-glsl>>=
 #version 430 core
@@ -274,10 +1116,10 @@ void main() {
 }
 @
 
-The buffer in that shader is a shader storage buffer. A uniform is
-a handful of numbers the CPU sets. A storage buffer can be large,
-and the shader may write it. The \texttt{if} is the whole safety
-story. A dispatch covers whole groups. A thousand floats need
+The buffer in that shader is a \emph{shader storage buffer}. A
+uniform is a handful of numbers the CPU sets. A storage buffer can
+be large, and the shader may write it. The \texttt{if} is the whole
+safety story. A dispatch covers whole groups. A thousand floats need
 sixteen groups of sixty-four, which is 1024 invocations. The last
 twenty-four have an index past the buffer, and they return before
 they write.
@@ -293,24 +1135,30 @@ print(groups)
 print(groups * local_size)
 @
 
-The dispatch is one call. The barrier after it is the other. The
-GPU does not promise to run group 0 before group 15, and it does
-not promise that a write is visible to the CPU the moment
-\texttt{main} returns. \texttt{glMemoryBarrier} is the wait. Read
-the buffer after that call, and the squares are there. Read it
-before, and you are racing the GPU.
+It prints 16, then 1024. The dispatch is one call. The barrier after
+it is the other. The GPU does not promise to run group 0 before
+group 15, and OpenGL does not promise that a later command sees the
+shader's writes unless you say which kind of read comes next.
+\texttt{glMemoryBarrier} says it. The bit
+\texttt{GL\_BUFFER\_UPDATE\_BARRIER\_BIT} covers copying the buffer
+back to the CPU with \texttt{glGetBufferSubData}, which then waits
+for the shader to finish. If the next reader were another shader,
+the bit would be \texttt{GL\_SHADER\_STORAGE\_BARRIER\_BIT}.
 
 <<cfrag:compute-dispatch>>=
 glUseProgram(program);
 glDispatchCompute((count + 63) / 64, 1, 1);
-glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0,
+                   count * sizeof(float), values);
 @
 
-This cell does not open a window, and it does not compile the
-shader. A context and a 4.3 driver are a program you run at the
-machine, the way the bounce lab is. The arithmetic above is the
-part that is easy to get wrong on paper: the group count rounds
-up, and the shader refuses the extra lanes.
+Those four lines, with a 4.3 context, the shader compiled, and a
+buffer holding 0, 1, 2, and so on up to 999, were run on llvmpipe
+for this book: afterward \texttt{values[3]} is 9 and
+\texttt{values[999]} is 998001. The Python cell above does not touch
+a GPU. It checks the part people most often get wrong on paper: the
+group count rounds up, and the shader refuses the extra lanes.
 
 % ===================================================================
 \section{Vulkan, Direct3D, QRhi, and Metal}
@@ -318,50 +1166,50 @@ up, and the shader refuses the extra lanes.
 
 OpenGL is a finished language. People call it a dead one, and the
 release history is why. Version 4.6, in 2017, is the last major
-revision, and Khronos puts new graphics work into Vulkan. This
-book still teaches OpenGL because it is the one you can learn.
-Mesa runs it on Linux. Vendor drivers still ship it on Windows.
-A Mac still runs the OpenGL 4.1 Apple froze in 2018. A triangle
-in those three places is the same short program. Vulkan,
-Direct3D 12, and Metal are the APIs a new engine is written in.
-They hand the program the memory, the queues, and the
-synchronization that an OpenGL driver used to keep. That control
-is what those engines want. A first triangle in them is a much
-longer read than the shaders in this chapter.
+revision, and Khronos puts new graphics work into Vulkan. This book
+still teaches OpenGL because it is the one you can learn first. Mesa
+runs it on Linux. Vendor drivers still ship it on Windows. A Mac
+still runs OpenGL 4.1, which Apple deprecated in 2018 and has not
+updated since. A triangle in those three places is the same short
+program. Vulkan, Direct3D 12, and Metal are the APIs a new engine is
+written in. They hand the program the memory, the queues, and the
+synchronization that an OpenGL driver used to keep. That control is
+what those engines want. A first triangle in them is a much longer
+read than the shaders in this chapter.
 
-Vulkan is Khronos's explicit API, published in 2016. The
-application allocates device memory, records a command buffer, and
-says when one write must be visible to the next read. Shaders are
-compiled to SPIR-V. Linux, Windows, and Android speak Vulkan
-directly. On a Mac, MoltenVK implements it by translating the
-calls into Metal. The pipeline stages earlier in this chapter are
-still the stages. The driver no longer inserts the waits between
-them.
+Vulkan is Khronos's explicit API, published in 2016. The application
+allocates GPU memory, records a list of commands, and says when one
+write must be visible to the next read. Shaders are compiled ahead
+of time to SPIR-V, a binary format. Linux, Windows, and Android
+speak Vulkan directly. On a Mac, MoltenVK implements it by
+translating the calls into Metal. The pipeline stages earlier in
+this chapter are still the stages. The driver no longer inserts the
+waits between them.
 
 Direct3D is Microsoft's graphics API, on Windows and on Xbox.
-Direct3D 11 is the generation that resembles modern OpenGL:
-shaders, buffers, and a runtime that still helps. Direct3D 12 is
-the explicit generation, a peer of Vulkan, and the shading
-language is HLSL. A Debian machine does not have either one. You
-meet Direct3D when a tutorial, a game, or a job is about Windows.
+Direct3D 11 is the generation that resembles modern OpenGL: shaders,
+buffers, and a runtime that still helps. Direct3D 12 is the explicit
+generation, a peer of Vulkan, and the shading language is HLSL. A
+Debian machine does not have either one. You meet Direct3D when a
+tutorial, a game, or a job is about Windows.
 
 Metal is Apple's API, from 2014, for Mac, iPhone, and iPad. Its
-shading language is Metal Shading Language. Apple deprecated
-OpenGL and left the copy on the machine at version 4.1, which is
-why the compute shader above, an OpenGL 4.3 feature, does not run
-in that copy. Metal is the compute path on that hardware, and the
-graphics path. The tools Apple ships assume it.
+shading language is Metal Shading Language. Apple left its copy of
+OpenGL at version 4.1, which is why the compute shader above, an
+OpenGL 4.3 feature, does not run on a Mac. Metal is the compute path
+on that hardware, and the graphics path. The tools Apple ships
+assume it.
 
 QRhi is the Qt Rendering Hardware Interface. A Qt 6 scene describes
 buffers and pipelines in Qt's types, and a backend records them as
 Vulkan, Metal, Direct3D 11, Direct3D 12, or OpenGL. Qt Quick draws
-through it, so a Qt application from Chapter~\ref{ch:toolkits} can open
-on more than one of these APIs without a second copy of the
+through it, so a Qt application from Chapter~\ref{ch:toolkits} can
+open on more than one of these APIs without a second copy of the
 drawing code. QRhi is the layer you pick when the application is
-already Qt. The command buffer itself is easier to see in one real
-API, after the shaders in this chapter are familiar.
+already Qt. SDL3 has a similar layer of its own, the GPU API, over
+Vulkan, Direct3D 12, and Metal.
 
-<<quiz:ch12-compute>>=
+<<quiz:ch34-compute>>=
 {
   "question": "A compute dispatch covers 1024 invocations, and the buffer holds 1000 floats. What should the extra invocations do?",
   "choices": [
@@ -372,11 +1220,363 @@ API, after the shaders in this chapter are familiar.
   ],
   "answer": 1,
   "hint": "Groups are a fixed size. The buffer is whatever length you had. The shader compares the index with that length.",
-  "context": "Sixteen groups of 64 cover 1024 lanes. A thousand elements leave 24 lanes with nothing to do. glMemoryBarrier is the later wait, so the CPU reads the buffer after the writes have landed. OpenGL compute shaders arrived in version 4.3. The Mac's OpenGL stops at 4.1."
+  "context": "Sixteen groups of 64 cover 1024 lanes. A thousand elements leave 24 lanes with nothing to do. glMemoryBarrier tells OpenGL that the next read must see the writes. OpenGL compute shaders arrived in version 4.3. The Mac's OpenGL stops at 4.1."
 }
 @
 
-<<quiz:ch12-apis>>=
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{ch34-graphics}{Finish step() so the box stays inside the window, and make the frame test pass.}
+
+The lab is in \texttt{labs/ch34-graphics}. Both
+\texttt{projects/complete} and \texttt{projects/started} hold the
+same files: \texttt{frame.h}, \texttt{frame.c}, \texttt{bounce.c},
+the test \texttt{test\_frame.c}, \texttt{triangle.c}, the SDL3
+\texttt{bounce3.c}, and this Makefile.
+
+<<make:graphics-lab>>=
+CFLAGS = -std=c11 -Wall -Wextra -g
+SDL = $(shell pkg-config --cflags --libs sdl2)
+GL = $(shell pkg-config --cflags --libs sdl2 epoxy)
+SDL3 = $(shell pkg-config --cflags --libs sdl3)
+
+.PHONY: all test clean need-sdl need-gl need-sdl3
+all: bounce test_frame triangle
+
+need-sdl:
+	@pkg-config --exists sdl2 || { \
+	  echo "install libsdl2-dev or SDL2-devel"; \
+	  exit 1; }
+need-gl: need-sdl
+	@pkg-config --exists epoxy || { \
+	  echo "install libepoxy-dev or libepoxy-devel"; \
+	  exit 1; }
+need-sdl3:
+	@pkg-config --exists sdl3 || { \
+	  echo "install libsdl3-dev or SDL3-devel"; \
+	  exit 1; }
+
+bounce: bounce.c frame.c frame.h | need-sdl
+	$(CC) $(CFLAGS) -o $@ bounce.c frame.c $(SDL)
+test_frame: test_frame.c frame.c frame.h | need-sdl
+	$(CC) $(CFLAGS) -o $@ test_frame.c frame.c $(SDL)
+triangle: triangle.c | need-gl
+	$(CC) $(CFLAGS) -o $@ triangle.c $(GL)
+bounce3: bounce3.c | need-sdl3
+	$(CC) $(CFLAGS) -o $@ bounce3.c $(SDL3)
+
+test: test_frame
+	./test_frame
+
+clean:
+	rm -f bounce test_frame triangle bounce3 *.ppm
+@
+
+\texttt{pkg-config --cflags --libs sdl2} prints the compiler flags
+SDL2 needs, \texttt{-I/usr/include/SDL2 -D\_REENTRANT -lSDL2} on
+Debian 13, so the Makefile never types them by hand. (The older
+\texttt{sdl2-config --cflags --libs} prints the same thing; SDL3 has
+only \texttt{pkg-config}.) \texttt{\$@} is the target's name. The
+\texttt{need-} targets are listed after a \texttt{|}, which makes
+them run first without making the program rebuild every time; if a
+library is missing, they stop with the package to install instead
+of a page of compiler errors.
+
+\paragraph{The task.} In the started copy, \texttt{step} moves the
+box and does nothing at the edges, so the box sails out of the
+window and never comes back. Run the started test first:
+
+<<text:bounce-test-started>>=
+$ make -s -C labs/ch34-graphics/projects/started test
+FAIL: frame 139: box at 596, 457 is outside the window
+ok: pixel (10, 10) is 16 18 28
+ok: pixel (40, 40) is 240 200 80
+ok: pixel (63, 63) is 240 200 80
+ok: pixel (64, 64) is 16 18 28
+ok: wrote frame.ppm
+FAILED
+make: *** [Makefile:32: test] Error 1
+@
+
+Frame 139 is the frame worked out at the start of the chapter: the
+bottom of the box reaches row 481. Fill in the \texttt{TODO} in
+\texttt{projects/started/frame.c} so that a box past any of the four
+edges is put back on that edge and its velocity in that direction is
+reversed. When the test prints \texttt{PASSED}, run
+\texttt{./bounce} in the started directory and watch the box stay
+in the window.
+
+\paragraph{One more step.} Add a second box with a different color
+and velocity: put two \texttt{Bouncer}s in \texttt{bounce.c}, step
+both, and change \texttt{draw} to take both. Then add a test pixel
+for the new box. For the triangle, change the 0.8 in \texttt{turn}
+to \(-0.8\) (both places) and predict, before you run
+\texttt{./triangle t.ppm}, where the red corner lands.
+
+<<project:labs/ch34-graphics/README.md>>=
+# Lab: bounce, a frame test, and a triangle
+
+Install SDL2, libepoxy, and pkg-config (Debian or Ubuntu:
+`sudo apt install libsdl2-dev libepoxy-dev pkgconf`; Fedora:
+`sudo dnf install SDL2-devel libepoxy-devel pkgconf`), then:
+
+    make -C labs/ch34-graphics/projects/complete
+    labs/ch34-graphics/projects/complete/bounce
+    make -s -C labs/ch34-graphics/projects/complete test
+
+Escape quits the window. The test needs no display; it ends with
+PASSED and writes `frame.ppm`.
+
+Your task: finish `step` in `projects/started/frame.c` so the box
+stays inside the window, until
+
+    make -s -C labs/ch34-graphics/projects/started test
+
+prints PASSED.
+
+Also here:
+
+- `./triangle` opens a window with an OpenGL 3.3 core-profile
+  triangle; `./triangle triangle.ppm` saves one frame and exits.
+- `make bounce3` builds the SDL3 version of bounce, if you have
+  installed libsdl3-dev (Debian 13) or SDL3-devel (Fedora).
+- With no display, `SDL_VIDEODRIVER=offscreen ./triangle t.ppm`
+  still works, using Mesa's software driver.
+
+Notebook: `notebooks/ch34-graphics.ipynb`.
+@
+
+<<project:labs/ch34-graphics/projects/complete/Makefile>>=
+<<make:graphics-lab>>
+@
+
+<<project:labs/ch34-graphics/projects/started/Makefile>>=
+<<make:graphics-lab>>
+@
+
+<<project:labs/ch34-graphics/projects/complete/frame.h>>=
+<<cfrag:bounce-header>>
+@
+
+<<project:labs/ch34-graphics/projects/started/frame.h>>=
+<<cfrag:bounce-header>>
+@
+
+<<project:labs/ch34-graphics/projects/complete/frame.c>>=
+#include "frame.h"
+
+<<cfrag:bounce-step>>
+
+<<cfrag:bounce-draw>>
+@
+
+<<project:labs/ch34-graphics/projects/started/frame.c>>=
+#include "frame.h"
+
+/* Move the box one frame. */
+void step(Bouncer *b) {
+    b->box.x += b->vx;
+    b->box.y += b->vy;
+    /* TODO: if the box crossed an edge, put it back
+       on that edge and reverse vx or vy, so it stays
+       inside the WIDTH by HEIGHT window. */
+}
+
+<<cfrag:bounce-draw>>
+@
+
+<<project:labs/ch34-graphics/projects/complete/bounce.c>>=
+<<cfrag:bounce-main>>
+@
+
+<<project:labs/ch34-graphics/projects/started/bounce.c>>=
+<<cfrag:bounce-main>>
+@
+
+<<project:labs/ch34-graphics/projects/complete/bounce3.c>>=
+<<cfrag:bounce-sdl3>>
+@
+
+<<project:labs/ch34-graphics/projects/started/bounce3.c>>=
+<<cfrag:bounce-sdl3>>
+@
+
+<<project:labs/ch34-graphics/projects/complete/test_frame.c>>=
+/* test_frame.c: test step() and draw() with no
+   window. The frame is drawn into a block of memory. */
+#include "frame.h"
+
+#include <stdio.h>
+
+static int inside(const SDL_Rect *r) {
+    return r->x >= 0 && r->y >= 0 &&
+           r->x + r->w <= WIDTH && r->y + r->h <= HEIGHT;
+}
+
+<<cfrag:bounce-pixel>>
+
+static int expect(SDL_Surface *s, int x, int y,
+                  int r, int g, int b) {
+    Uint8 *p = pixel(s, x, y);
+    if (p[0] == r && p[1] == g && p[2] == b) {
+        printf("ok: pixel (%d, %d) is %d %d %d\n",
+               x, y, r, g, b);
+        return 0;
+    }
+    printf("FAIL: pixel (%d, %d) is %d %d %d\n",
+           x, y, p[0], p[1], p[2]);
+    return 1;
+}
+
+/* A PPM is a short text header, then R, G, B bytes
+   for each pixel, top row first. */
+static int write_ppm(SDL_Surface *s, const char *path) {
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) {
+        perror(path);
+        return 1;
+    }
+    fprintf(f, "P6\n%d %d\n255\n", s->w, s->h);
+    for (int y = 0; y < s->h; y++) {
+        for (int x = 0; x < s->w; x++) {
+            fwrite(pixel(s, x, y), 1, 3, f);
+        }
+    }
+    return fclose(f) != 0;
+}
+
+int main(int argc, char *argv[]) {
+    (void)argc;
+    (void)argv;
+    int failures = 0;
+
+    Bouncer b = {{40, 40, 24, 24}, 4, 3};
+    int frame = 1;
+    for (; frame <= 1000; frame++) {
+        step(&b);
+        if (!inside(&b.box)) {
+            printf("FAIL: frame %d: box at %d, %d is "
+                   "outside the window\n",
+                   frame, b.box.x, b.box.y);
+            failures++;
+            break;
+        }
+    }
+    if (frame > 1000) {
+        printf("ok: 1000 frames inside the window\n");
+    }
+
+<<cfrag:bounce-surface>>
+    if (write_ppm(surface, "frame.ppm") == 0) {
+        printf("ok: wrote frame.ppm\n");
+    } else {
+        failures++;
+    }
+
+    SDL_DestroyRenderer(renderer);
+    SDL_FreeSurface(surface);
+    printf("%s\n", failures ? "FAILED" : "PASSED");
+    return failures != 0;
+}
+@
+
+<<project:labs/ch34-graphics/projects/started/test_frame.c>>=
+<<project:labs/ch34-graphics/projects/complete/test_frame.c>>
+@
+
+<<project:labs/ch34-graphics/projects/complete/triangle.c>>=
+/* triangle.c: one triangle through the core-profile
+   pipeline. "./triangle out.ppm" saves one frame. */
+#include <SDL.h>
+#include <epoxy/gl.h>
+
+#include <stdbool.h>
+#include <stdio.h>
+
+enum { SIZE = 256 };
+
+<<cfrag:triangle-shaders>>
+
+<<cfrag:triangle-compile>>
+
+<<cfrag:triangle-save>>
+
+static int run(SDL_Window *window, const char *save) {
+    GLuint program = build_program();
+    if (program == 0) {
+        return 1;
+    }
+<<cfrag:triangle-vertices>>
+
+    int status = 0;
+    bool running = true;
+<<cfrag:triangle-frame>>
+
+    glDeleteBuffers(1, &vbo);
+    glDeleteVertexArrays(1, &vao);
+    glDeleteProgram(program);
+    return status;
+}
+
+<<cfrag:triangle-context>>
+@
+
+<<project:labs/ch34-graphics/projects/started/triangle.c>>=
+<<project:labs/ch34-graphics/projects/complete/triangle.c>>
+@
+
+% ===================================================================
+\section{Chapter quiz}
+% ===================================================================
+
+<<quiz:ch34-sdl3>>=
+{
+  "question": "What is the main structural difference between an SDL2 game loop and the SDL3 callback style?",
+  "choices": [
+    "SDL3 removes events",
+    "SDL2 polls inside your loop. SDL3 can instead call your init, event, iterate, and quit functions.",
+    "SDL3 cannot draw rectangles",
+    "SDL2 requires OpenGL and SDL3 forbids it"
+  ],
+  "answer": 1,
+  "hint": "Who owns the loop?",
+  "context": "SDL3 still lets you write your own loop with SDL_PollEvent; the callbacks are optional. SDL3 also moved the renderer to floating-point rectangles, SDL_FRect. The port is mostly mechanical, and it is still a port. Compile after each renamed call."
+}
+@
+
+<<quiz:ch34-gl>>=
+{
+  "question": "In modern core-profile OpenGL, where does a triangle's color get decided?",
+  "choices": [
+    "In glBegin, before the vertices",
+    "In a fragment shader, for each pixel the triangle covers, after a vertex shader has transformed the vertices",
+    "In the Makefile",
+    "SDL_RenderFillRect, which is an OpenGL call"
+  ],
+  "answer": 1,
+  "hint": "The fixed-function path, including glBegin, is what the core profile removed.",
+  "context": "In the triangle program each corner carries a color, rasterization blends it across the triangle, and the fragment shader writes the blended value. The programmable pipeline is more code for a single triangle and far less code for a scene in which every object shares a shader."
+}
+@
+
+<<quiz:ch34-delay>>=
+{
+  "question": "SDL_Delay(16) at the bottom of the bounce loop is there to:",
+  "choices": [
+    "Wait for the next input event",
+    "Keep the loop from spinning as fast as the CPU allows, roughly sixty times a second",
+    "Swap the OpenGL buffers",
+    "Reverse the rectangle's velocity"
+  ],
+  "answer": 1,
+  "hint": "Sixteen milliseconds is about one frame at 60 Hz, and it is a nap, not a clock.",
+  "context": "A delay is the wrong clock if the update sometimes takes longer than the delay. With vsync on, the present already waits for the display, and a delay on top halves the frame rate. Measuring elapsed time with SDL_GetTicks64 and advancing the simulation by that amount is the repair."
+}
+@
+
+<<quiz:ch34-apis>>=
 {
   "question": "Why does this book teach OpenGL when Vulkan, Direct3D 12, and Metal are what new engines use?",
   "choices": [
@@ -391,148 +1591,18 @@ API, after the shaders in this chapter are familiar.
 }
 @
 
-% ===================================================================
-\section{Lab}
-% ===================================================================
-
-\notebooklink{ch34-graphics}{Put the edge tests back so the rectangle reverses when it hits the window.}
-
-Build the complete program and watch the rectangle. The started
-program draws the rectangle and never reverses the velocity. Put the
-edge tests back.
-
-<<project:labs/ch34-graphics/README.md>>=
-# Lab: bounce
-
-Install the SDL2 development headers, then:
-
-    make -C labs/ch34-graphics/projects/complete
-    labs/ch34-graphics/projects/complete/bounce
-
-Escape quits. Finish `projects/started/bounce.c` so the rectangle
-stays inside the window. The Makefile is the same in both directories.
-
-Notebook: `notebooks/ch34-graphics.ipynb`.
-@
-
-<<project:labs/ch34-graphics/projects/complete/bounce.c>>=
-<<cfrag:bounce>>
-@
-
-<<project:labs/ch34-graphics/projects/complete/Makefile>>=
-CFLAGS = -std=c11 -Wall -Wextra
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs)
-
-.PHONY: bounce
-bounce: bounce.c
-	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
-	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
-@
-
-<<project:labs/ch34-graphics/projects/started/Makefile>>=
-CFLAGS = -std=c11 -Wall -Wextra
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs)
-
-.PHONY: bounce
-bounce: bounce.c
-	@command -v sdl2-config >/dev/null || { echo "install the SDL2 development package"; exit 1; }
-	$(CC) $(CFLAGS) $(SDL_CFLAGS) -o bounce bounce.c $(SDL_LIBS)
-@
-
-<<project:labs/ch34-graphics/projects/started/bounce.c>>=
-#include <SDL.h>
-#include <stdbool.h>
-
-int main(void) {
-    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-        return 1;
-    }
-    SDL_Window *window = SDL_CreateWindow(
-        "bounce", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        640, 480, 0);
-    SDL_Renderer *renderer = SDL_CreateRenderer(
-        window, -1, SDL_RENDERER_ACCELERATED);
-    SDL_Rect box = {40, 40, 24, 24};
-    int vx = 4;
-    int vy = 3;
-    bool run = true;
-    while (run) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                run = false;
-            }
-            if (event.type == SDL_KEYDOWN &&
-                event.key.keysym.sym == SDLK_ESCAPE) {
-                run = false;
-            }
-        }
-        box.x += vx;
-        box.y += vy;
-        /* TODO: if the rectangle crosses an edge, reverse vx or vy
-           so it stays inside the 640 by 480 window. */
-        SDL_SetRenderDrawColor(renderer, 16, 18, 28, 255);
-        SDL_RenderClear(renderer);
-        SDL_SetRenderDrawColor(renderer, 240, 200, 80, 255);
-        SDL_RenderFillRect(renderer, &box);
-        SDL_RenderPresent(renderer);
-        SDL_Delay(16);
-    }
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-    return 0;
-}
-@
-
-% ===================================================================
-\section{Chapter quiz}
-% ===================================================================
-
-<<quiz:ch12-sdl3>>=
+<<quiz:ch34-readback>>=
 {
-  "question": "What is the main structural difference between an SDL2 game loop and the SDL3 callback style?",
+  "question": "A program saves an OpenGL frame with glReadPixels and writes the rows to a PPM in the order they came back. What is wrong with the picture?",
   "choices": [
-    "SDL3 removes events",
-    "SDL2 polls inside your loop. SDL3 prefers to call your init, event, iterate, and quit functions.",
-    "SDL3 cannot draw rectangles",
-    "SDL2 requires OpenGL and SDL3 forbids it"
+    "Nothing; both count rows from the top",
+    "It is upside down, because glReadPixels returns the bottom row first and a PPM starts with the top row",
+    "The colors are inverted",
+    "It is mirrored left to right"
   ],
   "answer": 1,
-  "hint": "Who owns the loop?",
-  "context": "SDL3 also moved the renderer toward floating-point rectangles. The port is mostly mechanical, and it is still a port. Compile after each renamed call."
-}
-@
-
-<<quiz:ch12-gl>>=
-{
-  "question": "In modern core-profile OpenGL, where does a triangle's color get decided?",
-  "choices": [
-    "In glBegin, before the vertices",
-    "In a fragment shader, for each pixel the triangle covers, after a vertex shader has transformed the vertices",
-    "In the Makefile",
-    "SDL_RenderFillRect, which is an OpenGL call"
-  ],
-  "answer": 1,
-  "hint": "The fixed-function path, including glBegin, is what the core profile removed.",
-  "context": "The programmable pipeline is more code for a single triangle and far less code for a scene in which every object shares a shader. The projects in the next chapters stay on the CPU so the algorithm is visible. The GPU version is this division of labor applied to the same math."
-}
-@
-
-<<quiz:ch12-delay>>=
-{
-  "question": "SDL_Delay(16) at the bottom of the loop is there to:",
-  "choices": [
-    "Wait for the next input event",
-    "Keep the loop from spinning as fast as the CPU allows, roughly sixty times a second",
-    "Swap the OpenGL buffers",
-    "Reverse the rectangle's velocity"
-  ],
-  "answer": 1,
-  "hint": "Sixteen milliseconds is about one frame at 60 Hz, and it is a nap, not a clock.",
-  "context": "A delay is the wrong clock if the update sometimes takes longer than the delay. Measuring elapsed time with SDL_GetTicks and advancing the simulation by that amount is the repair, and it is the repair the shooter should grow once the rectangle is no longer the whole game."
+  "hint": "OpenGL's window coordinates are y-up. Image files are y-down.",
+  "context": "The triangle program writes the rows from the last one back to the first. Columns run left to right in both, so nothing is mirrored."
 }
 @
 
@@ -540,25 +1610,39 @@ int main(void) {
 \section{For more information}
 % ===================================================================
 
-Lazy Foo's SDL2 tutorials are the slow, picture-heavy continuation
-of the bounce program:
-\url{https://lazyfoo.net/tutorials/SDL2/}.
-\emph{Learn OpenGL} is the continuation of the pipeline section:
-\url{https://learnopengl.com/Getting-started/OpenGL}.
-Read the pipeline list in this chapter once more before you start
-that book, so the boilerplate has somewhere to land. The compute
+Lazy Foo's SDL2 tutorials are the slow, picture-heavy continuation of
+the bounce program:
+\url{https://lazyfoo.net/tutorials/SDL2/}. The SDL3 wiki's migration
+guide lists each SDL2 function and what it became.
+\emph{Learn OpenGL} is the continuation of the triangle:
+\url{https://learnopengl.com/Getting-started/OpenGL}. It uses glad
+and GLFW where this chapter uses libepoxy and SDL; the GL calls are
+the same. Read the pipeline list in this chapter once more before
+you start that book, so the code has somewhere to land. The compute
 article on the same site continues the dispatch above:
 \url{https://learnopengl.com/Guest-Articles/2022/Compute-Shaders}.
-The Vulkan tutorial is where the explicit API starts, once a
-shader is no longer the hard part:
-\url{https://vulkan-tutorial.com/}.
+The Vulkan tutorial is where the explicit API starts, once a shader
+is no longer the hard part: \url{https://vulkan-tutorial.com/}.
 
 \subsection{References}
 
 \begin{itemize}
 \item SDL2 wiki. \url{https://wiki.libsdl.org/SDL2/FrontPage}
+\item SDL3 wiki, including the migration guide.
+      \url{https://wiki.libsdl.org/SDL3/FrontPage} and
+      \url{https://wiki.libsdl.org/SDL3/README-migration}
+\item SDL 3.2.0 release notes, January 2025.
+      \url{https://github.com/libsdl-org/SDL/releases/tag/release-3.2.0}
+\item sdl2-compat, SDL2's interface on SDL3.
+      \url{https://github.com/libsdl-org/sdl2-compat}
+\item Package versions in this chapter (SDL2 2.32.4, SDL3 3.2.10,
+      Mesa 25.0.7 on Debian 13; sdl2-compat 2.32.76 and SDL3 3.4.22
+      on Fedora 45; SDL2 2.30 and no SDL3 on Ubuntu 24.04) are from
+      the distributions' package lists, checked in December 2026.
+\item libepoxy. \url{https://github.com/anholt/libepoxy}
 \item Joey de Vries, \emph{Learn OpenGL}. \url{https://learnopengl.com/}
-\item The OpenGL specification, when a word in a tutorial is doing too much work. \url{https://registry.khronos.org/OpenGL/specs/gl/}
+\item The OpenGL and GLSL specifications, when a word in a tutorial is doing too much work. \url{https://registry.khronos.org/OpenGL/}
+\item OpenGL wiki, \texttt{glMemoryBarrier}. \url{https://registry.khronos.org/OpenGL-Refpages/gl4/html/glMemoryBarrier.xhtml}
 \item \url{https://www.vulkan.org/}
 \item \url{https://developer.apple.com/metal/}
 \item \url{https://doc.qt.io/qt-6/qrhi.html}
@@ -566,20 +1650,39 @@ shader is no longer the hard part:
 
 \subsection{Glossary}
 
+\paragraph{Alpha.} A fourth channel saying how opaque a color is, 0 for invisible and 255 (or 1.0) for solid. It matters only when blending is on.
+\paragraph{Clip space.} The coordinates a vertex shader writes: \(-1\) to \(1\) across and up, y-up, before OpenGL stretches them over the window's pixels.
+\paragraph{Color channel.} One of the numbers in a color, usually red, green, and blue, each 0 to 255 in a byte or 0.0 to 1.0 in a shader.
 \paragraph{Compute shader.} A GPU program dispatched as a grid of invocations. It has no vertices and no fragments. OpenGL has had them since version 4.3.
+\paragraph{Context.} The OpenGL state attached to a window: the objects you create and the settings you change. SDL creates it with \texttt{SDL\_GL\_CreateContext}.
+\paragraph{Core profile.} Modern OpenGL without \texttt{glBegin} and the rest of the fixed path. The compatibility profile keeps them.
 \paragraph{Direct3D.} Microsoft's graphics API for Windows and Xbox. Direct3D 11 resembles modern OpenGL. Direct3D 12 is the explicit generation, a peer of Vulkan. The shading language is HLSL.
+\paragraph{Double buffering.} Drawing into a back buffer while the front buffer is on screen, then swapping them, so a frame appears all at once.
+\paragraph{Event loop.} A loop that takes messages from the window system (keys, mouse, close requests) and handles them. A game's loop empties the queue each frame and draws.
 \paragraph{Fragment.} A candidate pixel, produced by rasterizing a triangle, not yet written to the framebuffer.
-\paragraph{Framebuffer.} The memory the finished pixels live in.
+\paragraph{Frame.} One complete picture, and one trip around the loop that draws it.
+\paragraph{Framebuffer.} The memory that holds every pixel of one picture, row after row.
+\paragraph{GPU.} Graphics processing unit: a processor that runs the same small program on many vertices or pixels at once.
+\paragraph{Loader.} Code that finds OpenGL's functions in the driver when the program runs. libepoxy, glad, and GLEW are loaders.
+\paragraph{Matrix.} A grid of numbers that applies a transform by multiplying. OpenGL stores it one column at a time.
 \paragraph{Metal.} Apple's graphics and compute API for Mac, iPhone, and iPad. The shading language is Metal Shading Language. It is the path that replaced OpenGL on those machines.
-\paragraph{OpenGL.} The graphics API this chapter draws with. Version 4.6, from 2017, is the last major one. Mesa runs it on Linux, Windows drivers still ship it, and a Mac still runs the 4.1 Apple froze in 2018.
+\paragraph{OpenGL.} The graphics API this chapter draws with. Version 4.6, from 2017, is the last major one. Mesa runs it on Linux, Windows drivers still ship it, and a Mac still runs version 4.1, deprecated by Apple in 2018.
 \paragraph{Pipeline.} The ordered stages from vertices to pixels: vertex shader, assembly, clipping, rasterization, fragment shader, tests, framebuffer. A compute shader stands beside this list.
+\paragraph{Pitch.} The number of bytes from the start of one row of pixels to the start of the next.
+\paragraph{Pixel.} One dot of a picture, the smallest piece with a single color.
 \paragraph{QRhi.} Qt Rendering Hardware Interface. A Qt program describes the drawing once, and a backend records it as Vulkan, Metal, Direct3D, or OpenGL.
-\paragraph{Rasterization.} Turning a triangle into the fragments it covers.
-\paragraph{SDL.} Simple DirectMedia Layer. It opens the window and reports events. SDL2 polls. SDL3 prefers callbacks.
+\paragraph{Rasterization.} Turning a triangle into the fragments it covers, blending the corners' values across it.
+\paragraph{SDL.} Simple DirectMedia Layer. It opens the window, reports events, and draws rectangles and images. SDL2 is what this book's programs use; SDL3, from 2025, is its successor.
 \paragraph{Shader.} A program that runs on the GPU. A vertex shader transforms points. A fragment shader colors fragments. A compute shader is a grid of invocations with no triangle attached.
-\paragraph{Vertex.} A point handed to the pipeline, with a position and often a color or a normal.
+\paragraph{Tearing.} A seam across the screen where the top shows one frame and the bottom the next, because the swap happened mid-refresh.
+\paragraph{Texture.} An image stored on the GPU that a fragment shader looks colors up in, by texture coordinates from 0.0 to 1.0.
+\paragraph{Transform.} A rule that moves every point the same way, such as a turn, a stretch, or a slide.
+\paragraph{Uniform.} A value the CPU sets for a draw that is the same for every vertex and fragment, such as a matrix.
+\paragraph{Vertex.} A corner handed to the pipeline, with a position and often a color or a texture coordinate.
+\paragraph{Vsync.} Making the buffer swap wait for the gap between two refreshes of the monitor, so the picture does not tear.
 \paragraph{Vulkan.} Khronos's explicit graphics and compute API. The application manages memory, command buffers, and synchronization. On a Mac, MoltenVK translates it to Metal.
 \paragraph{Work group.} The block of compute-shader invocations that can share a small memory and a barrier. The shader sets the group's size. \texttt{glDispatchCompute} says how many groups to run.
+\paragraph{Y-down, y-up.} Whether row numbers grow down the screen (SDL, image files) or up it (OpenGL clip space and \texttt{glReadPixels}).
 
 <<beamer:ch34>>=
 \title{Chapter 34}
@@ -591,23 +1694,37 @@ shader is no longer the hard part:
 \end{frame}
 \begin{frame}{A frame}
   \begin{itemize}
-    \item Drain events. Update your state. Draw. Wait.
+    \item Drain events. Update your state. Draw. Present.
     \item Motion is not an event. A close request is.
-    \item SDL2 polls. SDL3 prefers callbacks, and floating-point rectangles.
+    \item Double buffering hides the drawing; vsync stops the tearing.
   \end{itemize}
 \end{frame}
-\begin{frame}{OpenGL}
+\begin{frame}{Pixels}
   \begin{itemize}
-    \item Classic immediate mode listed vertices between \texttt{glBegin} and \texttt{glEnd}.
-    \item The core profile wants buffers and two shaders: vertex, then fragment.
-    \item SDL can draw rectangles without GL. Use that until the loop is boring.
+    \item 640 by 480 pixels, 4 bytes each: 1{,}228{,}800 bytes.
+    \item Pixel \((x, y)\) is \(y \times \text{pitch} + 4x\) bytes in.
+    \item SDL is y-down. OpenGL clip space is y-up.
+  \end{itemize}
+\end{frame}
+\begin{frame}{SDL2 and SDL3}
+  \begin{itemize}
+    \item This book's programs are SDL2; Fedora runs them on SDL3 through sdl2-compat.
+    \item SDL3 can own the loop: init, event, iterate, quit.
+    \item Build flags come from \texttt{pkg-config}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{OpenGL core profile}
+  \begin{itemize}
+    \item A buffer of vertices, a vertex shader, a fragment shader.
+    \item A matrix is stored one column at a time.
+    \item Check the shader log and \texttt{glGetError}; failures are silent.
   \end{itemize}
 \end{frame}
 \begin{frame}{Compute, then the other APIs}
   \begin{itemize}
     \item A compute shader is a grid of invocations. No triangle.
     \item Round the dispatch up to a whole work group, and skip the extra lanes.
-    \item OpenGL is finished, and it still runs everywhere this book does. Vulkan, Direct3D 12, and Metal are the explicit ones. QRhi is Qt's layer over them.
+    \item Vulkan, Direct3D 12, and Metal are the explicit APIs. QRhi is Qt's layer over them.
   \end{itemize}
 \end{frame}
 \end{document}
