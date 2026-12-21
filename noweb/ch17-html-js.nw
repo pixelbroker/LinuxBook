@@ -39,7 +39,7 @@ how it looks: colors, spacing, and where each box goes.
 \emph{JavaScript} is the programming language that runs inside the
 browser and changes the page while you watch. A \emph{browser} is the
 program that reads all three and draws the result: Firefox, which
-you met in Chapter~\ref{ch:network}, or Chrome, or the one on your
+you met in Chapter~\ref{ch:net}, or Chrome, or the one on your
 phone.
 
 % WORKBENCH: the author's first web page (questionnaire Ch17.1) goes here
@@ -233,7 +233,7 @@ without being told.
 Where did the error go? Into the browser's \emph{console}, a log that
 every page has and nobody sees unless they open it. Press F12 in
 Firefox (or Ctrl-Shift-I) to open the developer tools, the same panel
-Chapter~\ref{ch:network} used to watch requests. They are your
+Chapter~\ref{ch:net} used to watch requests. They are your
 debugger for the web. Four tabs matter now.
 
 \begin{description}
@@ -986,7 +986,7 @@ read any other file on your disk, so the browser refuses to let it
 load modules or \texttt{fetch} files. A plain script with
 \texttt{src} still loads from a file, which is why older tutorials
 got away without a server. \texttt{python3 -m http.server}, from
-Chapter~\ref{ch:network}, gives the page a real origin. It is not a
+Chapter~\ref{ch:net}, gives the page a real origin. It is not a
 way to publish a site; it is a way to test one on your own machine.
 
 % ===================================================================
