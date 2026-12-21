@@ -903,19 +903,7 @@ The \texttt{-O2} program prints 28, the right answer, by luck. The
 same source printed 65563 a minute ago. That is undefined behavior at
 its most dangerous: the bug can hide in exactly the build you test.
 
-<<package:valgrind>>=
-{
-  "name": "Valgrind",
-  "install": "sudo apt install valgrind",
-  "home": "https://valgrind.org/",
-  "docs": "https://valgrind.org/docs/manual/manual.html",
-  "tour": "https://valgrind.org/docs/manual/quick-start.html",
-  "note": "Run valgrind on a program built with -g and without -fsanitize. It needs no special build, so it works on programs you cannot rebuild. It is slow: ten to fifty times slower than the program alone.",
-  "fedora": "sudo dnf install valgrind"
-}
-@
-
-\texttt{valgrind} catches it while the program runs. Valgrind runs
+\texttt{valgrind}, which you installed in Chapter~\ref{ch:cpp}'s memory section, catches it while the program runs. Valgrind runs
 your program on a simulated processor that tracks, for every byte,
 whether it was allocated and whether it was ever set. Its default
 tool, \emph{memcheck}, complains the moment an unset value decides

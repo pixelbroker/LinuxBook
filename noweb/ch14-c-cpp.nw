@@ -7,19 +7,19 @@
 \section{Count the words, and mean it}
 % ===================================================================
 
-The shell pipeline in Chapter~\ref{ch:text} counted identical lines
-by trusting \texttt{sort} and \texttt{uniq}. C makes you say where
-the characters live. That is not a moral position. It is the right
-next language once a program is small enough to understand and
-explicit enough that you want to see every byte. Chapter~\ref{ch:python}
-goes the other way: a dictionary, and trust in the runtime.
+The shell pipeline in Chapter~\ref{ch:text} counted repeated lines by
+trusting \texttt{sort} and \texttt{uniq}, which kept their memory to
+themselves. In C you say where every character lives: which array
+holds it, how big that array is, and when the memory is given back.
+That is more work than any language in this book asks of you, and it
+is the reason to learn C. Once you have done the bookkeeping by hand,
+you know what every other language is doing for you.
+Chapter~\ref{ch:python} goes the other way: a dictionary, and trust in
+the runtime.
 
-This program reads words from standard input, stores them in a fixed
-table, and prints counts. It is ANSI C, the language of the 1989
-standard: no \texttt{//comments} required, no variable-length tricks
-you have to explain. (The source uses \texttt{//} anyway, which C99
-made legal and which every compiler you will meet accepts. The
-library use is the C89 subset.)
+Here is the task. Read text from standard input, split it into words,
+and print how many times each word appears. This program does it with
+a fixed table of 1024 words:
 
 <<c:wordcount>>=
 #include <ctype.h>
@@ -60,7 +60,8 @@ int main(void) {
     while ((c = getchar()) != EOF) {
         if (isalpha((unsigned char)c)) {
             if (len < MAXL - 1) {
-                word[len++] = (char)tolower((unsigned char)c);
+                word[len++] =
+                    (char)tolower((unsigned char)c);
             }
         } else if (len > 0) {
             word[len] = '\0';
@@ -81,23 +82,89 @@ int main(void) {
 
 \marginphoto{kernighan.jpg}{Brian Kernighan. The C he and Dennis Ritchie described is still the language of the kernel and of this chapter's first program.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-Feed it a sentence. The table is a linear search, which is the honest
-data structure when you have not yet earned a hash table.
-\texttt{isalpha((unsigned char)c)} is the cast that keeps a negative
-byte from being an index into the ctype tables. \texttt{snprintf}
-is how you copy a string without writing past the end of the array.
-A C string is a pointer to a char whose last meaningful neighbor is a
-zero byte. There is no length stored beside it. Every bug in this
-chapter is some version of forgetting that.
+Save it as \texttt{wordcount.c}. \texttt{gcc} is the GNU C compiler:
+it reads the C source and writes a program the processor can run.
+Compile it, then feed it a sentence:
+
+<<text:wordcount-run>>=
+$ gcc -std=c17 -Wall -Wextra -pedantic -o wordcount wordcount.c
+$ printf 'The cat saw the dog.\n' | ./wordcount
+      2  the
+      1  cat
+      1  saw
+      1  dog
+@
+
+When \texttt{gcc} prints nothing, the compile succeeded. If it prints
+a warning, read it: it is almost always a real mistake. The words come
+out in the order the program first met them, each with its count.
+
+The language here is mostly the C of the 1989 ANSI standard, which
+is why the chapter's title says ANSI C. \texttt{snprintf} came later,
+in the 1999 standard (C99), and so did declaring a loop variable
+inside a \texttt{for}, which the later programs do.
+\texttt{-std=c17} asks for the 2017 standard, which every Linux
+compiler supports; C23 is newer, and this book waits for it the way
+it waits for new C++ (Section~\ref{sec:cpp-standard}).
+
+Walk through it from the top.
+
+\begin{itemize}
+\item \texttt{\#include <stdio.h>} pastes in the \emph{declarations}
+  of the standard input and output functions: their names, what they
+  take, and what they return. \texttt{ctype.h} has the character tests
+  and \texttt{string.h} the string functions.
+\item \texttt{\#define MAXW 1024} makes \texttt{MAXW} a name for 1024.
+  The compiler replaces the name before it compiles anything.
+\item \texttt{Entry} is a \emph{struct}: several values kept together
+  under one name. Each entry holds a word, in an array of 64
+  \texttt{char}s, and its count. \texttt{typedef} lets the program say
+  \texttt{Entry} instead of the longer \texttt{struct \{...\}}.
+\item \texttt{table} is an array of 1024 entries, and \texttt{ntable}
+  says how many are in use. \texttt{static} outside a function means
+  the name is private to this file, and the memory lasts as long as
+  the program.
+\item \texttt{add\_word} looks at each entry in turn until it finds the
+  word. That is a \emph{linear search}: fine for a few hundred words,
+  slow for a dictionary. Chapter~\ref{ch:dsa} replaces it with a hash
+  table.
+\item \texttt{getchar} returns the next byte of input, or \texttt{EOF}
+  at the end. It returns an \texttt{int}, not a \texttt{char}, so that
+  \texttt{EOF} (which is $-1$) can never be confused with a real byte.
+  That is why \texttt{c} is an \texttt{int}.
+\end{itemize}
+
+Two limits are written into the program, and you should know them. A
+word longer than 63 letters is cut to its first 63, because the array
+needs one more place for the zero byte that ends a string (the next
+section explains it). After 1024 different words, \texttt{add\_word}
+ignores new ones. That is a choice, and a safe one: the guard before
+\texttt{snprintf} means the program never writes past the end of the
+table.
+
+\texttt{isalpha} asks whether a byte is a letter, and \texttt{tolower}
+makes it lower case. Until a program calls \texttt{setlocale}, it runs
+in the plain ``C'' locale, where only A--Z and a--z are letters. So
+\texttt{café} counts as \texttt{caf}: the two bytes of \texttt{é} are
+not letters to this program. The cast \texttt{(unsigned char)c} is a
+habit. Here it changes nothing, because \texttt{getchar} already hands
+back each byte as a number from 0 to 255. It matters the day you pass a
+\texttt{char} from an array instead. Whether a \texttt{char} is
+\emph{signed} (it can hold negative numbers) depends on the machine: on
+an Intel or AMD PC it is, so a byte above 127 becomes negative; on
+64-bit ARM Linux, such as a Raspberry Pi, it is not. The character
+functions are only defined for \texttt{EOF} and the values of an
+\texttt{unsigned char}. The cast makes the call correct on both
+machines.
 
 <<cookbook:compile-c>>=
 {
   "title": "Compile a single file",
   "steps": [
-    "gcc -std=c11 -Wall -Wextra -o wordcount wordcount.c",
+    "gcc -std=c17 -Wall -Wextra -pedantic -o wordcount wordcount.c",
     "./wordcount < notes.txt"
   ],
-  "note": "Wall and Wextra are not pedantry. They are the compiler reading the program a second time. -std=c11 asks for a dialect this century. The redirect attaches the file to standard input, which is the interface the program actually has."
+  "note": "-Wall and -Wextra turn on the warnings worth reading, and -pedantic warns about anything outside the standard -std names. -o names the program; without it, gcc writes a.out. The < attaches the file to standard input, which is how the program reads."
 }
 @
 
@@ -105,55 +172,798 @@ chapter is some version of forgetting that.
 \section{Unix and C are one conversation}
 % ===================================================================
 
-C is the language Unix was rewritten in. Ken Thompson and Dennis
-Ritchie had a system, then a language that could express that system,
-and then the system again, written in the language. The words match
-because they were chosen together. A process, a file descriptor, a
-fork, an exec, a pipe, a signal: Chapter~\ref{ch:files} is the
-shell's view of those objects, and a C program is the same objects
-with the names written out.
+C is the language Unix was rewritten in, in 1973. Ken Thompson and
+Dennis Ritchie had a system written in assembly language, then a
+language that could express that system, and then the system again,
+written in the language. The words match because they were chosen
+together. A process, a file descriptor, a fork, an exec, a pipe, a
+signal: Chapter~\ref{ch:files} is the shell's view of those objects,
+and a C program sees the same objects with the names written out.
 
 \texttt{open}, \texttt{read}, \texttt{write}, and \texttt{close} are
-not library fiction. On a Unix machine they are how a process asks
-the kernel for a file. \texttt{printf} is a library that eventually
-calls \texttt{write} on descriptor 1. The word counter in this
-chapter reads descriptor 0. The shell's \texttt{< notes.txt} is what
-points that descriptor at a file before \texttt{main} starts. The
-program does not open the notes itself. The conversation has already
-happened.
+\emph{system calls}: on a Unix machine they are how a process asks the
+kernel for a file. \texttt{printf} is a library function that formats
+your text and, sooner or later, calls \texttt{write} on file descriptor
+1, standard output. The word counter reads descriptor 0, standard
+input. The shell's \texttt{< notes.txt} points that descriptor at a
+file before \texttt{main} starts, so the program never opens the file
+itself.
 
 The other direction matters too. C looks the way it does because the
-machine Unix was willing to expose looks that way: addresses,
-buffers, and a length you have to remember yourself. A string is a
-pointer and a zero byte because that is a cheap thing for a kernel
-and a compiler to share. POSIX is the later written contract, so the
-same calls mean the same thing on systems that are not the original
-Unix. When this book says ANSI C, it means the language. When a
-program calls \texttt{fork}, it means the Unix contract. You will
-use both in one file, and it helps to know which sentence is which.
+machine Unix ran on looks that way: numbered bytes, buffers, and a
+length you have to remember yourself. A string that ends in a zero
+byte is cheap for a kernel and a compiler to share. POSIX is the later
+written contract that makes the same calls mean the same thing on
+systems that are not the original Unix. When this book says ANSI C, it
+means the language. When a program calls \texttt{fork}, it is using the
+Unix contract. You will use both in one file, and it helps to know
+which is which.
+
+% WORKBENCH: the author's C/C++ story (questionnaire Part B) goes here
 
 % ===================================================================
-\section{Pointers, arrays, and the stack}
+\section{Pointers and arrays}
+\label{sec:cpp-pointers}
 % ===================================================================
 
-An array of \texttt{Entry} is a block of those structs laid out one
-after another. The name \texttt{table} in an expression decays to a
-pointer to the first element. \texttt{table[i]} is
-\texttt{*(table + i)}, with the addition scaled by the size of
-\texttt{Entry}. A pointer is an address. It is not a length, not a
-owner, and not a string. The three things you must keep in separate
-columns of your head are the address, the number of elements you are
-allowed to touch, and the lifetime of the memory.
+The computer's memory is a long row of bytes, and each byte has a
+number, its \emph{address}. A \emph{pointer} is a variable that holds
+an address. Two operators connect them: \texttt{\&x} is the address
+of \texttt{x}, and \texttt{*p} is the value stored at the address in
+\texttt{p}. Run this:
 
-\texttt{table} and \texttt{word} in the program above live for the
-whole run or for the call, respectively. \texttt{table} is static:
-one copy, alive for the process. \texttt{word} is an automatic
-variable: it lives in \texttt{main}'s stack frame and dies when
-\texttt{main} returns. Returning the address of \texttt{word} would
-be a bug the compiler sometimes warns about and the language does not
-stop. Chapter~\ref{ch:arch} comes back to why the stack works this way. For now,
-do not return pointers to local arrays, and do not write past
-\texttt{MAXL}.
+<<c:pointers>>=
+#include <stdio.h>
+
+static void show(const int *p, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        printf("%d%c", p[i], i + 1 < n ? ' ' : '\n');
+    }
+}
+
+int main(void) {
+    int scores[4] = {12, 9, 7, 30};
+    int *p = scores;     /* the same as &scores[0] */
+    int *last = &scores[3];
+
+    *p = 15;             /* changes scores[0] */
+    printf("%d %d\n", scores[0], *(p + 1));
+    printf("%td apart\n", last - p);
+    printf("array %zu bytes, pointer %zu\n",
+           sizeof scores, sizeof p);
+    show(scores, sizeof scores / sizeof scores[0]);
+    return 0;
+}
+@
+
+<<text:pointers-run>>=
+15 9
+3 apart
+array 16 bytes, pointer 8
+15 9 7 30
+@
+
+Line by line:
+
+\begin{itemize}
+\item \texttt{int *p} declares a pointer to an \texttt{int}. Assigning
+  \texttt{scores} to it stores the address of the first element: when
+  you use an array's name in an expression, it turns into a pointer to
+  its first element. C programmers say the array \emph{decays}.
+\item \texttt{*p = 15} writes through the pointer, so
+  \texttt{scores[0]} becomes 15.
+\item \texttt{p + 1} is the address of the \emph{next} \texttt{int},
+  four bytes further on, not the next byte. Pointer arithmetic counts
+  in elements. \texttt{scores[i]} is defined to mean
+  \texttt{*(scores + i)}.
+\item \texttt{last - p} is 3: the number of elements between them.
+  \texttt{\%td} is the \texttt{printf} format for that kind of
+  difference.
+\item \texttt{sizeof} gives a size in bytes. The array is 16 bytes,
+  four \texttt{int}s of four bytes each. The pointer is 8 bytes on a
+  64-bit machine, whatever it points at. Sizes have the type
+  \texttt{size\_t}, an unsigned integer, and \texttt{\%zu} prints
+  one. Printing a \texttt{size\_t} with \texttt{\%d} is a mistake
+  \texttt{-Wall} will catch.
+\end{itemize}
+
+Look at \texttt{show}. Inside it, \texttt{p} is only a pointer; the
+function cannot ask how long the array was. So the caller works out
+the count, \texttt{sizeof scores / sizeof scores[0]}, and passes it
+in. That division only works where the array itself is in scope. This
+is the most important fact about C: a pointer is an address. It is
+not a length, not an owner, and not a string. Keep three things in
+separate columns of your head: the address, the number of elements
+you may touch, and how long the memory lives.
+
+\texttt{const int *p} promises that \texttt{show} will only read
+through \texttt{p}. The compiler refuses a write such as
+\texttt{p[0] = 1} inside it.
+
+% ===================================================================
+\section{Strings are arrays with a zero at the end}
+\label{sec:cpp-strings}
+% ===================================================================
+
+A C \emph{string} is an array of \texttt{char} whose last character
+is a zero byte, called \emph{NUL} and written \texttt{'\textbackslash
+0'}. Nothing stores the length. \texttt{strlen} counts the characters
+before the zero, one at a time. A string written in quotes, such as
+\texttt{"Ada"}, is four bytes: three letters and the zero.
+
+<<c:strings>>=
+#include <stdio.h>
+#include <string.h>
+
+static void copy_into_four(const char *src) {
+    char box[4];
+    int need = snprintf(box, sizeof box, "%s", src);
+    printf("box \"%s\", wanted %d chars\n", box, need);
+    if ((size_t)need >= sizeof box) {
+        printf("truncated\n");
+    }
+}
+
+int main(void) {
+    char name[8] = "Ada";
+    printf("strlen %zu, sizeof %zu\n",
+           strlen(name), sizeof name);
+    printf("name[3] is %d\n", name[3]);
+    copy_into_four("Lovelace");
+    copy_into_four("Bo");
+    return 0;
+}
+@
+
+<<text:strings-run>>=
+strlen 3, sizeof 8
+name[3] is 0
+box "Lov", wanted 8 chars
+truncated
+box "Bo", wanted 2 chars
+@
+
+\texttt{name} has room for eight bytes and holds a three-letter
+string. \texttt{strlen} says 3, \texttt{sizeof} says 8, and the byte
+after the letters is the zero. Every string bug is a version of
+forgetting that zero: leaving no room for it, or losing it, so that
+the next function keeps reading past the end of the array into
+whatever comes next.
+
+\texttt{snprintf(box, sizeof box, ...)} is the safe way to copy or
+build a string. It never writes more than \texttt{sizeof box} bytes,
+it always ends the result with a zero, and it returns the length it
+\emph{wanted} to write. If that number is as large as the box, the
+text was cut. \texttt{"Lovelace"} wanted 8 characters and the box
+held 3 and the zero.
+
+\texttt{strncpy} looks like the safe copy and is not. Save this as
+\texttt{trap.c}:
+
+<<cfrag:trap.c>>=
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char box[4];
+    strncpy(box, "Lovelace", sizeof box);
+    printf("%.4s\n", box);
+    return 0;
+}
+@
+
+\texttt{strncpy} copies at most four bytes, \texttt{L o v e}, and
+when the source is too long it writes no zero at all. \texttt{box} is
+now four letters and no terminator, so it is not a string, and
+\texttt{printf("\%s", box)} would read past the end. The
+\texttt{\%.4s} in the example stops after four characters, which is
+the only reason the example is safe to run. GCC sees this one and
+warns:
+
+<<text:strncpy-warn>>=
+$ gcc -std=c17 -Wall -Wextra -pedantic -o trap trap.c
+trap.c: In function 'main':
+trap.c:6:5: warning: 'strncpy' output truncated copying 4 bytes from a string of length 8 [-Wstringop-truncation]
+    6 |     strncpy(box, "Lovelace", sizeof box);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+$ ./trap
+Love
+@
+
+\texttt{strncpy} was made for fixed-width fields that are allowed to
+fill up completely, such as the 14-character file names in early Unix
+directories. It was never a bounded \texttt{strcpy}. Use
+\texttt{snprintf}.
+
+Reading a line of input has the same trap. \texttt{gets} read a line
+into an array with no way to say how big the array was; it was so
+dangerous that C11 removed it from the language. \texttt{scanf("\%s",
+buf)} has the same flaw, unless you write the width,
+\texttt{"\%63s"}. Use \texttt{fgets}, which takes the size:
+
+<<cfrag:fgets>>=
+char line[64];
+if (fgets(line, sizeof line, stdin) != NULL) {
+    line[strcspn(line, "\n")] = '\0';
+    printf("you typed [%s]\n", line);
+}
+@
+
+\texttt{fgets} stops after \texttt{sizeof line - 1} characters or at a
+newline, keeps the newline, and adds the zero. \texttt{strcspn} finds
+the newline, if there is one, and the assignment cuts it off. A line
+longer than 63 characters arrives in pieces, one per call.
+
+<<quiz:string>>=
+{
+  "question": "A C string's length is stored where?",
+  "choices": [
+    "In a header word just before the characters",
+    "It is not stored. The length is the distance to the first zero byte.",
+    "In the pointer, which knows how long its target is",
+    "In the type char, which is always one character"
+  ],
+  "answer": 1,
+  "hint": "strlen walks until it sees a zero. That is the definition, not an implementation detail.",
+  "context": "Pascal strings stored a length. C, following BCPL and B, ended a string with a zero byte. The choice makes copying and slicing easy to get wrong, and it is the choice the Unix kernel is built on."
+}
+@
+
+% ===================================================================
+\section{The stack and the heap}
+\label{sec:cpp-heap}
+% ===================================================================
+
+A running C program keeps its variables in two kinds of memory.
+
+The \emph{stack} holds the local variables of the functions that are
+running. Each call gets a \emph{frame}, a block of stack big enough
+for its locals, and the frame is thrown away when the function
+returns. You never free stack memory; leaving the function does it.
+The stack is small, 8 megabytes by default on Linux (\texttt{ulimit
+-s} prints it in kilobytes), and every size on it is fixed when you
+compile. In the word counter, \texttt{word} lives in \texttt{main}'s
+frame. \texttt{table} is \texttt{static}, so it lives in neither: one
+copy, alive for the whole run.
+
+So never return the address of a local array. The frame it lived in is
+gone, and the next function call will reuse those bytes. The compiler
+warns about the plain case and cannot see the clever ones.
+Chapter~\ref{ch:arch} shows why the stack works the way it does.
+
+The \emph{heap} is memory you ask for while the program runs, in any
+size, and keep until you give it back. Four functions in
+\texttt{stdlib.h} manage it:
+
+\begin{itemize}
+\item \texttt{malloc(n)} returns a pointer to \texttt{n} new bytes.
+  Their contents are whatever was there before, so set them before you
+  read them.
+\item \texttt{calloc(count, size)} returns room for \texttt{count}
+  items of \texttt{size} bytes each, all set to zero. It also checks
+  that \texttt{count * size} does not overflow.
+\item \texttt{realloc(p, n)} resizes the block at \texttt{p} to
+  \texttt{n} bytes, keeping the contents. It may move the block, so
+  use the pointer it returns, not the old one.
+\item \texttt{free(p)} gives the block back. After that, \texttt{p}
+  still holds the address, but the memory is no longer yours.
+  \texttt{free(NULL)} does nothing, which is safe.
+\end{itemize}
+
+Each of the first three returns \texttt{NULL}, the pointer that points
+at nothing, when it cannot get the memory. Check for it every time.
+
+Here is a list that grows as you add to it, the shape behind Python's
+lists and C++'s \texttt{vector}. It stores the squares of 1 to 10:
+
+<<c:squares>>=
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int *items;
+    size_t len;
+    size_t cap;
+} IntList;
+
+/* Append value. Return 0, or -1 if memory ran out. */
+static int push(IntList *list, int value) {
+    if (list->len == list->cap) {
+        size_t cap = list->cap ? list->cap * 2 : 4;
+        int *bigger =
+            realloc(list->items, cap * sizeof *bigger);
+        if (bigger == NULL) {
+            return -1;  /* list->items is unchanged */
+        }
+        list->items = bigger;
+        list->cap = cap;
+        printf("grew to %zu\n", cap);
+    }
+    list->items[list->len++] = value;
+    return 0;
+}
+
+int main(void) {
+    IntList list = {NULL, 0, 0};
+    for (int i = 1; i <= 10; i++) {
+        if (push(&list, i * i) != 0) {
+            fprintf(stderr, "out of memory\n");
+            free(list.items);
+            return 1;
+        }
+    }
+    long sum = 0;
+    for (size_t i = 0; i < list.len; i++) {
+        sum += list.items[i];
+    }
+    printf("%zu squares, sum %ld\n", list.len, sum);
+    free(list.items);
+    return 0;
+}
+@
+
+<<text:squares-run>>=
+grew to 4
+grew to 8
+grew to 16
+10 squares, sum 385
+@
+
+An \texttt{IntList} is a struct of three fields: a pointer to the
+items on the heap, how many are in use (\texttt{len}), and how many
+fit (\texttt{cap}, the capacity). \texttt{push} takes a pointer to
+the list so it can change the caller's list, and
+\texttt{list->len} means \texttt{(*list).len}: the \texttt{len} field
+of the struct the pointer points at. With a struct itself, not a
+pointer, you write a dot, as in \texttt{list.len} in \texttt{main}.
+
+When the list is full, \texttt{push} doubles the capacity. Doubling
+means the list grows rarely: ten items cost three trips to
+\texttt{realloc}, and a million items nineteen. The first call
+passes \texttt{NULL}, and \texttt{realloc(NULL, n)} behaves like
+\texttt{malloc(n)}.
+
+Look at how the result of \texttt{realloc} is kept. It goes into
+\texttt{bigger} first. If \texttt{realloc} fails, it returns
+\texttt{NULL} and leaves the old block alone. Had the program written
+\texttt{list->items = realloc(...)}, a failure would overwrite the
+only copy of the old address with \texttt{NULL}, and the old block
+could never be freed. \texttt{sizeof *bigger} is the size of one item,
+taken from the pointer's type, so it stays right if you later change
+\texttt{int} to \texttt{long}. (A careful library also checks that
+\texttt{cap * sizeof *bigger} cannot overflow; at these sizes it
+cannot.)
+
+Last, \texttt{main} frees the items in two places: on the way out
+after success, and on the error path.
+
+\maxim{Every malloc has exactly one free, on every path out of the program.}
+
+<<quiz:cpp-realloc>>=
+{
+  "question": "Why does push store realloc's result in bigger before assigning it to list->items?",
+  "choices": [
+    "realloc returns a different type than malloc",
+    "If realloc fails, it returns NULL and the old block would be lost",
+    "list->items is const",
+    "It makes the program faster"
+  ],
+  "answer": 1,
+  "hint": "What does realloc do to the old block when it cannot find a bigger one?",
+  "context": "A failed realloc leaves the old block allocated and unchanged. The pattern p = realloc(p, n) turns that safe failure into a leak, and the next line usually turns it into a crash."
+}
+@
+
+% ===================================================================
+\section{When memory goes wrong}
+\label{sec:cpp-membugs}
+% ===================================================================
+
+C trusts you. Write past the end of an array, read memory after you
+freed it, free it twice, and the language does not say what happens.
+That is \emph{undefined behavior}: the program may crash, print a wild
+number, or seem to work, until the day it does not. A signed integer
+that overflows and a variable read before it was set are undefined
+too. Chapter~\ref{ch:debug} hunts those, and reading memory after a
+\texttt{free}, in detail. This section shows the four classic heap
+mistakes and the two tools that find them.
+
+\subsection{Writing past the end}
+
+This program allocates room for five marks and writes six:
+
+<<cfrag:overrun.c>>=
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int n = 5;
+    int *marks = malloc(n * sizeof *marks);
+    if (marks == NULL) {
+        return 1;
+    }
+    for (int i = 0; i <= n; i++) {
+        marks[i] = 10 * i;
+    }
+    printf("last mark %d\n", marks[n - 1]);
+    free(marks);
+    return 0;
+}
+@
+
+The loop says \texttt{<=} where it means \texttt{<}, so the last pass
+writes \texttt{marks[5]}, one past the end. That is an
+\emph{off-by-one} error. Compiled normally, it compiles without a
+warning, prints \texttt{last mark 40}, and exits with status 0.
+Nothing looks wrong. The sixth \texttt{int} landed in a few spare
+bytes that \texttt{malloc} happened to leave after the block, and in a
+bigger program it would land on someone else's data.
+
+\emph{AddressSanitizer}, ASan for short, is a checker GCC builds into
+your program when you add \texttt{-fsanitize=address}. It watches
+every memory access and stops the program at the first bad one.
+\texttt{-fsanitize=undefined} adds a second checker for other kinds
+of undefined behavior, such as integer overflow; build with both, and
+with \texttt{-g}, so the report has line numbers:
+
+<<text:overrun-asan>>=
+$ gcc -std=c17 -g -fsanitize=address,undefined -o overrun overrun.c
+$ ./overrun
+=================================================================
+==14==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x503000000054 at pc 0xaaaaceb81230 bp 0xffffe6591a60 sp 0xffffe6591a78
+WRITE of size 4 at 0x503000000054 thread T0
+    #0 0xaaaaceb8122c in main /home/tester/mem/overrun.c:11
+    ...
+
+0x503000000054 is located 0 bytes after 20-byte region [0x503000000040,0x503000000054)
+allocated by thread T0 here:
+    #0 0xffffa4f4a400 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69
+    #1 0xaaaaceb81104 in main /home/tester/mem/overrun.c:6
+    ...
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow /home/tester/mem/overrun.c:11 in main
+...
+==14==ABORTING
+@
+
+(The \texttt{...} lines are trimmed: startup frames from the C
+library, and a map of ASan's bookkeeping.) Read it from the top. The
+mistake is a \texttt{heap-buffer-overflow}: a \texttt{WRITE of size 4},
+one \texttt{int}, at line 11. The address is \texttt{0 bytes after
+20-byte region}: just past the end of five \texttt{int}s. That region
+was allocated at line 6. The numbers in your run will differ; the
+words and line numbers will not.
+
+\subsection{Forgetting to free}
+
+A \emph{leak} is memory a program allocated and never gave back. One
+leak is harmless in a program that exits a second later; in a program
+that runs for days, or in a loop, it grows until the machine runs
+short.
+
+<<cfrag:leak.c>>=
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Return a new copy of s. The caller must free it. */
+static char *copy(const char *s) {
+    size_t n = strlen(s) + 1;
+    char *p = malloc(n);
+    if (p != NULL) {
+        memcpy(p, s, n);
+    }
+    return p;
+}
+
+int main(void) {
+    for (int i = 0; i < 3; i++) {
+        char *greeting = copy("hello");
+        if (greeting == NULL) {
+            return 1;
+        }
+        puts(greeting);
+    }
+    return 0;
+}
+@
+
+It prints \texttt{hello} three times and never frees a copy. ASan
+lists leaks when the program exits:
+
+<<text:leak-asan>>=
+$ gcc -std=c17 -g -fsanitize=address,undefined -o leak leak.c
+$ ./leak
+hello
+hello
+hello
+
+=================================================================
+==20==ERROR: LeakSanitizer: detected memory leaks
+
+Direct leak of 18 byte(s) in 3 object(s) allocated from:
+    #0 0xffffa6f6a400 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69
+    #1 0xaaaae8490ea0 in copy /home/tester/mem/leak.c:8
+    #2 0xaaaae8490f1c in main /home/tester/mem/leak.c:17
+    ...
+
+SUMMARY: AddressSanitizer: 18 byte(s) leaked in 3 allocation(s).
+@
+
+Three copies of six bytes (five letters and the zero), allocated by
+\texttt{copy} at line 8, called from line 17. The comment on
+\texttt{copy} says the caller must free the result; \texttt{main}
+did not. The fix is \texttt{free(greeting);} after the
+\texttt{puts}.
+
+<<package:valgrind>>=
+{
+  "name": "Valgrind",
+  "install": "sudo apt install valgrind",
+  "home": "https://valgrind.org/",
+  "docs": "https://valgrind.org/docs/manual/manual.html",
+  "tour": "https://valgrind.org/docs/manual/quick-start.html",
+  "note": "Run valgrind on a program built with -g and without -fsanitize. It needs no special build, so it works on programs you cannot rebuild. It is slow: ten to fifty times slower than the program alone.",
+  "fedora": "sudo dnf install valgrind"
+}
+@
+
+\emph{Valgrind} finds the same leak without rebuilding the program.
+It runs your program on a simulated processor that tracks every byte
+of the heap. Install it as the sidebar shows; Chapter~\ref{ch:debug}
+says more about it. Build without \texttt{-fsanitize}, because the two
+tools do not mix:
+
+<<text:leak-valgrind>>=
+$ gcc -std=c17 -Wall -Wextra -g -o leak leak.c
+$ valgrind --leak-check=full ./leak
+==33== Memcheck, a memory error detector
+...
+hello
+hello
+hello
+==33==
+==33== HEAP SUMMARY:
+==33==     in use at exit: 18 bytes in 3 blocks
+==33==   total heap usage: 4 allocs, 1 frees, 4,114 bytes allocated
+==33==
+==33== 18 bytes in 3 blocks are definitely lost in loss record 1 of 1
+==33==    at 0x488545C: malloc (vg_replace_malloc.c:446)
+==33==    by 0x10888B: copy (leak.c:8)
+==33==    by 0x1088D3: main (leak.c:17)
+==33==
+==33== LEAK SUMMARY:
+==33==    definitely lost: 18 bytes in 3 blocks
+...
+==33== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)
+@
+
+``Definitely lost'' means no pointer to the block is left anywhere,
+so nothing could ever free it. The fourth allocation, the one that was
+freed, is the C library's own buffer for standard output. Run the
+fixed program under valgrind and the summary says \texttt{All heap
+blocks were freed -- no leaks are possible}. Valgrind catches the
+overrun above too, as an \texttt{Invalid write of size 4}, and it is
+ten to fifty times slower than the program alone.
+
+\subsection{Freeing twice, and using after free}
+
+<<cfrag:twice.c>>=
+#include <stdlib.h>
+
+int main(void) {
+    char *buf = malloc(16);
+    free(buf);
+    free(buf);
+    return 0;
+}
+@
+
+Freeing a block twice can corrupt the allocator's own records, so the
+damage shows up later, in some other \texttt{malloc}. GCC 12 and later
+warn when both calls sit in one function, and today's C library
+catches this simple case at run time:
+
+<<text:twice-run>>=
+$ gcc -std=c17 -Wall -Wextra -g -o twice twice.c
+twice.c: In function 'main':
+twice.c:6:5: warning: pointer 'buf' used after 'free' [-Wuse-after-free]
+    6 |     free(buf);
+      |     ^~~~~~~~~
+twice.c:5:5: note: call to 'free' here
+    5 |     free(buf);
+      |     ^~~~~~~~~
+$ ./twice
+free(): double free detected in tcache 2
+Aborted
+@
+
+In a real program the two \texttt{free}s are in different functions
+and the library's check does not always fire. ASan always does: its
+report says \texttt{attempting double-free}, with the line of each
+\texttt{free} and of the \texttt{malloc}. The habit that prevents it is
+small: after \texttt{free(p)}, write \texttt{p = NULL}, because
+freeing \texttt{NULL} again is harmless.
+
+Reading or writing a block after you freed it, \emph{use after free},
+is the fourth mistake and the most dangerous; Chapter~\ref{ch:debug}
+catches one with ASan and reads the report line by line.
+
+<<cookbook:sanitize>>=
+{
+  "title": "Test a C program for memory mistakes",
+  "steps": [
+    "gcc -std=c17 -g -fsanitize=address,undefined -o prog prog.c",
+    "./prog",
+    "gcc -std=c17 -g -o prog prog.c && valgrind --leak-check=full ./prog"
+  ],
+  "note": "Test with the sanitizers; ship without them, since they make the program slower and larger. Run valgrind on a build without -fsanitize. Fix the first error a tool reports and run again: later errors are often echoes of the first."
+}
+@
+
+<<quiz:cpp-asan>>=
+{
+  "question": "ASan reports heap-buffer-overflow, WRITE of size 4, 0 bytes after 20-byte region. What happened?",
+  "choices": [
+    "The program freed 20 bytes twice",
+    "It wrote one int just past the end of a block of five ints",
+    "The program leaked 20 bytes",
+    "The heap ran out of memory"
+  ],
+  "answer": 1,
+  "hint": "Four bytes is one int, and 20 bytes is five of them.",
+  "context": "An off-by-one loop, i <= n instead of i < n, is the usual cause. Without the sanitizer the same program printed the right answer and exited 0."
+}
+@
+
+% ===================================================================
+\section{Headers, and more than one file}
+\label{sec:cpp-headers}
+% ===================================================================
+
+A real program is many files. Each \texttt{.c} file is compiled on its
+own, into an \emph{object file} of machine code with holes where it
+calls functions defined elsewhere; one \texttt{.c} file plus everything
+it includes is a \emph{translation unit}. The \emph{linker} then joins
+the object files and fills the holes. For one file to call a function
+in another, it needs the function's declaration, and the
+declarations live in a \emph{header file}, a \texttt{.h} file that
+both sides include.
+
+Split the growing list into a header, the list's code, and the
+program that uses it. The header says what an \texttt{IntList} is and
+what you can do with one:
+
+<<cfrag:intlist.h>>=
+#ifndef INTLIST_H
+#define INTLIST_H
+
+#include <stddef.h>
+
+typedef struct {
+    int *items;
+    size_t len;
+    size_t cap;
+} IntList;
+
+/* Append value. Return 0, or -1 if memory ran out. */
+int intlist_push(IntList *list, int value);
+
+/* Give the memory back and leave the list empty. */
+void intlist_free(IntList *list);
+
+#endif
+@
+
+The \texttt{\#ifndef} and \texttt{\#define} lines are an
+\emph{include guard}: if a file includes the header twice, the second
+copy is skipped. \texttt{stddef.h} defines \texttt{size\_t}. The
+functions now have names that start with \texttt{intlist\_}, because
+C has one shared space for the names of non-\texttt{static} functions,
+and a short name such as \texttt{push} would sooner or later meet
+another \texttt{push}.
+
+<<cfrag:intlist.c>>=
+#include <stdlib.h>
+#include "intlist.h"
+
+int intlist_push(IntList *list, int value) {
+    if (list->len == list->cap) {
+        size_t cap = list->cap ? list->cap * 2 : 4;
+        int *bigger =
+            realloc(list->items, cap * sizeof *bigger);
+        if (bigger == NULL) {
+            return -1;
+        }
+        list->items = bigger;
+        list->cap = cap;
+    }
+    list->items[list->len++] = value;
+    return 0;
+}
+
+void intlist_free(IntList *list) {
+    free(list->items);
+    list->items = NULL;
+    list->len = 0;
+    list->cap = 0;
+}
+@
+
+Quotes in \texttt{\#include "intlist.h"} mean ``look in this folder
+first''; angle brackets mean the system's folders. The list no longer
+prints when it grows: library code should not write to the screen
+uninvited. \texttt{intlist\_free} sets the pointer back to
+\texttt{NULL}, so freeing the same list twice is harmless.
+
+<<cfrag:squares.c>>=
+#include <stdio.h>
+#include "intlist.h"
+
+int main(void) {
+    IntList list = {NULL, 0, 0};
+    for (int i = 1; i <= 10; i++) {
+        if (intlist_push(&list, i * i) != 0) {
+            fprintf(stderr, "out of memory\n");
+            intlist_free(&list);
+            return 1;
+        }
+    }
+    long sum = 0;
+    for (size_t i = 0; i < list.len; i++) {
+        sum += list.items[i];
+    }
+    printf("%zu squares, sum %ld\n", list.len, sum);
+    intlist_free(&list);
+    return 0;
+}
+@
+
+Three files and two compiles are already too many commands to type
+each time. A \texttt{Makefile} tells \texttt{make} what is built from
+what, and how:
+
+<<make:squares>>=
+CC = gcc
+CFLAGS = -std=c17 -Wall -Wextra -pedantic -g
+
+squares: squares.o intlist.o
+	$(CC) -o squares squares.o intlist.o
+
+squares.o: squares.c intlist.h
+	$(CC) $(CFLAGS) -c squares.c
+
+intlist.o: intlist.c intlist.h
+	$(CC) $(CFLAGS) -c intlist.c
+
+clean:
+	rm -f squares squares.o intlist.o
+
+.PHONY: clean
+@
+
+Each rule is a target, a colon, the files it is made from, and then
+the commands that make it, on lines that begin with a tab (spaces will
+not do). \texttt{-c} compiles to an object file without linking.
+
+<<text:squares-make>>=
+$ make
+gcc -std=c17 -Wall -Wextra -pedantic -g -c squares.c
+gcc -std=c17 -Wall -Wextra -pedantic -g -c intlist.c
+gcc -o squares squares.o intlist.o
+$ ./squares
+10 squares, sum 385
+$ touch intlist.c
+$ make
+gcc -std=c17 -Wall -Wextra -pedantic -g -c intlist.c
+gcc -o squares squares.o intlist.o
+@
+
+\texttt{touch} marks \texttt{intlist.c} as changed, and the second
+\texttt{make} rebuilds only what depends on it. That is the whole
+point of \texttt{make}. Chapter~\ref{ch:build} teaches it properly,
+with variables, pattern rules, header dependencies that maintain
+themselves, libraries, and CMake.
 
 \marginphoto{stroustrup.jpg}{Bjarne Stroustrup, who began C++ in 1979 as a way to add types and abstraction to C without giving up the machine.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
@@ -161,13 +971,12 @@ do not return pointers to local arrays, and do not write past
 \section{The same program in C++20}
 % ===================================================================
 
-C++20 can say the same thing with a string and a hash map, and it can
-say it without making you manage the zero byte. The cost is that you
-must know which types own their memory. \texttt{std::string} owns a
-buffer. \texttt{std::unordered\_map} owns its nodes.
-\texttt{std::string\_view} owns nothing: it is a pointer and a
-length into somebody else's characters, and it is exactly as dangerous
-as a C pointer if the somebody else goes away.
+C++ began as C with more added, and most C programs are nearly C++
+already. Its difference is in the library and in one idea, ownership:
+a C++ type can own memory and give it back by itself. The word
+counter in C++20 uses a string that grows as it needs to and a hash
+table, so there is no fixed table, no 63-letter limit, and no zero
+byte to manage:
 
 <<cpp:wordcount>>=
 #include <cstdio>
@@ -182,7 +991,8 @@ int main() {
     while ((c = std::getchar()) != EOF) {
         unsigned char uc = static_cast<unsigned char>(c);
         if (std::isalpha(uc)) {
-            word.push_back(static_cast<char>(std::tolower(uc)));
+            int lower = std::tolower(uc);
+            word.push_back(static_cast<char>(lower));
         } else if (!word.empty()) {
             counts[word] += 1;
             word.clear();
@@ -192,40 +1002,215 @@ int main() {
         counts[word] += 1;
     }
     for (const auto& item : counts) {
-        std::printf("%7d  %s\n", item.second, item.first.c_str());
+        std::printf("%7d  %s\n", item.second,
+                    item.first.c_str());
     }
     return 0;
 }
 @
 
-The range-based \texttt{for} walks every pair in the map. The order
-is not alphabetical. If you need the order you had in the C program,
-you are looking at a different type, or at a sort of the keys after
-the fact. Say which one you want.
+The C headers are still there, renamed: \texttt{<cstdio>} is
+\texttt{stdio.h}, with its names also placed in \texttt{std}, the
+\emph{namespace} (a family name for library names) that all of the
+C++ library lives in. \texttt{std::string} is text that owns its
+characters and grows as you \texttt{push\_back} more.
+\texttt{std::unordered\_map<std::string, int>} is a hash table from
+words to counts, and \texttt{counts[word]} creates a zero count the
+first time it sees a word. \texttt{g++} is the C++ half of GCC:
+
+<<text:wordcount-cpp-run>>=
+$ g++ -std=c++20 -Wall -Wextra -pedantic -o wordcount-cpp wordcount.cpp
+$ printf 'The cat saw the dog.\n' | ./wordcount-cpp | sort -k2
+      1  cat
+      1  dog
+      1  saw
+      2  the
+@
+
+The \texttt{for} loop is a \emph{range-for}: it walks every pair in
+the map, and \texttt{item.first} is the word and \texttt{item.second}
+its count. A hash map promises no order, and the order you get can
+change with the library or the input, so the command sorts by the
+second column. If you need an order, say which: a \texttt{std::map}
+keeps its keys sorted, or you can sort the pairs after counting.
+
+The cost of the shorter program is that you must know which types own
+their memory. \texttt{std::string} owns a buffer.
+\texttt{std::unordered\_map} owns its entries.
+\texttt{std::string\_view} owns nothing: it is a pointer and a length
+into somebody else's characters, and it is exactly as dangerous as a C
+pointer if the somebody else goes away.
+
+% ===================================================================
+\section{Who frees the memory}
+\label{sec:cpp-raii}
+% ===================================================================
+
+The C list had to be freed by hand, on every path out of
+\texttt{main}. C++ gives a type a \emph{destructor}: a function that
+runs by itself when an object's lifetime ends, which for a local
+variable is the closing brace of its block. Put the \texttt{free} in
+the destructor and nobody can forget it. That design has an
+unlovely name, \emph{RAII}, ``resource acquisition is
+initialization'': get the resource when the object is made, and let
+the destructor give it back. This program makes the destructors
+visible:
+
+<<cpp:raii>>=
+#include <cstdio>
+#include <memory>
+#include <string>
+
+struct Noisy {
+    explicit Noisy(const std::string& n) : name(n) {
+        std::printf("open %s\n", name.c_str());
+    }
+    ~Noisy() {
+        std::printf("close %s\n", name.c_str());
+    }
+    std::string name;
+};
+
+void rename(Noisy& n, const std::string& to) {
+    n.name = to;
+}
+
+int main() {
+    Noisy a("a");
+    {
+        Noisy b("b");
+        rename(b, "bee");
+        std::printf("leaving the block\n");
+    }
+    auto c = std::make_unique<Noisy>("c");
+    std::printf("leaving main\n");
+    return 0;
+}
+@
+
+<<text:raii-run>>=
+open a
+open b
+leaving the block
+close bee
+open c
+leaving main
+close c
+close a
+@
+
+\texttt{Noisy(...)} is the \emph{constructor}, which runs when an
+object is made, and \texttt{\textasciitilde Noisy()} is the
+destructor. \texttt{b} closes at the brace that ends its block.
+\texttt{a} and \texttt{c} close when \texttt{main} returns, newest
+first.
+
+\texttt{Noisy\& n} is a \emph{reference}: another name for an object
+that already exists. \texttt{rename} changes the caller's \texttt{b}
+itself, as a pointer would, but a reference cannot be null, cannot be
+pointed somewhere else later, and needs no \texttt{*} or
+\texttt{->}. \texttt{const std::string\& to} is the usual way to pass
+something you only read: no copy, and a promise not to change it.
+The \texttt{const auto\& item} in the word counter's loop is the same
+idea.
+
+\texttt{c} is a \texttt{std::unique\_ptr<Noisy>}, made by
+\texttt{std::make\_unique}. It owns one object on the heap, and its
+destructor deletes that object. In C++, \texttt{new} is the heap
+allocation that runs a constructor and \texttt{delete} is the
+matching release; a \texttt{unique\_ptr} calls them for you, and a
+container such as \texttt{std::vector} manages a whole array. So
+modern C++ code almost never writes \texttt{new} or \texttt{delete}
+itself. Every hand-written \texttt{delete} is a chance to delete twice,
+or never, or too soon, which are the C mistakes of the last section
+with new spelling.
+
+Here is the growing list of squares again, with \texttt{std::vector}
+doing the \texttt{realloc}:
+
+<<cpp:squares>>=
+#include <cstdio>
+#include <vector>
+
+int main() {
+    std::vector<int> list;
+    for (int i = 1; i <= 10; i++) {
+        std::size_t cap = list.capacity();
+        list.push_back(i * i);
+        if (list.capacity() != cap) {
+            std::printf("grew to %zu\n",
+                        list.capacity());
+        }
+    }
+    long sum = 0;
+    for (int x : list) {
+        sum += x;
+    }
+    std::printf("%zu squares, sum %ld\n",
+                list.size(), sum);
+    return 0;
+}
+@
+
+<<text:squares-cpp-run>>=
+grew to 1
+grew to 2
+grew to 4
+grew to 8
+grew to 16
+10 squares, sum 385
+@
+
+The same doubling, done by the library. (GCC's library starts at one
+and doubles; another library may grow differently, which is why the
+program asks rather than assumes.) There is no \texttt{free}, no
+\texttt{NULL} check, and no error path: if memory runs out,
+\texttt{push\_back} throws an \emph{exception}, a C++ error that
+travels up through the callers until something catches it, and the
+vector's destructor still frees what it had. Compare the two programs
+line for line. The C version shows you every step; the C++ version
+makes the steps impossible to forget. Both are worth being able to
+read.
+
+\maxim{In C++, let a destructor do the freeing; reach for vector and unique\_ptr before new.}
+
+<<quiz:cpp-raii>>=
+{
+  "question": "In the Noisy program, when is the object named b destroyed?",
+  "choices": [
+    "When main returns",
+    "At the closing brace of the block it was declared in",
+    "When the program calls delete",
+    "Never, because it was not allocated with new"
+  ],
+  "answer": 1,
+  "hint": "The output prints close bee before open c.",
+  "context": "A local object's destructor runs at the end of its scope, on every path out of it, including an exception. That is what makes RAII reliable: the release is attached to the brace, not to a line you might skip."
+}
+@
 
 % ===================================================================
 \section{Streams, and the rest of the library}
 % ===================================================================
 
-\texttt{std::printf} is a C function that C++ still lets you call.
-The C++ way to write a sentence is a stream. \texttt{std::cout} is
-standard output. \texttt{std::cerr} is standard error.
-\texttt{std::ifstream} and \texttt{std::ofstream} are files. The
-insertion operator sends a value to the stream, and it is overloaded
-so an \texttt{int} and a \texttt{std::string} both know how to print
-themselves. You do not write a format string. You also do not get
-the column control that \texttt{printf} gives you. Use the stream
-when you are writing a program. Use \texttt{printf} when the columns
-are the point.
+\texttt{std::printf} is the C function, which C++ still lets you
+call. The C++ way to write text is a \emph{stream}.
+\texttt{std::cout} is standard output and \texttt{std::cerr} is
+standard error; \texttt{std::ifstream} and \texttt{std::ofstream} read
+and write files. The \texttt{@<<} operator sends a value to a stream,
+and each type knows how to print itself, so there is no format string
+to get wrong. Columns take more typing (\texttt{std::setw(7)} from
+\texttt{<iomanip>}). C++20 added \texttt{std::format}, in
+\texttt{<format>}, which brings back \texttt{printf}-style columns with
+the types checked by the compiler; GCC has it from version 13.
 
-The standard library, usually called the STL for its container and
-algorithm half, is the other thing C++ has that C makes you build.
-The pieces you will actually use:
+The library is the other thing C++ has that C makes you build. The
+pieces you will use most:
 
 \begin{itemize}
 \item \texttt{std::string}, text that owns its buffer.
 \item \texttt{std::vector}, a growable array. This is your default
-      list. Reach for it before you reach for \texttt{new}.
+      list.
 \item \texttt{std::map} and \texttt{std::unordered\_map}. The map
       keeps keys in order. The unordered map is the hash table from
       the word counter.
@@ -237,14 +1222,14 @@ The pieces you will actually use:
 \end{itemize}
 
 Chapter~\ref{ch:dsa} builds a list, a tree, and a hash table without
-these types, so you can see the knots, and then comes back to the
-templates that replace them. The next three sections are the ideas
-those types are made from: classes, templates, and the way the
-language itself is allowed to grow.
+these types, so you can see how they work inside, and then comes back
+to the library versions. The next sections are the ideas those types
+are made from: classes, templates, and the way the language itself
+grows.
 
-Here is the word list again, small enough to read in one sitting,
-written the way the later chapters write C++. Feed it a few names,
-one per line, and end the input with Control-D.
+Here is a small program written the way the later chapters write
+C++. It reads names, separated by spaces or new lines, and prints them
+sorted. Type a few and end the input with Control-D:
 
 <<cpp:names>>=
 #include <algorithm>
@@ -266,44 +1251,56 @@ int main() {
 }
 @
 
+<<text:names-run>>=
+$ printf 'zoe ada\nbob\n' | ./names
+ada
+bob
+zoe
+@
+
+\texttt{std::cin >> name} reads one word and is false at the end of
+the input, which ends the loop.
+
 % ===================================================================
 \section{Classes}
 % ===================================================================
 
-A class is a type you define. It holds data, and it holds the
-functions that are allowed to see that data. The point of making the
-data private is an invariant: a rule you want to stay true, such as
-``this radius is never negative,'' or ``this pointer is either null
-or a live node.'' If any function in the program can assign to the
-field, the rule is a comment. If only the class's own functions can
-reach the field, the rule can live in those functions.
+A \emph{class} is a type you define. It holds data, and the functions
+that are allowed to see that data. (\texttt{struct} and
+\texttt{class} mean the same thing in C++, except that a
+\texttt{struct}'s members are public until you say otherwise, and a
+\texttt{class}'s are private.) The point of making the data private is
+an \emph{invariant}: a rule you want to stay true, such as ``this
+radius is never negative,'' or ``\texttt{len} is never more than
+\texttt{cap}.'' If any function in the program can assign to the
+field, the rule is only a comment. If only the class's own functions
+can reach the field, the rule can live in those functions.
 
-A constructor runs when the object is born. It is the place the
-invariant is established. After that, other functions may change the
-fields, and they are responsible for leaving the invariant true.
-When the object dies, the destructor runs. If the class owns memory,
-the destructor is where that memory is released. If a member already
-owns the memory, a \texttt{string} or a \texttt{unique\_ptr} or a
-\texttt{vector}, the member's destructor does the release and yours
-can stay empty. That is the usual design. A class with a raw
-\texttt{new} in the constructor and no thought about the destructor
-is the design the later chapters are trying to keep you out of.
+The constructor is where the invariant is first made true. After
+that, the class's functions may change the fields, and they are
+responsible for leaving the invariant true. When the object dies, the
+destructor runs. If a member already owns the memory, a
+\texttt{string} or a \texttt{unique\_ptr} or a \texttt{vector}, the
+member's destructor does the release and yours can be left out. That
+is the usual design. A class with a raw \texttt{new} in the
+constructor and no thought about the destructor is the design the
+later chapters keep you away from.
 
-Inheritance means a new type is a kind of an old type.
-\texttt{Circle} is a \texttt{Shape}. It has its own data and its
-own \texttt{area}, and a pointer of type \texttt{Shape*} may point
-at a circle. A function marked \texttt{virtual} is the one that
-follows the real object. The call \texttt{shapes[i]->area()} runs
-\texttt{Circle::area} or \texttt{Rect::area} according to what was
-actually stored, not according to the spelling of the pointer. The
-destructor of a base you will delete through, or that exists so
-others can derive from it, is virtual too, so the derived destructor
-runs. The ray tracer's shapes are this pattern: one base, several
-real objects, one loop that does not mention every class by name.
+\emph{Inheritance} means a new type is a kind of an old type.
+\texttt{Circle} is a \texttt{Shape}. It has its own data and its own
+\texttt{area}, and a pointer of type \texttt{Shape*} may point at a
+circle. A function marked \texttt{virtual} follows the real object:
+the call \texttt{shapes[i]->area()} runs \texttt{Circle::area} or
+\texttt{Rect::area} according to what was actually stored, not the
+type the pointer was declared with. A class others will derive from
+gets a virtual destructor too, so that deleting through a base
+pointer runs the derived destructor. The ray tracer's shapes are this
+pattern: one base, several real kinds, one loop that does not name
+every class.
 
 Inheritance is for a behavior that varies. When a class needs a
-string, it holds a string. Sharing a few lines is a reason to call
-a function, or to keep a member, and a poor reason to derive.
+string, it holds a string. Sharing a few lines is a reason to call a
+function, or to keep a member, and a poor reason to derive.
 
 <<cpp:shapes>>=
 #include <cstdio>
@@ -340,33 +1337,40 @@ int main() {
 }
 @
 
-The numbers are the area of a circle of radius 2, and of a 3 by 4
-rectangle. \texttt{main} cannot assign to \texttt{radius}. The
-constructor can, because it is a member. \texttt{override} asks the
-compiler to check that \texttt{area} really is the base function you
-meant to replace. A misspelled name without \texttt{override} would
-be a new function that the loop never calls.
+<<text:shapes-run>>=
+12.57
+12.00
+@
+
+The numbers are the area of a circle of radius 2 and of a 3 by 4
+rectangle. \texttt{= 0} makes \texttt{Shape::area} \emph{pure}: a
+\texttt{Shape} has no area of its own, so you cannot make a plain
+\texttt{Shape}, only a kind of one. \texttt{main} cannot assign to
+\texttt{radius}, because it is private; the constructor can, because
+it is a member. \texttt{override} asks the compiler to check that
+\texttt{area} really replaces a function of the base. Without it, a
+misspelled name would be a new function that the loop never calls.
 
 % ===================================================================
 \section{Templates}
 % ===================================================================
 
-A template is a pattern. You write it once, with a type left blank.
-When you use it, the compiler fills in the type and compiles that
-version. \texttt{vector<int>} and \texttt{vector<string>} are two
-classes made from one pattern. \texttt{sort} is one algorithm made
-into a function for whatever element type you hand it, provided the
-type can be compared and moved. The standard library is, in large
-part, a shelf of templates. That is why it is called the standard
-template library.
+A \emph{template} is a pattern with a type left blank. When you use
+it, the compiler fills in the type and compiles that version.
+\texttt{vector<int>} and \texttt{vector<string>} are two classes made
+from one pattern. \texttt{sort} is one algorithm, made into a function
+for whatever element type you hand it, as long as the elements can be
+compared and moved. Most of the C++ library is templates. The
+containers and algorithms began as Alexander Stepanov's Standard
+Template Library, and people still call that part the STL.
 
 The blank has a cost. The compiler only notices a mistake when it
-tries to fill the pattern in, and the error is often a page long,
-because the mistake is deep inside a header you did not write.
-C++20 added concepts so you can say, in the template itself, what
-the type must be able to do. \texttt{std::totally\_ordered} means
-the type has a sane less-than. A type that does not is rejected at
-your function, in a shorter message.
+fills the pattern in, and the error can run to a page, because the
+mistake surfaces deep inside a header you did not write. C++20 added
+\emph{concepts}, so a template can say what the type must be able to
+do. \texttt{std::totally\_ordered} means the type has a sensible
+less-than. A type that does not is rejected where you call the
+function, with a shorter message.
 
 <<cpp:larger>>=
 #include <concepts>
@@ -384,64 +1388,65 @@ int main() {
 }
 @
 
-Nothing here is a container. The pattern is the whole lesson.
+<<text:larger-run>>=
+9
+3.5
+@
+
 \texttt{larger(3, 9)} makes an \texttt{int} function.
-\texttt{larger(3.5, 1.25)} makes a \texttt{double} function. You
-did not copy the body. Chapter~\ref{ch:dsa} writes the patterns for a
-list, a tree, and a hash table, which is the same idea aimed at
-data rather than at \texttt{max}.
+\texttt{larger(3.5, 1.25)} makes a \texttt{double} function. You did
+not copy the body. This program needs \texttt{-std=c++20}, because of
+the concept; the others in this chapter compile as C++17 too.
+Chapter~\ref{ch:dsa} writes templates for a list, a tree, and a hash
+table, the same idea aimed at data.
 
 % ===================================================================
 \section{How C++ changes}
+\label{sec:cpp-standard}
 % ===================================================================
 
 C++ does not get replaced. It gets larger. Bjarne Stroustrup began
-it in 1979 at Bell Labs as C with classes, because he wanted
-abstraction without giving up the machine. The language acquired its
-name in 1983. The first ISO standard was C++98. A small repair,
-C++03, followed. Then the committee settled into a rhythm of about
-three years: C++11, C++14, C++17, C++20, C++23, and the revision
-after that. C++11 was the large turn: \texttt{auto}, lambdas, move
-semantics, \texttt{unique\_ptr}, and threads. Later standards mostly
-make those ideas smoother, and sometimes add a new kind of
-abstraction: concepts, ranges, and coroutines in C++20;
-\texttt{std::expected} and more ranges in C++23.
+it in 1979 at Bell Labs as C with Classes, because he wanted
+abstraction without giving up the machine. It was renamed C++ in
+1983. The first ISO standard was C++98, and a small repair, C++03,
+followed. Then the committee settled into a rhythm of a new standard
+every three years: C++11, C++14, C++17, C++20, C++23, and C++26.
+C++11 was the large turn: \texttt{auto}, lambdas, move semantics,
+\texttt{unique\_ptr}, and threads. Later standards mostly make those
+ideas smoother, and sometimes add a new kind of abstraction: concepts,
+ranges, and coroutines in C++20; \texttt{std::expected} and more
+ranges in C++23.
 
-The standing bet is called the zero-overhead principle, and it is
-Stroustrup's formulation: what you do not use, you do not pay for.
-What you do use, you could not have written by hand any faster. A
-\texttt{vector} of \texttt{int} is allowed to be as fast as the
-array you would have allocated yourself, or it has failed. Old
-programs keep compiling. The committee almost never takes a feature
-out. It adds a safer way to say the thing people were already doing
-with pointers, and it waits for the safer way to become the ordinary
-way. \texttt{unique\_ptr} did not make \texttt{new} illegal.
-\texttt{string\_view} did not make \texttt{char*} illegal. You are
-expected to prefer the newer tool when it says what you mean, and
-to be able to read the older tool in code you did not write.
+The standing bet is called the \emph{zero-overhead principle}, in
+Stroustrup's words: what you don't use, you don't pay for, and what
+you do use, you couldn't hand code any better. A \texttt{vector} of
+\texttt{int} is meant to be as fast as the array you would have
+managed yourself with \texttt{realloc}. Old programs keep compiling.
+The committee almost never takes a feature out. It adds a safer way
+to say what people were already doing with pointers, and waits for the
+safer way to become the ordinary way. \texttt{unique\_ptr} did not
+make \texttt{new} illegal. \texttt{string\_view} did not make
+\texttt{char*} illegal. You are expected to prefer the newer tool when
+it says what you mean, and to be able to read the older one in code
+you did not write.
 
-That is also why a brand-new standard is a poor thing to compile
-your real programs as, the month it is published. The document
-exists before every compiler implements all of it, and before the
-libraries, the books, and your classmates agree on the spelling.
-Pay attention to the latest standard. Read the notes. Learn the
-names. Try a feature in a scratch file when your compiler actually
-has it. Write the programs you mean to keep in the standard that is
-about four years older, which is long enough for Debian's compiler,
-cppreference, and the answers you will search for to describe the
-same language.
+That is also why a brand-new standard is a poor choice for your real
+programs the month it is published. The document exists before every
+compiler implements all of it, and before the libraries, the books,
+and your classmates agree on the spelling. Read about the latest
+standard. Learn the names. Try a feature in a scratch file when your
+compiler has it. Write the programs you mean to keep in the standard
+from about four years earlier, which is long enough for Debian's
+compiler, cppreference, and the answers you will search for to
+describe the same language.
 
-\begin{quote}
-Pay attention to the latest standard. Write your programs in the
-standard that is about four years older.
-\end{quote}
+\maxim{Read about the newest standard; write your programs in the one from about four years earlier.}
 
-This book follows that rule. C++23 is published, and the revision
-after it is what you read so you are not surprised. The programs in
-this book are compiled with \texttt{-std=c++20}. When four years
-have made the next standard the boring one, you move the flag, and
-you start reading the standard after that. The word counter stays
-a word counter.
+This book follows that rule. It compiles C++ with
+\texttt{-std=c++20} and C with \texttt{-std=c17}, and reads about the
+standards after them so you are not surprised. When time has made the
+next standard the ordinary one, you move the flag. The word counter
+stays a word counter.
 
 <<package:gcc>>=
 {
@@ -450,23 +1455,8 @@ a word counter.
   "home": "https://gcc.gnu.org/",
   "docs": "https://gcc.gnu.org/onlinedocs/",
   "tour": "https://gcc.gnu.org/onlinedocs/gcc/Invoking-G_002b_002b.html",
-  "note": "build-essential is the Debian metapackage: gcc, g++, make, and the headers. The library reference you will live in is not GNU's. It is cppreference.com.",
+  "note": "build-essential is the Debian metapackage: gcc, g++, make, and the C library's headers. AddressSanitizer comes with gcc. The library reference you will live in is not GNU's. It is cppreference.com.",
   "fedora": "sudo dnf group install c-development"
-}
-@
-
-<<quiz:string>>=
-{
-  "question": "A C string's length is stored where?",
-  "choices": [
-    "In a header word just before the characters",
-    "It is not stored. The length is the distance to the first zero byte.",
-    "In the pointer, which knows how long its target is",
-    "In the type char, which is always one character"
-  ],
-  "answer": 1,
-  "hint": "strlen walks until it sees a zero. That is the definition, not an implementation detail.",
-  "context": "Pascal strings stored a length. C, following BCPL and B, stored a terminator. The choice makes concatenation and slicing easy to get wrong, and it is the choice the Unix kernel is built on."
 }
 @
 
@@ -474,22 +1464,22 @@ a word counter.
 \section{C++ in the browser}
 % ===================================================================
 
-A browser runs JavaScript. WebAssembly is the other kind of program
-it can run: a compiled module, with a linear memory and a list of
-functions the page can call. You do not write the module by hand.
-Emscripten is the compiler that turns a C or C++ program into that
-module, and into the JavaScript that loads it. The language in the
-rest of this chapter stays the language. The machine at the end of
-the compile is a page.
+A browser runs JavaScript. \emph{WebAssembly} is the other kind of
+program it can run: a compiled module, with a memory of its own and a
+list of functions the page can call. You do not write the module by
+hand. \emph{Emscripten} is the compiler that turns a C or C++ program
+into that module, and into the JavaScript that loads it. The language
+stays the language; the machine at the end of the compile is a page.
 
-Emscripten began at Mozilla, in the work of Alon Zakai, as a way to
-compile games to the web. It first compiled to JavaScript, then to
-the asm.js subset that browsers could run quickly. WebAssembly
-replaced that target. The format was announced in 2015, the browsers shipped
-it in 2017, and it became a W3C recommendation in 2019. The file
-starts with four bytes, a zero and then the letters \texttt{asm},
-and then a version number. Version 1 is the version this chapter
-means. The cell checks those bytes. It does not compile anything.
+Alon Zakai began Emscripten in 2010, and developed it at Mozilla, as
+a way to bring C and C++ programs, games especially, to the web. It
+first compiled to JavaScript, then to asm.js, a subset of JavaScript
+that browsers could run quickly. WebAssembly replaced that target.
+The format was announced in 2015, the major browsers shipped it in
+2017, and it became a W3C recommendation in 2019. The file starts
+with four bytes, a zero and then the letters \texttt{asm}, and then a
+version number. Version 1 is the version this chapter means. This
+cell checks those bytes. It does not compile anything.
 
 <<py:wasm-header>>=
 def wasm_header(blob):
@@ -505,8 +1495,14 @@ print(header[1:4].decode("ascii"))
 print(wasm_header(header))
 @
 
-\texttt{emcc} is the command, a clang with a different backend.
-The flag for the language is the same one this book already uses.
+<<text:wasm-header-run>>=
+asm
+True
+@
+
+\texttt{emcc} is the command, a version of the clang compiler with a
+WebAssembly back end. The flag for the language is the same one this
+book already uses.
 
 <<package:emscripten>>=
 {
@@ -514,18 +1510,19 @@ The flag for the language is the same one this book already uses.
   "install": "sudo apt install emscripten",
   "home": "https://emscripten.org/",
   "docs": "https://emscripten.org/docs/",
-  "tour": "https://emscripten.org/",
-  "note": "emcc is the compiler. The Debian package can lag the upstream SDK. The flags in this chapter have been stable for years. The cell checks a file header and does not run emcc.",
+  "tour": "https://emscripten.org/docs/getting_started/Tutorial.html",
+  "note": "emcc is the compiler. The package is large, about 1.6 GB with its own clang. The Debian package can lag the upstream SDK; the flags in this chapter work with the 3.1 series that Debian ships.",
   "fedora": "sudo dnf install emscripten"
 }
 @
 
 A small program is enough to see the shape. \texttt{main} prints,
 the way every other program in this chapter prints. The binding
-publishes \texttt{add} under that plain name, so the page can call
-a C++ function without learning the compiler's decorated spelling.
-\texttt{--bind} is the switch that makes this registration real.
-It is called embind.
+publishes \texttt{add} under that plain name, so the page can call a
+C++ function without knowing the compiler's internal spelling of its
+name. The binding layer is called \emph{embind}, and
+\texttt{-lembind} links it in. (Older guides spell it
+\texttt{--bind}, which still works.)
 
 <<cppfrag:em-add>>=
 #include <emscripten/bind.h>
@@ -540,50 +1537,50 @@ EMSCRIPTEN_BINDINGS(book) {
 }
 
 int main() {
-    std::cout << "hello from C++\n";
+    std::cout @<< "hello from C++\n";
     return 0;
 }
 @
 
 <<bashfrag:emcc-html>>=
-emcc hello.cpp -std=c++20 --bind -o hello.html
+emcc hello.cpp -std=c++20 -lembind -o hello.html
 @
 
 That one command writes three files. \texttt{hello.wasm} is the
 compiled program. \texttt{hello.js} is the loader: it creates the
-module's memory, supplies \texttt{printf} and the other calls the
-C++ runtime expects, and registers \texttt{add}. \texttt{hello.html}
-is a page that loads the loader. The \texttt{.js} file is larger
-than the program. It is the runtime, not a sign that the compile
-failed.
+module's memory, supplies the few system calls the C++ library ends
+in (such as writing to standard output), and registers \texttt{add}.
+\texttt{hello.html} is a page that loads the loader. With Debian's
+Emscripten 3.1.69 the \texttt{.js} file is about 199 kilobytes and the
+\texttt{.wasm} about 173, most of both being the C++ library and its
+runtime, not your eleven lines.
 
-The module cannot see your files, your network, or the page's
-document on its own. It sees a memory, grown in pages of 64
-kilobytes, and the functions the loader imported. A pointer in the
-C++ is an offset into that memory. A JavaScript string is not a
-\texttt{char*}. embind copies a string into the module before a
-C++ function sees it. The two integers in \texttt{add} cross as
-arguments, and the \texttt{int} that comes back is the sum. When
-\texttt{main} writes to \texttt{std::cout}, the loader receives
-the characters and the generated page shows them.
-An \texttt{std::ofstream} writes into that same memory, a virtual
-filesystem Emscripten calls MEMFS. The bytes are not in your home
-directory until the page takes them out and offers them as a
-download.
+The module cannot see your files, your network, or the page on its
+own. It sees a memory, grown in pages of 64 kilobytes, and the
+functions the loader gave it. A pointer in the C++ is an offset into
+that memory. A JavaScript string is not a \texttt{char*}; embind
+copies a string into the module's memory before a C++ function sees
+it. The two integers in \texttt{add} cross as plain arguments, and
+the \texttt{int} that comes back is the sum. When \texttt{main} writes
+to \texttt{std::cout}, the loader receives the characters and the
+page shows them. An \texttt{std::ofstream} writes into that same
+memory, a pretend filesystem Emscripten calls MEMFS. The bytes are
+not in your home folder until the page takes them out and offers them
+as a download.
 
-Open the page through a small server, the habit
-Chapter~\ref{ch:html} uses for every page. The HTML file fetches \texttt{hello.wasm},
-and a page opened as a file is often forbidden from fetching its
-neighbor.
+Open the page through a small web server, the habit
+Chapter~\ref{ch:html} uses for every page. The page fetches
+\texttt{hello.wasm}, and a page opened as a plain file is often
+forbidden from fetching its neighbor.
 
 <<cookbook:serve-wasm>>=
 {
   "title": "Compile a page and serve it",
   "steps": [
-    "emcc hello.cpp -std=c++20 --bind -o hello.html",
+    "emcc hello.cpp -std=c++20 -lembind -o hello.html",
     "python3 -m http.server 8000"
   ],
-  "note": "Open http://localhost:8000/hello.html. The text box on that page shows the line from cout. In the browser console, after the module has started, Module.add(2, 3) is 5."
+  "note": "Open http://localhost:8000/hello.html. The text box on that page shows the line from cout. In the browser's console, after the module has started, Module.add(2, 3) is 5."
 }
 @
 
@@ -591,31 +1588,31 @@ neighbor.
 Module.add(2, 3)
 @
 
-The first build is one thread. Threads are a further flag, and the
+The first build is one thread. Threads need a further flag, and the
 browser then wants extra headers on the page. Leave that until the
-single-threaded page works. Exceptions are off unless you pass
-\texttt{-fexceptions}. The programs in this chapter do not need
-either switch.
+single-threaded page works. C++ exceptions are turned off unless you
+pass \texttt{-fexceptions}. The programs in this chapter need
+neither.
 
-The same compiler is how a larger C++ program reaches a page. An
-SDL program from Chapter~\ref{ch:graphics} can be built with
+The same compiler is how a larger C++ program reaches a page. An SDL
+program from Chapter~\ref{ch:graphics} can be built with
 \texttt{-sUSE\_SDL=2}, and the window becomes a canvas. A Qt
-application from Chapter~\ref{ch:toolkits} can be built for the browser
-on this toolchain. The drawing code stays C++. The page around it
-is the HTML and JavaScript of Chapter~\ref{ch:html}.
+application from Chapter~\ref{ch:toolkits} can be built for the
+browser on this toolchain. The drawing code stays C++. The page around
+it is the HTML and JavaScript of Chapter~\ref{ch:html}.
 
-<<quiz:ch06-wasm>>=
+<<quiz:cpp-wasm>>=
 {
   "question": "emcc -o hello.html writes three files. Where is the compiled C++?",
   "choices": [
     "hello.html, which the browser runs as a script",
-    "hello.wasm. hello.js loads that module, and hello.html is the page that loads the script",
+    "hello.wasm, which hello.js loads",
     "hello.js, because a browser can only run JavaScript",
     "a.out, the same file gcc would have written"
   ],
   "answer": 1,
   "hint": "The wasm file is the program. The JavaScript is the loader and the runtime. The HTML is a page.",
-  "context": "The module's memory is its own. A pointer is an offset into that memory. cout reaches the page because the loader provided a function to print. Serve the directory with python3 -m http.server so the page is allowed to fetch the wasm file."
+  "context": "hello.html is the page that loads the script. The module's memory is its own. A pointer is an offset into that memory. cout reaches the page because the loader provided a function to print. Serve the directory with python3 -m http.server so the page is allowed to fetch the wasm file."
 }
 @
 
@@ -623,26 +1620,152 @@ is the HTML and JavaScript of Chapter~\ref{ch:html}.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch14-c-cpp}{Compile the C word count, then finish the C++ map so the counts match.}
+\notebooklink{ch14-c-cpp}{Compile the C word count, finish the C++ one until make test passes, and find the memory bug in shout.c with AddressSanitizer.}
 
-Compile the C program and run it on a sentence. The started C++ file
-compiles, prints \texttt{TODO}, and leaves the map for you. Match the
-counts, not the order, unless you sort both.
+The lab is in \texttt{labs/ch14-c-cpp}. Work in
+\texttt{projects/started}; a finished copy is in
+\texttt{projects/complete}. It has two exercises and the two-file
+squares program from this chapter.
+
+\paragraph{Finish the C++ word counter.} The started
+\texttt{wordcount.cpp} compiles, reads its input, and prints
+\texttt{TODO}. \texttt{make test} runs the C and C++ counters on
+\texttt{sample.txt}, sorts both outputs (a hash map has no order),
+and compares them. It fails with a \texttt{diff} until the counts
+agree:
+
+<<text:lab-test-fail>>=
+$ cd labs/ch14-c-cpp/projects/started
+$ make test
+gcc -std=c17 -Wall -Wextra -pedantic -g -o wordcount-c wordcount.c
+g++ -std=c++20 -Wall -Wextra -pedantic -g -o wordcount-cpp wordcount.cpp
+./wordcount-c < sample.txt | sort > c.out
+./wordcount-cpp < sample.txt | sort > cpp.out
+diff c.out cpp.out
+1,17c1
+<       1  and
+<       1  fat
+...
+<       4  the
+---
+> TODO
+make: *** [Makefile:28: test] Error 1
+@
+
+Finish it with a \texttt{std::unordered\_map<std::string, int>}, the
+way the chapter's C++ counter does, but write it yourself before you
+look. When the counts agree, the last line is \texttt{ok: the C and
+C++ counts agree}.
+
+\paragraph{Find the memory bug.} \texttt{shout.c} prints each word
+you give it in capital letters, and it prints the right thing:
+
+<<text:lab-shout>>=
+$ make shout
+gcc -std=c17 -Wall -Wextra -pedantic -g -o shout shout.c
+$ ./shout hello linux
+HELLO
+LINUX
+@
+
+It has a bug anyway, and neither the compiler nor the output shows
+it. \texttt{make asan} builds it with \texttt{-fsanitize=address,undefined}
+and runs it. Read the report the way this chapter read
+\texttt{overrun.c}: what kind of mistake, which line, and where that
+memory came from. Fix the one line that is wrong, and run
+\texttt{make asan} until it prints \texttt{ok: no memory errors}.
+Then explain to yourself why the plain program printed the right
+answer.
+
+\paragraph{The two-file program.} \texttt{make -C squares} builds the
+squares program from Section~\ref{sec:cpp-headers}. Touch one file,
+run it again, and watch what \texttt{make} rebuilds.
 
 <<project:labs/ch14-c-cpp/README.md>>=
 # Lab: words in C and C++20
 
-    gcc -std=c11 -Wall -Wextra -o /tmp/wc \
-        labs/ch14-c-cpp/projects/complete/wordcount.c
-    printf 'One one two.\n' | /tmp/wc
+Work in `projects/started`. A finished copy is in `projects/complete`.
+You need gcc, g++, and make (`sudo apt install build-essential`).
 
-Finish `projects/started/wordcount.cpp` so it counts words.
-A finished version is in `projects/complete/wordcount.cpp`.
+    cd labs/ch14-c-cpp/projects/started
+    make
+    printf 'One one two.\n' | ./wordcount-c
 
-    g++ -std=c++20 -Wall -Wextra -o /tmp/wcpp \
-        labs/ch14-c-cpp/projects/started/wordcount.cpp
+1. `wordcount.cpp` prints TODO. Finish it so it counts words the way
+   `wordcount.c` does. `make test` compares the two programs on
+   `sample.txt`, ignoring order, and prints
+   `ok: the C and C++ counts agree` when they match.
+
+2. `shout.c` prints the right answer and still has a memory bug.
+   `make asan` builds it with AddressSanitizer and runs it. Read the
+   report, fix the line, and run `make asan` until it prints
+   `ok: no memory errors`.
+
+3. `squares/` is the chapter's two-file program: `make -C squares`.
+
+`make clean` removes what make built.
 
 Notebook: `notebooks/ch14-c-cpp.ipynb`.
+@
+
+<<project:labs/ch14-c-cpp/projects/started/Makefile>>=
+# Lab for the C and C++ chapter.
+#   make         build everything
+#   make test    compare the C and C++ word counts
+#   make asan    run shout under AddressSanitizer
+CC = gcc
+CXX = g++
+CFLAGS = -std=c17 -Wall -Wextra -pedantic -g
+CXXFLAGS = -std=c++20 -Wall -Wextra -pedantic -g
+SAN = -fsanitize=address,undefined
+
+all: wordcount-c wordcount-cpp shout
+
+wordcount-c: wordcount.c
+	$(CC) $(CFLAGS) -o $@ wordcount.c
+
+wordcount-cpp: wordcount.cpp
+	$(CXX) $(CXXFLAGS) -o $@ wordcount.cpp
+
+shout: shout.c
+	$(CC) $(CFLAGS) -o $@ shout.c
+
+shout-asan: shout.c
+	$(CC) $(CFLAGS) $(SAN) -o $@ shout.c
+
+test: wordcount-c wordcount-cpp
+	./wordcount-c < sample.txt | sort > c.out
+	./wordcount-cpp < sample.txt | sort > cpp.out
+	diff c.out cpp.out
+	@echo ok: the C and C++ counts agree
+
+asan: shout-asan
+	./shout-asan hello linux
+	@echo ok: no memory errors
+
+clean:
+	rm -f wordcount-c wordcount-cpp shout shout-asan
+	rm -f c.out cpp.out
+
+.PHONY: all test asan clean
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/Makefile>>=
+<<project:labs/ch14-c-cpp/projects/started/Makefile>>
+@
+
+<<project:labs/ch14-c-cpp/projects/started/sample.txt>>=
+The cat sat on the mat. The mat was flat,
+and the cat was fat. ONE one One; two, TWO.
+Hyphenated words split: well-known is two words.
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/sample.txt>>=
+<<project:labs/ch14-c-cpp/projects/started/sample.txt>>
+@
+
+<<project:labs/ch14-c-cpp/projects/started/wordcount.c>>=
+<<c:wordcount>>
 @
 
 <<project:labs/ch14-c-cpp/projects/complete/wordcount.c>>=
@@ -660,39 +1783,178 @@ Notebook: `notebooks/ch14-c-cpp.ipynb`.
 int main() {
     std::string word;
     int c;
-    /* TODO: count words the way the C program does, using
-       std::unordered_map<std::string, int>, and print the counts.
-       Keep reading with getchar so the interface stays the same. */
+    // TODO: count the words the way wordcount.c does. Add
+    // #include <unordered_map>, keep a
+    // std::unordered_map<std::string, int>, add one for each
+    // word, and print each count with
+    //     std::printf("%7d  %s\n", count, word.c_str());
+    // Until then the program reads its input and prints TODO.
     while ((c = std::getchar()) != EOF) {
-        (void)c;
-        break;
+        word.push_back(static_cast<char>(c));
     }
     std::puts("TODO");
-    (void)word;
     return 0;
 }
+@
+
+<<project:labs/ch14-c-cpp/projects/started/shout.c>>=
+/* shout.c: print each argument in capital letters.
+   It prints the right thing. It still has a memory bug:
+   run make asan, read the report, and fix it. */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Return a new capitalized copy of s, or NULL if memory
+   ran out. The caller frees it. */
+static char *shout(const char *s) {
+    size_t n = strlen(s);
+    char *loud = malloc(n);
+    if (loud == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i <= n; i++) {
+        loud[i] = (char)toupper((unsigned char)s[i]);
+    }
+    return loud;
+}
+
+int main(int argc, char **argv) {
+    for (int i = 1; i < argc; i++) {
+        char *loud = shout(argv[i]);
+        if (loud == NULL) {
+            perror("shout");
+            return 1;
+        }
+        puts(loud);
+        free(loud);
+    }
+    return 0;
+}
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/shout.c>>=
+/* shout.c: print each argument in capital letters.
+   Fixed: malloc(n) had no room for the zero byte, and the
+   loop copies n + 1 bytes (the letters and the zero), so
+   the last write went one past the end. ASan said
+   heap-buffer-overflow, WRITE of size 1, in shout. */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Return a new capitalized copy of s, or NULL if memory
+   ran out. The caller frees it. */
+static char *shout(const char *s) {
+    size_t n = strlen(s);
+    char *loud = malloc(n + 1);
+    if (loud == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i <= n; i++) {
+        loud[i] = (char)toupper((unsigned char)s[i]);
+    }
+    return loud;
+}
+
+int main(int argc, char **argv) {
+    for (int i = 1; i < argc; i++) {
+        char *loud = shout(argv[i]);
+        if (loud == NULL) {
+            perror("shout");
+            return 1;
+        }
+        puts(loud);
+        free(loud);
+    }
+    return 0;
+}
+@
+
+<<project:labs/ch14-c-cpp/projects/started/squares/intlist.h>>=
+<<cfrag:intlist.h>>
+@
+
+<<project:labs/ch14-c-cpp/projects/started/squares/intlist.c>>=
+<<cfrag:intlist.c>>
+@
+
+<<project:labs/ch14-c-cpp/projects/started/squares/squares.c>>=
+<<cfrag:squares.c>>
+@
+
+<<project:labs/ch14-c-cpp/projects/started/squares/Makefile>>=
+<<make:squares>>
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/squares/intlist.h>>=
+<<cfrag:intlist.h>>
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/squares/intlist.c>>=
+<<cfrag:intlist.c>>
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/squares/squares.c>>=
+<<cfrag:squares.c>>
+@
+
+<<project:labs/ch14-c-cpp/projects/complete/squares/Makefile>>=
+<<make:squares>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch06-ctype>>=
+<<quiz:cpp-ctype>>=
 {
-  "question": "Why does the C program pass (unsigned char)c to isalpha?",
+  "question": "On which machine does isalpha(word[i]) go wrong for the byte 200 (part of a UTF-8 letter), if you leave out the (unsigned char) cast?",
   "choices": [
-    "isalpha only accepts unsigned types in the prototype, so the cast is a style choice",
-    "A char may be signed, and a negative value must not be used as an index into the ctype tables",
-    "ASCII is unsigned by definition",
-    "getchar returns unsigned char"
+    "None. isalpha accepts any char",
+    "One where char is signed, such as an Intel or AMD PC: word[i] is then -56",
+    "One where char is unsigned, such as 64-bit ARM Linux",
+    "Every machine, because 200 is not ASCII"
   ],
   "answer": 1,
-  "hint": "getchar returns an int, because it must be able to return EOF. A byte with the high bit set becomes negative if char is signed.",
-  "context": "This is the sort of bug that hides on machines where char is unsigned and appears the day the program moves. The cast is the portable habit."
+  "hint": "A signed char holds -128 to 127. What does 200 become?",
+  "context": "isalpha is undefined for negative values other than EOF. The bug hides on machines where char is unsigned and appears the day the program moves. getchar already returns a non-negative int, so the cast in the word counter is a habit for the day you pass a char instead."
 }
 @
 
-<<quiz:ch06-view>>=
+<<quiz:cpp-strncpy>>=
+{
+  "question": "char box[4]; strncpy(box, \"Lovelace\", sizeof box); What is in box?",
+  "choices": [
+    "\"Lov\" and a zero byte",
+    "The four letters Love and no zero byte, so box is not a string",
+    "\"Lovelace\", because strncpy grows the array",
+    "Nothing; strncpy refuses to copy a string that is too long"
+  ],
+  "answer": 1,
+  "hint": "strncpy writes a zero only if the source is shorter than the count.",
+  "context": "snprintf(box, sizeof box, \"%s\", src) always ends the result with a zero and returns the length it wanted, so you can tell when it cut the text."
+}
+@
+
+<<quiz:cpp-leak>>=
+{
+  "question": "valgrind says: 18 bytes in 3 blocks are definitely lost, by copy (leak.c:8), by main (leak.c:17). What should you change?",
+  "choices": [
+    "Line 8: allocate fewer bytes",
+    "Free each copy in main after puts uses it",
+    "Run valgrind with the sanitizers turned on",
+    "Nothing; a leak is not a bug"
+  ],
+  "answer": 1,
+  "hint": "The report shows where the memory was allocated. The missing free belongs with whoever was told to free it.",
+  "context": "A leak report points at the malloc, because that is all the tool knows. The fix is usually somewhere else: in the caller that was responsible for the free."
+}
+@
+
+<<quiz:cpp-view>>=
 {
   "question": "What does std::string_view own?",
   "choices": [
@@ -703,11 +1965,11 @@ int main() {
   ],
   "answer": 1,
   "hint": "The type is a pointer and a length. Lifetime is your problem.",
-  "context": "C++20's view types are the library admitting the C fact in a checked vocabulary: looking at memory is not the same as owning it. string_view is wonderful in an interface and dangerous as a member of a long-lived object."
+  "context": "A view is the library admitting the C fact in a checked vocabulary: looking at memory is not the same as owning it. string_view is good in a function's parameters and dangerous as a member of a long-lived object."
 }
 @
 
-<<quiz:ch06-virtual>>=
+<<quiz:cpp-virtual>>=
 {
   "question": "Circle and Rect are both Shapes, and the loop calls area() through a Shape pointer. Which area() runs?",
   "choices": [
@@ -717,29 +1979,29 @@ int main() {
     "Neither. A pointer cannot call a method"
   ],
   "answer": 1,
-  "hint": "virtual means the call follows the object, not the spelling of the pointer.",
+  "hint": "virtual means the call follows the object, not the type the pointer was declared with.",
   "context": "A non-virtual function would ignore the real type and call the base. The ray tracer depends on the virtual form: one loop, many shapes."
 }
 @
 
-<<quiz:ch06-template>>=
+<<quiz:cpp-template>>=
 {
   "question": "What is a C++ template?",
   "choices": [
     "A string you copy and paste for each type",
-    "A pattern the compiler fills in for each type you use it with, which is how vector of int and vector of string share one definition",
+    "A pattern the compiler fills in for each type you use it with",
     "A virtual function",
     "A header that only C can include"
   ],
   "answer": 1,
   "hint": "larger(3, 9) and larger(3.5, 1.25) are two functions made from one body.",
-  "context": "The standard library is mostly templates. The long error messages come from the compiler filling the pattern in, not from the pattern being a different language."
+  "context": "vector of int and vector of string share one definition. The standard library is mostly templates. The long error messages come from the compiler filling the pattern in, and concepts make them shorter."
 }
 @
 
-<<quiz:ch06-standard>>=
+<<quiz:cpp-standard>>=
 {
-  "question": "The book says to pay attention to the latest C++ standard but to write programs in an older one. How much older?",
+  "question": "The book says to read about the latest C++ standard but to write programs in an older one. How much older?",
   "choices": [
     "About four years, so compilers, Debian, and the books have caught up",
     "Twenty years, so the code looks like C",
@@ -747,12 +2009,12 @@ int main() {
     "Never write the older standard. Only the newest flag compiles"
   ],
   "answer": 0,
-  "hint": "This book reads about C++23 and compiles with -std=c++20.",
-  "context": "A standard is a document. A compiler implements it later, and the libraries and the answers you search for later still. Four years is long enough for the spelling to be boring. Then you move the flag."
+  "hint": "This book compiles with -std=c++20 and -std=c17.",
+  "context": "A standard is a document. A compiler implements it later, and the libraries and the answers you search for later still. Four years is long enough for the spelling to be ordinary. Then you move the flag."
 }
 @
 
-<<quiz:ch06-table>>=
+<<quiz:cpp-table>>=
 {
   "question": "The C word counter stops recording new words after MAXW of them. What does the program do then?",
   "choices": [
@@ -763,7 +2025,7 @@ int main() {
   ],
   "answer": 1,
   "hint": "Look at the guard before snprintf.",
-  "context": "A fixed table that refuses extra input is a policy you can explain. A fixed table that writes past its end is a vulnerability. The debugging chapter is what you do when the policy was wrong and the program misbehaves anyway."
+  "context": "A fixed table that refuses extra input is a limit you can explain. A fixed table that writes past its end is a security hole. The growing IntList, or a std::vector, removes the limit at the price of managing heap memory."
 }
 @
 
@@ -772,39 +2034,53 @@ int main() {
 % ===================================================================
 
 \emph{Learn C++} at \url{https://www.learncpp.com/} is a long, careful
-tutorial and it matches the standard this chapter is aiming at.
-cppreference is the page you keep open while you write:
-\url{https://en.cppreference.com/}.
-Kernighan and Ritchie's \emph{The C Programming Language} is still
-the book for the C half, even though the language has grown since
-the second edition.
+tutorial that matches the standard this chapter uses. cppreference is
+the page you keep open while you write, for C as well as C++:
+\url{https://en.cppreference.com/}. Kernighan and Ritchie's \emph{The
+C Programming Language} is still the book for the C half, even though
+the language has grown since its second edition. The GCC manual's
+section on instrumentation options lists every sanitizer, and the
+Valgrind quick start is a page long.
 
 \subsection{References}
 
 \begin{itemize}
 \item Brian Kernighan and Dennis Ritchie, \emph{The C Programming Language}, 2nd edition, 1988.
+\item Dennis Ritchie, ``The Development of the C Language,'' 1993, \url{https://www.bell-labs.com/usr/dmr/www/chist.html}, for Unix's rewrite in C.
 \item Bjarne Stroustrup, \emph{A Tour of C++}, for the C++ half after this chapter.
-\item Bjarne Stroustrup, \emph{The Design and Evolution of C++}, for how the language grew and why.
+\item Bjarne Stroustrup, \emph{The Design and Evolution of C++}, 1994, for how the language grew and the zero-overhead principle.
 \item \url{https://en.cppreference.com/}
 \item \url{https://isocpp.org/std/status}
+\item GCC, ``Program Instrumentation Options'' (the sanitizers), \url{https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html}
+\item \url{https://valgrind.org/docs/manual/quick-start.html}
 \item \url{https://emscripten.org/}
 \item \url{https://webassembly.org/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{ANSI C.} The C standardized by ANSI, the language the Unix kernel and this chapter's first program are written in. The modern name of that lineage is ISO C.
-\paragraph{C++20.} The 2020 revision of C++. This book compiles with \texttt{-std=c++20}, which is the standard about four years older than the newest one.
+\paragraph{ANSI C.} The C standardized by ANSI in 1989, the language of the Unix tradition and of this chapter's first program. Its later revisions are ISO standards: C99, C11, C17, and C23. This book compiles with \texttt{-std=c17}.
+\paragraph{AddressSanitizer.} ASan, a checker the compiler builds into a program with \texttt{-fsanitize=address}. It stops at the first bad memory access and reports the line, and lists leaks at exit.
+\paragraph{C++20.} The 2020 revision of C++. This book compiles with \texttt{-std=c++20}.
 \paragraph{Class.} A type you define, with data and the functions allowed to see that data. A constructor establishes the invariant. A destructor releases what the object owns.
-\paragraph{Emscripten.} The compiler, \texttt{emcc}, that turns C or C++ into a WebAssembly module and the JavaScript that loads it. \texttt{--bind} publishes a C++ function to the page under the name you wrote.
+\paragraph{Emscripten.} The compiler, \texttt{emcc}, that turns C or C++ into a WebAssembly module and the JavaScript that loads it. \texttt{-lembind} publishes a C++ function to the page under the name you wrote.
 \paragraph{embind.} The Emscripten binding layer. It copies arguments into the module's memory and registers a plain name for a C++ function.
-\paragraph{Inheritance.} A new type is a kind of an old type. A virtual function follows the real object, not the spelling of the pointer.
+\paragraph{Header file.} A \texttt{.h} file of declarations that several \texttt{.c} files include, so that each can call functions defined in another.
+\paragraph{Heap.} Memory a program asks for while it runs, with \texttt{malloc}, \texttt{calloc}, or \texttt{realloc}, and keeps until it calls \texttt{free}.
+\paragraph{Inheritance.} A new type is a kind of an old type. A virtual function follows the real object, not the type of the pointer.
 \paragraph{iostream.} The C++ stream library. \texttt{std::cout} is its standard output.
-\paragraph{Pointer.} A value that holds the address of another value.
-\paragraph{STL.} The standard template library: the containers, iterators, and algorithms in the C++ standard library. \texttt{vector}, \texttt{string}, \texttt{map}, and \texttt{sort} are the part you will use.
+\paragraph{Leak.} Heap memory that is never freed. Valgrind calls it ``definitely lost'' when no pointer to it remains.
+\paragraph{NUL.} The zero byte, \texttt{'\textbackslash 0'}, that ends a C string.
+\paragraph{Pointer.} A variable that holds the address of another value.
+\paragraph{RAII.} Resource acquisition is initialization: an object gets a resource when it is made and its destructor releases it, so the release cannot be forgotten.
+\paragraph{Reference.} In C++, another name for an existing object. Unlike a pointer, it cannot be null or be made to refer to something else.
+\paragraph{Stack.} The memory for the local variables of running functions. Each call gets a frame, freed when the function returns.
+\paragraph{STL.} The containers, iterators, and algorithms in the C++ standard library, named after Alexander Stepanov's Standard Template Library. \texttt{vector}, \texttt{string}, \texttt{map}, and \texttt{sort} are the part you will use.
 \paragraph{Template.} A pattern the compiler fills in for each type you use it with. \texttt{vector<int>} is one filling-in of the vector pattern.
-\paragraph{vector.} A growable array. Prefer it to allocating with \texttt{new}.
-\paragraph{WebAssembly.} A compiled module a browser runs beside JavaScript. The file begins with the bytes for a zero and the letters asm. The module has a linear memory and the functions the page imports and exports. Emscripten is how a C++ program becomes one.
+\paragraph{Undefined behavior.} An operation the C or C++ standard gives no meaning, such as writing past an array or overflowing a signed integer. The program may do anything, including appear to work.
+\paragraph{Valgrind.} A tool that runs a program on a simulated processor and reports bad memory accesses, unset values, and leaks, without rebuilding the program.
+\paragraph{vector.} A growable array that frees its memory itself. Prefer it to allocating with \texttt{new}.
+\paragraph{WebAssembly.} A compiled module a browser runs beside JavaScript. The file begins with the bytes for a zero and the letters asm. Emscripten is how a C++ program becomes one.
 
 <<beamer:ch14>>=
 \title{Chapter 14}
@@ -816,16 +2092,23 @@ the second edition.
 \end{frame}
 \begin{frame}{C}
   \begin{itemize}
-    \item A string is a pointer to characters ending in a zero byte.
-    \item An array decays to a pointer. The length is a separate fact.
-    \item \texttt{snprintf} and the \texttt{unsigned char} cast are habits, not decorations.
+    \item A pointer is an address. Not a length, not an owner.
+    \item A string is a char array ending in a zero byte.
+    \item Copy with \texttt{snprintf}, read lines with \texttt{fgets}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Memory}
+  \begin{itemize}
+    \item The stack frees itself. The heap is yours: \texttt{malloc}, \texttt{realloc}, \texttt{free}.
+    \item Check for \texttt{NULL}. Every \texttt{malloc} gets exactly one \texttt{free}.
+    \item Test with \texttt{-fsanitize=address,undefined} and \texttt{valgrind}.
   \end{itemize}
 \end{frame}
 \begin{frame}{C++20}
   \begin{itemize}
-    \item \texttt{std::string} and \texttt{unordered\_map} own their memory.
-    \item \texttt{string\_view} does not.
-    \item Say which order you need. A hash map does not promise one.
+    \item \texttt{std::string}, \texttt{vector}, and \texttt{unordered\_map} own their memory.
+    \item A destructor frees it at the closing brace: RAII.
+    \item \texttt{unique\_ptr} instead of \texttt{new} and \texttt{delete}.
   \end{itemize}
 \end{frame}
 \begin{frame}{Classes, templates, and the standard}
@@ -838,7 +2121,7 @@ the second edition.
 \begin{frame}{C++ in the browser}
   \begin{itemize}
     \item WebAssembly is a compiled module. JavaScript loads it.
-    \item \texttt{emcc hello.cpp -std=c++20 --bind -o hello.html}
+    \item \texttt{emcc hello.cpp -std=c++20 -lembind -o hello.html}
     \item Serve the directory. The page has to fetch \texttt{hello.wasm}.
   \end{itemize}
 \end{frame}
