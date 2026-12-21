@@ -15,11 +15,26 @@ read it. The commands in this chapter are how you look, without
 writing a program yet.
 
 The lab directory for this chapter contains a small tree of sample
-files. From the repository root, after \texttt{make labs}, run:
+files and a script that surveys it. From the repository root, run
+\texttt{make labs} once, which writes the lab files. Then move into
+the lab's folder and run the script:
+
+<<bashfrag:survey-run>>=
+cd labs/ch02-files-shells/projects/complete
+sh survey.sh
+@
+
+Here is the script:
 
 <<bash:survey>>=
 #!/bin/sh
-dir=${1:-labs/ch02-files-shells/projects/complete/sample}
+# Usage: survey.sh [directory]
+# With no directory, survey the sample tree beside this script.
+dir=${1:-$(dirname "$0")/sample}
+if [ ! -d "$dir" ]; then
+  echo "survey.sh: $dir is not a directory" >&2
+  exit 1
+fi
 echo "== $dir =="
 find "$dir" -print | sort
 echo
@@ -27,10 +42,29 @@ echo "== largest =="
 find "$dir" -type f -exec wc -c {} + | sort -n
 @
 
+It prints:
+
+<<text:survey-output>>=
+== ./sample ==
+./sample
+./sample/README.md
+./sample/notes.txt
+./sample/src
+./sample/src/main.c
+./sample/src/util.c
+
+== largest ==
+ 20 ./sample/notes.txt
+ 29 ./sample/src/main.c
+ 29 ./sample/src/util.c
+ 35 ./sample/README.md
+113 total
+@
+
 <<shell:default-argument>>=
 {
-  "title": "Arguments, and ${1:-default}",
-  "body": "The words you type after a script's name are its arguments. Inside the script, `$1` is the first one, as in the `have` function of Chapter 1's safety check. `dir=${1:-labs/...}` means: use the first argument if there is one, and otherwise use the text after `:-`. So `sh survey.sh` looks at the lab's sample tree, and `sh survey.sh ~/Documents` looks at your Documents folder instead. The quotes in `\"$dir\"` keep a folder name that contains a space from splitting into two names.",
+  "title": "Arguments, $0, and ${1:-default}",
+  "body": "The words you type after a script's name are its arguments. Inside the script, `$1` is the first one, as in the `have` function of the install chapter's safety check, and `$0` is the script's own path, such as `./survey.sh`. `$(dirname \"$0\")` runs `dirname`, which cuts the last name off a path, and puts what it prints in place of the `$( )`: here, the folder the script lives in. `dir=${1:-...}` means: use the first argument if there is one, and otherwise use the text after `:-`. So `sh survey.sh` looks at the sample tree beside the script, wherever you run it from, and `sh survey.sh ~/Documents` looks at your Documents folder instead. The quotes in `\"$dir\"` keep a folder name that contains a space from splitting into two names.",
   "example": "sh survey.sh ~/Documents",
   "see": [
     "ch:shell"
@@ -38,15 +72,25 @@ find "$dir" -type f -exec wc -c {} + | sort -n
 }
 @
 
+If you see \texttt{survey.sh: ... is not a directory} instead, the
+script could not find the sample tree. That happens when you run
+the book's copy from somewhere else, such as the chapter's notebook,
+which runs in the \texttt{notebooks} folder. Give it a directory to
+look at, such as \texttt{sh survey.sh .}, or run the lab copy as
+shown.
+
 \marginphoto{vt100.jpg}{A DEC VT100. For years, this was what a shell looked like.}{Wikimedia Commons. CC BY 2.0. Jason Scott.}
 \marginphoto{teletype.jpg}{An Altair 8800 beside a Teletype. Early Unix sessions looked like this: a printer that was also the keyboard.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
 \texttt{find} walks the tree and prints every name. \texttt{wc -c}
-counts bytes. \texttt{sort -n} orders the counts. Nothing in that
-pipeline understands ``a project.'' Each program understands one
-kind of text, and the shell connects them. That division of labor is
-the subject of this chapter: names in a tree, programs that run and
-stop, and the pipes between them.
+counts bytes, and adds a \texttt{total} line when it is given more
+than one file. \texttt{sort -n} orders the lines by the number at
+the front. Nothing in that pipeline understands ``a project.'' Each
+program understands one kind of text, and the shell connects them.
+That division of labor is the subject of this chapter: names in a
+tree, programs that run and stop, and the pipes between them. By the
+end of it you will answer the question in the section title with
+three commands.
 
 <<cookbook:where>>=
 {
@@ -72,20 +116,20 @@ directories. \texttt{/dev} holds device files. \texttt{/proc}, on
 Linux, is not a disk at all: it is a view of the kernel, presented
 as files so that ordinary programs can read it.
 
-A directory is a file whose contents are a list of names. Each name
-points at an inode, the kernel's record of a file: its size, its
-owner, its timestamps, and where the bytes live. Two names can point
-at the same inode. That is a hard link. A symbolic link is a small
-file that stores another path. \texttt{ls -l} shows the difference.
-The first column is the type and the permission bits: \texttt{d} for
-a directory, \texttt{-} for an ordinary file, \texttt{l} for a
-symbolic link.
+A path that starts with \texttt{/} is \emph{absolute}: it means the
+same file wherever you are standing. Any other path is
+\emph{relative}: it starts from the current directory. Two names
+are special in every directory. \texttt{.} is the directory itself,
+and \texttt{..} is the one above it, so \texttt{cd ..} climbs one
+level. A tilde, \texttt{\textasciitilde}, is the shell's shorthand
+for your home directory.
 
-Permissions are three triples, for the owner, the group, and everyone
-else. Each triple is read, write, execute. For a directory, execute
-means ``you may traverse this name,'' and read means ``you may list
-it.'' A directory you cannot traverse is a door you cannot open, even
-if you can see that it is there.
+A directory is a file whose contents are a list of names. Each name
+points at an \emph{inode}, the kernel's record of a file: its size,
+its owner, its timestamps, and where the bytes live. Two names can
+point at the same inode. That is a \emph{hard link}. A
+\emph{symbolic link} is a small file that stores another path, like
+a shortcut on a desktop.
 
 \begin{marginfigure}
 \centering
@@ -103,13 +147,215 @@ if you can see that it is there.
 \caption{A path is a walk from the root, or from wherever the shell is standing.}
 \end{marginfigure}
 
-The shell expands names before a program sees them. \texttt{*} becomes
-a list of matching files. A tilde becomes your home directory.
-Quotes suppress expansion. Double quotes allow the shell to expand
-variables. Single quotes allow almost nothing. This is why
-\texttt{rm *.txt} can surprise you, and why a cookbook later in the
-book will tell you to prefer \texttt{rm -i} until your habits are
-boring.
+\subsection{Everyday file commands}
+
+Six commands do most of the work of keeping files: \texttt{mkdir}
+makes a directory, \texttt{cp} copies, \texttt{mv} moves or renames,
+\texttt{rm} removes, \texttt{rmdir} removes an empty directory, and
+\texttt{ln -s} makes a symbolic link. This script uses each one in a
+fresh, empty directory, so it cannot touch your files:
+
+<<bash:file-commands>>=
+#!/bin/sh
+cd "$(mktemp -d)"
+mkdir -p homework/math/week1
+echo "x = 2" > homework/math/week1/notes.txt
+cp homework/math/week1/notes.txt copy.txt
+mv copy.txt renamed.txt
+ln -s homework/math/week1/notes.txt shortcut
+mkdir empty
+rmdir empty
+rm renamed.txt
+find . | sort
+cat shortcut
+@
+
+It prints the tree that is left, and then the file the link points
+at:
+
+<<text:file-commands-output>>=
+.
+./homework
+./homework/math
+./homework/math/week1
+./homework/math/week1/notes.txt
+./shortcut
+x = 2
+@
+
+Line by line:
+
+\begin{itemize}
+\item \texttt{mktemp -d} makes a new empty directory under
+      \texttt{/tmp} with a random name and prints the name.
+      \texttt{cd "\$(mktemp -d)"} moves into it.
+\item \texttt{mkdir -p homework/math/week1} makes all three
+      directories at once. Without \texttt{-p}, \texttt{mkdir}
+      refuses to make \texttt{week1} inside a \texttt{math} that
+      does not exist yet. With it, \texttt{mkdir} also stays quiet
+      if the directory is already there.
+\item \texttt{echo "x = 2" > ...} writes one line into a new file.
+      The \texttt{>} is a redirection, which a later section
+      explains.
+\item \texttt{cp FROM TO} copies a file. To copy a whole directory,
+      add \texttt{-r} (recursive): \texttt{cp -r homework
+      homework-backup}.
+\item \texttt{mv FROM TO} renames. If \texttt{TO} is a directory,
+      \texttt{mv} moves the file into it instead.
+\item \texttt{ln -s TARGET NAME} makes the link \texttt{NAME},
+      which stores the text \texttt{TARGET}. Reading the link reads
+      the target, which is why \texttt{cat shortcut} prints
+      \texttt{x = 2}. A relative target is followed from the
+      directory the link is in. Without \texttt{-s}, \texttt{ln}
+      makes a hard link instead.
+\item \texttt{rmdir} removes a directory only if it is empty, which
+      makes it a safe way to tidy up.
+\item \texttt{rm FILE} removes a file. \texttt{rm -r DIR} removes a
+      directory and everything in it.
+\end{itemize}
+
+Three of these can destroy work without asking. \texttt{cp} and
+\texttt{mv} replace a file that already has the target name, and
+\texttt{rm} deletes. Add \texttt{-i} to any of them and it asks
+first: \texttt{cp -i}, \texttt{mv -i}, \texttt{rm -i}.
+
+\texttt{rm} does not use a trash can. The file is gone, and there is
+no undo. The desktop's file manager moves files to the trash, but
+\texttt{rm} is not the file manager. Chapter~\ref{ch:install}
+installed \texttt{trash-cli}: type \texttt{trash-put} when you might
+want the file back, and \texttt{trash-restore} brings it back.
+
+One more command answers a question the others cannot: what kind of
+file is this? \texttt{file} reads the first bytes of a file and
+names what it finds, whatever the file's name claims.
+
+<<text:file-command>>=
+$ file docs hello.txt link
+docs:      directory
+hello.txt: ASCII text
+link:      symbolic link to hello.txt
+@
+
+\subsection{Reading ls -l}
+
+\texttt{ls -l}, the long listing, prints one line per name with
+seven columns. Here is a directory holding a subdirectory, a small
+text file, and a symbolic link:
+
+<<bash:ls-long>>=
+#!/bin/sh
+cd "$(mktemp -d)"
+mkdir docs
+echo hello > hello.txt
+ln -s hello.txt link
+chmod 640 hello.txt
+touch -h -d '2025-03-14 15:09' docs hello.txt link
+ls -l
+@
+
+<<text:ls-long-output>>=
+total 8
+drwxr-xr-x 2 tester tester 4096 Mar 14  2025 docs
+-rw-r----- 1 tester tester    6 Mar 14  2025 hello.txt
+lrwxrwxrwx 1 tester tester    9 Mar 14  2025 link -> hello.txt
+@
+
+The book's test machine has a user named \texttt{tester}; your
+listing shows your own name there. \texttt{touch -d} set the dates,
+so your run prints the same ones. Take the \texttt{hello.txt} line
+column by column:
+
+\begin{description}
+\item[\texttt{-rw-r-----}] The first character is the type:
+      \texttt{-} for an ordinary file, \texttt{d} for a directory,
+      \texttt{l} for a symbolic link. The other nine are the
+      permissions, explained next.
+\item[\texttt{1}] The number of hard links: names that point at
+      this inode. A directory starts at 2, because its own
+      \texttt{.} is a second name for it.
+\item[\texttt{tester}] The owner, the user the file belongs to.
+\item[\texttt{tester}] The group. Debian gives each user a group of
+      their own name.
+\item[\texttt{6}] The size in bytes: \texttt{hello} and a newline.
+      The link's size, 9, is the length of the text
+      \texttt{hello.txt} that it stores.
+\item[\texttt{Mar 14  2025}] When the contents last changed. For a
+      file changed in the last six months, \texttt{ls} prints the
+      time of day instead of the year.
+\item[\texttt{hello.txt}] The name. For a link, an arrow shows
+      what it points at.
+\end{description}
+
+The \texttt{total} line at the top is the disk space all the listed
+files take, in blocks of 1024 bytes. It is bigger than the sizes
+suggest, because a disk hands out space in blocks, usually 4096
+bytes, and even a six-byte file takes a whole one. You will meet
+that again when you measure the disk.
+
+\subsection{Permissions and chmod}
+
+The nine permission characters are three triples: one for the
+owner, one for the group, and one for everyone else. Each triple is
+read, write, execute, in that order, with a dash for a missing
+right. \texttt{rw-r-----} says the owner may read and write the
+file, the group may read it, and nobody else may do anything.
+
+For a directory the same letters mean slightly different things.
+Read means ``you may list the names in it.'' Write means ``you may
+add, rename, or delete names in it.'' Execute means ``you may go
+through it'' to reach the files inside, by name. A directory you can
+read but not go through is a window you can look through but not a
+door you can open. The lab has a puzzle about exactly that.
+
+\texttt{chmod} (change mode) changes the bits. It has two
+spellings. The letters name who (\texttt{u} for the user who owns
+the file, \texttt{g}, \texttt{o} for others, \texttt{a} for all)
+and then add, remove, or set rights:
+
+<<bashfrag:chmod-letters>>=
+chmod u+x tool.sh    # owner may now run it
+chmod go-r diary.txt # group and others may not read it
+chmod a=r notice.txt # everyone may read it, nothing else
+@
+
+The numbers write each triple as one digit, adding 4 for read, 2
+for write, and 1 for execute. So \texttt{6} is read and write,
+\texttt{4} is read, \texttt{0} is nothing, and \texttt{chmod 640
+hello.txt} gave the \texttt{rw-r-----} you saw above. \texttt{755},
+which is \texttt{rwxr-xr-x}, is the usual setting for a program or
+a directory, and \texttt{644} for an ordinary file. You can change
+the bits only on files you own. Appendix~\ref{app:accounts} covers
+users, groups, and permissions in depth, including \texttt{sudo}
+and the bits that do not fit in three triples.
+
+<<quiz:files-perms>>=
+{
+  "question": "A directory shows dr-x------ for its owner and you are the owner. Which works?",
+  "choices": [
+    "ls on the directory, and cat on a file inside it, if the file lets you read it",
+    "Creating a new file inside the directory",
+    "Neither, because the directory is not writable",
+    "Only ls; execute on a directory means nothing"
+  ],
+  "answer": 0,
+  "hint": "Read lists names, execute lets you through, write changes the list of names.",
+  "context": "Creating, renaming, and deleting a file all change the directory's list of names, so they need write on the directory, not on the file."
+}
+@
+
+\subsection{Globs and quotes}
+
+The shell expands names before a program sees them. \texttt{*}
+becomes a list of matching files: \texttt{*.txt} is every name in
+this directory ending in \texttt{.txt}. A \texttt{?} matches one
+character. These patterns are called \emph{globs}. A tilde becomes
+your home directory. Quotes suppress expansion. Double quotes allow
+the shell to expand variables. Single quotes allow almost nothing.
+
+The program never sees the \texttt{*}. \texttt{rm *.txt} receives a
+list of names the shell made, and removes every one. That is why a
+careful habit is to run \texttt{ls *.txt} first, read the list, and
+only then change \texttt{ls} to \texttt{rm}.
 
 <<quiz:directory>>=
 {
@@ -127,122 +373,26 @@ boring.
 @
 
 % ===================================================================
-\section{Three shells}
+\section{Pipes and redirection}
 % ===================================================================
 
-The shell is the program that printed the prompt. It reads a line,
-splits it into words, expands globs and variables, and then either
-runs the line itself (because \texttt{cd} must change the shell's own
-current directory) or starts another program and waits for it.
+A program reads from \emph{file descriptor} 0, standard input, and
+writes to file descriptor 1, standard output, and 2, standard error.
+A file descriptor is a small number a running program uses to mean
+an open file. In a terminal, all three are the terminal: input from
+the keyboard, output and errors to the screen. The shell can attach
+them to files before the program starts.
 
-There have been many shells. Thompson's shell was tiny. Stephen
-Bourne's Bourne shell, 1977, gave Unix the syntax that POSIX still
-specifies: \texttt{if}, \texttt{while}, \texttt{\$var}, and the
-pipeline. Bill Joy wrote the C shell at Berkeley with a syntax closer
-to C and with history and job control that people refused to give up.
-\texttt{tcsh} is the maintained descendant of that shell. David Korn's
-ksh reconciled Bourne syntax with the interactive features of csh.
-Brian Fox wrote bash for the GNU project in 1989, a Bourne-compatible
-shell with history, completion, and arrays. Paul Falstad wrote zsh in
-1990. zsh can run most bash scripts and has the most aggressive
-completion and globbing of the three you will meet here.
-
-You should be able to survive in all three, and you should write
-scripts in one. This book writes scripts in \texttt{sh} or
-\texttt{bash}. The interactive phrasebook is short:
-
-<<text:phrasebook>>=
-bash and zsh                    tcsh
----------------------------     -------------------------
-export NAME=ada                 setenv NAME ada
-echo "$NAME"                    echo $NAME
-cd ~/work                       cd ~/work
-ls *.c                          ls *.c
-@
-
-In bash and zsh the quotes around \texttt{\$NAME} matter: without
-them the shell splits the value on spaces. In tcsh the quoting rules
-differ and variables are expanded in more places. The practical
-consequence is that a bash script will not run under tcsh, and a
-tcsh script will not run under bash. The shebang on the first line,
-\texttt{\#!/bin/sh} or \texttt{\#!/bin/tcsh}, tells the kernel which
-interpreter to use. Interactive choice is a preference. Script choice
-is a contract.
-
-<<bash:bash-phrase>>=
-#!/bin/sh
-NAME="ada lovelace"
-echo "unquoted would split: $NAME"
-printf 'one\ttwo\n'
-@
-
-<<tcsh:tcsh-phrase>>=
-setenv DEMO_NAME ada
-echo $DEMO_NAME
-@
-
-<<zsh:zsh-phrase>>=
-name="ada lovelace"
-print -r -- "zsh says: $name"
-@
-
-<<cookbook:which-shell>>=
-{
-  "title": "Which shell is this?",
-  "steps": [
-    "echo $0",
-    "echo $SHELL",
-    "ps -p $$ -o pid,comm"
-  ],
-  "note": "$0 is the name the shell was started with. SHELL is your login shell, which may be different from the shell you are typing in. $$ is the shell's process id."
-}
-@
-
-<<package:shells>>=
-{
-  "name": "bash, zsh, and tcsh",
-  "install": "sudo apt install zsh tcsh",
-  "fedora": "sudo dnf install zsh tcsh",
-  "home": "https://www.gnu.org/software/bash/",
-  "docs": "https://www.gnu.org/software/bash/manual/",
-  "tour": "https://zsh.sourceforge.io/Intro/intro_3.html",
-  "note": "bash is already installed: it is the shell your terminal opened. /bin/sh is often a smaller shell, dash, which is why a script that starts with #!/bin/sh should stick to the common syntax. zsh is the Bourne syntax plus stronger completion; type zsh to try it without changing your login shell, and exit to come back. tcsh is here because you will meet it, not because you should write new scripts in it. The links are bash's home and manual, and a zsh introduction."
-}
-@
-
-<<quiz:which-shell>>=
-{
-  "question": "A script begins with #!/bin/sh and uses export. What happens if you run it with tcsh script.sh?",
-  "choices": [
-    "tcsh ignores the shebang and runs the file in a Bourne shell anyway",
-    "tcsh tries to read bash syntax and fails",
-    "The kernel always uses the shebang, so the tcsh command is irrelevant",
-    "export works the same in tcsh"
-  ],
-  "answer": 1,
-  "hint": "The shebang is consulted when you execute the file. If another shell is told to source or to interpret the file, that shell's syntax wins.",
-  "context": "Passing a script as an argument to a shell bypasses the shebang. ./script uses it. tcsh script.sh does not."
-}
-@
-
-% ===================================================================
-\section{Processes, jobs, and signals}
-% ===================================================================
-
-\marginphoto{pdp11.jpg}{A PDP-11/40. Unix and C grew up on this family of machines.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
-
-When the shell starts a program it calls \texttt{fork}, which
-duplicates the shell, and \texttt{exec}, which replaces the duplicate
-with the new program. The original shell waits, unless you ended the
-command with \texttt{\&}. A process you started and did not wait for
-is a \emph{job}. \texttt{jobs} lists them. \texttt{fg \%1} brings the
-first one back to the foreground. \texttt{Ctrl-Z} stops the
-foreground process (it is not dead; it is paused) and \texttt{bg}
-lets it continue without the terminal.
-
-Every process has a numeric id, the pid, and a parent. The shell's
-pid is \texttt{\$\$}. A process you just started in the background
-has the pid \texttt{\$!}.
+\begin{itemize}
+\item \texttt{cmd > file} truncates \texttt{file} and attaches it to
+      standard output.
+\item \texttt{cmd >> file} appends.
+\item \texttt{cmd < file} attaches \texttt{file} to standard input.
+\item \texttt{cmd 2> file} attaches standard error.
+\item \texttt{cmd > file 2>\&1} sends both output streams to the file.
+\item \texttt{cmd1 | cmd2} attaches the output of \texttt{cmd1} to
+      the input of \texttt{cmd2}.
+\end{itemize}
 
 \begin{marginfigure}
 \centering
@@ -258,156 +408,6 @@ has the pid \texttt{\$!}.
 \caption{File descriptors 0, 1, and 2. The shell can point each one at a file or a pipe.}
 \end{marginfigure}
 
-You stop a process by sending a signal. \texttt{Ctrl-C} sends
-SIGINT, which a careful program can catch and use to clean up.
-\texttt{kill pid} sends SIGTERM, signal 15, which also can be
-caught: it means ``please exit.'' \texttt{kill -KILL pid}, signal 9,
-cannot be caught. Use it when TERM has been ignored, not as a habit.
-A process that ignores TERM is either stuck inside the kernel or
-written badly. Look at it before you kill it.
-
-<<bash:signals>>=
-#!/bin/sh
-sleep 30 &
-pid=$!
-echo "started sleep as $pid"
-ps -p "$pid" -o pid=,stat=,comm=
-kill -TERM "$pid"
-wait "$pid" 2>/dev/null || true
-if ps -p "$pid" > /dev/null 2>&1; then
-  echo "still alive"
-else
-  echo "stopped $pid"
-fi
-@
-
-On Linux, \texttt{/proc/\$pid} is a directory of the process: its
-command line, its open files, its current directory. \texttt{ls -l
-/proc/\$pid/cwd} is often the fastest way to learn where a running
-program thinks it is.
-
-<<cookbook:stop-a-process>>=
-{
-  "title": "Stop one process",
-  "steps": [
-    "ps -e -o pid,comm | grep -F name",
-    "kill -TERM pid",
-    "kill -KILL pid"
-  ],
-  "note": "grep -F searches for the letters, not a regular expression. Send TERM first. Send KILL only if the process is still there after you have given it a moment. Do not guess pids."
-}
-@
-
-<<quiz:sigkill>>=
-{
-  "question": "A program ignores kill pid, which sends SIGTERM. What is true of kill -KILL pid?",
-  "choices": [
-    "It asks the program's signal handler to exit, more firmly",
-    "The kernel ends the process, and the program cannot catch the signal",
-    "It deletes the program's files",
-    "It restarts the program"
-  ],
-  "answer": 1,
-  "hint": "Some signals are requests. One of them is an order the process never sees.",
-  "context": "Signal 9 is handled inside the kernel. The process does not get to flush its own buffers. That is the reason it is a last resort rather than a first one."
-}
-@
-
-% ===================================================================
-\section{Daemons and cron}
-% ===================================================================
-
-A background job still belongs to your terminal. Close the session
-and, unless you have gone out of your way, the job goes with it. A
-daemon is a process that was never attached to your terminal. The
-system starts it, and it waits. On Debian the starter is systemd.
-\texttt{cron} is one of those processes. Its job is to start other
-programs when the clock says so.
-
-<<package:cron>>=
-{
-  "name": "cron",
-  "install": "sudo apt install cron",
-  "home": "https://github.com/cronie-crond/cronie",
-  "docs": "https://manpages.debian.org/cron",
-  "tour": "https://manpages.debian.org/crontab",
-  "note": "Debian's cron package is usually installed already. systemctl status cron tells you whether the daemon is running. The lab does not install a job. It only reads a line.",
-  "fedora": "sudo dnf install cronie"
-}
-@
-
-\texttt{systemctl status cron} is the question ``is the daemon
-there?'' \texttt{crontab -l} is the question ``what have I asked it
-to run?'' A user crontab is five schedule fields and then a command.
-
-\begin{center}
-\ttfamily
-minute hour day month weekday command
-\end{center}
-
-A star means every. This line runs at 03:15 every day:
-
-<<text:cron-line>>=
-15 3 * * * python3 /home/you/backup-notes.py
-@
-
-The command does not inherit the directory you were standing in, and
-it does not inherit the variables you exported in an interactive
-shell. Write a full path. A percent sign in a crontab command is
-special to cron, so this chapter's example does not use one.
-
-If the machine is asleep at 03:15, cron misses that day.
-\texttt{anacron} is the scheduler that notices the miss and catches
-up. A daemon that waits for the clock, and a daemon that notices the
-clock was skipped, are the two versions of the same idea.
-
-<<py:cron-line>>=
-def split_cron(line):
-    parts = line.split()
-    if len(parts) < 6:
-        raise ValueError(
-            "need five fields and a command"
-        )
-    schedule = parts[:5]
-    command = " ".join(parts[5:])
-    return schedule, command
-
-sample = "15 3 * * * python3 /home/you/backup-notes.py"
-schedule, command = split_cron(sample)
-print(schedule)
-print(command)
-@
-
-<<cookbook:see-cron>>=
-{
-  "title": "See whether cron is running",
-  "steps": [
-    "systemctl status cron",
-    "crontab -l"
-  ],
-  "note": "An empty crontab is a normal answer. Do not remove a line you do not remember adding. The five fields are minute, hour, day of month, month, and day of week."
-}
-@
-
-% ===================================================================
-\section{Pipes and redirection}
-% ===================================================================
-
-A program reads file descriptor 0 and writes file descriptors 1 and
-2. The shell can attach those descriptors to files before the program
-starts.
-
-\begin{itemize}
-\item \texttt{cmd > file} truncates \texttt{file} and attaches it to
-      standard output.
-\item \texttt{cmd >> file} appends.
-\item \texttt{cmd < file} attaches \texttt{file} to standard input.
-\item \texttt{cmd 2> file} attaches standard error.
-\item \texttt{cmd > file 2>\&1} sends both output streams to the file.
-\item \texttt{cmd1 | cmd2} attaches the output of \texttt{cmd1} to
-      the input of \texttt{cmd2}.
-\end{itemize}
-
 The vertical bar is a pipe: a small kernel buffer. \texttt{cmd1} and
 \texttt{cmd2} run at the same time. When the buffer is full,
 \texttt{cmd1} waits. When it is empty, \texttt{cmd2} waits. Neither
@@ -420,6 +420,16 @@ unless you redirect them.
 <<bash:tiny-pipe>>=
 #!/bin/sh
 printf 'b\na\nb\nc\na\n' | sort | uniq -c
+@
+
+\texttt{printf} prints five lines, \texttt{sort} puts equal lines
+next to each other, and \texttt{uniq -c} collapses each run of equal
+lines into one, with a count:
+
+<<text:tiny-pipe-output>>=
+      2 a
+      2 b
+      1 c
 @
 
 The pipe will happily produce more lines than your screen can hold.
@@ -468,7 +478,7 @@ man ls | col -bx | head -n 25
   "home": "https://www.gnu.org/software/coreutils/",
   "docs": "https://www.gnu.org/software/coreutils/manual/coreutils.html",
   "tour": "https://man-db.gitlab.io/man-db/",
-  "note": "Every desktop install already has these, so the command only matters in a minimal container. coreutils is ls, pwd, cat, head, tail, wc, sort, uniq, and env; its manual is the place to look when a flag surprises you. less is the pager man uses. man-db is the manual reader; man -k searches the index it builds, and a package you install adds its pages there."
+  "note": "Every desktop install already has these, so the command only matters in a minimal container. coreutils is ls, cp, mv, rm, mkdir, chmod, du, df, cat, head, tail, wc, sort, and uniq; its manual is the place to look when a flag surprises you. less is the pager man uses. man-db is the manual reader; man -k searches the index it builds, and a package you install adds its pages there. col, which the man-ls example uses to strip the bold and underlining, is in bsdextrautils on Debian and util-linux on Fedora."
 }
 @
 
@@ -484,6 +494,794 @@ man ls | col -bx | head -n 25
   "answer": 1,
   "hint": "If cmd2 is slow, cmd1 eventually blocks. That only makes sense if both are alive.",
   "context": "A pipe is a file that has no name in a directory. The shell holds the two ends and hands one to each child. When both children exit, the kernel reclaims the buffer."
+}
+@
+
+% ===================================================================
+\section{How big, and where?}
+% ===================================================================
+
+Back to the question that opened the chapter: something is filling
+the disk. Three commands answer it. \texttt{df} (disk free) says how
+full each disk is. \texttt{du} (disk usage) says how much space a
+directory takes, counting everything inside it. And
+\texttt{sort -h} puts \texttt{du}'s answers in order, so the biggest
+comes last.
+
+Start with \texttt{df -h}. The \texttt{-h} means human-readable:
+sizes in K, M, and G instead of a count of blocks.
+
+<<text:df-output>>=
+$ df -h /
+Filesystem      Size  Used Avail Use% Mounted on
+overlay         911G   15G  850G   2% /
+@
+
+That is the book's test machine, a container, so its disk is called
+\texttt{overlay}. On your laptop the first column names a partition
+such as \texttt{/dev/nvme0n1p2}, and without the \texttt{/} you see
+several more lines, one for each mounted filesystem, including small
+ones in memory called \texttt{tmpfs}. The column to read is
+\texttt{Use\%}. When it reaches 100 percent, programs fail in odd
+ways: a file saves as empty, or an update stops halfway.
+
+Then find where the space went. This script makes a small tree with
+one large file buried in it, and asks three questions about it:
+
+<<bash:disk-usage>>=
+#!/bin/sh
+cd "$(mktemp -d)"
+mkdir -p homework photos/2025 music
+echo "essay" > homework/essay.txt
+head -c 200000 /dev/urandom > music/song.ogg
+head -c 3000000 /dev/urandom > photos/2025/beach.raw
+echo "== du -sh ."
+du -sh .
+echo "== du -h -d 1 . | sort -h"
+du -h -d 1 . | sort -h
+echo "== du -ah . | sort -h | tail -n 4"
+du -ah . | sort -h | tail -n 4
+@
+
+\texttt{head -c 200000 /dev/urandom} copies 200{,}000 random bytes
+into a file, which is a quick way to make a file of a known size.
+The script prints:
+
+<<text:disk-usage-output>>=
+== du -sh .
+3.1M	.
+== du -h -d 1 . | sort -h
+8.0K	./homework
+200K	./music
+2.9M	./photos
+3.1M	.
+== du -ah . | sort -h | tail -n 4
+2.9M	./photos
+2.9M	./photos/2025
+2.9M	./photos/2025/beach.raw
+3.1M	.
+@
+
+Your sizes may differ a little, because each kind of filesystem
+hands out space in its own way.
+
+\begin{itemize}
+\item \texttt{du -sh .} prints one summary line (\texttt{-s}) for
+      the whole directory: 3.1 megabytes.
+\item \texttt{du -h -d 1 .} goes one level deep (\texttt{-d 1}) and
+      prints each directory's total. \texttt{sort -h} understands
+      the K, M, and G that \texttt{-h} prints, which \texttt{sort -n}
+      does not, and puts the biggest last. \texttt{photos} is the
+      culprit. The \texttt{homework} directory takes 8K for a
+      six-byte essay: 4K for the directory's own list of names and
+      4K for the file's one block.
+\item \texttt{du -ah .} lists every file (\texttt{-a}) as well as
+      every directory, and \texttt{tail -n 4} keeps the last four
+      lines. A directory's size includes everything in it, so the
+      file and each directory that holds it tie. The longest path
+      among the tied lines is the file itself.
+\end{itemize}
+
+On a real home directory, run \texttt{du -h -d 1 \textasciitilde{}
+| sort -h}, then repeat the command one level down inside the
+biggest directory, until you reach the files. The usual suspects are
+\texttt{\textasciitilde/Downloads}, \texttt{\textasciitilde/.cache},
+where programs keep copies they can make again, and
+\texttt{\textasciitilde/.local/share/Trash}, the trash can, which
+keeps everything you threw away until you empty it. Notice that
+\texttt{ls} does not show names that start with a dot, but
+\texttt{du} counts them.
+
+<<cookbook:disk-hog>>=
+{
+  "title": "Find what is filling the disk",
+  "steps": [
+    "df -h",
+    "du -h -d 1 ~ | sort -h",
+    "du -ah ~/Downloads | sort -h | tail -n 10"
+  ],
+  "note": "df says which disk is full. du -d 1 totals each directory one level down; repeat it inside the biggest one. du -ah lists files too. Errors about directories you may not read are normal; add 2>/dev/null to hide them."
+}
+@
+
+<<quiz:files-du>>=
+{
+  "question": "du -ah . | sort -h | tail -n 3 prints three lines, all 2.9M. Why can a file and two directories have the same size?",
+  "choices": [
+    "du rounds every size to the nearest megabyte",
+    "A directory's size in du includes everything inside it, so the folders holding one big file are at least as big as the file",
+    "sort -h merged three lines into the same number",
+    "The file is a symbolic link to both directories"
+  ],
+  "answer": 1,
+  "hint": "du answers: how much space does this name, and everything under it, take?",
+  "context": "That is why the hunt goes one level at a time: the biggest directory, then the biggest directory inside it, until the biggest thing is a file."
+}
+@
+
+% ===================================================================
+\section{Three shells}
+% ===================================================================
+
+The shell is the program that printed the prompt. It reads a line,
+splits it into words, expands globs and variables, and then either
+runs the line itself (because \texttt{cd} must change the shell's own
+current directory) or starts another program and waits for it.
+
+There have been many shells. Thompson's shell was tiny. Stephen
+Bourne's Bourne shell, 1977, gave Unix the syntax that POSIX still
+specifies: \texttt{if}, \texttt{while}, \texttt{\$var}, and the
+pipeline. Bill Joy wrote the C shell at Berkeley with a syntax closer
+to C and with history and job control that people refused to give up.
+\texttt{tcsh} is the maintained descendant of that shell. David Korn's
+ksh reconciled Bourne syntax with the interactive features of csh.
+Brian Fox wrote bash for the GNU project in 1989, a Bourne-compatible
+shell with history, completion, and arrays. Paul Falstad wrote zsh in
+1990. zsh can run most bash scripts and has the most aggressive
+completion and globbing of the three you will meet here.
+
+You should be able to survive in all three, and you should write
+scripts in one. This book writes scripts in \texttt{sh} or
+\texttt{bash}. The author has lived in more than one:
+
+<<workbench:my-shells>>=
+{
+  "title": "my shells",
+  "body": "For many years I alternated between bash and tcsh, but today I mostly use zsh, Oh My Zsh, and bash."
+}
+@
+
+The interactive phrasebook is short:
+
+<<text:phrasebook>>=
+bash and zsh                    tcsh
+---------------------------     -------------------------
+export NAME=ada                 setenv NAME ada
+echo "$NAME"                    echo $NAME
+cd ~/work                       cd ~/work
+ls *.c                          ls *.c
+@
+
+In bash the quotes around \texttt{\$NAME} matter: without them the
+shell splits the value at each space into separate words. Here is
+the difference. \texttt{printf} repeats its pattern once for each
+word it is given, so the brackets show where the words break:
+
+<<bash:bash-phrase>>=
+#!/bin/sh
+NAME="ada lovelace"
+printf '[%s]\n' $NAME
+printf '[%s]\n' "$NAME"
+@
+
+<<text:bash-phrase-output>>=
+[ada]
+[lovelace]
+[ada lovelace]
+@
+
+Unquoted, the one value became two words; quoted, it stayed one.
+zsh is different here: it does not split an unquoted variable, so
+the same line prints one word. That is friendlier at the prompt, and
+it is also a reason a script written for zsh can misbehave under
+bash. The book quotes its variables everywhere, so the scripts work
+in both.
+
+<<zsh:zsh-phrase>>=
+name="ada lovelace"
+printf '[%s]\n' $name
+print -r -- "zsh says: $name"
+@
+
+<<text:zsh-phrase-output>>=
+[ada lovelace]
+zsh says: ada lovelace
+@
+
+In tcsh the quoting rules differ again, and variables are set with
+\texttt{set} and \texttt{setenv} rather than \texttt{=}:
+
+<<tcsh:tcsh-phrase>>=
+setenv DEMO_NAME ada
+echo $DEMO_NAME
+@
+
+It prints \texttt{ada}. The practical consequence is that a bash
+script will not run under tcsh, and a tcsh script will not run under
+bash. The shebang on the first line, \texttt{\#!/bin/sh} or
+\texttt{\#!/bin/tcsh}, tells the kernel which interpreter to use.
+Which shell you type in is a preference; which shell a script names
+on its first line is a promise about the syntax inside.
+
+<<cookbook:which-shell>>=
+{
+  "title": "Which shell is this?",
+  "steps": [
+    "echo $0",
+    "echo $SHELL",
+    "ps -p $$ -o pid,comm"
+  ],
+  "note": "$0 is the name the shell was started with. SHELL is your login shell, which may be different from the shell you are typing in. $$ is the shell's process id."
+}
+@
+
+<<package:shells>>=
+{
+  "name": "bash, zsh, and tcsh",
+  "install": "sudo apt install zsh tcsh",
+  "fedora": "sudo dnf install zsh tcsh",
+  "home": "https://www.gnu.org/software/bash/",
+  "docs": "https://www.gnu.org/software/bash/manual/",
+  "tour": "https://zsh.sourceforge.io/Intro/intro_3.html",
+  "note": "bash is already installed: it is the shell your terminal opened. /bin/sh is often a smaller shell, dash, which is why a script that starts with #!/bin/sh should stick to the common syntax. zsh is the Bourne syntax plus stronger completion; type zsh to try it without changing your login shell, and exit to come back. chsh -s /usr/bin/zsh makes it your login shell from your next login. tcsh is here because you will meet it, not because you should write new scripts in it. The links are bash's home and manual, and a zsh introduction."
+}
+@
+
+\subsection{Oh My Zsh}
+
+The author's list includes Oh My Zsh. It is not another shell. It is
+a large, community-written set of zsh settings: \emph{themes}, which
+change how the prompt looks, and \emph{plugins}, which add
+completions and short commands for tools such as \texttt{git}. It
+installs into \texttt{\textasciitilde/.oh-my-zsh} and replaces your
+\texttt{\textasciitilde/.zshrc}, the file zsh reads when it starts;
+your old one is renamed \texttt{.zshrc.pre-oh-my-zsh}. It needs zsh,
+\texttt{git}, and \texttt{curl}.
+
+Its official install command pipes a downloaded script into a shell,
+the pattern Chapter~\ref{ch:install} told you to treat with care.
+Oh My Zsh's own instructions suggest downloading the script first
+and reading it, and that is the way to do it:
+
+<<bashfrag:ohmyzsh>>=
+url=https://raw.githubusercontent.com/ohmyzsh/ohmyzsh
+curl -fsSL -o install-omz.sh "$url/master/tools/install.sh"
+less install-omz.sh
+sh install-omz.sh
+@
+
+The book's examples do not depend on it, and it was not installed on
+the book's test machine. If you change your mind,
+\texttt{uninstall\_oh\_my\_zsh} puts your old settings back.
+
+\subsection{Where commands come from: PATH}
+
+When you type \texttt{ls}, the shell has to find a program called
+\texttt{ls}. It looks in a list of directories stored in the
+variable \texttt{PATH}, separated by colons, in order, and runs the
+first match. Three commands tell you what a name means:
+
+<<bash:which-command>>=
+#!/bin/bash
+echo "$PATH" | tr ':' '\n'
+command -v ls
+type cd
+type ls
+@
+
+<<text:which-command-output>>=
+/usr/local/sbin
+/usr/local/bin
+/usr/sbin
+/usr/bin
+/sbin
+/bin
+/usr/bin/ls
+cd is a shell builtin
+ls is /usr/bin/ls
+@
+
+\texttt{tr ':' '\textbackslash n'} replaces each colon with a line
+break, so the list is readable. That \texttt{PATH} is the book's
+test machine's. Yours will differ: a desktop often adds
+\texttt{/usr/games}, and many people add
+\texttt{\textasciitilde/.local/bin} for programs of their own.
+
+\begin{itemize}
+\item \texttt{command -v ls} prints the path the shell would run,
+      and fails if there is none. Chapter~\ref{ch:install} used it
+      to check for tools.
+\item \texttt{type} says what kind of thing a name is: a
+      \emph{builtin}, a command that is part of the shell itself,
+      such as \texttt{cd}; an alias or a function, which the next
+      section explains; or a file on the \texttt{PATH}. At your own
+      prompt, \texttt{type ls} probably says \texttt{ls is aliased
+      to `ls --color=auto'}: Debian's \texttt{.bashrc} adds that
+      alias for colors, and a script does not read \texttt{.bashrc}.
+\item \texttt{which ls} is an older program that searches the
+      \texttt{PATH}. In bash it does not know about aliases or
+      functions, so it can give a different answer than
+      \texttt{type}. When the two disagree, \texttt{type} is right.
+\end{itemize}
+
+The shell does not look in the current directory unless it is on
+the \texttt{PATH}, and by default it is not. That is why you run a
+script in this folder as \texttt{./survey.sh}.
+
+% ===================================================================
+\section{Aliases and functions}
+% ===================================================================
+
+Some commands you type so often that they deserve a short name. The
+author had two for searching: \texttt{ftog}, which finds every line
+that matches a word in every file under the current directory, and
+\texttt{ffwg} (find files with grep), which lists only the names of
+the files that match. Both ignore case. The originals stayed with a
+former employer, so these are reconstructions, built from his
+description:
+
+<<bashfrag:ftog-ffwg>>=
+ftog() { find . -type f -exec grep -sHni -- "$1" {} +; }
+ffwg() { find . -type f -exec grep -sli -- "$1" {} +; }
+@
+
+Each line defines a shell \emph{function}: a new command, named
+before the \texttt{()}, made of the commands between the braces.
+Inside it, \texttt{\$1} is the first word typed after the name. Then
+\texttt{ftog milk} searches every file for \texttt{milk}.
+\texttt{grep}, which Chapter~\ref{ch:text} covers, prints the lines
+of a file that match a pattern. Its flags here:
+
+\begin{itemize}
+\item \texttt{-i} ignores case, so \texttt{todo} matches
+      \texttt{TODO}.
+\item \texttt{-n} prints the line number of each match.
+\item \texttt{-H} prints the file's name on every line.
+\item \texttt{-l} prints only the names of files that match.
+\item \texttt{-s} hides complaints about files grep cannot read.
+\item \texttt{-{}-} means ``no more options'', so a pattern that
+      starts with a dash, such as \texttt{-x}, is searched for
+      rather than read as a flag.
+\end{itemize}
+
+\subsection{Names or contents?}
+
+The obvious way to write \texttt{ftog} is wrong, and it is worth
+seeing why. Here are three small notes, and one of them is named
+\texttt{todo-ideas.txt} but does not mention a to-do:
+
+<<bash:ftog-demo>>=
+#!/bin/bash
+cd "$(mktemp -d)"
+mkdir -p notes/old
+printf 'Buy milk\nfinish the TODO list\n' > notes/today.txt
+printf 'paint the fence\n' > notes/todo-ideas.txt
+printf 'todo: call Sam\n' > notes/old/2024.txt
+echo "== find | grep"
+find . -type f | grep -i todo
+echo "== find -exec grep"
+find . -type f -exec grep -sHni -- todo {} + | sort
+echo "== one file, no -H"
+find notes/old -type f -exec grep -ni -- todo {} +
+echo "== xargs"
+find . -type f -print0 | xargs -0 grep -sli -- todo | sort
+@
+
+<<text:ftog-demo-output>>=
+== find | grep
+./notes/todo-ideas.txt
+== find -exec grep
+./notes/old/2024.txt:1:todo: call Sam
+./notes/today.txt:2:finish the TODO list
+== one file, no -H
+1:todo: call Sam
+== xargs
+./notes/old/2024.txt
+./notes/today.txt
+@
+
+The \texttt{| sort} on two of the lines is only there so your output
+comes in the same order as the book's; \texttt{find} lists a
+directory in whatever order the disk keeps it.
+
+The first answer is the trap. \texttt{find} prints file
+\emph{names}, one per line, and the pipe hands that list of names to
+\texttt{grep} as its input. \texttt{grep} searches the text it
+reads, which is the list, so it finds the one file whose
+\emph{name} contains \texttt{todo}, and that is the one file that
+does not mention a to-do. To search what is inside the files, grep
+needs the names as \emph{arguments}, the words after the command,
+so that it opens each file and reads it.
+
+\maxim{\texttt{find | grep} searches the file names; \texttt{find -exec grep} searches what is inside the files.}
+
+There are two ways to turn a list of names into arguments.
+
+\texttt{find ... -exec grep ... \{\} +} asks \texttt{find} to run
+\texttt{grep} itself, with the names it found put where the
+\texttt{\{\}} is. The \texttt{+} means ``as many names as fit on one
+command line'', so \texttt{grep} runs once for a big batch, not once
+per file. That is the second answer: the right two lines, with names
+and line numbers.
+
+The third answer shows why \texttt{-H} is there. When \texttt{grep}
+is given more than one file, it puts the file name in front of each
+line, and when it is given exactly one, it leaves the name off.
+With \texttt{\{\} +}, the number of files grep receives depends on
+how many \texttt{find} found, so without \texttt{-H} the names
+would come and go. Here only one file was searched, and the line
+lost its name.
+
+The fourth way uses \texttt{xargs}, which reads names from its input
+and runs a command with them as arguments. \texttt{find -print0}
+ends each name with a zero byte instead of a line break, and
+\texttt{xargs -0} splits on those zero bytes. That matters because a
+file name may contain a space, or even a line break, and a plain
+\texttt{find | xargs grep} would split \texttt{my notes.txt} into
+two names that do not exist. The author remembers his
+\texttt{ftog} as find piped to grep; a pipe into \texttt{xargs} is
+the form of that idea that searches the contents.
+
+<<quiz:files-grep-names>>=
+{
+  "question": "find . -type f | grep -i homework prints one line. What did it find?",
+  "choices": [
+    "Every line, in every file, that mentions homework",
+    "The files whose names contain homework",
+    "The files that contain the word homework",
+    "Nothing; grep needs a file name"
+  ],
+  "answer": 1,
+  "hint": "What text does grep read when its input comes from a pipe?",
+  "context": "To search inside the files, grep needs their names as arguments: find . -type f -exec grep -Hi homework {} +, or find -print0 piped to xargs -0 grep."
+}
+@
+
+\subsection{Alias or function?}
+
+An \emph{alias} is a short name that the shell replaces with longer
+text before it runs the line. \texttt{alias ll='ls -l'} makes
+\texttt{ll /etc} run \texttt{ls -l /etc}. Whatever you type after
+the alias is simply added to the end of the text.
+
+That is why \texttt{ftog} cannot be a bash or zsh alias. The pattern
+has to go in the middle, before \texttt{\{\} +}, and an alias can
+only put your words at the end. A function can put \texttt{\$1}
+anywhere. The rule of thumb: an alias for a command with some
+options attached, a function for anything that needs an argument
+in the middle or a decision. tcsh, which has no functions, gets
+around this with a special word in its aliases, \texttt{\textbackslash!*},
+which stands for the words typed after the alias:
+
+<<tcsh:tcsh-alias>>=
+alias say 'echo [\!*] done'
+say hi there
+@
+
+That prints \texttt{[hi there] done}, with the words in the middle.
+
+A function or alias typed at the prompt disappears when the shell
+exits. To keep one, put the line in your shell's startup file, which
+it reads every time a terminal opens: \texttt{\textasciitilde/.bashrc}
+for bash, \texttt{\textasciitilde/.zshrc} for zsh, and
+\texttt{\textasciitilde/.tcshrc} for tcsh. Open a new terminal, or
+type \texttt{.\ \textasciitilde/.bashrc} to read the file into the
+shell you have. Then ask the shell what the name means:
+
+<<text:type-ftog>>=
+$ type ftog
+ftog is a function
+ftog () 
+{ 
+    find . -type f -exec grep -sHni -- "$1" {} +
+}
+@
+
+\texttt{type} prints the function back, laid out its own way. For an
+alias it prints the text it stands for. Chapter~\ref{ch:shell}
+explains why a command that changes the shell itself must be a
+function and not a script, and Chapter~\ref{ch:scrim} builds a
+whole toolkit of functions.
+
+% ===================================================================
+\section{Processes, jobs, and signals}
+% ===================================================================
+
+\marginphoto{pdp11.jpg}{A PDP-11/40. Unix and C grew up on this family of machines.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+A \emph{process} is a running program. When the shell starts a
+program it calls \texttt{fork}, which duplicates the shell, and
+\texttt{exec}, which replaces the duplicate with the new program.
+The original shell waits for it to finish. Every process has a
+numeric id, the \emph{pid}, and a parent, the process that started
+it. The shell's own pid is \texttt{\$\$}.
+
+\subsection{Seeing processes: ps and top}
+
+\texttt{ps} prints a snapshot of processes. With no options it lists
+the ones started from this terminal. \texttt{ps -e} lists every
+process on the machine, and \texttt{-o} chooses the columns. Here it
+is in a terminal where a \texttt{sleep} is running in the background:
+
+<<text:ps-output>>=
+$ ps -o pid,ppid,stat,comm
+  PID  PPID STAT COMMAND
+    7     1 Ss   bash
+    8     7 S    sleep
+    9     7 R+   ps
+@
+
+Your numbers will differ. \texttt{PPID} is the parent's pid: both
+\texttt{sleep} and \texttt{ps} were started by the shell, pid 7
+here. \texttt{STAT} is the state. The first letter matters most:
+\texttt{R} is running, \texttt{S} is sleeping (waiting for
+something, which is what most processes do most of the time),
+\texttt{T} is stopped, \texttt{D} and \texttt{Z} are explained
+below. A \texttt{+} means the process is in the terminal's
+foreground. \texttt{ps aux} is another common spelling that shows
+every process with its owner, memory, and full command line.
+
+\texttt{top} is a live view, redrawn every few seconds, with the
+busiest processes at the top. Press \texttt{M} to sort by memory,
+\texttt{P} to sort by processor time again, and \texttt{q} to quit.
+\texttt{htop} is a friendlier version with colors, a tree view
+(\texttt{F5}), and a search (\texttt{F3}). Both answer the question
+``what is making my laptop's fan spin?''
+
+<<package:htop>>=
+{
+  "name": "htop",
+  "install": "sudo apt install htop",
+  "fedora": "sudo dnf install htop",
+  "home": "https://htop.dev/",
+  "docs": "https://manpages.debian.org/htop",
+  "tour": "https://htop.dev/",
+  "note": "top comes with procps and is always there. htop adds colors, a tree of parents and children (F5), search (F3), sorting (F6), and sending a signal to the selected process (F9). q quits either one."
+}
+@
+
+On Linux, \texttt{/proc/\$pid} is a directory of the process: its
+command line, its open files, its current directory. \texttt{ls -l
+/proc/\$pid/cwd} is often the fastest way to learn where a running
+program thinks it is.
+
+\subsection{Jobs: the foreground and the background}
+
+A command you start at the prompt is a \emph{job}. Normally it runs
+in the \emph{foreground}: it owns the keyboard, and you get the
+prompt back when it ends. End a line with \texttt{\&} and the job
+runs in the \emph{background} instead: you get the prompt back at
+once, and the job keeps running. The shell puts its pid in
+\texttt{\$!}.
+
+\texttt{Ctrl-Z} stops the foreground job. It is not dead; it is
+paused. \texttt{bg} resumes it in the background, \texttt{fg} brings
+it back to the foreground, and \texttt{jobs} lists them. Here is a
+real session; \texttt{\^{}Z} and \texttt{\^{}C} are the keys
+\texttt{Ctrl-Z} and \texttt{Ctrl-C}:
+
+<<text:jobs-session>>=
+$ sleep 300
+^Z
+[1]+  Stopped                 sleep 300
+$ bg
+[1]+ sleep 300 &
+$ jobs
+[1]+  Running                 sleep 300 &
+$ fg
+sleep 300
+^C
+$ sleep 300 &
+[1] 9
+$ jobs -l
+[1]+     9 Running                 sleep 300 &
+$ kill %1
+$
+[1]+  Terminated              sleep 300
+@
+
+\texttt{[1]} is the job number, which only this shell knows, and
+\texttt{9} is the pid, which the whole system knows. \texttt{\%1}
+means ``job 1'', so \texttt{fg \%1} and \texttt{kill \%1} work
+without looking up the pid.
+
+A background job is still attached to your terminal. It can still
+print to the screen, and its lines land in the middle of whatever
+you are typing. If it tries to read the keyboard, the kernel stops
+it until you bring it to the foreground. And when you close the
+terminal window, the shell gets a \emph{hang-up} signal, SIGHUP, and
+passes it on to its jobs, which usually ends them. Two commands cut
+the tie:
+
+<<bashfrag:nohup>>=
+nohup ./long-job.sh > job.log 2>&1 &
+disown %1
+@
+
+\texttt{nohup} starts a program that ignores the hang-up signal; the
+redirections send its output to a file instead of a terminal that
+may be gone. \texttt{disown} removes a job you already started from
+the shell's list, so the shell will not pass the hang-up on to it.
+On a remote machine, \texttt{tmux} is the better tool: a terminal
+that keeps running after you disconnect, which you can reattach to
+later.
+
+\subsection{Signals}
+
+You stop a process by sending it a \emph{signal}, a small message
+the kernel delivers. \texttt{Ctrl-C} sends SIGINT (interrupt), which
+a careful program can catch and use to clean up. \texttt{kill pid}
+sends SIGTERM, signal 15, which also can be caught: it means
+``please exit.'' \texttt{kill -KILL pid}, signal 9, cannot be caught:
+the kernel ends the process without asking it. Use it when TERM has
+been ignored, not as a habit, because the program gets no chance to
+save what it was holding.
+
+<<bash:signals>>=
+#!/bin/sh
+sleep 30 &
+pid=$!
+sleep 1
+echo "started sleep as $pid"
+ps -p "$pid" -o pid=,stat=,comm=
+kill -TERM "$pid"
+wait "$pid" 2>/dev/null || true
+if ps -p "$pid" > /dev/null 2>&1; then
+  echo "still alive"
+else
+  echo "stopped $pid"
+fi
+@
+
+It prints something like this, with a different pid:
+
+<<text:signals-output>>=
+started sleep as 64
+   64 S    sleep
+stopped 64
+@
+
+The \texttt{sleep 1} gives the new process a moment to become
+\texttt{sleep}. Without it, \texttt{ps} can catch the copy of the
+shell before it has called \texttt{exec}, and report \texttt{sh}.
+The \texttt{=} after each column name in \texttt{-o pid=,stat=,comm=}
+turns off the header line. \texttt{wait} collects the finished
+process's exit status, and the \texttt{|| true} ignores it, since a
+process ended by a signal reports failure.
+
+A process that ignores TERM is usually one of three things. It may
+be busy and slow to notice; give it a few seconds. It may be written
+to ignore the signal, and then KILL is the answer. Or \texttt{ps}
+shows \texttt{D} in its state: \emph{uninterruptible sleep}. The
+process is inside the kernel, waiting for a device, often a disk, a
+USB drive that was pulled out, or a network share that stopped
+answering. Most such waits hold every signal, even KILL, until the
+wait ends, so KILL does nothing you can see. The fix is the thing it is waiting
+for: plug the drive back in, bring the network back, or, as a last
+resort, restart the machine. A process in state \texttt{Z}, a
+\emph{zombie}, has already exited; it waits only for its parent to
+collect its exit status, and \texttt{kill} has nothing left to stop.
+Look before you kill.
+
+<<cookbook:stop-a-process>>=
+{
+  "title": "Stop one process",
+  "steps": [
+    "ps -e -o pid,comm | grep -F name",
+    "kill -TERM pid",
+    "kill -KILL pid"
+  ],
+  "note": "grep -F searches for the letters, not a regular expression. Send TERM first. Send KILL only if the process is still there after you have given it a moment. ps -e -o pid,stat,comm adds the state: if it is D, KILL will not help, because the process is waiting on a device. Do not guess pids."
+}
+@
+
+<<quiz:sigkill>>=
+{
+  "question": "A program ignores kill pid, which sends SIGTERM, and ps shows its state as S. What is true of kill -KILL pid?",
+  "choices": [
+    "It asks the program's signal handler to exit, more firmly",
+    "The kernel ends the process, and the program cannot catch the signal",
+    "It deletes the program's files",
+    "It restarts the program"
+  ],
+  "answer": 1,
+  "hint": "Some signals are requests. One of them is an order the process never sees.",
+  "context": "Signal 9 is handled inside the kernel. The process does not get to flush its own buffers. That is the reason it is a last resort rather than a first one. A process in state D is different: it is waiting inside the kernel, and even KILL waits until that wait ends."
+}
+@
+
+% ===================================================================
+\section{Daemons and cron}
+% ===================================================================
+
+A background job still belongs to your terminal, and closing the
+terminal usually ends it. A \emph{daemon} is a process that was
+never attached to a terminal. The system starts it, and it waits.
+On Debian the starter is systemd. \texttt{cron} is one of those
+processes. Its job is to start other programs when the clock says so.
+
+<<package:cron>>=
+{
+  "name": "cron",
+  "install": "sudo apt install cron",
+  "home": "https://github.com/cronie-crond/cronie",
+  "docs": "https://manpages.debian.org/cron",
+  "tour": "https://manpages.debian.org/crontab",
+  "note": "Debian's cron package is usually installed already. systemctl status cron tells you whether the daemon is running. The lab does not install a job. It only reads a line.",
+  "fedora": "sudo dnf install cronie"
+}
+@
+
+\texttt{systemctl status cron} is the question ``is the daemon
+there?'' \texttt{crontab -l} is the question ``what have I asked it
+to run?'' \texttt{crontab -e} opens your list in a text editor, and
+cron reads the new list when you save and quit. A user crontab is
+five schedule fields and then a command.
+
+\begin{center}
+\ttfamily
+minute hour day month weekday command
+\end{center}
+
+A star means every. This line runs at 03:15 every day:
+
+<<text:cron-line>>=
+15 3 * * * python3 /home/you/backup-notes.py
+@
+
+The command does not inherit the directory you were standing in, and
+it does not inherit the variables you exported in an interactive
+shell. Write a full path. A percent sign in a crontab command is
+special to cron, so this chapter's example does not use one.
+
+If the machine is asleep at 03:15, cron misses that day.
+\texttt{anacron} is the scheduler that notices the miss and catches
+up. A daemon that waits for the clock, and a daemon that notices the
+clock was skipped, are the two versions of the same idea.
+
+This Python function splits a crontab line the way cron reads it:
+the first five words are the schedule, and the rest is the command.
+
+<<py:cron-line>>=
+def split_cron(line):
+    parts = line.split()
+    if len(parts) < 6:
+        raise ValueError(
+            "need five fields and a command"
+        )
+    schedule = parts[:5]
+    command = " ".join(parts[5:])
+    return schedule, command
+
+sample = "15 3 * * * python3 /home/you/backup-notes.py"
+schedule, command = split_cron(sample)
+print(schedule)
+print(command)
+@
+
+<<text:cron-line-output>>=
+['15', '3', '*', '*', '*']
+python3 /home/you/backup-notes.py
+@
+
+<<cookbook:see-cron>>=
+{
+  "title": "See whether cron is running",
+  "steps": [
+    "systemctl status cron",
+    "crontab -l"
+  ],
+  "note": "An empty crontab is a normal answer. Do not remove a line you do not remember adding. The five fields are minute, hour, day of month, month, and day of week."
 }
 @
 
@@ -536,37 +1334,175 @@ the text after the last dot or the marker \texttt{(none)}. The
 associative array \texttt{count} is awk's one great data structure.
 The \texttt{END} block runs after the input is finished, and
 \texttt{sort -n} orders the report. The shell's only job was to start
-the pipeline and to supply a default directory.
+the pipeline and to supply a default directory. In the lab's
+\texttt{complete} folder, \texttt{sh extensions.sh sample} prints:
 
-Try it on the sample tree, then on a directory of your own. If the
-report is nonsense, the bug is almost always in the notion of
-``suffix,'' not in \texttt{find}.
+<<text:extensions-output>>=
+      1  md
+      1  txt
+      2  c
+@
+
+Try it on the sample
+tree, then on a directory of your own. If the report is nonsense,
+the bug is almost always in the notion of ``suffix,'' not in
+\texttt{find}.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch02-files-shells}{Walk a sample tree and finish the count of each kind of file.}
+\notebooklink{ch02-files-shells}{Walk a sample tree, count each kind of file, find a disk hog, and solve a permissions puzzle.}
 
-The sample tree is part of the lab. The complete script is the one
-above. The started script walks the tree and prints names, and leaves
-the counting to you.
+The lab has three parts, all in
+\texttt{labs/ch02-files-shells/projects}. Run them on your Linux
+machine as your own user, not with \texttt{sudo}: the superuser
+ignores permission bits, which would spoil the puzzle.
+
+\textbf{Count the kinds of file.} The complete
+\texttt{extensions.sh} is the script above. The started one walks
+the tree and prints names, and leaves the counting to you. Finish
+it so its output on the sample tree matches the complete one.
+
+\textbf{Find the disk hog.} \texttt{make-hog.sh} builds a small tree
+with one large file hidden in it. Run it, then finish
+\texttt{find-hog.sh} so that it prints the five biggest things in a
+directory, biggest last, using \texttt{du} and \texttt{sort} as in
+this chapter. Then look at \texttt{ls hog-tree} and ask why you
+could not see the hog there.
+
+<<project:labs/ch02-files-shells/projects/complete/make-hog.sh>>=
+#!/bin/sh
+# Usage: make-hog.sh [directory]
+# Builds a small tree with one large file hidden in it.
+dir=${1:-hog-tree}
+if [ -e "$dir" ]; then
+  echo "make-hog.sh: $dir already exists" >&2
+  exit 1
+fi
+mkdir -p "$dir/homework/math" "$dir/music" \
+         "$dir/photos/2025" "$dir/.cache/thumbs"
+echo "x = 2" > "$dir/homework/math/notes.txt"
+head -c 200000 /dev/urandom > "$dir/music/song.ogg"
+head -c 300000 /dev/urandom > "$dir/photos/2025/beach.jpg"
+head -c 5000000 /dev/urandom > "$dir/.cache/thumbs/old.bin"
+echo "made $dir"
+@
+
+<<project:labs/ch02-files-shells/projects/started/make-hog.sh>>=
+<<project:labs/ch02-files-shells/projects/complete/make-hog.sh>>
+@
+
+<<project:labs/ch02-files-shells/projects/complete/find-hog.sh>>=
+#!/bin/sh
+# Usage: find-hog.sh [directory]
+# Prints the five biggest files and directories, biggest last.
+dir=${1:-.}
+du -ah "$dir" | sort -h | tail -n 5
+@
+
+<<project:labs/ch02-files-shells/projects/started/find-hog.sh>>=
+#!/bin/sh
+# Usage: find-hog.sh [directory]
+# Prints the five biggest files and directories, biggest last.
+dir=${1:-.}
+# TODO: list every file and directory under "$dir" with its
+# size in human units, sort by that size, and keep the last
+# five lines. This line only prints the total:
+du -sh "$dir"
+@
+
+\textbf{The permissions puzzle.} \texttt{perms.sh} makes two
+directories, each holding a file called \texttt{note.txt}.
+\texttt{look-only} gets read but not execute; \texttt{go-only} gets
+execute but not read. For each one, the script tries to list the
+directory with \texttt{ls}, and then to read the file by its name
+with \texttt{cat}. Before you run it, write down which of the four
+commands you expect to work. In the started copy, the two
+\texttt{chmod} lines are a \texttt{TODO}: work out the numbers from
+the permissions section first.
+
+<<bash:perms-puzzle>>=
+#!/bin/sh
+# perms.sh: read without execute, and execute without read.
+cd "$(mktemp -d)"
+mkdir look-only go-only
+echo "found me" > look-only/note.txt
+echo "found me" > go-only/note.txt
+chmod 400 look-only  # r-- : read, no execute
+chmod 100 go-only    # --x : execute, no read
+for d in look-only go-only; do
+  echo "== ls $d"
+  ls "$d" 2>&1
+  echo "== cat $d/note.txt"
+  cat "$d/note.txt" 2>&1
+done
+chmod 700 look-only go-only  # so the tree can be removed
+@
+
+Run it after you have guessed. On the book's test machine it
+printed:
+
+<<text:perms-puzzle-output>>=
+== ls look-only
+note.txt
+== cat look-only/note.txt
+cat: look-only/note.txt: Permission denied
+== ls go-only
+ls: cannot open directory 'go-only': Permission denied
+== cat go-only/note.txt
+found me
+@
+
+Read lets you see the names but not reach the files: a window, not a
+door. Execute lets you reach a file whose name you already know, but
+not list the names: a door in the dark. Try \texttt{ls -l} on
+\texttt{look-only} too; it can print the name but none of the
+details, and shows question marks instead, because the details live
+in the inode, which is on the far side of the door.
 
 <<project:labs/ch02-files-shells/README.md>>=
-# Lab: a tree, a process, a pipe
+# Lab: a tree, a disk hog, and a permissions puzzle
 
-From the repository root, run `make labs`, then:
+From the repository root, run `make labs` once. Then work in
+`labs/ch02-files-shells/projects/`. Run everything as your own user,
+not with sudo: the superuser ignores permission bits.
 
-    sh labs/ch02-files-shells/projects/complete/extensions.sh \
-        labs/ch02-files-shells/projects/complete/sample
+## 1. Survey the sample tree and count kinds of file
 
-Finish `projects/started/extensions.sh` so its output matches.
-Do not call the complete script from the started one.
+    cd labs/ch02-files-shells/projects/complete
+    sh survey.sh
+    sh extensions.sh sample
 
-Also, in a terminal you are willing to interrupt:
+Finish `started/extensions.sh` so that
+`sh ../started/extensions.sh sample` prints the same counts. Do not
+call the complete script from the started one.
+
+## 2. Find the disk hog
+
+    cd ../started
+    sh make-hog.sh
+    sh find-hog.sh hog-tree
+    ls hog-tree
+
+Finish `find-hog.sh` so it prints the five biggest files and
+directories, biggest last. Success: the last line is the whole
+tree, and one of the lines above it is a single file of about 5 MB
+that `ls hog-tree` did not show you. Why not? When you are done,
+`rm -r hog-tree`.
+
+## 3. The permissions puzzle
+
+Read `complete/perms.sh` and predict which of its four commands
+work. Then fill in the `TODO` in `started/perms.sh`, run it, and
+compare.
+
+## 4. Jobs
+
+In a terminal you are willing to interrupt:
 
     sleep 300
-    # press Ctrl-Z, then: bg, jobs, kill %1
+    # press Ctrl-Z, then: bg, jobs, fg, Ctrl-C
 
 Notebook: `notebooks/ch02-files-shells.ipynb`.
 @
@@ -588,6 +1524,10 @@ int main(void) { return 0; }
 int util(void) { return 1; }
 @
 
+<<project:labs/ch02-files-shells/projects/complete/survey.sh>>=
+<<bash:survey>>
+@
+
 <<project:labs/ch02-files-shells/projects/complete/extensions.sh>>=
 <<bash:extensions>>
 @
@@ -603,11 +1543,34 @@ find "$dir" -type f -print
 echo "TODO: count suffixes"
 @
 
+<<project:labs/ch02-files-shells/projects/complete/perms.sh>>=
+<<bash:perms-puzzle>>
+@
+
+<<project:labs/ch02-files-shells/projects/started/perms.sh>>=
+#!/bin/sh
+# perms.sh: read without execute, and execute without read.
+cd "$(mktemp -d)"
+mkdir look-only go-only
+echo "found me" > look-only/note.txt
+echo "found me" > go-only/note.txt
+# TODO: give look-only read but not execute for you, and
+# go-only execute but not read, each with one chmod and a
+# three-digit number. Until then both are fully open.
+for d in look-only go-only; do
+  echo "== ls $d"
+  ls "$d" 2>&1
+  echo "== cat $d/note.txt"
+  cat "$d/note.txt" 2>&1
+done
+chmod 700 look-only go-only  # so the tree can be removed
+@
+
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch01-exec>>=
+<<quiz:files-exec>>=
 {
   "question": "Why does cd have to be built into the shell, instead of being an ordinary program?",
   "choices": [
@@ -622,7 +1585,7 @@ echo "TODO: count suffixes"
 }
 @
 
-<<quiz:ch01-fd>>=
+<<quiz:files-fd>>=
 {
   "question": "You run tool 2> errors.txt | wc -l. What does wc count?",
   "choices": [
@@ -637,7 +1600,7 @@ echo "TODO: count suffixes"
 }
 @
 
-<<quiz:ch01-glob>>=
+<<quiz:files-kill-first>>=
 {
   "question": "Which shell command is the best first try when a process will not exit?",
   "choices": [
@@ -648,11 +1611,26 @@ echo "TODO: count suffixes"
   ],
   "answer": 2,
   "hint": "TERM can be handled. KILL cannot. Confirm the pid before you send either.",
-  "context": "Job control, in the form you use it, comes from the Berkeley shell work of the early 1980s. The signals themselves are older. The discipline of sending the gentle one first is not a technical limitation. It is how you avoid losing the last buffer a program still hoped to write."
+  "context": "Job control, in the form you use it, comes from the Berkeley shell work of the early 1980s. The signals themselves are older. Sending the gentle one first is how you avoid losing the last buffer a program still hoped to write."
 }
 @
 
-<<quiz:ch01-cron>>=
+<<quiz:files-bg>>=
+{
+  "question": "You press Ctrl-Z on a long job, type bg, and then close the terminal window. What usually happens to the job?",
+  "choices": [
+    "It keeps running, because bg detached it from the terminal",
+    "It ends, because the shell passes the hang-up signal on to its jobs",
+    "It pauses until you open a new terminal",
+    "It moves to cron"
+  ],
+  "answer": 1,
+  "hint": "A background job gives you the prompt back. It is still your terminal's job.",
+  "context": "Start it with nohup, or run disown on it, to cut the tie. On a remote machine, tmux keeps a whole terminal alive after you disconnect."
+}
+@
+
+<<quiz:files-cron>>=
 {
   "question": "A crontab command cannot see the directory you were standing in when you typed crontab. Why?",
   "choices": [
@@ -677,31 +1655,52 @@ chapters on the material this chapter compressed. The Bash manual's
 chapter on redirections is the reference when a pipeline does
 something you did not expect:
 \url{https://www.gnu.org/software/bash/manual/html_node/Redirections.html}.
+Job control has its own chapter in the same manual:
+\url{https://www.gnu.org/software/bash/manual/html_node/Job-Control.html}.
 
 \subsection{References}
 
 \begin{itemize}
-\item \texttt{man hier}, \texttt{man bash}, \texttt{man less}, \texttt{man signal}.
+\item \texttt{man hier}, \texttt{man bash}, \texttt{man less},
+      \texttt{man signal}, \texttt{man ps} (its ``PROCESS STATE
+      CODES'' section lists \texttt{R}, \texttt{S}, \texttt{D},
+      \texttt{T}, and \texttt{Z}), \texttt{man du}, \texttt{man chmod},
+      \texttt{man find}.
 \item Brian Kernighan and Rob Pike, \emph{The UNIX Programming Environment}, 1984. Still the best short book on pipes.
+\item Oh My Zsh, \url{https://github.com/ohmyzsh/ohmyzsh}: what it
+      installs, the ``manual inspection'' advice, and how to
+      uninstall it.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Alias.} A short name the shell replaces with longer text before it runs the line. Your words go at the end.
+\paragraph{Background job.} A job that runs while the shell gives you the prompt back. It is still attached to the terminal.
 \paragraph{bash.} The Bourne Again Shell, GNU's shell, and the interactive default on Debian.
+\paragraph{Builtin.} A command that is part of the shell itself, such as \texttt{cd}, rather than a program on the PATH.
+\paragraph{chmod.} The command that changes a file's permission bits.
 \paragraph{Directory.} A file whose contents are names of other files.
 \paragraph{File descriptor.} A small integer a process uses to mean an open file. 0 is input, 1 is output, 2 is errors.
+\paragraph{Function.} A command defined in the shell from other commands. Unlike an alias, it can use its arguments anywhere.
+\paragraph{Glob.} A pattern such as \texttt{*.txt} that the shell expands into a list of matching names.
+\paragraph{Hard link.} A second name for the same inode.
 \paragraph{Inode.} The kernel's record of a file: size, owner, timestamps, and where the bytes live.
+\paragraph{Job.} A command started from the shell, which the shell numbers and can stop, resume, or move between foreground and background.
 \paragraph{less.} A pager. It shows one screen of text and lets you move backward.
 \paragraph{man.} The manual-page reader. It usually displays the page in less.
 \paragraph{more.} An older pager that only moves forward.
 \paragraph{PATH.} The list of directories the shell searches for a command.
+\paragraph{Permissions.} Three triples of read, write, and execute, for a file's owner, its group, and everyone else.
+\paragraph{pid.} A process's number.
 \paragraph{Pipe.} A kernel buffer connecting one process's output to another's input. Both processes run at once.
 \paragraph{cron.} A daemon that starts a program when the clock matches a line in a crontab. The line has five schedule fields and then a command.
 \paragraph{Daemon.} A process with no terminal, usually started by the system, that waits for work or for the clock.
 \paragraph{Process.} A running program.
 \paragraph{Root.} The directory named \texttt{/}, or the superuser. The sentence has to say which.
 \paragraph{Signal.} A small message the kernel delivers to a process, such as ``please stop'' or ``stop now.''
+\paragraph{Symbolic link.} A small file that stores another path; reading it reads the file at that path.
 \paragraph{tcsh.} A shell with C-like syntax. You will read it. You should not start a new project in it.
+\paragraph{Uninterruptible sleep.} The state \texttt{D}: a process waiting inside the kernel for a device. Signals, even KILL, wait until it wakes.
 \paragraph{zsh.} A Bourne-like shell with stronger completion and globs.
 
 <<beamer:ch02>>=
@@ -716,7 +1715,15 @@ something you did not expect:
   \begin{itemize}
     \item A path is a walk from \texttt{/} or from the current directory.
     \item A directory is a file that lists names.
+    \item \texttt{ls -l}: type and permissions, links, owner, group, size, date, name.
     \item The shell expands \texttt{*} and \texttt{\$VAR} before the program starts.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The disk is full}
+  \begin{itemize}
+    \item \texttt{df -h}: which disk, how full.
+    \item \texttt{du -h -d 1 . | sort -h}: which directory.
+    \item \texttt{du -ah . | sort -h | tail}: which file.
   \end{itemize}
 \end{frame}
 \begin{frame}{Three shells}
@@ -724,14 +1731,22 @@ something you did not expect:
     \item bash: Bourne syntax, GNU, the default on many distributions.
     \item tcsh: C-shell syntax. \texttt{setenv}, not \texttt{export}.
     \item zsh: Bourne-like, with stronger completion and globs.
-    \item The shebang is the contract. Your login shell is a preference.
+    \item The shebang names the script's shell. Your login shell is a preference.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Aliases and functions}
+  \begin{itemize}
+    \item \texttt{find . | grep x} searches names.
+    \item \texttt{find . -type f -exec grep -Hi x \{\} +} searches contents.
+    \item An alias adds your words at the end; a function can use \texttt{\$1} anywhere.
   \end{itemize}
 \end{frame}
 \begin{frame}{Processes}
   \begin{itemize}
     \item \texttt{fork} then \texttt{exec}. \texttt{\&} does not wait.
+    \item A background job is still the terminal's; \texttt{nohup} and \texttt{disown} cut the tie.
     \item SIGINT and SIGTERM can be caught. SIGKILL cannot.
-    \item Confirm the pid with \texttt{ps} before you signal it.
+    \item State \texttt{D}: waiting on a device. KILL waits too.
   \end{itemize}
 \end{frame}
 \begin{frame}{Daemons and cron}
