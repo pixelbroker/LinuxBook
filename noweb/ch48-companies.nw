@@ -4,109 +4,1535 @@
 \presentationlink{48}
 
 % ===================================================================
-\section{Where the job sits}
+\section{Two offers}
+\label{sec:firms-offers}
 % ===================================================================
 
-An established company already has customers, a product, and a
-payroll that does not depend on the next meeting. The work is often
-a piece of something large, and the role from the previous chapter
-is legible: you own the collision check, or you own the deadline.
-A startup is a company that does not have that yet. The same four
-roles exist, and one person is often two of them, which the
-previous chapter already said is two jobs.
+It is the spring of your last year of college, and two offer letters
+are open on your screen. Both companies are made up; the shape of
+the letters is not.
 
-Venture capital is money from a fund that buys a fraction of the
-company, hoping a later sale is worth more than the fraction cost.
-The company spends the money to exist long enough to find out. The
-fund is not a customer. It does not buy the software. It buys
-shares.
+Halvorsen Instruments is a large company whose stock trades on a
+public exchange. It offers you a salary of \$150,000 a year and
+1,600 \emph{restricted stock units}, worth \$160,000 at today's
+price, which become yours over four years.
 
-This chapter explains the words. It is not advice about taking a
-job, a grant, or an investment, and it is not tax advice.
+Larkspur Robotics is a startup with forty people, a product that a
+few customers are paying to try, and \$42 million raised from
+investors. It offers you \$130,000 a year and 48,000 \emph{stock
+options} at a \emph{strike price} of \$0.20, which also become yours
+over four years. The recruiter mentions that the company was valued
+at \$100 million in its last round.
+
+Which offer is worth more? Read the letters again and you will find
+that you cannot answer yet. The Halvorsen units are shares of a
+company you can look up; the Larkspur options are the right to
+\emph{buy} shares of a company that is not for sale, at a price you
+have to pay, in a company that is more likely to fail than to
+succeed. The \$100 million is what the investors paid for their kind of
+share, and it is not the kind you would get. And the first question is not about
+either company at all: what does it cost you to live?
+
+This chapter gives you the words and the arithmetic to read those
+letters. It begins with the kinds of employer and what working at
+each is like (Section~\ref{sec:firms-kinds}), and the stages a
+startup goes through (Section~\ref{sec:firms-stages}). Then it
+follows the money: how a startup is funded and what each round does
+to your fraction of it (Section~\ref{sec:firms-funding}); salary,
+bonuses, stock units, and options, each defined correctly
+(Section~\ref{sec:firms-pay}); and the order in which a sale pays
+investors and employees (Section~\ref{sec:firms-waterfall}). The
+last three sections are judgment: whether to hold your stock or sell
+it (Section~\ref{sec:firms-hold}), how to weigh an offer
+(Section~\ref{sec:firms-weigh}), and how to choose a market
+(Section~\ref{sec:firms-market}). The lab is \texttt{equity.py}, a
+Python program that does every calculation in the chapter, so that
+you can run it on your own offer later.
+
+Chapter~\ref{ch:roles} described the jobs you might hold inside a
+company. Chapter~\ref{ch:path} is the author's advice about the order
+in which to take them, including when to join a startup. This
+chapter is about the companies themselves, and how they pay.
+
+\paragraph{This is not financial, legal, or tax advice.} It explains
+vocabulary and arithmetic. The tax rules it mentions are United
+States federal rules, simplified, and they change; states and other
+countries have their own. Every company, person, and number in the
+examples and the lab is made up. When you have a real offer, read
+the actual documents (the offer letter, the stock plan, and the
+grant agreement), and ask a tax professional before you spend money
+on stock options.
 
 % ===================================================================
-\section{A round, and what it does to a fraction}
+\section{Kinds of employer}
+\label{sec:firms-kinds}
 % ===================================================================
 
-Suppose the founders hold 1,000,000 shares, and you were granted
-10,000 of them. You own one percent. A new round sells 20 percent
-of the company \emph{after} the round. The new shares are a quarter
-of the old total, because 20 percent of the whole is 25 percent of
-what already existed: 250,000 new shares. There are now 1,250,000
-shares. Your 10,000 are 0.8 percent. You still hold 10,000. The
-company is bigger, and your fraction is smaller. That shrinking is
-dilution.
+Software is written almost everywhere. Here are five kinds of place
+that hire people to write it, and what a week, the learning, and the
+risk are like in each.
 
-<<py:dilution>>=
-def after_round(owned, existing, sold_fraction):
-    new = existing * sold_fraction / (1 - sold_fraction)
-    return owned / (existing + new)
+\paragraph{A large, established company.} It has customers, products
+that already sell, and usually stock that anyone can buy on a public
+exchange, which makes it a \emph{public company}. Your work is a
+piece of something large: one feature of a product with millions of
+users, one block of a chip. A week has a rhythm: planning on Monday,
+reviews, a build that runs every night, a bug tracker with a queue in
+it. The company has made most of its mistakes already and written
+down what it learned, so the learning is structured. The risk is
+mostly about the work, not about your paycheck: your project can be
+cancelled, and large companies do lay people off, but the company is
+unlikely to vanish in a year.
 
-percent = 100 * after_round(10_000, 1_000_000, 0.20)
-print(round(percent, 2))
+\paragraph{A startup.} A young company built to grow fast, usually
+with money from investors, and usually \emph{private}: its shares are
+not traded on an exchange. Your work is whatever the company needs
+this week. The learning is fast and unstructured. The risk is real:
+most startups fail, and when one does, the jobs end together.
+
+\paragraph{A research lab or a university.} Labs inside large
+companies, national laboratories, and university research groups pay
+people to find out things nobody knows yet. Your week is reading,
+experiments, code that has to be right but not always fast or
+polished, and writing papers. Many of these jobs want a graduate
+degree (Chapter~\ref{ch:degrees}). Pay is often lower than in
+industry and the problems are often more interesting; funding comes
+in grants or budgets that can end.
+
+\paragraph{Government.} Agencies and their contractors write software
+for taxes, weather, defense, health, and science. The work can matter
+to millions of people. It moves at the pace of rules and budgets,
+some jobs require citizenship or a security clearance, and the jobs
+are among the most stable there are.
+
+\paragraph{A nonprofit or an open-source foundation.} Some
+organizations exist to keep software that everybody uses alive:
+foundations such as the Linux Foundation and the Apache Software
+Foundation, and many open-source maintainers who are paid by
+companies whose products depend on the project. Your code is public
+and your reviewers may work anywhere in the world. These jobs are few,
+and they usually go to people who were already contributing to the
+project before anyone paid them to.
+
+\subsection{Big company, startup: the same job, two different weeks}
+
+The author has worked for both startups and large companies. Here is
+how he describes the difference, in his words. At a startup,
+especially an early one, you will be asked to do things ``outside of
+your comfort zone, experience, and job description.'' His own list
+included building PCs, learning how to configure a tunneling virtual
+private network, and managing the company's firewall, alongside the
+work he expected, writing simulator code and testbenches (the
+programs that check a chip design; Chapter~\ref{ch:roles} describes
+verification work). Nobody else was there to do those jobs, so the
+engineers did them.
+
+A startup also takes technical risks that a large company avoids.
+Large companies tend to use industry-standard tools and methods.
+Startups, the author says, ``by their nature try new unproven
+technologies or use unorthodox approaches to older technologies in
+hopes of finding a competitive edge.'' The best-known essay about
+this is Paul Graham's ``Beating the Averages'' (2001). Graham and
+Robert Morris started Viaweb, a company whose software let people
+build online stores, in 1995, and wrote it in Lisp, a language most
+of their competitors considered impractical. Lisp, he argues, let a
+small team add features faster than competitors could copy them;
+Yahoo bought Viaweb in 1998. His summary: ``In business, there is
+nothing more valuable than a technical advantage your competitors
+don't understand.'' (Chapter~\ref{ch:langs} has more about Lisp.)
+Read the essay with the other half in mind: for every unorthodox
+bet you hear about, there were others that did not pay off, and you
+hear about those less often. That pattern has a name, and
+Section~\ref{sec:firms-hold} explains it.
+
+The biggest difference for a new graduate is who builds the
+scaffolding. In the author's words: ``Established companies will
+teach new college graduates best practices, how their various tools
+and flows work, and the systems for reporting status and fixing bugs.
+Startups will expect new college graduates to help develop those
+tools, flows, and methodologies, sometimes from scratch.'' At a large
+company, the bug tracker, the build, the code review rules, and the
+status meeting already exist, and your first weeks are spent learning
+them. At a startup, you may be the person who chooses the bug
+tracker. That is a fast way to learn, and also a way to learn the
+wrong habits with no one around to correct them.
+
+<<quiz:firms-scaffolding>>=
+{
+  "question": "You join a ten-person startup as a new graduate. The team has no bug tracker and no nightly build. What does the author say a startup will usually expect?",
+  "choices": [
+    "That you wait until a senior engineer sets them up",
+    "That you help build those tools and flows, sometimes from scratch",
+    "That you use the tools from your internship company unchanged",
+    "That you avoid tools until the product ships"
+  ],
+  "answer": 1,
+  "hint": "Who teaches the tools at a large company, and who builds them at a startup?",
+  "context": "Large companies teach new graduates their tools, flows, and status and bug systems. Startups expect new graduates to help build them."
+}
 @
 
-An option is the right to buy a share later at a price fixed today,
-called the strike. Vesting is the calendar. A common calendar is
-four years, with a one-year cliff: nothing is yours until the first
-year ends, and then the rest arrives monthly. Leaving before the
-cliff means the option never became yours. Leaving after a year
-means you keep the fraction of the calendar you finished.
+% ===================================================================
+\section{Startup stages}
+\label{sec:firms-stages}
+% ===================================================================
 
-None of those sentences says the shares will be worth anything.
-They say how the fraction is computed. Worth is a different
-question, and this book does not answer it.
+A startup changes so much as it grows that ``joining a startup''
+means very different jobs at different times. The stages usually go
+like this, though the names blur.
+
+\paragraph{Very early.} A few founders, an idea, perhaps a prototype,
+and money from the founders themselves, from friends and family, or
+from a first small investment. Nothing is decided: not the product,
+not the customer, not the programming language.
+
+\paragraph{Growing.} The company has raised one or two rounds from
+professional investors, has a product that some customers use, and
+is hiring quickly to build more of it. The question has changed from
+``what are we building?'' to ``how do we build enough of it, well
+enough, fast enough?''
+
+\paragraph{Late.} Hundreds or thousands of employees, several rounds
+of funding, and revenue. It looks more like a large company each
+year. Its next big event is usually an \emph{exit}: being bought, or
+selling its shares to the public (Section~\ref{sec:firms-funding}).
+
+The author's advice about each stage, for a new college graduate,
+in his words: ``I think the very early stage is intimidating for new
+college graduates because generally the work is too greenfield and
+there are too many arguments about what is going to be done and how
+it's going to be done, which require more experience than most new
+college graduates have.'' \emph{Greenfield} work starts from
+nothing, like building on an empty field: no existing code, no
+existing customers, and no one to tell you that an idea was tried
+and failed. The arguments are not a sign that something is wrong;
+they are how a very early company decides what it is. But they are
+won by experience, and a new graduate has little.
+
+``The growing stage is far better, because what is being done and
+how it's being done is much clearer, but there are still
+opportunities to stake a claim to an important part of the
+company's early DNA.'' The company's DNA is the code, the tools, and
+the habits that everyone after you will inherit. In a growing
+company you can still write some of it.
+
+``The later stage is generally only a good idea when the startup has
+demonstrated a clear path to a successful exit, but the kind of
+opportunities afforded by such companies to new college graduates
+isn't as substantive as the early or growing phase.'' A late-stage
+company has most of a large company's structure and less of its
+stability, and the important pieces were claimed years ago. Its
+appeal is the exit, and that is only worth something if the path to
+it is clear.
+
+Chapter~\ref{ch:path} goes further and recommends that your first
+job be at a large company, with a startup later. The two pieces of
+advice fit together: if you do join a startup early in your career,
+pick one that is growing.
+
+<<quiz:firms-stages>>=
+{
+  "question": "For a new college graduate, which startup stage does the author call far better than the others?",
+  "choices": [
+    "Very early: you get to decide everything",
+    "Growing: the work is clearer, and there is still room to shape the company",
+    "Late: the exit is certain",
+    "They are all the same"
+  ],
+  "answer": 1,
+  "hint": "Very early is too greenfield; late offers less substantive work.",
+  "context": "Very early work is greenfield and full of arguments that need experience. A growing company is clearer and still has parts of its early DNA to claim. A late-stage company makes sense only with a clear path to a successful exit."
+}
+@
+
+% ===================================================================
+\section{How a startup is funded}
+\label{sec:firms-funding}
+% ===================================================================
+
+A company is owned by whoever holds its \emph{shares}, also called
+\emph{stock}. If a company has 10,000,000 shares and you hold
+48,000, you own 0.48 percent of it: 0.48 percent of the votes, and
+0.48 percent of what is left for the owners if it is ever sold.
+Your fraction is always your shares divided by the total.
+
+When Larkspur Robotics was founded, its two founders held 8,000,000
+shares. The company also set aside a \emph{pool} of 2,000,000
+shares for the options it would grant to employees, which brings the
+total to 10,000,000. Then it ran out of the founders' savings, and
+needed money.
+
+\paragraph{Rounds.} A startup raises money in \emph{rounds}. In each
+round, investors pay cash to the company and receive newly created
+shares. The first professional round is usually called the
+\emph{seed} round; the next ones are \emph{Series A}, \emph{Series
+B}, \emph{Series C}, and so on. (Many seed investments today start
+as a contract, such as a SAFE, that turns into shares at the next
+round; the arithmetic ends up the same.) The investors are often
+\emph{venture capital} firms, or VCs: funds that collect money from
+pension funds, universities, and wealthy people, and invest it in
+young companies in exchange for shares. Individuals who invest their
+own money early are called \emph{angels}.
+
+\paragraph{Valuation.} Before a round, the investors and the founders
+agree on what the company is worth. That agreed number is the
+\emph{pre-money valuation}. The money raised is added to it to give
+the \emph{post-money valuation}:
+\[
+\textit{post-money} = \textit{pre-money} + \textit{money raised}.
+\]
+The price of one share in the round is the pre-money valuation
+divided by the shares that existed before the round, and the number
+of new shares is the money raised divided by that price. The new
+investors' fraction is the money divided by the post-money.
+
+\paragraph{Dilution.} Here is Larkspur's history. Its seed round
+raised \$2 million at a pre-money valuation of \$8 million, so the
+price was \$8,000,000 / 10,000,000 = \$0.80 a share, the round
+created \$2,000,000 / \$0.80 = 2,500,000 new shares, and the
+post-money valuation was \$10 million. The investors own 2.5 of 12.5
+million shares: 20 percent, which is \$2 million out of \$10
+million. Your 48,000 shares have not changed, but they are now
+48,000 / 12,500,000 = 0.384 percent of the company instead of 0.48
+percent. That shrinking of your fraction is \emph{dilution}. Your
+fraction is smaller and the company is worth more: at \$0.80 a share,
+0.384 percent of \$10 million is \$38,400, where before the round
+nobody could say what the shares were worth at all.
+
+Then came Series A, \$10 million at a \$25 million pre-money, and
+Series B, \$30 million at a \$70 million pre-money. The lab,
+\texttt{equity.py}, does this arithmetic for you. It begins with what
+it is, and with the made-up company: its shares, your grant, the
+three rounds, and the one tax rate the chapter uses.
+
+<<py:equity-start>>=
+#!/usr/bin/env python3
+"""equity.py: the arithmetic of startup equity.
+
+Every company, person, and number here is made up,
+and the tax rule is simplified. It is not financial,
+legal, or tax advice.
+"""
+@
+
+<<py:equity-company>>=
+FOUNDERS = 8_000_000  # the two founders' shares
+POOL = 2_000_000      # set aside for options
+GRANT = 48_000        # your options
+STRIKE = 0.20         # dollars, fixed at grant
+RAISES = [            # (round, pre-money, money)
+    ("Seed", 8_000_000, 2_000_000),
+    ("Series A", 25_000_000, 10_000_000),
+    ("Series B", 70_000_000, 30_000_000),
+]
+TAX_RATE = 0.25       # one flat rate, made up
+@
+
+The first function does each round in turn. Each row is (round, money raised,
+price, new shares, total shares). The last lines build
+\texttt{SERIES}, which Section~\ref{sec:firms-waterfall} will need:
+each round's shares and what it paid.
+
+<<py:equity-rounds>>=
+def rounds(founders, pool, raises):
+    """Rounds as (name, money, price, new, total)."""
+    total = founders + pool
+    rows = []
+    for name, pre, money in raises:
+        price = pre / total         # a share's price
+        new = round(money / price)  # shares it sells
+        total += new
+        rows.append((name, money, price, new, total))
+    return rows
+
+# Preferred stock: (name, shares, preference), where
+# the preference is 1x, what that round paid.
+SERIES = [(name, new, money)
+          for name, money, price, new, total
+          in rounds(FOUNDERS, POOL, RAISES)]
+@
+
+Print each round's price, the total number of shares after it, and
+your fraction:
+
+<<py:equity-try-rounds>>=
+total = FOUNDERS + POOL
+print(f"{'Start':15} {total:>11,} shares  you "
+      f"{100 * GRANT / total:.3f}%")
+for row in rounds(FOUNDERS, POOL, RAISES):
+    name, money, price, new, total = row
+    print(f"{name:8} ${price:5.2f} {total:>11,} "
+          f"shares  you {100 * GRANT / total:.3f}%")
+@
+
+<<text:equity-try-rounds-out>>=
+Start            10,000,000 shares  you 0.480%
+Seed     $ 0.80  12,500,000 shares  you 0.384%
+Series A $ 2.00  17,500,000 shares  you 0.274%
+Series B $ 4.00  25,000,000 shares  you 0.192%
+@
+
+Three rounds took your fraction from 0.48 percent to 0.192 percent,
+less than half. That is normal, and it is not a loss: each round
+priced the company higher. At the Series B price of \$4.00 a share,
+your 48,000 would be worth \$192,000 \emph{if} they were the shares
+the investors bought, \emph{if} they were already yours, and
+\emph{if} you did not have to pay for them. None of those is true,
+and the rest of the chapter is about why.
+
+\maxim{A round makes your slice of the company smaller; only a sale shows what the slice is worth.}
+
+<<quiz:firms-post-money>>=
+{
+  "question": "A round raises $10 million at a $25 million pre-money valuation. What is the post-money valuation, and what fraction do the new investors own?",
+  "choices": [
+    "$25 million; 40 percent",
+    "$35 million; about 28.6 percent",
+    "$15 million; 10 percent",
+    "$35 million; 25 percent"
+  ],
+  "answer": 1,
+  "hint": "Post-money is pre-money plus the money. The investors' fraction is their money over post-money.",
+  "context": "$25M + $10M = $35M post-money, and $10M / $35M is about 28.6 percent. Everyone else's fraction is multiplied by 25/35."
+}
+@
+
+\subsection{Why investors need a few huge wins}
+
+A venture capital fund invests in dozens of companies, knowing that
+most will fail or barely return the money. It makes its profit from
+a very few that grow enormously. In 2015 Chris Dixon, then a partner
+at the venture firm Andreessen Horowitz, published data from Horsley
+Bridge, which invests in many venture funds: across about 7,000
+investments from 1985 to 2014, about 6 percent of them, using 4.5
+percent of the money, produced about 60 percent of all the returns.
+A distribution in which a few results are vastly bigger than all
+the rest put together is called a \emph{power law}, and Sebastian
+Mallaby's history of venture capital is named after it.
+
+That arithmetic shapes everything a VC does. An investor who needs
+one company in twenty to return fifty times the money is not
+interested in a company that might be a solid, profitable business
+worth twice what was invested. They push the companies they fund to
+grow fast and aim for the huge outcome, even when that raises the
+chance of failing. And it explains a difference between the investor
+and you. The fund holds twenty or forty companies, so the few
+winners pay for the many losers. You work at one company at a time.
+For you, the power law mostly means that the likeliest outcome is
+the one where your options pay nothing.
+
+\subsection{Exits}
+
+Investors and employees can turn private shares into money only when
+the company has an \emph{exit}, also called a \emph{liquidity
+event}. There are two common kinds. In an \emph{acquisition}, another
+company buys this one, for cash, its own stock, or both, and every
+share is paid according to rules described in
+Section~\ref{sec:firms-waterfall}. In an \emph{initial public
+offering}, or IPO, the company first sells its shares to the public
+on a stock exchange, and its shares, including yours, can be traded
+from then on (usually after a \emph{lock-up} period of some months in
+which employees may not sell). There is a third ending that does not
+appear in the headlines: the company runs out of money, sells
+whatever is left, and closes. That is the most common one.
+
+% ===================================================================
+\section{What you are paid}
+\label{sec:firms-pay}
+% ===================================================================
+
+\paragraph{Salary and bonus.} Your \emph{salary} is a fixed amount
+per year, paid every two weeks or every month, with taxes withheld.
+It is the part of the offer you can spend on rent. Many companies add
+a \emph{bonus}: a yearly amount that depends on how you and the
+company did, often stated as a target percentage of salary that may
+or may not be paid. A \emph{signing bonus} is a one-time payment for
+joining, which you may have to pay back if you leave within a year.
+Everything else in an offer is \emph{equity}: a piece of the company
+itself.
+
+\subsection{Restricted stock units, at public companies}
+
+A \emph{restricted stock unit}, or RSU, is a promise to give you one
+share of the company's stock on a future date, if you still work
+there. Halvorsen's offer is 1,600 RSUs. You do not pay for them.
+They become yours on a schedule called \emph{vesting}, and until a
+unit vests it is not yours: if you leave, the unvested units are
+gone.
+
+The most common schedule is four years with a \emph{one-year cliff}.
+For the first twelve months nothing vests. On your first anniversary,
+the cliff, one quarter of the grant vests at once: 400 of Halvorsen's
+1,600 units. After that the rest vests in equal pieces, monthly or
+quarterly; quarterly, that is 100 units every three months for the
+next three years. Leave after eleven months and you have nothing.
+Leave after thirteen and you have 400 shares, which you keep.
+Companies often add new grants, called \emph{refreshers}, each year
+or after a promotion, so that a few years in you have several grants
+vesting at once.
+
+\paragraph{Taxes, in the US.} When an RSU vests, the market value of
+the share that day counts as ordinary income, the same as salary,
+for income tax and for Social Security and Medicare. If your 400
+units vest on a day when the stock is at \$110, you have \$44,000 of
+income. The company usually withholds the tax by keeping or selling
+some of the shares; federal withholding on this kind of pay is often
+22 percent, which may be less than you actually owe. From then on,
+you own shares like any other investor, and if you sell later for
+more or less, the difference is a capital gain or loss. (This is a
+summary of how it usually works, not tax advice.)
+
+The number on the offer letter, \$160,000, is the value of 1,600
+shares at today's price. The shares will vest at whatever the price
+is on each vest date, which may be much higher or much lower.
+
+\subsection{Stock options, at startups}
+
+A private startup usually grants \emph{stock options} instead. A
+stock option is the right, but not the obligation, to \emph{buy} one
+share at a fixed price, the \emph{strike price} or \emph{exercise
+price}, before a deadline (usually ten years after the grant). To
+\emph{exercise} an option is to pay the strike price and receive the
+share. An option is not a share. Larkspur's offer is 48,000 options,
+not 48,000 shares: it is the right to buy 48,000 shares at \$0.20
+each, which costs \$9,600.
+
+Options vest on the same kind of schedule as RSUs, and the one-year
+cliff works the same way: at twelve months a quarter of them vest at
+once, and then the rest vest monthly. The lab's function:
+
+<<py:equity-vesting>>=
+def vested(grant, months, cliff=12, length=48):
+    """Options vested after this many whole months."""
+    if months < cliff:
+        return 0
+    return grant * min(months, length) // length
+@
+
+<<py:equity-try-vesting>>=
+for months in (11, 12, 13, 24, 47, 48, 60):
+    count = vested(GRANT, months)
+    print(f"{months:2} months: {count:>6,}")
+@
+
+<<text:equity-try-vesting-out>>=
+11 months:      0
+12 months: 12,000
+13 months: 13,000
+24 months: 24,000
+47 months: 47,000
+48 months: 48,000
+60 months: 48,000
+@
+
+Eleven months of work: nothing. Twelve: 12,000, a quarter, all at
+once. Then 1,000 more each month until month 48, and nothing more
+after that; any further equity would come from a new grant. (The
+\texttt{//} is whole-number division, so a grant that does not divide
+evenly by 48 rounds down; real plans say how they round.)
+
+<<quiz:firms-cliff>>=
+{
+  "question": "Your grant is 48,000 options, four years, with a one-year cliff, then monthly. You leave after 11 months. How many have vested?",
+  "choices": [
+    "11,000",
+    "None",
+    "12,000",
+    "All 48,000"
+  ],
+  "answer": 1,
+  "hint": "What happens before the cliff?",
+  "context": "Nothing vests before the cliff. At 12 months a quarter, 12,000, vests at once; then 1,000 a month until month 48."
+}
+@
+
+\paragraph{The strike price and the 409A value.} A startup's options
+are granted with a strike price equal to the \emph{fair market
+value} of one share of its \emph{common stock} on the day of the
+grant. In the US, to avoid a heavy tax penalty under section 409A of
+the tax code, the company usually has an independent firm estimate
+that value; the result is called the company's \emph{409A
+valuation}. It is lower than the price the investors paid in the
+last round, often much lower, because the investors bought a
+different kind of share, \emph{preferred stock}, with rights that
+common stock does not have (Section~\ref{sec:firms-waterfall}).
+That is why Larkspur's strike is \$0.20 when Series B paid \$4.00.
+The difference is not a gift; it is the price of what your shares
+lack.
+
+\paragraph{ISOs and NSOs, in the US.} There are two kinds of
+employee stock option, and the tax rules differ.
+
+\begin{itemize}
+\item A \emph{nonqualified} or \emph{nonstatutory stock option}, or
+  NSO, is taxed when you exercise. The \emph{spread}, the fair market
+  value of the shares that day minus what you paid, counts as
+  ordinary income, as if you had been paid that much salary, even
+  if you cannot sell the shares.
+\item An \emph{incentive stock option}, or ISO, can be granted only
+  to employees. When you exercise one, the spread is not regular
+  income. But it does count for the \emph{alternative minimum tax}
+  (AMT), a second way of calculating tax that you must pay if it
+  comes out higher, so exercising ISOs can still produce a large
+  tax bill that year. If you keep the shares more than two years
+  after the grant and more than one year after exercising, the whole
+  gain when you sell is taxed as a long-term capital gain, usually
+  at a lower rate. An ISO that you exercise more than three months
+  after you stop being an employee is treated as an NSO.
+\end{itemize}
+
+\paragraph{What exercising costs.} Suppose you leave Larkspur after
+two years, with 24,000 vested options, and the 409A value is now
+\$1.50 a share. To keep those shares you must buy them, and if they
+are NSOs you owe tax on the spread. The lab uses one flat made-up tax
+rate, \texttt{TAX\_RATE}, 25 percent, only to show the shape of the
+bill; a real bill depends on your income, your state, and Social
+Security and Medicare.
+
+<<py:equity-exercise>>=
+def exercise(shares, strike, fmv, tax_rate):
+    """Buying NSOs: (cost, spread, tax on spread)."""
+    cost = shares * strike  # paid to the company
+    spread = shares * (fmv - strike)  # paper gain
+    return cost, spread, spread * tax_rate
+@
+
+<<py:equity-try-exercise>>=
+shares = vested(GRANT, 24)
+cost, spread, tax = exercise(shares, STRIKE, 1.50,
+                             TAX_RATE)
+print(f"exercise {shares:,} options at "
+      f"${STRIKE:.2f}: ${cost:,.0f}")
+print(f"spread at a 409A value of $1.50: "
+      f"${spread:,.0f}")
+print(f"tax on the spread at {TAX_RATE:.0%}: "
+      f"${tax:,.0f}")
+print(f"cash you need: ${cost + tax:,.0f}")
+@
+
+<<text:equity-try-exercise-out>>=
+exercise 24,000 options at $0.20: $4,800
+spread at a 409A value of $1.50: $31,200
+tax on the spread at 25%: $7,800
+cash you need: $12,600
+@
+
+You pay \$12,600 in cash, and you receive 24,000 shares of a private
+company that you cannot sell, may not be able to sell for years, and
+may never be able to sell for anything.
+
+\paragraph{The window after you leave.} Vested options do not last
+forever once you leave. Most US startups' plans give you three
+months, about 90 days, to exercise; the length is tied to the
+three-month ISO rule above. After the window closes, the options
+you did not exercise are gone, and the unvested ones were gone the
+day you left. So the choice you face when you leave a startup is not
+``keep my fraction''; it is ``pay \$12,600 within 90 days for shares
+I cannot sell, or walk away from them.'' Some companies now offer
+longer windows, years instead of months. Ask.
+
+\paragraph{Early exercise and 83(b).} Some startups let you exercise
+options \emph{before} they vest, when the strike price and the 409A
+value are the same and the spread is zero. The shares you buy this
+way are not fully yours: if you leave before they vest, the company
+can buy the unvested ones back, usually at what you paid. Within 30
+days of exercising you can file a \emph{section 83(b) election} with
+the IRS, which says, in effect, ``tax me on these shares now, while
+the spread is zero, not later as they vest''. If you file in time,
+there is no tax at exercise and any later growth is taxed only when
+you sell. If you miss the 30 days, you cannot fix it, and the
+election cannot be taken back. The cost is real cash, spent on a
+company that is more likely to fail than not.
+
+<<quiz:firms-window>>=
+{
+  "question": "You leave a startup with vested options. What usually happens if you do not exercise them within the plan's window, often about 90 days?",
+  "choices": [
+    "They turn into shares automatically",
+    "They expire, and you get nothing for them",
+    "The company pays you their value in cash",
+    "They keep vesting"
+  ],
+  "answer": 1,
+  "hint": "An option is a right to buy. Who has to pay?",
+  "context": "Options are not shares. To keep them you must pay the strike price, plus any tax, within the window. Unvested options end the day you leave."
+}
+@
+
+% ===================================================================
+\section{Preferred stock, common stock, and the waterfall}
+\label{sec:firms-waterfall}
+% ===================================================================
+
+The investors in each round did not buy the same kind of share as
+the founders and the employees. They bought \emph{preferred stock}.
+Founders and employees hold \emph{common stock}, and exercising an
+option gives you common stock. Preferred stock comes with rights
+negotiated in the round. The one that matters most to you is the
+\emph{liquidation preference}: when the company is sold or closes,
+the preferred holders are paid back first, before the common
+holders get anything.
+
+The usual form today is a \emph{1x non-participating} preference.
+``1x'' means each investor is first in line for once what they paid.
+``Non-participating'' means they then choose: take their money back,
+\emph{or} convert their preferred shares to common and share in the
+sale like everyone else, whichever pays more, but not both. When
+investors have more bargaining power, they ask for more: a 2x
+preference, or a \emph{participating} preference, which pays the
+money back first and then a share of the rest as well.
+
+The order in which a sale's money is paid out is called the
+\emph{waterfall}, because money fills the first pool before any
+flows to the next. Larkspur's three series of preferred stock have
+preferences of \$2 million, \$10 million, and \$30 million, \$42
+million in all. In this lab every series is equally senior: if
+there is not enough to pay all of them, they share what there is in
+proportion to their preferences. (Real companies often put later
+series ahead of earlier ones.)
+
+The function tries the series in order of their preference per
+share, cheapest first, and lets each one convert to common if that
+would pay it more than its preference. When one would not, none of
+the others would either. Then the preferred holders that did not
+convert take their preferences, and the common holders, including
+any that converted, share what is left.
+
+<<py:equity-waterfall>>=
+def waterfall(price, common, series):
+    """Split a sale: 1x non-participating preferred,
+    then common.
+
+    series lists (name, shares, preference), all
+    equally senior. Returns ({name: dollars},
+    dollars for each common share).
+    """
+    # A series converts to common when that pays it
+    # more than its preference. Try them cheapest
+    # preference per share first.
+    stay = sorted(series, key=lambda s: s[2] / s[1])
+    pool = common              # shares paid as common
+    while stay:
+        name, shares, pref = stay[0]
+        prefs = sum(p for _, _, p in stay)
+        rest = price - prefs + pref
+        as_common = rest / (pool + shares)
+        if as_common <= pref / shares:
+            break   # the preference pays more
+        pool += shares
+        stay.pop(0)
+    prefs = sum(p for _, _, p in stay)
+    per_share = max(price - prefs, 0) / pool
+    paid = {}
+    for name, shares, pref in series:
+        if (name, shares, pref) in stay:
+            # Not enough for all? Share it.
+            paid[name] = pref * min(1, price / prefs)
+        else:
+            paid[name] = shares * per_share
+    return paid, per_share
+@
+
+Here is a sale at five prices. The columns \texttt{seed},
+\texttt{A}, and \texttt{B} are what the Seed, Series A, and Series B
+holders get, in millions of dollars; \texttt{common} is the payout
+for each common share; \texttt{you} is what your 48,000 options are
+worth, fully vested, after paying the \$0.20 strike.
+
+<<py:equity-try-waterfall>>=
+print(" sale   seed     A     B  common       you")
+for price in (30e6, 45e6, 60e6, 100e6, 250e6):
+    paid, per_share = waterfall(
+        price, FOUNDERS + POOL, SERIES)
+    you = GRANT * max(per_share - STRIKE, 0)
+    prefs = " ".join(f"{paid[name] / 1e6:5.1f}"
+                     for name, _, _ in SERIES)
+    print(f"${price / 1e6:3.0f}M  {prefs}  "
+          f"${per_share:5.2f}  ${you:>8,.0f}")
+@
+
+<<text:equity-try-waterfall-out>>=
+ sale   seed     A     B  common       you
+$ 30M    1.4   7.1  21.4  $ 0.00  $       0
+$ 45M    2.0  10.0  30.0  $ 0.30  $   4,800
+$ 60M    4.0  10.0  30.0  $ 1.60  $  67,200
+$100M   10.0  20.0  30.0  $ 4.00  $ 182,400
+$250M   25.0  50.0  75.0  $10.00  $ 470,400
+@
+
+Read it from the top. At \$30 million the investors do not even get
+their money back, and common stock gets nothing at all. At \$45
+million, the headline would say that Larkspur was sold for \$45
+million, a company that started in someone's apartment; the
+investors get their \$42 million back, the common holders share \$3
+million, 30 cents a share, and after paying the 20-cent strike, your
+four years of work are worth \$4,800 before tax. At \$60 million the
+seed investors convert, because \$1.60 a share as common beats their
+80 cents a share as preferred, and common does much better. Only at
+\$100 million, the last round's post-money valuation, does common get
+the same \$4.00 a share the Series B investors paid; above that,
+everyone converts and every share is paid the same.
+
+That is why the \$100 million valuation in the recruiter's sentence
+does not tell you what your options are worth. It was the price of
+preferred stock with a \$42 million cushion under it. A sale for less
+than the money raised, or not much more, can pay common holders
+little or nothing, even when the sale sounds like a success.
+
+<<quiz:firms-modest-sale>>=
+{
+  "question": "A startup that raised $42 million with 1x non-participating preferred is sold for $45 million. Why do the common holders get so little?",
+  "choices": [
+    "Common stock is taxed at 90 percent",
+    "The preferred holders are paid their $42 million first, so common shares the remaining $3 million",
+    "Options expire when a company is sold",
+    "The founders take their shares first"
+  ],
+  "answer": 1,
+  "hint": "Who is first in the waterfall?",
+  "context": "The liquidation preference pays the preferred holders back before common gets anything. Converting to common would pay them less, so they take the preference."
+}
+@
+
+% ===================================================================
+\section{Holding, selling, and the stories you hear}
+\label{sec:firms-hold}
+% ===================================================================
+
+Once your shares vest, or once the company is public and you can
+sell, you face a choice the offer letter does not mention: keep the
+stock, or sell it. The author's experience:
+
+<<workbench:firms-holding>>=
+{
+  "title": "holding on",
+  "body": "The conventional wisdom is to sell equity as soon as you can and diversify. I didn't do that, and it paid off handsomely. I held onto stock until I had to buy a house.\n\nThe way options were handled at the beginning of my career predates RSUs. RSUs got rid of a lot of risks associated with exercising-and-holding traditional stock options. Lots of people got hurt by exercising and holding stock in the 1990s."
+}
+@
+
+Both halves of that are true, and so is the conventional wisdom. To
+see how, you need three ideas.
+
+\paragraph{Concentration risk.} To \emph{diversify} is to spread
+your savings across many investments, so that a disaster at any one
+of them cannot take most of what you have. Holding a lot of your
+employer's stock is the opposite: your savings and your paycheck
+depend on the same company. If it stumbles, the stock can fall in the
+same months that your job ends. That is why financial regulators and
+advisors warn employees against keeping too much of their savings in
+their own company's stock.
+
+\paragraph{Survivorship bias.} You hear from the people it worked
+for. An engineer who held stock that went up tenfold tells the story
+at dinner; an engineer who held stock that went to zero usually does
+not, and a company that failed has no alumni party. If you collect
+stories about holding stock, the sample is tilted toward the people
+it worked for, and the strategy looks better than it is. The same is
+true of startups, of programming languages chosen for an edge, and
+of almost any bold career move: you are hearing from the survivors.
+
+\paragraph{Both can be true.} The author held his stock, and in his
+case it paid off handsomely. The conventional advice is still the
+right default for most people, because it protects you in the cases
+where holding goes badly, and you cannot know in advance which case
+you are in. An experienced person who knows the company well, who
+can afford to lose what they are holding, and who holds it knowing
+the risk, is making a different decision from a new employee who
+holds because the stock has gone up lately. If you hold, know that
+you are choosing to, and how much of what you have depends on it.
+
+\subsection{Why RSUs were safer: exercise-and-hold}
+
+The author's second point is about how equity compensation changed
+during his career. In the 1990s most technology employees were paid
+in options. To own the shares you had to exercise: pay the strike
+price, and, for NSOs, pay income tax on the spread that year; for
+ISOs, the spread counted toward the alternative minimum tax. Many
+people exercised and then held the shares, to wait for the
+long-term capital gains rate or simply because the price kept going
+up.
+
+Here is the mechanism by which that hurt people, step by step.
+Suppose you exercise when the shares are worth far more than the
+strike. You pay the strike in cash, and the tax on a gain that
+exists only on paper, because you have not sold. Then the price
+collapses, as many technology stocks did when the dot-com boom ended
+in 2000 and 2001. The shares are now worth less than the tax you
+owe on them, and the tax is still due: it was calculated on the
+value the day you exercised. Selling the shares at a loss does not
+undo it in one step; in the US, capital losses beyond your capital
+gains can reduce other income by only \$3,000 a year. People ended
+up owing taxes larger than everything the shares were still worth.
+
+RSUs remove most of those risks. You never pay to acquire the shares.
+The tax at vesting is withheld out of the shares themselves, on the
+day you receive them, at that day's price, and at a public company
+you can sell the same day if you want to. You can never owe tax on
+shares you were not allowed to sell. What RSUs do not remove is the
+choice in the previous subsection: once they vest, holding them is
+an investment decision like any other.
+
+\maxim{A tax on a gain you have not sold is due even if the gain disappears.}
+
+<<quiz:firms-survivor>>=
+{
+  "question": "Everyone you know who held their company's stock got rich. What is the most important thing missing from that sample?",
+  "choices": [
+    "Nothing; it proves holding is best",
+    "The people who held and lost, who tell the story less often",
+    "The tax rate in their state",
+    "The name of each company"
+  ],
+  "answer": 1,
+  "hint": "Whose stories do you hear?",
+  "context": "Survivorship bias: the people it worked for tell the story. Holding concentrated stock can pay off, as it did for the author, and is still risky, which is why diversifying is the conventional advice."
+}
+@
+
+% ===================================================================
+\section{Weighing an offer}
+\label{sec:firms-weigh}
+% ===================================================================
+
+The author's advice to a new graduate weighing an offer, in his
+words: ``Figure out what your expenses will be and negotiate for a
+salary and equity package which is practical given the cost of
+living. The odds that the company will fail are much greater than
+it will succeed, and if it succeeds the value of the equity should
+be substantive. Salary is harder to negotiate after you are hired,
+whereas it has been my experience that you can get more equity after
+you get hired.''
+
+Take it one sentence at a time.
+
+\paragraph{Expenses first.} Before you compare equity, find out what
+it costs to live where the job is: rent, food, transportation,
+insurance, loan payments, and savings. Suppose that comes to \$5,500
+a month. The salary has to cover twelve months of that \emph{after}
+tax. With the lab's made-up flat rate of 25 percent:
+
+<<py:equity-offer>>=
+def needed_salary(monthly, tax_rate):
+    """Salary covering 12 months, after tax."""
+    return 12 * monthly / (1 - tax_rate)
+
+def option_value(price):
+    """Your options' payout in a sale, less strike."""
+    _, per_share = waterfall(price, FOUNDERS + POOL,
+                             SERIES)
+    return GRANT * max(per_share - STRIKE, 0)
+
+def expected(scenarios):
+    """Probability-weighted value of the scenarios."""
+    return sum(chance * value
+               for _, chance, value in scenarios)
+
+SCENARIOS = [  # made up, and failure is the likeliest
+    ("fails", 0.70, 0),
+    ("sold for $45M", 0.25, option_value(45e6)),
+    ("sold for $1B", 0.05, option_value(1e9)),
+]
+@
+
+<<py:equity-try-offer>>=
+need = needed_salary(5_500, TAX_RATE)
+print(f"needed salary: ${need:,.0f}")
+for name, chance, value in SCENARIOS:
+    print(f"{name:14} {chance:4.0%} ${value:>10,.0f}")
+ev = expected(SCENARIOS)
+print(f"expected value: ${ev:,.0f}, "
+      f"or ${ev / 4:,.0f} a year")
+@
+
+<<text:equity-try-offer-out>>=
+needed salary: $88,000
+fails           70% $         0
+sold for $45M   25% $     4,800
+sold for $1B     5% $ 1,910,400
+expected value: $96,720, or $24,180 a year
+@
+
+Both of the chapter's offers clear \$88,000 easily. If one did not,
+no amount of equity would fix it: you cannot pay rent with options.
+
+\paragraph{Failure is the likely case.} The scenarios in the lab are
+made up, but their shape follows the author's warning: failure is
+the most likely outcome, so it gets 70 percent. A modest sale gets
+25 percent, and a big one, \$1 billion, gets 5 percent. (A company
+that reached \$1 billion would probably have raised more rounds and
+diluted you further; the lab ignores that to keep the arithmetic
+short.) The \emph{expected value}, each outcome's value times its
+chance, added up, is \$96,720 over four years, about \$24,000 a year.
+Add that to Larkspur's \$130,000 salary and it looks close to
+Halvorsen's \$150,000 plus \$40,000 a year in stock units.
+
+Look at how the number is made, though. Almost all of it comes from
+the 5 percent case. Seven times in ten the options pay nothing, and
+the other quarter of the time they pay \$4,800. An expected value is
+the right way for a venture fund, with forty companies, to think,
+because over forty bets the average is what it actually gets. You
+take one bet. That is the author's point: the job has to make sense
+when the company fails, and ``if it succeeds the value of the equity
+should be substantive,'' large enough to be worth the risk you are
+taking.
+
+\paragraph{Negotiate salary now.} After you are hired, raises come
+in small, regular steps, and a large jump in salary usually means
+changing jobs. So the time to negotiate salary is before you sign.
+Equity is different: in the author's experience, you can get more of
+it after you are hired, through refreshers and grants when you take
+on more.
+
+\paragraph{Questions to ask.} The answers turn an option grant into
+something you can calculate, and a company that will not answer them
+is telling you something.
+\begin{itemize}
+\item How many shares are outstanding in total, counting the option
+  pool? (Your options are meaningless without the denominator.)
+\item What did the last round pay per share, and what is the current
+  409A value?
+\item How much preferred stock is there, with what preferences, and
+  are any participating or more than 1x?
+\item Are the options ISOs or NSOs? How long is the exercise window
+  after you leave? Can you exercise early?
+\item What is the vesting schedule, and how do refreshers work?
+\end{itemize}
+
+\paragraph{What to avoid.} In the author's words: ``startups which
+don't have a clear customer or a substantive product development
+plan, and avoid established companies if they aren't leading or
+growing.'' A startup with no clear customer has no way to find out
+whether it is working until the money runs out. A large company that
+is neither leading its market nor growing has fewer new projects,
+fewer promotions, and more reorganizations, and the skills you learn
+there age with its products.
+
+<<quiz:firms-negotiate>>=
+{
+  "question": "According to the author, which part of an offer is harder to change after you are hired?",
+  "choices": [
+    "Equity",
+    "Salary",
+    "The vesting schedule's cliff",
+    "Neither; both are fixed forever"
+  ],
+  "answer": 1,
+  "hint": "In his experience, one of them can grow later.",
+  "context": "Salary is harder to negotiate after you are hired. In the author's experience, more equity can come after you are hired."
+}
+@
+
+% ===================================================================
+\section{Choosing a market}
+\label{sec:firms-market}
+% ===================================================================
+
+The author's last piece of advice is about where to point your
+career, not which offer to sign: ``Don't glamorize startups, and
+don't make just any job in tech seem like the right play. Go for the
+hard problems and lucrative markets.'' A \emph{market} is the set of
+customers who buy a kind of product, and the companies competing to
+sell it to them. Some markets reward being better: customers pay more
+for a product that does something no other product can. Others
+reward only being cheaper, once every product does the job well
+enough.
+
+His own example comes from the end of 3dfx Interactive, a company
+that made graphics chips and cards in the 1990s. In December 2000,
+3dfx agreed to sell its graphics assets, including its patents and
+its brand, to NVIDIA, for \$70 million in cash and a million shares
+of NVIDIA stock; 3dfx's shareholders approved the sale and a plan to
+dissolve the company in March 2001, and the sale was completed in
+April 2001. Many of 3dfx's engineers had to decide where to go next.
+
+<<workbench:firms-market>>=
+{
+  "title": "why graphics, not networking",
+  "body": "When 3dfx folded at the end of the last century, a lot of my colleagues were contemplating joining networking startups, because at that time Cisco was rapidly growing via acquisitions. Jensen Huang recruited a bunch of us and made a pitch for joining NVIDIA by saying (I'm paraphrasing from memory here): \"Networks, by their nature, are bound by the constraints of the interface. If you make a gigabit router, there's no points for making a one-point-two-gigabit router. All you can compete on is cost. Real-time graphics is a performance-intensive problem, with plenty of runway for further improvements, and plenty of opportunities to distinguish your architecture from others.\""
+}
+@
+
+The pitch, as the author remembers it, is an argument about markets,
+and you can apply it to any job. In networking, a router connects to
+links whose speed is fixed by a standard; once it keeps up with a
+gigabit link, being faster than the link earns nothing, so
+competitors end up competing on price. In real-time graphics, there
+was no such ceiling: every game and every application wanted more
+than the hardware could do, so a better architecture could always
+win. Chapter~\ref{ch:ai} tells, in the author's words, how that
+headroom later carried graphics processors into scientific computing
+and AI.
+
+Notice what the argument does \emph{not} say. It does not say that
+startups are good, or that big companies are, or that one company
+was certain to win; plenty of graphics companies of that era are
+gone. It says to look for a problem where being better keeps being
+rewarded, in a market where customers pay for it. Those are the
+places where the hard work you do compounds, whether your employer
+is large or small.
+
+\maxim{Choose a problem where being better keeps paying, not a job that only sounds exciting.}
 
 % ===================================================================
 \section{Lab}
+\label{sec:firms-lab}
 % ===================================================================
 
-\notebooklink{ch48-companies}{Account for the shares a funding round creates.}
+\notebooklink{ch48-companies}{Write the waterfall: what common stock gets when a startup is sold.}
 
-The complete function prints 0.8 for the example above. The started
-function returns the fraction you held before the round, as a
-percent, and ignores the new shares. Make it account for the shares
-the round created.
+The lab is \texttt{equity.py}. You have already seen all of it but the
+end: the made-up company (\texttt{py:equity-company}), the funding
+rounds, vesting, the cost of exercising, the waterfall, and the
+offer. The program puts them together, and prints each table under
+a heading:
+
+<<pyfrag:equity-main>>=
+def main():
+    """Print the chapter's tables, in order."""
+    print("Funding rounds")
+    <<py:equity-try-rounds>>
+    print("\nVesting: 4 years, 1-year cliff")
+    <<py:equity-try-vesting>>
+    print("\nLeaving after two years, with NSOs")
+    <<py:equity-try-exercise>>
+    print("\nA sale; preferred in $ millions")
+    <<py:equity-try-waterfall>>
+    print("\nThe offer")
+    <<py:equity-try-offer>>
+
+if __name__ == "__main__":
+    main()
+@
+
+Run it from the lab folder:
+
+<<cookbook:equity-run>>=
+{
+  "title": "run the equity lab",
+  "steps": [
+    "cd labs/ch48-companies/projects/complete",
+    "python3 equity.py",
+    "python3 -m unittest -v"
+  ],
+  "note": "equity.py prints every table in this chapter, under five headings. The tests use fixed inputs and print OK at the end."
+}
+@
+
+It prints the tables you have seen in this chapter, in the same
+order, under five headings. The 21 tests check each function with
+fixed inputs: the cliff at 11, 12, and 13 months, the waterfall
+below, at, and above the preferences, a 2x preference, and the
+offer. The last lines of their output:
+
+<<text:equity-test-out>>=
+Ran 21 tests in 0.000s
+
+OK
+@
+
+\subsection{Your turn}
+
+The started copy, \texttt{projects/started/equity.py}, has every
+function but one. Its \texttt{waterfall} ignores the preferences and
+splits the sale among all the shares as if they were all common:
+
+<<text:equity-started-out>>=
+A sale; preferred in $ millions
+ sale   seed     A     B  common       you
+$ 30M    3.0   6.0   9.0  $ 1.20  $  48,000
+$ 45M    4.5   9.0  13.5  $ 1.80  $  76,800
+$ 60M    6.0  12.0  18.0  $ 2.40  $ 105,600
+$100M   10.0  20.0  30.0  $ 4.00  $ 182,400
+$250M   25.0  50.0  75.0  $10.00  $ 470,400
+@
+
+At \$45 million, the started copy says your options are worth
+\$76,800. The truth is \$4,800. Write \texttt{waterfall} so that the
+preferred holders take the greater of their preference and what they
+would get as common. Work it by hand first for \$45 million and \$60
+million, then make the tests pass:
+
+<<cookbook:equity-started>>=
+{
+  "title": "finish the waterfall",
+  "steps": [
+    "cd labs/ch48-companies/projects/started",
+    "python3 -m unittest -v",
+    "python3 equity.py"
+  ],
+  "note": "At first seven of the 21 tests fail: five waterfall tests, and the two offer tests that use waterfall. When waterfall is right, all of them pass and the sale table matches the one in this chapter."
+}
+@
+
+Then change the inputs to explore. Give Series B a 2x preference
+(\texttt{money * 2} in \texttt{SERIES}) and see what a \$100 million
+sale pays common now. Add a fourth round. Put in your own city's
+expenses. When you have a real offer someday, the program will take
+real numbers, and it will still not be advice.
 
 <<project:labs/ch48-companies/README.md>>=
-# Lab: the fraction after a round
+# Lab: equity.py, the arithmetic of startup equity
 
-    python3 labs/ch48-companies/projects/complete/dilution.py
+    cd labs/ch48-companies/projects/complete
+    python3 equity.py            # every table in the chapter
+    python3 -m unittest -v       # tests with fixed inputs
 
-Finish after_round in projects/started/dilution.py.
-The example should print 0.8.
+equity.py computes, for a made-up startup:
+
+- dilution across three funding rounds (pre-money, price, new shares);
+- a four-year vesting schedule with a one-year cliff;
+- the cash needed to exercise NSOs: the strike, and tax on the spread
+  at one flat, made-up rate;
+- a waterfall for 1x non-participating preferred stock: what each
+  series and each common share get at several sale prices;
+- an offer: the salary that covers your expenses, and the
+  probability-weighted value of options across made-up scenarios.
+
+Every number is fictional and the tax rule is simplified (US). This is
+not financial, legal, or tax advice.
+
+The started copy, projects/started/equity.py, splits a sale as if all
+shares were common. Write `waterfall` (look for TODO) until the tests
+pass.
 
 Notebook: `notebooks/ch48-companies.ipynb`.
 @
 
-<<project:labs/ch48-companies/projects/complete/dilution.py>>=
-<<py:dilution>>
+<<project:labs/ch48-companies/projects/complete/equity.py>>=
+<<py:equity-start>>
+
+<<py:equity-company>>
+
+<<py:equity-rounds>>
+
+<<py:equity-vesting>>
+
+<<py:equity-exercise>>
+
+<<py:equity-waterfall>>
+
+<<py:equity-offer>>
+
+<<pyfrag:equity-main>>
 @
 
-<<project:labs/ch48-companies/projects/started/dilution.py>>=
-def after_round(owned, existing, sold_fraction):
-    # TODO: account for the new shares the round creates.
-    return owned / existing
+<<project:labs/ch48-companies/projects/started/equity.py>>=
+<<py:equity-start>>
 
-print(round(100 * after_round(10_000, 1_000_000, 0.20), 2))
+<<py:equity-company>>
+
+<<py:equity-rounds>>
+
+<<py:equity-vesting>>
+
+<<py:equity-exercise>>
+
+def waterfall(price, common, series):
+    """Split a sale: 1x non-participating preferred,
+    then common.
+
+    series lists (name, shares, preference), all
+    equally senior. Returns ({name: dollars},
+    dollars for each common share).
+    """
+    # TODO: this pays every share the same, as if
+    # all were common. Make each series of preferred
+    # take the greater of its preference and what it
+    # would get by converting to common. If the sale
+    # cannot pay all the preferences, the series that
+    # keep them share the price in proportion to
+    # their preferences, and common gets nothing.
+    shares = common + sum(s for _, s, _ in series)
+    per_share = price / shares
+    paid = {name: count * per_share
+            for name, count, _ in series}
+    return paid, per_share
+
+<<py:equity-offer>>
+
+<<pyfrag:equity-main>>
+@
+
+<<project:labs/ch48-companies/projects/complete/test_equity.py>>=
+"""Tests for equity.py, with fixed, made-up inputs.
+
+Run in this folder: python3 -m unittest -v
+"""
+import unittest
+
+import equity
+
+SERIES = [("Seed", 2_500_000, 2_000_000),
+          ("Series A", 5_000_000, 10_000_000),
+          ("Series B", 7_500_000, 30_000_000)]
+COMMON = 10_000_000
+
+
+class RoundTests(unittest.TestCase):
+    def test_prices_and_totals(self):
+        rows = equity.rounds(8_000_000, 2_000_000, equity.RAISES)
+        self.assertEqual([r[2] for r in rows], [0.80, 2.00, 4.00])
+        self.assertEqual([r[4] for r in rows],
+                         [12_500_000, 17_500_000, 25_000_000])
+
+    def test_twenty_percent_round(self):
+        rows = equity.rounds(1_000_000, 0, [("A", 4e6, 1e6)])
+        name, money, price, new, total = rows[0]
+        self.assertEqual(new, 250_000)
+        self.assertAlmostEqual(10_000 / total, 0.008)
+
+    def test_series_are_one_x(self):
+        self.assertEqual(equity.SERIES, SERIES)
+
+
+class VestingTests(unittest.TestCase):
+    def test_nothing_before_the_cliff(self):
+        self.assertEqual(equity.vested(48_000, 0), 0)
+        self.assertEqual(equity.vested(48_000, 11), 0)
+
+    def test_a_quarter_at_the_cliff(self):
+        self.assertEqual(equity.vested(48_000, 12), 12_000)
+
+    def test_monthly_after(self):
+        self.assertEqual(equity.vested(48_000, 13), 13_000)
+        self.assertEqual(equity.vested(48_000, 30), 30_000)
+
+    def test_stops_at_four_years(self):
+        self.assertEqual(equity.vested(48_000, 48), 48_000)
+        self.assertEqual(equity.vested(48_000, 100), 48_000)
+
+    def test_rounds_down(self):
+        self.assertEqual(equity.vested(1_000, 13), 270)
+
+
+class ExerciseTests(unittest.TestCase):
+    def test_cost_spread_tax(self):
+        cost, spread, tax = equity.exercise(24_000, 0.20, 1.50, 0.25)
+        self.assertAlmostEqual(cost, 4_800)
+        self.assertAlmostEqual(spread, 31_200)
+        self.assertAlmostEqual(tax, 7_800)
+
+    def test_no_spread_no_tax(self):
+        cost, spread, tax = equity.exercise(1_000, 0.20, 0.20, 0.25)
+        self.assertAlmostEqual(spread, 0)
+        self.assertAlmostEqual(tax, 0)
+
+
+class WaterfallTests(unittest.TestCase):
+    def check_total(self, price, paid, per_share):
+        self.assertAlmostEqual(
+            sum(paid.values()) + COMMON * per_share, price, places=2)
+
+    def test_below_the_preferences(self):
+        paid, per_share = equity.waterfall(21e6, COMMON, SERIES)
+        self.assertEqual(per_share, 0)
+        self.assertAlmostEqual(paid["Seed"], 1e6)
+        self.assertAlmostEqual(paid["Series A"], 5e6)
+        self.assertAlmostEqual(paid["Series B"], 15e6)
+
+    def test_exactly_the_preferences(self):
+        paid, per_share = equity.waterfall(42e6, COMMON, SERIES)
+        self.assertEqual(per_share, 0)
+        self.assertAlmostEqual(paid["Series B"], 30e6)
+
+    def test_modest_sale(self):
+        paid, per_share = equity.waterfall(45e6, COMMON, SERIES)
+        self.assertAlmostEqual(per_share, 0.30)
+        self.assertAlmostEqual(paid["Seed"], 2e6)
+        self.check_total(45e6, paid, per_share)
+
+    def test_seed_converts(self):
+        paid, per_share = equity.waterfall(60e6, COMMON, SERIES)
+        self.assertAlmostEqual(per_share, 1.60)
+        self.assertAlmostEqual(paid["Seed"], 4e6)
+        self.assertAlmostEqual(paid["Series A"], 10e6)
+        self.check_total(60e6, paid, per_share)
+
+    def test_everyone_converts(self):
+        paid, per_share = equity.waterfall(250e6, COMMON, SERIES)
+        self.assertAlmostEqual(per_share, 10.0)
+        self.assertAlmostEqual(paid["Series B"], 75e6)
+        self.check_total(250e6, paid, per_share)
+
+    def test_order_of_series_does_not_matter(self):
+        backward = list(reversed(SERIES))
+        for price in (30e6, 45e6, 60e6, 100e6):
+            a = equity.waterfall(price, COMMON, SERIES)
+            b = equity.waterfall(price, COMMON, backward)
+            self.assertAlmostEqual(a[1], b[1])
+
+    def test_two_x_preference(self):
+        series = SERIES[:2] + [("Series B", 7_500_000, 60_000_000)]
+        paid, per_share = equity.waterfall(100e6, COMMON, series)
+        self.assertAlmostEqual(paid["Series B"], 60e6)
+        self.assertAlmostEqual(per_share, 40e6 / 17_500_000)
+
+
+class OfferTests(unittest.TestCase):
+    def test_needed_salary(self):
+        self.assertAlmostEqual(equity.needed_salary(5_500, 0.25), 88_000)
+
+    def test_option_value(self):
+        self.assertAlmostEqual(equity.option_value(30e6), 0)
+        self.assertAlmostEqual(equity.option_value(45e6), 4_800)
+        self.assertAlmostEqual(equity.option_value(1e9), 1_910_400)
+
+    def test_expected(self):
+        scenarios = [("a", 0.5, 0), ("b", 0.5, 100)]
+        self.assertAlmostEqual(equity.expected(scenarios), 50)
+        self.assertAlmostEqual(equity.expected(equity.SCENARIOS), 96_720)
+
+    def test_failure_is_likeliest(self):
+        chances = [c for _, c, _ in equity.SCENARIOS]
+        self.assertAlmostEqual(sum(chances), 1)
+        self.assertEqual(max(chances), equity.SCENARIOS[0][1])
+        self.assertEqual(equity.SCENARIOS[0][2], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch48-companies/projects/started/test_equity.py>>=
+<<project:labs/ch48-companies/projects/complete/test_equity.py>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch42-dilute>>=
+<<quiz:ch48-cliff>>=
 {
-  "question": "A round sells new shares. You still hold the same 10,000. What changed?",
+  "question": "A four-year grant with a one-year cliff, vesting monthly after the cliff. What vests on your first anniversary?",
   "choices": [
-    "Your count of shares fell",
-    "Your fraction of the company fell, because there are more shares now",
-    "The strike price is the company's revenue",
-    "A cliff means the shares are sold on the first day"
+    "Nothing; vesting starts then",
+    "One forty-eighth of the grant",
+    "One quarter of the grant, all at once",
+    "The whole grant"
+  ],
+  "answer": 2,
+  "hint": "Twelve of the 48 months arrive together.",
+  "context": "Nothing vests before the cliff. At the cliff, the first year's quarter vests at once; then the rest vests monthly or quarterly over the next three years."
+}
+@
+
+<<quiz:ch48-unvested>>=
+{
+  "question": "You leave a startup after two and a half years of a four-year grant. What happens to your unvested options?",
+  "choices": [
+    "You keep them until the company is sold",
+    "They are gone the day you leave",
+    "They vest at once because you left",
+    "They turn into RSUs"
   ],
   "answer": 1,
-  "hint": "10,000 stays 10,000. The denominator grew.",
-  "context": "Venture capital buys a fraction. Dilution is the arithmetic of that fraction. An option is a right to buy at a strike. Vesting, often four years with a one-year cliff, is the calendar. None of this is a prediction of what the shares are worth, and it is not advice."
+  "hint": "Vesting is earned by working there.",
+  "context": "Unvested options end when you leave. Vested options usually must be exercised, paid for, within a window, often about 90 days, or they expire too."
+}
+@
+
+<<quiz:ch48-option-share>>=
+{
+  "question": "Your offer says 48,000 options at a $0.20 strike. What do you have?",
+  "choices": [
+    "48,000 shares worth $0.20 each",
+    "The right to buy up to 48,000 shares at $0.20 each, as they vest",
+    "$9,600 in cash",
+    "48,000 shares of preferred stock"
+  ],
+  "answer": 1,
+  "hint": "An option is a right to buy.",
+  "context": "An option is not a share. Exercising all 48,000 would cost $9,600, plus any tax on the spread."
+}
+@
+
+<<quiz:ch48-dilution>>=
+{
+  "question": "A new round sells 20 percent of the company after the round. You hold 10,000 of 1,000,000 shares before it. What is your fraction after?",
+  "choices": [
+    "1 percent: your shares did not change",
+    "0.8 percent",
+    "0.2 percent",
+    "1.2 percent"
+  ],
+  "answer": 1,
+  "hint": "Everyone who was there before now shares 80 percent.",
+  "context": "1 percent times 0.8 is 0.8 percent. The round created 250,000 new shares, so 10,000 of 1,250,000. Your count is the same; the denominator grew."
+}
+@
+
+<<quiz:ch48-waterfall>>=
+{
+  "question": "Why can a company that raised $42 million in 1x non-participating preferred and sold for $45 million pay its common holders almost nothing?",
+  "choices": [
+    "Because the sale price is taxed first",
+    "Because the preferred holders take their $42 million first, and only $3 million is left for common",
+    "Because common stock always converts to preferred in a sale",
+    "Because employees' options are cancelled in every acquisition"
+  ],
+  "answer": 1,
+  "hint": "Who is first in the waterfall, and for how much?",
+  "context": "A liquidation preference pays the investors back before common gets anything. The last round's valuation priced preferred stock with that cushion, not common."
+}
+@
+
+<<quiz:ch48-409a>>=
+{
+  "question": "Why is a startup employee's strike price usually far below the price investors paid in the last round?",
+  "choices": [
+    "The company gives employees a discount on the same shares",
+    "The strike is set at the 409A value of common stock, which lacks the preferred stock's rights",
+    "The strike is set by the employee",
+    "Because the company expects to fail"
+  ],
+  "answer": 1,
+  "hint": "Investors and employees hold different kinds of shares.",
+  "context": "In the US, options are granted at the fair market value of common stock, usually estimated by an independent 409A valuation. Preferred stock, with a liquidation preference, is worth more per share."
+}
+@
+
+<<quiz:ch48-exercise-hold>>=
+{
+  "question": "In 2000 you exercised NSOs when the shares were worth far more than the strike, and held them. In 2001 the price collapsed. What happened to the tax on the spread?",
+  "choices": [
+    "It was cancelled automatically",
+    "It was still owed, because it was figured on the value the day you exercised",
+    "It was moved to the year you sell",
+    "It was paid by the company"
+  ],
+  "answer": 1,
+  "hint": "When is an NSO's spread taxed?",
+  "context": "An NSO's spread is ordinary income at exercise. A later fall in price does not change it, and in the US a capital loss can offset other income only $3,000 a year. RSUs avoid this: the tax is withheld from shares you receive and can sell."
+}
+@
+
+<<quiz:ch48-expected>>=
+{
+  "question": "Options have a 70 percent chance of paying $0, 25 percent of $4,800, and 5 percent of about $1.9 million. The expected value is about $97,000. Why might that number mislead you?",
+  "choices": [
+    "Because expected values are always wrong",
+    "Because almost all of it comes from the rare big exit; you take one bet, and the likeliest result is $0",
+    "Because the 25 percent case is the largest",
+    "Because options are worth their strike price"
+  ],
+  "answer": 1,
+  "hint": "A fund holds forty companies. How many do you work for?",
+  "context": "An expected value is what you average over many bets. A venture fund gets that average; an employee holds one company, and failure is the most likely outcome."
+}
+@
+
+<<quiz:ch48-market>>=
+{
+  "question": "In the pitch the author remembers, why was networking a weaker market for an engineer to bet a career on than real-time graphics?",
+  "choices": [
+    "Networking companies paid less in salary",
+    "Interfaces cap how fast a router needs to be, so companies end up competing on cost",
+    "Networking had no customers",
+    "Graphics had no competitors"
+  ],
+  "answer": 1,
+  "hint": "Is there a prize for a 1.2-gigabit router?",
+  "context": "Real-time graphics was performance-intensive with plenty of runway, so a better architecture kept being rewarded. The advice: go for hard problems and lucrative markets."
 }
 @
 
@@ -114,40 +1540,192 @@ print(round(100 * after_round(10_000, 1_000_000, 0.20), 2))
 \section{For more information}
 % ===================================================================
 
-A company's offer letter is the document that names the strike, the
-calendar, and the number of shares. This chapter is the vocabulary
-for reading it. The higher-education chapter is the catalog of the
-degrees. Chapter~\ref{ch:path} is the sequence this book recommends
-once those words are familiar.
+The best preparation for reading an offer is reading one before you
+need to. Ask an engineer you know to walk you through what the
+letter, the stock plan, and the grant agreement said, with the
+numbers hidden if they prefer. The Cooley GO site, written by a law
+firm that represents many startups, explains preferred stock, 409A
+valuations, early exercise, and exercise windows in plain language.
+The IRS's Publication 525 is the source for the US tax rules in this
+chapter, and Topic 427 is a one-page summary of how stock options are
+taxed. FINRA and the SEC's Investor.gov explain diversification and
+the risk of holding your employer's stock. For the investors' side,
+Sebastian Mallaby's \emph{The Power Law} is a readable history of
+venture capital, and Paul Graham's essays, starting with ``Beating
+the Averages'', are a founder's view of why startups take the risks
+they do.
 
 \subsection{References}
 
 \begin{itemize}
-\item Chapter~\ref{ch:roles} and Chapter~\ref{ch:degrees}.
+\item Internal Revenue Service, Publication 525, \emph{Taxable and
+  Nontaxable Income}: nonstatutory and statutory (incentive) stock
+  options, the alternative minimum tax adjustment, the three-month
+  employment rule, and the section 83(b) election.
+  \url{https://www.irs.gov/publications/p525}
+\item Internal Revenue Service, Topic no.~427, \emph{Stock options}.
+  \url{https://www.irs.gov/taxtopics/tc427}
+\item Internal Revenue Service, Topic no.~409, \emph{Capital gains
+  and losses} (the \$3,000 limit on deducting capital losses).
+  \url{https://www.irs.gov/taxtopics/tc409}
+\item Fidelity, ``What is a restricted stock unit (RSU)?'' (taxed at
+  vesting; withholding).
+  \url{https://www.fidelity.com/learning-center/personal-finance/what-is-an-rsu}
+\item Nick Feldman and Cody Peterson, ``Equity Vesting for Startups:
+  What founders and employees need to know''. Orrick, 2026 (four
+  years with a one-year cliff, a quarter vesting at the cliff).
+  \url{https://www.orrick.com/en/Insights/2026/04/Equity-Vesting-for-Startups-What-founders-and-employees-need-to-know}
+\item Cooley GO, ``What Is the Difference Between 409A Valuations and
+  Venture Capital Valuations?''
+  \url{https://www.cooleygo.com/what-is-the-difference-between-409a-valuations-and-venture-capital-valuations/}
+\item Cooley GO, glossary, ``Preferred Stock'' (non-participating and
+  participating preferred).
+  \url{https://www.cooleygo.com/glossary/preferred-stock/}
+\item Noah Pittard, ``Extending Post-Termination Option Exercise
+  Periods: What You Should Know''. Cooley GO.
+  \url{https://www.cooleygo.com/extending-post-termination-option-exercise-periods-what-you-should-know/}
+\item Cooley GO, ``Early Exercisable Stock Options: What You Need to
+  Know''.
+  \url{https://www.cooleygo.com/early-exercisable-stock-options-what-you-need-to-know/}
+\item Rishi Gupta, ``90-day exercise windows'', an argument for
+  longer exercise windows.
+  \url{https://cs.stanford.edu/~rishig/90-day-exercise-windows.html}
+\item Chris Dixon, ``Performance Data and the `Babe Ruth Effect' in
+  Venture Capital''. Andreessen Horowitz, June 8, 2015.
+  \url{https://a16z.com/performance-data-and-the-babe-ruth-effect-in-venture-capital/}
+\item Sebastian Mallaby, \emph{The Power Law: Venture Capital and the
+  Making of the New Future}. Penguin Press, 2022.
+\item US Securities and Exchange Commission, Investor.gov, glossary,
+  ``Initial public offering (IPO)'', and ``Asset Allocation and
+  Diversification''.
+  \url{https://www.investor.gov/introduction-investing/investing-basics/glossary/initial-public-offering-ipo}
+\item FINRA, ``Love Your Company Stock? Here's What to Know.''
+  \url{https://www.finra.org/investors/insights/love-your-company-stock-what-to-know}
+\item Paul Graham, ``Beating the Averages''. April 2001, revised April
+  2003; from a talk at the 2001 Franz Developer Symposium.
+  \url{https://www.paulgraham.com/avg.html}
+\item 3dfx Interactive, Inc., Form 10-K for fiscal year 2001, filed
+  with the SEC (the asset purchase agreement with NVIDIA of December
+  15, 2000; shareholder approval and the plan of dissolution, March
+  27, 2001; the sale completed April 18, 2001).
+  \url{https://www.sec.gov/Archives/edgar/data/1010026/000089161801500803/f72487e10-k.txt}
+\item Chapter~\ref{ch:roles}, Chapter~\ref{ch:degrees},
+  Chapter~\ref{ch:path}, Chapter~\ref{ch:langs}, and
+  Chapter~\ref{ch:ai}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Cliff.} The first stretch of a vesting calendar, often a year, during which none of the grant is yours yet.
-\paragraph{Dilution.} The shrinking of your fraction when the company creates new shares. Your count of shares need not change.
-\paragraph{Option.} The right to buy a share later at a strike price fixed today.
-\paragraph{Strike.} The price in an option. It is not a promise about what the share will be worth.
-\paragraph{Vesting.} The calendar that says when a grant becomes yours. Four years, monthly, after a one-year cliff, is a common shape.
-\paragraph{Venture capital.} Money that buys a fraction of a company, from a fund that hopes a later sale is worth more than that fraction cost.
+\paragraph{409A valuation.} In the US, an independent estimate of the fair market value of a private company's common stock, used to set the strike price of its options.
+\paragraph{Acquisition.} One company buying another, for cash, stock, or both; one kind of exit.
+\paragraph{Alternative minimum tax (AMT).} In the US, a second way of calculating income tax that you pay if it comes out higher. The spread on exercised incentive stock options counts toward it.
+\paragraph{Cliff.} The first stretch of a vesting schedule, usually a year, during which nothing vests. At the cliff, that whole stretch's share, often a quarter of the grant, vests at once.
+\paragraph{Common stock.} The shares founders and employees hold, and what an exercised option becomes. It is paid after preferred stock in a sale.
+\paragraph{Concentration risk.} The risk of having much of what you own in one investment, such as your employer's stock, so that one failure takes most of it.
+\paragraph{Dilution.} The shrinking of your fraction of a company when it creates new shares. Your number of shares does not change.
+\paragraph{Diversify.} To spread savings across many investments, so that no single failure can take most of them.
+\paragraph{Exercise.} To use an option: pay the strike price and receive the share.
+\paragraph{Exercise window.} How long you have after leaving a company to exercise vested options, often about 90 days, before they expire.
+\paragraph{Exit.} The event that lets a private company's shareholders turn shares into money: an acquisition or an IPO. Also called a liquidity event.
+\paragraph{Expected value.} The sum of each outcome's value times its probability: the average over many repeated bets.
+\paragraph{Incentive stock option (ISO).} In the US, an employee stock option with no regular income tax at exercise, though the spread counts for the alternative minimum tax; held long enough, the gain is a long-term capital gain.
+\paragraph{Initial public offering (IPO).} A company's first sale of its shares to the public on a stock exchange; one kind of exit.
+\paragraph{Liquidation preference.} The right of preferred stock to be paid back, often once (1x) what it paid, before common stock gets anything in a sale or shutdown.
+\paragraph{Non-participating preferred.} Preferred stock whose holders, in a sale, take the greater of their preference or what they would get as common, but not both.
+\paragraph{Nonqualified stock option (NSO).} In the US, a stock option whose spread at exercise is taxed as ordinary income. Also called a nonstatutory stock option.
+\paragraph{Option pool.} Shares a company sets aside for the stock options it will grant to employees.
+\paragraph{Post-money valuation.} A company's agreed value just after a funding round: the pre-money valuation plus the money raised.
+\paragraph{Power law.} A distribution in which a few outcomes are vastly larger than all the rest combined, as with venture capital returns.
+\paragraph{Pre-money valuation.} The value that investors and founders agree a company has just before a funding round.
+\paragraph{Preferred stock.} Shares, usually sold to investors, with extra rights such as a liquidation preference.
+\paragraph{Refresher.} An additional equity grant, often yearly or with a promotion, that keeps your equity vesting after the first grant.
+\paragraph{Restricted stock unit (RSU).} A promise to give you one share of stock when it vests. You do not pay for it; in the US its value at vesting is taxed as income.
+\paragraph{Round.} One raising of money from investors in exchange for new shares: seed, Series A, Series B, and so on.
+\paragraph{Section 83(b) election.} In the US, a choice filed with the IRS within 30 days of receiving unvested shares, to be taxed on them then rather than as they vest.
+\paragraph{Spread.} The fair market value of the shares minus the strike price you pay for them.
+\paragraph{Stock option.} The right, but not the obligation, to buy a share at a fixed strike price before a deadline.
+\paragraph{Strike price.} The fixed price at which an option lets you buy a share. Also called the exercise price.
+\paragraph{Survivorship bias.} The error of judging from the cases that survived, because the failures are less visible; you hear from the people it worked for.
+\paragraph{Venture capital.} Money invested by funds in young, fast-growing companies in exchange for shares, in the hope that a few become very large.
+\paragraph{Vesting.} The schedule on which equity becomes yours as you keep working. Four years with a one-year cliff is the most common.
+\paragraph{Waterfall.} The order in which the money from a sale is paid out: preferences first, then common.
 
 <<beamer:ch48>>=
 \title{Companies and equity}
-\subtitle{A fraction, and what a round does to it}
+\subtitle{Established corporations, startups, venture capital, equity compensation}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
+  \note{Not financial, legal, or tax advice. Every number is made up.}
 \end{frame}
-\begin{frame}{The arithmetic, not the advice}
+\begin{frame}{Agenda}
+  \begin{enumerate}
+    \item Two offers; kinds of employer
+    \item Startup stages
+    \item Funding: rounds, valuation, dilution, the power law, exits
+    \item Pay: salary, RSUs, options, 409A, ISO and NSO
+    \item Preferred, common, and the waterfall
+    \item Holding or selling; weighing an offer; choosing a market
+    \item Questions; next time, the lab: \texttt{equity.py}
+  \end{enumerate}
+\end{frame}
+\begin{frame}{Big company or startup}
   \begin{itemize}
-    \item An established company has a payroll. A startup often asks one person to do two jobs.
-    \item A round that is 20 percent of the company afterward turns a 1 percent grant into 0.8 percent.
-    \item Vesting is a calendar. Worth is a different question.
+    \item Big company: teaches you its tools, flows, status, and bugs.
+    \item Startup: you help build them, and do jobs outside your title.
+    \item Startups try unproven technology for an edge (Graham, ``Beating the Averages'').
+    \item For a new graduate: a growing startup beats a very early one.
+  \end{itemize}
+\end{frame}
+\begin{frame}{A round, and your fraction}
+  \begin{itemize}
+    \item Post-money = pre-money + money raised.
+    \item Price = pre-money / shares before; new shares = money / price.
+    \item Larkspur: 0.480\% $\to$ 0.384\% $\to$ 0.274\% $\to$ 0.192\%.
+    \item VCs need a few huge wins: about 6\% of deals, 60\% of returns.
+  \end{itemize}
+\end{frame}
+\begin{frame}{RSUs and options}
+  \begin{itemize}
+    \item Four years, one-year cliff: a quarter at the cliff, then monthly or quarterly.
+    \item RSU: a share when it vests; taxed as income then (US).
+    \item Option: the right to \emph{buy} at the strike; you must pay.
+    \item NSO: spread taxed at exercise. ISO: AMT. Window: often 90 days.
+  \end{itemize}
+\end{frame}
+\begin{frame}[fragile]{The waterfall: \$42M of 1x preferred}
+\footnotesize
+\begin{verbatim}
+ sale   seed     A     B  common       you
+$ 30M    1.4   7.1  21.4  $ 0.00  $       0
+$ 45M    2.0  10.0  30.0  $ 0.30  $   4,800
+$ 60M    4.0  10.0  30.0  $ 1.60  $  67,200
+$100M   10.0  20.0  30.0  $ 4.00  $ 182,400
+$250M   25.0  50.0  75.0  $10.00  $ 470,400
+\end{verbatim}
+  \note{A sale that sounds like a success can pay common almost nothing.}
+\end{frame}
+\begin{frame}{Holding, and the stories you hear}
+  \begin{itemize}
+    \item Conventional wisdom: sell and diversify (concentration risk).
+    \item The author held, and it paid off handsomely. Both are true.
+    \item Survivorship bias: you hear from the people it worked for.
+    \item Exercise-and-hold: tax on a paper gain stays due if the price falls.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Weighing an offer}
+  \begin{itemize}
+    \item Expenses first; salary must cover them.
+    \item Failure is the likeliest outcome; if it succeeds, the equity should be substantive.
+    \item Negotiate salary before you sign; equity can grow later.
+    \item Avoid: no clear customer; established but not leading or growing.
+    \item Go for hard problems and lucrative markets.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Questions}
+  \begin{itemize}
+    \item Next time: the lab, \texttt{equity.py}: write the waterfall.
   \end{itemize}
 \end{frame}
 \end{document}
