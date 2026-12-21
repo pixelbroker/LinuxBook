@@ -7,12 +7,17 @@
 \section{A roll sheet grew a structure}
 % ===================================================================
 
-The shell pipeline in Chapter~\ref{ch:text} counts identical lines. That is
-enough for a file of repeated sentences. It gets awkward the moment
-the line has fields you care about separately: a date, a name, and
-whether your friend made it to robotics. Python is the language
-this book uses when the program should be obvious to the next
-reader and the runtime cost does not matter yet.
+The shell pipeline in Chapter~\ref{ch:text} counts identical lines.
+That is enough for a file of repeated sentences. It gets awkward the
+moment a line has fields you care about separately: a date, whether
+your friend made it to robotics, and the friend's name. Python is a
+programming language whose programs read close to a description of
+what you want done. This book uses it when a program should be clear
+to the next reader and its speed does not matter yet.
+
+Start with a program. Open your editor, type the lines below into a
+file named \texttt{roll.py}, and keep the indentation exactly as
+printed: four spaces for each level.
 
 <<py:count-levels>>=
 text = """2026-04-02 present Mia
@@ -32,46 +37,153 @@ for status, n in sorted(counts.items()):
     print(f"{n:4d}  {status}")
 @
 
+Then run it from the directory you saved it in:
+
+<<text:pyl-roll-run>>=
+$ python3 roll.py
+   1  absent
+   3  present
+@
+
+If you see those two lines, Python works on your machine. If the
+shell says \texttt{python3: command not found}, install it from the
+sidebar. If Python says \texttt{IndentationError}, one line's spaces
+do not match the lines around it.
+
 \marginphoto{guido.jpg}{Guido van Rossum, who started Python in 1989 and released it in 1991.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-A dictionary is the count you previously built with
-\texttt{sort | uniq -c}. You gave up the constant memory of the
-pipeline and gained the ability to look at a column. A comment line
-and a blank line fall out because they do not start with a year.
-That is a parser, a small one, and it is already more than
-\texttt{grep} wants to be.
+<<package:python3>>=
+{
+  "name": "Python 3",
+  "install": "sudo apt install python3 python3-venv python3-pip",
+  "home": "https://www.python.org/",
+  "docs": "https://docs.python.org/3/",
+  "tour": "https://docs.python.org/3/tutorial/",
+  "note": "Most desktop installs already have python3; python3 --version tells you. python3-venv and python3-pip are for the virtual-environment section. This chapter's output comes from Python 3.13, the version in Debian 13.",
+  "fedora": "sudo dnf install python3 python3-pip"
+}
+@
+
+Here is what each part does. The rest of the chapter takes every
+piece slowly, so a line you do not follow yet is fine.
+
+\begin{itemize}
+\item The three double quotes start a string, a piece of text, that
+  runs over several lines until the next three quotes.
+\item \texttt{counts = \{\}} makes an empty \emph{dictionary}, a
+  table that maps a key (here a status word) to a value (how many
+  times it appeared).
+\item \texttt{for line in text.splitlines():} repeats the indented
+  lines below it once for each line of the text. The indentation is
+  how Python knows which lines are inside the loop.
+\item \texttt{line.split()} breaks a line at its spaces into a list
+  of words. \texttt{parts[0]} is the first word, \texttt{parts[1]}
+  the second.
+\item \texttt{continue} skips to the next line. The comment line and
+  any blank line are skipped because they do not start with a year.
+\item \texttt{counts.get(status, 0)} reads the count so far, or 0 the
+  first time a status appears.
+\item \texttt{f"\{n:4d\}  \{status\}"} is an \emph{f-string}: text
+  with values filled in. \texttt{:4d} prints the number four
+  characters wide.
+\end{itemize}
+
+The dictionary is the count you built before with
+\texttt{sort | uniq -c}. The difference is that the program can look
+at one field of each line, the status, and ignore the rest. That is a
+\emph{parser}, a program that reads text with a structure, and it is
+already more than \texttt{grep} wants to be.
+
+% WORKBENCH: the author's Python story (questionnaire Part B) goes here
 
 % ===================================================================
-\section{The language, briefly and honestly}
+\section{Talking to Python: the REPL and pydoc}
 % ===================================================================
 
-Python is indentation-sensitive because Guido van Rossum was tired of
-languages that made block structure a matter of braces the eye could
-miss. The block under \texttt{if}, \texttt{for}, \texttt{while}, and
-\texttt{def} is the indented suite that follows the colon. Tabs and
-spaces must not mix. Configure your editor to insert spaces.
+A file is one way to give Python a program. The other is to type at
+it. Run \texttt{python3} with no file name and you get the
+\emph{REPL}, short for read, evaluate, print, loop: it reads a line,
+runs it, prints the value, and waits for the next.
 
-Names point at objects. Assignment does not copy. \texttt{a = b}
-makes two names for one object, which matters the first time you
-mutate a list you thought you had duplicated. \texttt{b.copy()} or
-\texttt{b[:]} is the shallow copy. Integers and strings are
-immutable, so the surprise usually arrives as a list or a dictionary.
+<<text:pyl-repl>>=
+$ python3
+Python 3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0] on linux
+Type "help", "copyright", "credits" or "license" for more information.
+>>> 2 + 3
+5
+>>> len("robotics")
+8
+>>>
+@
 
-Python 3, which is the only Python this book uses, made \texttt{print}
-a function and made text Unicode. A \texttt{str} is text. A
-\texttt{bytes} is bytes. The boundary is \texttt{encode} and
-\texttt{decode}, and the usual codec on Linux is UTF-8. If you open a
-file in text mode, Python decodes it for you. If a log is not UTF-8,
-say so: \texttt{Path.read\_text(encoding="latin-1")} or, better, find
-out why the log is lying.
+The \texttt{>>>} is Python's prompt, the way \texttt{\$} is the
+shell's. Your version line and date will differ. Press Control-D to
+leave; since Python 3.13 the word \texttt{exit} works too. The REPL is
+the fastest way to find out what one line does. A program you want to
+keep goes in a file.
 
-Functions are values. A \texttt{def} binds a name. The standard
-library is large and dull on purpose: \texttt{json}, \texttt{csv},
-\texttt{sqlite3}, \texttt{subprocess}, \texttt{argparse}. Prefer it
-to a third-party package until the standard library is actually the
-thing in your way. Chapter~\ref{ch:data} uses \texttt{csv} and \texttt{statistics}
-for that reason. The next section is what you do on the day the
-standard library is the thing in your way.
+Python carries its own manual. Inside the REPL, \texttt{help(len)}
+shows the page for \texttt{len}; press \texttt{q} to leave it. From the
+shell, \texttt{python3 -m pydoc} prints the same page. The
+\texttt{-m} flag means ``run this module as a program'', and you will
+see it again with \texttt{venv}, \texttt{pip}, and \texttt{unittest}.
+
+<<text:pyl-pydoc>>=
+$ python3 -m pydoc len
+Help on built-in function len in module builtins:
+
+len(obj, /)
+    Return the number of items in a container.
+@
+
+\texttt{python3 -m pydoc str.split} explains a string method, and
+\texttt{python3 -m pydoc pathlib} a whole module. The full manual,
+with examples, is at \url{https://docs.python.org/3/}.
+
+% ===================================================================
+\section{Values, types, and names}
+% ===================================================================
+
+Every value in Python has a \emph{type}, which decides what you can
+do with it. \texttt{type()} tells you which one you have.
+
+<<py:pyl-types>>=
+print(type(7), type(7.0), type("7"))
+print(type(True), type(None))
+print(7 / 2, 7 // 2, 7 % 2, 2 ** 10)
+print(2 ** 100)
+print(0.1 + 0.2)
+print(int("42") + 1, str(42) + "1")
+@
+
+<<text:pyl-types-out>>=
+<class 'int'> <class 'float'> <class 'str'>
+<class 'bool'> <class 'NoneType'>
+3.5 3 1 1024
+1267650600228229401496703205376
+0.30000000000000004
+43 421
+@
+
+An \texttt{int} is a whole number, and it has no size limit:
+\texttt{2 ** 100} (two to the hundredth power) prints all 31 digits. A
+\texttt{float} is a number with a fractional part, stored in binary,
+so \texttt{0.1 + 0.2} comes out a hair over \texttt{0.3};
+Chapter~\ref{ch:float} explains why. \texttt{/} always gives a float.
+\texttt{//} divides and drops the remainder, and \texttt{\%} gives the
+remainder. A \texttt{str} is text, \texttt{True} and \texttt{False} are
+the two \texttt{bool} values, and \texttt{None} is the value that means
+``nothing here''. \texttt{int("42")} turns text into a number and
+\texttt{str(42)} turns a number into text. Python never does that
+conversion for you: \texttt{"7" + 7} is an error, not 14 and not
+\texttt{"77"}.
+
+\subsection{Names point at objects}
+
+\texttt{x = 7} does not put 7 in a box named \texttt{x}. It makes the
+name \texttt{x} point at the object 7. Assignment never copies, so
+\texttt{right = left} makes two names for one object. That matters the
+first time you change a list you thought you had duplicated.
 
 <<py:alias>>=
 left = ["a"]
@@ -83,6 +195,125 @@ copied.append("c")
 print("left unchanged by the copy:", left)
 print("copied:", copied)
 @
+
+<<text:pyl-alias-out>>=
+same object: ['a', 'b']
+left unchanged by the copy: ['a', 'b']
+copied: ['a', 'b', 'c']
+@
+
+\texttt{left.copy()} or \texttt{left[:]} makes a new list with the
+same items. Numbers and strings are \emph{immutable}: no operation
+changes them in place, so sharing them is harmless. The surprise
+always arrives as a list, a dictionary, or a set, which are
+\emph{mutable}.
+
+\maxim{Assignment gives an object another name; it never makes a copy.}
+
+\subsection{Indentation is the structure}
+
+The lines under \texttt{if}, \texttt{for}, \texttt{while}, and
+\texttt{def} belong to it because they are indented under the line that
+ends in a colon. Where C and JavaScript use braces, Python uses the
+indentation you would have written anyway, so the shape you see is the
+shape the program has. Use four spaces per level, never tabs mixed with
+spaces, and set your editor to insert spaces when you press Tab
+(Chapter~\ref{ch:ide}).
+
+% ===================================================================
+\section{Strings}
+% ===================================================================
+
+Text is the thing you will handle most, and \texttt{str} has a method,
+a function that belongs to the value, for most things you want to do
+to it. You call a method with a dot: \texttt{name.upper()}.
+
+<<py:pyl-strings>>=
+name = "Ada Lovelace"
+print(len(name), name.upper(), name.lower())
+print(name.split())
+print(name[0], name[-1], name[:3], name[4:])
+print("Love" in name, name.startswith("Ada"))
+print(name.replace("Ada", "A."))
+print("  padded  ".strip() + "|")
+print("-".join(["2026", "04", "02"]))
+@
+
+<<text:pyl-strings-out>>=
+12 ADA LOVELACE ada lovelace
+['Ada', 'Lovelace']
+A e Ada Lovelace
+True True
+A. Lovelace
+padded|
+2026-04-02
+@
+
+Square brackets pick characters by position, counting from 0.
+\texttt{name[0]} is the first character and \texttt{name[-1]} the
+last. A \emph{slice} \texttt{name[start:stop]} takes the characters
+from \texttt{start} up to, but not including, \texttt{stop}; leave
+either one out to mean ``from the beginning'' or ``to the end''. So
+\texttt{name[:3]} is the first three characters and \texttt{name[4:]}
+everything from position 4. Slices work the same way on lists.
+
+Strings are immutable. \texttt{replace}, \texttt{upper}, and
+\texttt{strip} return a new string and leave \texttt{name} alone; if
+you want the result, assign it to a name.
+
+An f-string, a string with an \texttt{f} before the opening quote,
+fills in whatever is between braces. After a colon inside the braces
+comes a format: a width, a number of decimal places, an alignment.
+
+<<py:pyl-fstrings>>=
+member, score = "Mia", 8.456
+print(f"{member} scored {score}")
+print(f"{member} scored {score:.1f}")
+print(f"[{member:<6}] [{member:>6}] [{42:5d}]")
+print(f"{score * 10 = }")
+@
+
+<<text:pyl-fstrings-out>>=
+Mia scored 8.456
+Mia scored 8.5
+[Mia   ] [   Mia] [   42]
+score * 10 = 84.56
+@
+
+\texttt{:.1f} rounds to one decimal place. \texttt{:<6} and
+\texttt{:>6} pad to six characters on the left or right, and
+\texttt{:5d} pads a whole number to five. The last line is a debugging
+trick: an \texttt{=} after the expression prints the expression and
+its value.
+
+\subsection{Text and bytes}
+
+Python 3 makes text Unicode: a \texttt{str} is a sequence of
+characters from any language. A file on disk, or a message on the
+network, is \emph{bytes}. The step from one to the other is an
+\emph{encoding}, and the usual one on Linux is UTF-8, in which an
+English letter is one byte and an accented letter is two or more.
+\texttt{encode} turns text into bytes and \texttt{decode} turns bytes
+back into text.
+
+<<py:pyl-bytes>>=
+word = "café"
+data = word.encode("utf-8")
+print(len(word), len(data), data)
+print(data.decode("utf-8"))
+@
+
+<<text:pyl-bytes-out>>=
+4 5 b'caf\xc3\xa9'
+café
+@
+
+Four characters, five bytes: the \texttt{é} takes two. The
+\texttt{b} in front marks a \texttt{bytes} value, and
+\texttt{\textbackslash xc3\textbackslash xa9} is the two bytes written
+in hexadecimal. You rarely call \texttt{encode} yourself, because
+\texttt{open} does it when you name the encoding, as the section on
+files shows.
 
 <<quiz:bytes>>=
 {
@@ -100,41 +331,815 @@ print("copied:", copied)
 @
 
 % ===================================================================
-\section{pip, venv, and requirements.txt}
+\section{Lists, tuples, dictionaries, and sets}
 % ===================================================================
 
-The roll-sheet program imports nothing but the standard library.
-NumPy, Jupyter, and the quiz widgets are libraries someone else
-published, and Python has to be able to find them in a directory.
-The directory that belongs to Debian's Python is the wrong one.
-That interpreter is shared by the system. Two projects that share
-one copy of a library discover the problem on the day one of them
-needs a newer version, and a tool you did not know was written in
-Python can discover it with them. Debian marks the system
-interpreter externally managed, which is PEP~668, and pip refuses
-to write there. The refusal is the habit you want.
+Python has four built-in ways to hold several values. Each answers a
+different question.
 
-A virtual environment is a directory that holds a Python and a
+<<py:pyl-collections>>=
+team = ["Mia", "Sam", "Ana"]          # list
+team.append("Dev")
+team.sort()
+print(team, len(team), team[1])
+
+day = ("2026-04-02", "present", "Mia")  # tuple
+date, status, who = day
+print(who, "was", status, "on", date)
+
+grades = {"Mia": 10, "Sam": 9}         # dict
+grades["Ana"] = 11
+print(grades["Sam"], grades.get("Zoe"))
+print("Mia" in grades)
+for who, g in grades.items():
+    print(who, g)
+
+seen = {"Mia", "Sam", "Mia"}           # set
+seen.add("Ana")
+print(sorted(seen), "Sam" in seen)
+@
+
+<<text:pyl-collections-out>>=
+['Ana', 'Dev', 'Mia', 'Sam'] 4 Dev
+Mia was present on 2026-04-02
+9 None
+True
+Mia 10
+Sam 9
+Ana 11
+['Ana', 'Mia', 'Sam'] True
+@
+
+Everything after a \texttt{\#} is a \emph{comment}, a note for the
+reader that Python ignores.
+
+\begin{description}
+\item[A list] \texttt{[...]}, is an ordered sequence you can change:
+  append, remove, sort. Use it for ``these things, in this order'':
+  the lines of a file, the members of a team.
+\item[A tuple] \texttt{(...)}, is a fixed group of values, usually of
+  different kinds, like one row of the roll sheet. You cannot change
+  it after you make it. \texttt{date, status, who = day}
+  \emph{unpacks} it into three names at once.
+\item[A dictionary] \texttt{\{key: value\}}, looks things up by key.
+  Use it whenever you would say ``for each name, its grade''.
+  \texttt{grades["Zoe"]} is an error when there is no Zoe;
+  \texttt{grades.get("Zoe")} returns \texttt{None} instead. A
+  dictionary remembers the order you added keys in.
+\item[A set] \texttt{\{...\}} with no colons, holds each value once
+  and answers ``is this in here?'' quickly. The duplicate Mia
+  disappears. A set has no order, which is why the example sorts it
+  before printing. An empty set is \texttt{set()}, because
+  \texttt{\{\}} is already an empty dictionary.
+\end{description}
+
+A dictionary key, and a member of a set, must be immutable: a string,
+a number, or a tuple, never a list.
+
+% ===================================================================
+\section{Deciding and repeating}
+% ===================================================================
+
+\texttt{if} runs its block when a condition is true. \texttt{elif}
+(``else if'') tries another condition, and \texttt{else} catches
+everything left.
+
+<<py:pyl-if>>=
+def describe(score):
+    if score >= 9:
+        return "great"
+    elif score >= 6:
+        return "fine"
+    else:
+        return "keep practising"
+
+for s in [10, 7, 3]:
+    print(s, describe(s))
+print(5 < 7 and "a" != "b", not [])
+@
+
+<<text:pyl-if-out>>=
+10 great
+7 fine
+3 keep practising
+True True
+@
+
+The comparisons are \texttt{==} (equal; one \texttt{=} is assignment),
+\texttt{!=}, \texttt{<}, \texttt{<=}, \texttt{>}, and \texttt{>=}, and
+they combine with the words \texttt{and}, \texttt{or}, and
+\texttt{not}. An empty list, an empty string, 0, and \texttt{None}
+count as false in a condition, which is why \texttt{not []} is
+\texttt{True}. The \texttt{def} line makes a function; the next
+section is about those.
+
+\texttt{for} goes through anything you can step through: a list, the
+characters of a string, the lines of a file, the keys of a dictionary.
+Three helpers cover most loops.
+
+<<py:pyl-loops>>=
+print(list(range(5)), list(range(2, 11, 4)))
+names = ["Mia", "Sam", "Ana"]
+scores = [8, 10, 9]
+for i, name in enumerate(names, start=1):
+    print(i, name)
+for name, score in zip(names, scores):
+    print(f"{name:4} {score}")
+
+total, rounds = 1, 0
+while total < 100:
+    total *= 2
+    rounds += 1
+print(rounds, "doublings reach", total)
+@
+
+<<text:pyl-loops-out>>=
+[0, 1, 2, 3, 4] [2, 6, 10]
+1 Mia
+2 Sam
+3 Ana
+Mia  8
+Sam  10
+Ana  9
+7 doublings reach 128
+@
+
+\texttt{range(5)} counts 0, 1, 2, 3, 4: five numbers, stopping before
+5, the same rule as a slice. \texttt{range(2, 11, 4)} starts at 2 and
+steps by 4. \texttt{enumerate} hands you a counter beside each item,
+so you never need \texttt{for i in range(len(names))}. \texttt{zip}
+walks two lists side by side and stops at the shorter one.
+\texttt{while} repeats as long as its condition is true; something in
+the loop has to make it false eventually, or the loop runs until you
+press Control-C. \texttt{total *= 2} is short for
+\texttt{total = total * 2}. Inside any loop, \texttt{break} leaves the
+loop and \texttt{continue} skips to the next turn.
+
+% ===================================================================
+\section{Functions}
+% ===================================================================
+
+A \emph{function} is a named piece of program that takes values,
+called \emph{arguments}, and gives one back with \texttt{return}. You
+have been calling functions all along: \texttt{print},
+\texttt{len}, \texttt{sorted}. \texttt{def} makes your own.
+
+<<py:pyl-functions>>=
+def average(scores, places=1):
+    """The mean of a list of scores, rounded."""
+    return round(sum(scores) / len(scores), places)
+
+print(average([8, 10, 9]))
+print(average([8, 10, 8]), average([8, 10, 8], 3))
+print(average(places=0, scores=[8, 10, 8]))
+@
+
+<<text:pyl-functions-out>>=
+9.0
+8.7 8.667
+9.0
+@
+
+The string right under the \texttt{def} line is a \emph{docstring}:
+\texttt{help(average)} shows it, so it is the place to say what the
+function does. \texttt{places=1} gives the argument a \emph{default},
+used when the caller leaves it out. The last call passes both
+arguments by name, as \emph{keyword arguments}, which lets a caller
+give them in any order and makes a call with several numbers readable.
+A function that reaches its end without \texttt{return} returns
+\texttt{None}.
+
+Defaults have one trap, and nearly everyone falls in once. The default
+value is made a single time, when Python reads the \texttt{def}, and
+every call that leaves the argument out shares that one object. A
+mutable default, like an empty list, remembers what earlier calls did
+to it.
+
+<<py:pyl-default-trap>>=
+def add_member(name, roster=[]):
+    roster.append(name)
+    return roster
+
+print(add_member("Mia"))
+print(add_member("Sam"))
+
+def add_member_fixed(name, roster=None):
+    if roster is None:
+        roster = []
+    roster.append(name)
+    return roster
+
+print(add_member_fixed("Mia"))
+print(add_member_fixed("Sam"))
+@
+
+<<text:pyl-default-trap-out>>=
+['Mia']
+['Mia', 'Sam']
+['Mia']
+['Sam']
+@
+
+The second call to \texttt{add\_member} was meant to start a new
+roster and found Mia already on it. The fix is the
+\texttt{None} default: each call that leaves the roster out makes a
+fresh list. \texttt{is None} asks whether the value is the
+\texttt{None} object itself.
+
+Functions are values, like numbers and strings. You can hand one to
+another function. \texttt{sorted} takes a \texttt{key} function and
+sorts by whatever it returns:
+
+<<py:pyl-key>>=
+grades = {"Mia": 10, "Sam": 9, "Ana": 11}
+print(sorted(grades))
+print(sorted(grades, key=grades.get))
+print(sorted(grades.items(), key=lambda kv: -kv[1]))
+@
+
+<<text:pyl-key-out>>=
+['Ana', 'Mia', 'Sam']
+['Sam', 'Mia', 'Ana']
+[('Ana', 11), ('Mia', 10), ('Sam', 9)]
+@
+
+Sorting a dictionary sorts its keys. \texttt{key=grades.get} sorts the
+names by grade. \texttt{lambda kv: -kv[1]} is a one-line function with
+no name: given a (name, grade) pair, it returns the grade made
+negative, so the highest grade comes first.
+
+\subsection{Comprehensions}
+
+Building a list with a loop is so common that Python has a short form
+for it, the \emph{comprehension}. Read it as ``this expression, for
+each item, if a condition holds.''
+
+<<py:pyl-comprehensions>>=
+scores = [8, 10, 9, 4]
+print([s * 10 for s in scores])
+print([s for s in scores if s >= 8])
+names = ["Mia", "Sam", "Ana"]
+print({n: len(n) for n in names})
+print(sorted({n[0] for n in ["Mia", "Max", "Sam"]}))
+print(sum(s for s in scores if s >= 8))
+@
+
+<<text:pyl-comprehensions-out>>=
+[80, 100, 90, 40]
+[8, 10, 9]
+{'Mia': 3, 'Sam': 3, 'Ana': 3}
+['M', 'S']
+27
+@
+
+Square brackets make a list, braces with a colon a dictionary, and
+braces without one a set. Inside \texttt{sum(...)} the comprehension
+needs no brackets of its own; Python hands the values to
+\texttt{sum} one at a time without building a list. A set has no order, so the example sorts it before printing. Use a comprehension when it fits on a line and
+reads like a sentence. When it needs two \texttt{if}s and a nested
+loop, write the loop.
+
+% ===================================================================
+\section{When something goes wrong: exceptions}
+% ===================================================================
+
+When Python cannot do what a line asks, it raises an
+\emph{exception}: it stops the program and prints a
+\emph{traceback}, the list of calls it was in the middle of. Save these
+three lines as \texttt{scores.py} and run them:
+
+<<pyfrag:pyl-keyerror>>=
+scores = {"Mia": 8, "Sam": 10}
+print(scores["Mia"])
+print(scores["Zoe"])
+@
+
+<<text:pyl-traceback>>=
+$ python3 scores.py
+8
+Traceback (most recent call last):
+  File "/home/you/scores.py", line 3, in <module>
+    print(scores["Zoe"])
+          ~~~~~~^^^^^^^
+KeyError: 'Zoe'
+$ echo $?
+1
+@
+
+Read a traceback from the bottom. The last line is the kind of error
+and its detail: a \texttt{KeyError}, because there is no key
+\texttt{'Zoe'}. Above it are the file, the line number, the line
+itself, and carets under the part that failed. The program stopped at
+line 3, after line 2 had printed, and the exit status is 1, so the
+shell knows it failed. When a traceback goes through several
+functions, each one gets a \texttt{File ...} line, oldest at the top;
+the bottom one is where it broke. Chapter~\ref{ch:debug} goes further.
+
+A program that expects a problem can catch it with
+\texttt{try} and \texttt{except}. It can also \texttt{raise} an
+exception of its own when it is handed something it cannot use.
+
+<<py:pyl-exceptions>>=
+def parse_score(text):
+    """A score from 0 to 10, from text such as '8'."""
+    n = int(text)
+    if not 0 <= n <= 10:
+        raise ValueError(f"score out of range: {n}")
+    return n
+
+for raw in ["8", "eleven", "12"]:
+    try:
+        score = parse_score(raw)
+    except ValueError as err:
+        print(f"skipped {raw!r}: {err}")
+    else:
+        print("score", score)
+    finally:
+        print("  checked", raw)
+@
+
+<<text:pyl-exceptions-out>>=
+score 8
+  checked 8
+skipped 'eleven': invalid literal for int() with base 10: 'eleven'
+  checked eleven
+skipped '12': score out of range: 12
+  checked 12
+@
+
+The \texttt{try} block runs. If a \texttt{ValueError} is raised
+anywhere inside it, even deep inside \texttt{int}, Python jumps to the
+matching \texttt{except}, and \texttt{err} names the exception so you
+can print its message. The \texttt{else} block runs only when nothing
+went wrong. The \texttt{finally} block runs every time, error or not,
+which makes it the place for cleanup. (\texttt{!r} in the f-string
+prints the value the way you would type it, quotes included.)
+
+\texttt{int("eleven")} raised a \texttt{ValueError} on its own.
+\texttt{12} is a perfectly good number, so \texttt{parse\_score} raised
+one itself, with a message saying what was wrong. Name the exception
+you expect. A bare \texttt{except:} also catches your typos and
+Control-C, and hides the bug you most need to see.
+
+<<quiz:python-except>>=
+{
+  "question": "parse_score raises ValueError for a score of 12. Why raise instead of returning -1?",
+  "choices": [
+    "Python functions cannot return negative numbers",
+    "A caller that forgets to check for -1 carries on with a wrong score. An exception stops the program, or is caught on purpose, with a message saying what was wrong",
+    "raise is faster than return",
+    "ValueError prints in red"
+  ],
+  "answer": 1,
+  "hint": "What happens to a -1 nobody checks?",
+  "context": "A special return value is often forgotten, and the program keeps going with nonsense. An exception cannot be ignored by accident: either someone writes an except for it, or the traceback says exactly where it came from."
+}
+@
+
+% ===================================================================
+\section{Files, paths, and modules}
+% ===================================================================
+
+\texttt{open} connects your program to a file. The \texttt{with}
+statement closes the file when its block ends, even if an exception
+leaves the block early, so you cannot forget.
+
+<<py:pyl-files>>=
+import tempfile
+from pathlib import Path
+
+folder = Path(tempfile.mkdtemp())
+roll = folder / "roll.txt"
+with open(roll, "w", encoding="utf-8") as f:
+    f.write("2026-04-02 present Mia\n")
+    f.write("2026-04-02 absent Sam\n")
+    f.write("# coach was late\n")
+    f.write("2026-04-03 present Mia\n")
+
+with open(roll, encoding="utf-8") as f:
+    for line in f:
+        print(line.rstrip("\n"))
+@
+
+<<text:pyl-files-out>>=
+2026-04-02 present Mia
+2026-04-02 absent Sam
+# coach was late
+2026-04-03 present Mia
+@
+
+\texttt{tempfile.mkdtemp()} makes a new, empty directory under
+\texttt{/tmp}, so the example cannot overwrite anything of yours.
+\texttt{"w"} opens the file for writing, replacing what was there;
+\texttt{"a"} appends, and leaving the mode out reads. \texttt{write}
+adds no newline, so each string ends in \texttt{\textbackslash n}.
+Reading, a \texttt{for} loop gets one line at a time, newline
+included, which \texttt{rstrip("\textbackslash n")} removes.
+
+Always say \texttt{encoding="utf-8"}. Without it, Python versions
+before 3.15 use whatever encoding the system's language settings name.
+That is UTF-8 on nearly every Linux machine, but not on every
+computer that will ever run your program, and a file written on one
+and read on another comes back garbled. Naming the encoding makes the
+program mean the same thing everywhere.
+
+\texttt{pathlib} is the standard library's way to handle paths. A
+\texttt{Path} knows its parts, and the \texttt{/} operator joins
+paths, as you saw with \texttt{folder / "roll.txt"}.
+
+<<py:pyl-pathlib>>=
+print(roll.name, roll.stem, roll.suffix)
+print(roll.parent == folder, roll.exists())
+text = roll.read_text(encoding="utf-8")
+print(text.count("present"), "present lines")
+notes = folder / "notes.md"
+notes.write_text("hi\n", encoding="utf-8")
+print(sorted(p.name for p in folder.iterdir()))
+print(sorted(p.name for p in folder.glob("*.txt")))
+@
+
+<<text:pyl-pathlib-out>>=
+roll.txt roll .txt
+True True
+2 present lines
+['notes.md', 'roll.txt']
+['roll.txt']
+@
+
+\texttt{read\_text} and \texttt{write\_text} open, read or write, and
+close in one call, which is all a small file needs. \texttt{iterdir}
+lists a directory and \texttt{glob} lists the names that match a
+pattern, the way the shell's \texttt{*} does. \texttt{Path.home()} is
+your home directory and \texttt{Path.cwd()} the current one.
+
+\subsection{Modules and the main guard}
+
+A \emph{module} is a file of Python that another file can use.
+\texttt{import pathlib} loads the standard library's module; your own
+\texttt{roll\_count.py}, sitting in the same directory, is the module
+\texttt{roll\_count}, and \texttt{import roll\_count} runs it and gives
+you its functions as \texttt{roll\_count.status\_counts}.
+\texttt{from pathlib import Path} brings one name in directly.
+
+Running a file and importing it both execute every line in it. That is
+a problem for a file that is both a tool and a library: importing it to
+test one function should not also run the whole tool. Python sets the
+name \texttt{\_\_name\_\_} (two underscores on each side) to
+\texttt{"\_\_main\_\_"} in the file you ran, and to the module's own
+name in a file that was imported. So the last lines of a tool are:
+
+<<pyfrag:pyl-main-guard>>=
+if __name__ == "__main__":
+    raise SystemExit(main())
+@
+
+Run as \texttt{python3 roll\_count.py}, the condition is true and
+\texttt{main} runs. Imported by a test, the condition is false, and the
+test gets the functions without the side effects. \texttt{raise
+SystemExit(n)} ends the program with exit status \texttt{n}, the
+number the shell reads as \texttt{\$?}: 0 for success, anything else
+for failure. The next section builds that tool.
+
+% ===================================================================
+\section{Classes and dataclasses}
+% ===================================================================
+
+A \emph{class} is a type you define: it bundles some data with the
+functions, called methods, that work on it. Every value you have used
+so far is an object of some class; \texttt{str} and \texttt{dict} are
+classes. Here is one of your own.
+
+<<py:pyl-class>>=
+class Tally:
+    """Counts how many times each word is added."""
+
+    def __init__(self):
+        self.counts = {}
+
+    def add(self, word):
+        n = self.counts.get(word, 0)
+        self.counts[word] = n + 1
+
+    def most(self):
+        return max(self.counts, key=self.counts.get)
+
+t = Tally()
+for w in ["present", "absent", "present"]:
+    t.add(w)
+print(t.counts, t.most())
+@
+
+<<text:pyl-class-out>>=
+{'present': 2, 'absent': 1} present
+@
+
+\texttt{Tally()} makes a new object and calls \texttt{\_\_init\_\_} to
+set it up. \texttt{self} is the object the method was called on, so
+\texttt{t.add("present")} runs \texttt{add} with \texttt{self} as
+\texttt{t}, and \texttt{self.counts} is that object's own dictionary.
+Two \texttt{Tally} objects keep two separate counts.
+
+Often a class only holds a few named fields, a record. Writing
+\texttt{\_\_init\_\_} for that by hand is dull, so the standard library
+writes it for you. A line starting with \texttt{@} right above a class
+is a \emph{decorator}, which changes the class; \texttt{@dataclass}
+adds an \texttt{\_\_init\_\_}, a readable printout, and \texttt{==}
+built from the fields you list.
+
+<<py:pyl-dataclass>>=
+from dataclasses import dataclass
+
+@dataclass
+class Member:
+    name: str
+    grade: int
+    visits: int = 0
+
+    def visit(self):
+        self.visits += 1
+
+mia = Member("Mia", 10)
+mia.visit()
+print(mia)
+print(mia == Member("Mia", 10, 1))
+@
+
+<<text:pyl-dataclass-out>>=
+Member(name='Mia', grade=10, visits=1)
+True
+@
+
+\texttt{name: str} is a \emph{type hint}: it documents the kind of
+value meant to go there. Python does not check it when the program
+runs, though editors and checkers do. Reach for a dataclass when a
+tuple's fields need names, and for a plain class when an object has
+real behavior to hide behind its methods. Chapter~\ref{ch:cpp} has
+the same idea in C++, where classes do much more work.
+
+% ===================================================================
+\section{Worked example: a command-line tool}
+% ===================================================================
+
+Now put the pieces together: a program called
+\texttt{roll\_count.py} that reads a roll sheet named on the command
+line, skips lines that do not start with a date, and prints a count by
+status. It uses only the standard library, so it needs no
+installation. It is this chapter's lab.
+
+The counting is one function that knows nothing about files: it takes
+text and returns a dictionary.
+
+<<py:roll-count-imports>>=
+import argparse
+import sys
+from pathlib import Path
+@
+
+<<py:level-counts>>=
+def is_date(word):
+    """True for a date written like 2026-04-02."""
+    return (len(word) == 10 and word[4] == "-"
+            and word[:4].isdigit())
+
+def status_counts(text):
+    """Count each status word in a roll sheet.
+
+    A line counts if it starts with a date and has
+    a status word after it. Others are skipped.
+    """
+    counts = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or not is_date(parts[0]):
+            continue
+        counts[parts[1]] = counts.get(parts[1], 0) + 1
+    return counts
+@
+
+The program around it reads the command line with \texttt{argparse},
+the standard library's module for options and arguments. You describe
+what the program accepts; \texttt{argparse} writes the \texttt{--help}
+text, rejects a command line that does not fit, and hands back the
+values.
+
+<<py:roll-count-main>>=
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Count a roll sheet's statuses.")
+    parser.add_argument("roll", type=Path,
+                        help="the roll sheet")
+    parser.add_argument("--only", metavar="STATUS",
+                        help="print only this count")
+    args = parser.parse_args(argv)
+    try:
+        text = args.roll.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        print(f"no such file: {args.roll}",
+              file=sys.stderr)
+        return 1
+    counts = status_counts(text)
+    if args.only:
+        print(counts.get(args.only, 0))
+        return 0
+    for status, n in sorted(counts.items()):
+        print(f"{n:4d}  {status}")
+    return 0
+@
+
+\texttt{add\_argument("roll", type=Path)} declares one required
+argument and turns it into a \texttt{Path}. A name that starts with
+\texttt{--} is an option, which the user may leave out; its value is
+then \texttt{None}. \texttt{parse\_args(argv)} reads the list you give
+it, or the real command line when \texttt{argv} is \texttt{None}. A
+missing file is an error the user can fix, so \texttt{main} catches it
+and prints one plain line to standard error instead of a traceback.
+\texttt{main} returns an exit status rather than exiting, which lets
+a test or a notebook call it and look at the number.
+
+A notebook can call \texttt{main} with a list in place of the command
+line. The roll sheet from the files section is still there:
+
+<<py:level-demo>>=
+print(main([str(roll)]))
+print(main([str(roll), "--only", "present"]))
+print(main([str(folder / "nope.txt")]))
+@
+
+<<text:pyl-level-demo-out>>=
+   1  absent
+   2  present
+0
+2
+0
+1
+@
+
+The third call printed \texttt{no such file: ...} to standard error,
+which a notebook shows in red and the listing above leaves out; it
+returned 1. Saved as a file that ends with the main guard, the same
+program runs from the shell:
+
+<<text:pyl-roll-count-run>>=
+$ python3 roll_count.py roll.txt
+   1  absent
+   4  present
+$ python3 roll_count.py roll.txt --only absent
+1
+$ python3 roll_count.py
+usage: roll_count.py [-h] [--only STATUS] roll
+roll_count.py: error: the following arguments are required: roll
+$ echo $?
+2
+$ python3 roll_count.py --help
+usage: roll_count.py [-h] [--only STATUS] roll
+
+Count a roll sheet's statuses.
+
+positional arguments:
+  roll           the roll sheet
+
+options:
+  -h, --help     show this help message and exit
+  --only STATUS  print only this count
+@
+
+You wrote none of the usage text, and the exit status 2 is the usual
+one for ``you called me wrong''. The lab's \texttt{roll.txt} has one
+more line than the file in the files section, so the counts differ.
+
+\subsection{One test with unittest}
+
+A \emph{test} is a small program that calls your code with an input
+whose answer you already know and complains if the answer is
+different. Chapter~\ref{ch:tdd} makes tests a way of working, with
+the \texttt{pytest} runner. The standard library has its own runner,
+\texttt{unittest}, which is enough to start.
+
+<<py:pyl-unittest>>=
+import io
+import unittest
+
+class StatusCountsTest(unittest.TestCase):
+    def test_counts_each_status(self):
+        text = ("2026-04-02 present Mia\n"
+                "2026-04-02 absent Sam\n"
+                "2026-04-03 present Mia\n")
+        self.assertEqual(status_counts(text),
+                         {"present": 2, "absent": 1})
+
+    def test_skips_lines_without_a_date(self):
+        text = "# coach was late\n\nMia present\n"
+        self.assertEqual(status_counts(text), {})
+
+loader = unittest.defaultTestLoader
+suite = loader.loadTestsFromTestCase(StatusCountsTest)
+out = io.StringIO()
+result = unittest.TextTestRunner(stream=out).run(suite)
+print(result.testsRun, "tests,",
+      len(result.failures), "failures")
+@
+
+<<text:pyl-unittest-out>>=
+2 tests, 0 failures
+@
+
+A test class inherits from \texttt{unittest.TestCase}, and each
+method whose name starts with \texttt{test} is one test.
+\texttt{assertEqual} fails the test, with a message showing both
+values, when they differ. The last four lines run the tests inside a
+notebook and print a summary; in a file, you let the runner find the
+tests instead. The lab has a file named \texttt{test\_roll\_count.py};
+from its directory:
+
+<<text:pyl-unittest-run>>=
+$ python3 -m unittest test_roll_count
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+@
+
+Each dot is a test that passed; an \texttt{F} is one that failed,
+and the runner then prints what it expected and what it got. Add
+\texttt{-v} to see each test's name. The time will differ on your
+machine. In the started copy of the lab the same command ends in
+\texttt{FAILED (failures=2)}: the tests describe the finished
+program, and they pass when you have written it.
+
+% ===================================================================
+\section{Virtual environments and pip}
+% ===================================================================
+
+Everything so far came with Python. NumPy, Jupyter, and the quiz
+widgets are libraries other people published, and Python has to find
+them in a directory on your disk. The directory that belongs to
+Debian's Python is the wrong one. That interpreter is shared by the
+whole system, and programs you did not know were written in Python
+depend on the versions apt put there. Two projects that share one copy
+of a library discover the problem on the day one of them needs a newer
+version.
+
+So Debian 12 and later, and Ubuntu since 23.04, mark the system Python
+\emph{externally managed}, following the proposal PEP~668, and pip
+refuses to install into it. A PEP, a Python Enhancement Proposal, is
+the document in which a change to Python is proposed and decided. Even
+after you install \texttt{python3-pip}, this is what you see:
+
+<<text:pyl-pep668>>=
+$ python3 -m pip install cowsay
+error: externally-managed-environment
+
+× This environment is externally managed
+...
+    If you wish to install a non-Debian-packaged Python package,
+    create a virtual environment using python3 -m venv path/to/venv.
+...
+hint: See PEP 668 for the detailed specification.
+@
+
+The \texttt{...} lines stand for lines left out here. The message
+names the two good ways forward: Debian's own package of the library
+(\texttt{apt install python3-}\emph{name}), or a virtual environment.
+The refusal is the habit you want. The full message also mentions
+\texttt{--break-system-packages}, a flag that turns the refusal off;
+leave it alone, and never run pip with \texttt{sudo}.
+
+A \emph{virtual environment} is a directory that holds a Python and a
 private library folder for one project.
 \texttt{python3 -m venv .venv} creates it. The name \texttt{.venv}
 is the usual one, a hidden directory next to the program.
-\texttt{bin/python3} inside it is an interpreter whose search for
-libraries starts in this directory. \texttt{bin/pip} installs into
-this directory. The command \texttt{. .venv/bin/activate} puts that
-\texttt{bin} first on your \texttt{PATH} for the current shell, so
-a bare \texttt{python3} and a bare \texttt{pip} are the project's.
-The prompt grows a \texttt{(.venv)} so you can see it.
-\texttt{deactivate} puts the old \texttt{PATH} back. Closing the
-terminal does too. The directory stays. A new shell does not see
-it until you activate again.
+\texttt{.venv/bin/python3} is an interpreter that looks for libraries
+in that directory first, and \texttt{.venv/bin/pip} installs into it.
+The command \texttt{. .venv/bin/activate} (a dot, a space, then the
+path, as in Chapter~\ref{ch:shell}) puts that \texttt{bin} first on
+your \texttt{PATH} for the current shell, so a bare \texttt{python3}
+and a bare \texttt{pip} are the project's. The prompt grows a
+\texttt{(.venv)} so you can see it. \texttt{deactivate} puts the old
+\texttt{PATH} back, and so does closing the terminal. The directory
+stays. A new shell does not see it until you activate again.
+
+<<text:pyl-venv-run>>=
+$ python3 -m venv .venv
+$ . .venv/bin/activate
+(.venv) $ which python3
+/home/you/project/.venv/bin/python3
+(.venv) $ python3 -m pip --version
+pip 25.1.1 from /home/you/project/.venv/lib/python3.13/site-packages/pip (python 3.13)
+(.venv) $ deactivate
+$
+@
+
+On Debian, \texttt{python3 -m venv} needs the \texttt{python3-venv}
+package. Without it, Python stops with ``The virtual environment was
+not created successfully because ensurepip is not available'' and
+names the package to install. The Python sidebar at the start of the
+chapter installs it. On Fedora, \texttt{venv} works with no extra
+package.
 
 This repository already lists \texttt{.venv/} in
 \texttt{.gitignore}. The environment is rebuilt from the list of
 libraries. It is a build product, the way a compiled program is.
-On Debian, \texttt{python3 -m venv} needs the \texttt{python3-venv}
-package. Without it, Python tells you that \texttt{ensurepip} is
-missing. \texttt{python3-pip} is the installer. Both are in the
-sidebar below.
 
 pip downloads from PyPI, the Python Package Index, into whichever
 environment is active.
@@ -147,7 +1152,7 @@ Naming the interpreter matters. \texttt{python3 -m pip} runs the
 installer that belongs to that \texttt{python3}. After you
 activate, that is the one in \texttt{.venv}. A pin asks for one
 version: \texttt{python3 -m pip install 'numpy==2.2.0'}. The quotes
-keep the shell from eating the equals signs.
+keep the shell from reading the \texttt{=} signs itself.
 \texttt{python3 -m pip show numpy} prints the version and the
 directory it landed in. \texttt{python3 -m pip uninstall numpy}
 removes it from this environment.
@@ -164,22 +1169,29 @@ import sys
 from pathlib import Path
 
 print(sys.prefix)
-req = Path("requirements.txt")
-if req.is_file():
-    print(req.read_text().rstrip())
+for req in [Path("requirements.txt"),
+            Path("../requirements.txt")]:
+    if req.is_file():
+        print(req.read_text().split())
+        break
 else:
-    print("requirements.txt is at the repository root.")
+    print("No requirements.txt here.")
 @
 
 \texttt{sys.prefix} is the directory of the interpreter that is
 running. Started from the activated environment, it ends in
-\texttt{.venv}, and a pip install in that same shell lands beside
-it. Started from Debian's Python, it is a path under \texttt{/usr}.
-The four names in the file are the quiz widgets, Jupyter, NumPy,
-and SymPy. Nothing is pinned. A pin is the right line when a
-program has been tested against one version and a newer one would
-change an answer. An unpinned name is the right line when you want
-a current release that still imports the way the chapter imports it.
+\texttt{.venv}, and a pip install in that same shell lands beside it.
+Started from Debian's Python, it is \texttt{/usr}. The second line
+lists the file's names: the quiz widgets (\texttt{ipywidgets}),
+Jupyter, NumPy, SymPy, pandas, Matplotlib, and SciPy. The program
+looks in the current directory and the one above, because a notebook
+runs in \texttt{notebooks/}. (The \texttt{else} under a \texttt{for}
+runs only when the loop finished without a \texttt{break}.)
+
+Nothing in the file is pinned. A pin is the right line when a program
+has been tested against one version and a newer one would change an
+answer. An unpinned name is the right line when you want a current
+release that still imports the way the chapter imports it.
 
 \texttt{python3 -m pip freeze} writes every installed distribution
 and the exact version, including libraries you never named because
@@ -194,7 +1206,10 @@ way to get NumPy. It puts the distribution's copy where every
 program on the machine can import it. Use the package manager when
 you want that version and you are not inside a project environment.
 Use pip inside the virtual environment when the project carries its
-own list, which is what the notebooks in this book do.
+own list, which is what the notebooks in this book do. For a
+command-line program from PyPI that you want everywhere, not a
+library, Debian's \texttt{pipx} package installs each program in a
+virtual environment of its own.
 
 <<cookbook:venv>>=
 {
@@ -234,12 +1249,13 @@ import re
 table = """name,score
 Mia,8
 Sam,10
-"Ada Lovelace",9
+"Lovelace, Ada",9
 """
 rows = list(csv.DictReader(io.StringIO(table)))
 print([row["name"] for row in rows])
 
-save = {"level": 3, "lives": 2, "names": [row["name"] for row in rows]}
+names = [row["name"] for row in rows]
+save = {"level": 3, "lives": 2, "names": names}
 print(json.dumps(save))
 restored = json.loads(json.dumps(save))
 print("lives", restored["lives"])
@@ -249,43 +1265,50 @@ print(re.findall(r"[A-Z][a-z]+", blob))
 print(re.findall(r"\d+", blob))
 @
 
-\texttt{DictReader} uses the first line as the keys, so
-\texttt{row["name"]} does not depend on counting commas yourself.
-The quotes around Ada Lovelace are why you do not
-\texttt{split(",")} a CSV by hand. \texttt{json.dumps} and
-\texttt{json.loads} are a pair: one writes, one reads, and the
-value that comes back is a dictionary and a list, not a string.
-\texttt{re.findall} returns every match. The pattern
-\texttt{[A-Z][a-z]+} is ``a capital, then lowercase letters,''
-which is a rough way to find names and a bad way to find them in
-every language. It is here so you can see the tool, not so you
-trust it with real names.
+<<text:pyl-scores-out>>=
+['Mia', 'Sam', 'Lovelace, Ada']
+{"level": 3, "lives": 2, "names": ["Mia", "Sam", "Lovelace, Ada"]}
+lives 2
+['Mia', 'Sam']
+['8', '10']
+@
+
+\texttt{io.StringIO} wraps a string so it reads like a file;
+\texttt{csv} wants a file, and a real program would pass it one from
+\texttt{open(..., newline="")}. \texttt{DictReader} uses the first line
+as the keys, so \texttt{row["name"]} does not depend on counting
+commas yourself. The comma inside \texttt{"Lovelace, Ada"} is why you
+do not \texttt{split(",")} a CSV by hand: the quotes say it is part of
+the name. \texttt{json.dumps} and \texttt{json.loads} are a pair: one
+writes, one reads, and the value that comes back is a dictionary and a
+list, not a string. \texttt{re.findall} returns every match. The
+\texttt{r} before the pattern makes a \emph{raw string}, in which a
+backslash is an ordinary character, so \texttt{\textbackslash d}
+(``a digit'') reaches \texttt{re} intact. The pattern
+\texttt{[A-Z][a-z]+} is ``a capital, then lowercase letters,'' which is
+a rough way to find names and a bad way to find them in every language.
+It is here so you can see the tool, not so you trust it with real
+names.
 
 <<py:numpy-mean>>=
 try:
     import numpy as np
 except ImportError:
-    print("NumPy is not installed. sudo apt install python3-numpy  # or: sudo dnf install python3-numpy")
+    print("NumPy is not installed; see the sidebar.")
 else:
     scores = np.array([8, 10, 9], dtype=float)
     print("mean", scores.mean(), "max", scores.max())
 @
 
-Three scores are enough to call a mean. Chapter~\ref{ch:math}
-gives the array a shape, and it treats a symbolic expression as a
-different object from a list of samples.
-
-<<package:python3>>=
-{
-  "name": "Python 3",
-  "install": "sudo apt install python3 python3-venv python3-pip",
-  "home": "https://www.python.org/",
-  "docs": "https://docs.python.org/3/",
-  "tour": "https://docs.python.org/3/tutorial/",
-  "note": "The tutorial is the right next thing after this chapter. venv keeps a project's libraries out of the system Python.",
-  "fedora": "sudo dnf install python3 python3-pip"
-}
+<<text:pyl-numpy-out>>=
+mean 9.0 max 10.0
 @
+
+\texttt{import numpy as np} loads NumPy under the short name everyone
+uses. If it is missing, the \texttt{except ImportError} branch says so
+instead of stopping with a traceback. Three scores are enough to call a
+mean. Chapter~\ref{ch:math} gives the array a shape, and it treats a
+symbolic expression as a different object from a list of samples.
 
 <<package:numpy>>=
 {
@@ -294,7 +1317,7 @@ different object from a list of samples.
   "home": "https://numpy.org/",
   "docs": "https://numpy.org/doc/stable/",
   "tour": "https://numpy.org/doc/stable/user/absolute_beginners.html",
-  "note": "If you would rather install it inside the virtual environment from the cookbook above, pip install numpy does the same job for that environment only.",
+  "note": "If you would rather install it inside the virtual environment from the cookbook above, python3 -m pip install numpy does the same job for that environment only.",
   "fedora": "sudo dnf install python3-numpy"
 }
 @
@@ -306,7 +1329,8 @@ different object from a list of samples.
 The programs in this chapter are files, and a file is what you ship.
 While you are still finding out whether a line works, saving a file
 and running it from the top is a slow way to try one expression.
-Jupyter is the other way.
+The REPL is one answer. Jupyter is a better one when you want to keep
+what you tried.
 
 A notebook is a document made of cells. Some cells are prose. Some
 cells are code. When you run a code cell, the text is sent to a
@@ -330,8 +1354,10 @@ Treat the output as a cache. The cells are the program. Do not edit
 the JSON by hand. When the experiment becomes something another
 person should run from the shell, keep that program as a
 \texttt{.py} file, the way the lab does. The notebook is where you
-explore. The module is what you ship. The function later in this
-chapter is written so that both can call it.
+explore. The module is what you ship. That is why
+\texttt{status\_counts} and \texttt{main} take their input as
+arguments: a notebook cell, a test, and the command line can all call
+them.
 
 Jupyter grew out of IPython. Fernando P\'erez started that project
 so a scientific session could keep the commentary next to the
@@ -367,12 +1393,12 @@ active and \texttt{requirements.txt} installed:
 
 The page lists the directory the script started in, which is why
 the root of the repository is the right place: \texttt{notebooks/}
-and \texttt{labs/} are both on the page. A cell that reads a lab
-file can find it, because the server and the kernel are standing
-in that directory. The same program, started by hand as
-\texttt{jupyter lab}, prints an address and a token. That token
-changes every launch, so the printed link in the margin will not
-match it. Use the script when you want the margin links to open.
+and \texttt{labs/} are both on the page. Each notebook's kernel
+starts in the notebook's own directory, so a cell that reads a lab
+file names it as \texttt{../labs/...}. The same program, started by
+hand as \texttt{jupyter lab}, prints an address and a token. That
+token changes every launch, so the printed link in the margin will
+not match it. Use the script when you want the margin links to open.
 
 The script does not open a browser. It prints the address and
 waits. Open \texttt{http://127.0.0.1:8888/lab}, or use the link in
@@ -390,9 +1416,13 @@ root, can see the labs. That file also installs the widget library
 the quizzes use.
 
 <<py:notebook-mean>>=
-# One cell. A later cell can see scores only after this cell has run.
-scores = [8, 10, 9]
-print(sum(scores) / len(scores))
+# A later cell sees marks only after this one runs.
+marks = [8, 10, 9]
+print(sum(marks) / len(marks))
+@
+
+<<text:pyl-notebook-mean-out>>=
+9.0
 @
 
 <<cookbook:open-the-notebook>>=
@@ -417,50 +1447,6 @@ print(sum(scores) / len(scores))
   "fedora": "sudo dnf install python3-notebook"
 }
 @
-
-% ===================================================================
-\section{Worked example: who showed up}
-% ===================================================================
-
-The script reads a roll sheet from the command line, skips lines
-that do not start with a date, and prints a count by status. It
-uses only the standard library, so the lab does not need a virtual
-environment. NumPy can wait until the numbers are actually numbers.
-
-<<py:level-counts>>=
-def level_counts(text):
-    """Count a status word. A line must start with a date, then a word."""
-    counts = {}
-    for line in text.splitlines():
-        parts = line.split()
-        if len(parts) < 2 or len(parts[0]) < 10:
-            continue
-        if not parts[0][0].isdigit():
-            continue
-        status = parts[1]
-        counts[status] = counts.get(status, 0) + 1
-    return counts
-@
-
-The notebook can call that function on the sample roll sheet. The
-program you ship is the function plus a \texttt{main} that
-understands a path.
-
-<<py:level-demo>>=
-from pathlib import Path
-sample = Path("labs/ch15-python/projects/complete/roll.txt")
-if sample.exists():
-    for status, n in sorted(level_counts(sample.read_text()).items()):
-        print(f"{n:4d}  {status}")
-else:
-    print("run make labs, and start Jupyter from the repository root")
-@
-
-The function \texttt{level\_counts} does not know about files. The
-function \texttt{main} does not know about splitting. That split is
-what makes the function testable in Chapter~\ref{ch:tdd} without creating a
-file. \texttt{raise SystemExit} is how a Python program returns a
-status code the shell can see.
 
 % ===================================================================
 \section{A database from Python}
@@ -505,8 +1491,8 @@ def team_db():
 
 <<py:pydb-show>>=
 con = team_db()
-rows = con.execute("SELECT id, name, grade FROM person")
-for row in rows:
+sql = "SELECT id, name, grade FROM person"
+for row in con.execute(sql):
     print(row)
 @
 
@@ -562,7 +1548,7 @@ here. The \texttt{OR} trick needs only one.)
 
 The fix is the placeholder. The SQL text is fixed, and the name
 travels separately, as a value. SQLite never reads it as SQL, so a
-quote in it is just a character:
+quote in it is only a character:
 
 <<py:pydb-safe>>=
 def grade(con, name):
@@ -609,16 +1595,47 @@ from a fixed list of names it wrote itself.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch15-python}{Make the level counts match the finished program on the roll sheet, then close the SQL injection in grades.py.}
+\notebooklink{ch15-python}{Write status\_counts so roll\_count.py and its tests pass, then close the SQL injection in grades.py.}
 
-The started module defines \texttt{level\_counts} and returns an empty
-dictionary. Make it match the complete program on the roll sheet.
+The lab is in \texttt{labs/ch15-python/projects/}. The
+\texttt{complete} directory holds the finished programs; the
+\texttt{started} directory holds the same programs with the
+interesting part missing, and the same tests. Work in
+\texttt{started}.
 
-The lab has a second, short part: \texttt{grades.py} looks up a
-team member's grade by name. The started copy pastes the name into
-its SQL. Run it with \texttt{"x' OR '1'='1"} as the name and it
-prints the whole team; fix it with a placeholder until it prints
-\texttt{no one named x' OR '1'='1}, as the finished copy does.
+\textbf{Part one: roll\_count.py.} The started \texttt{status\_counts}
+returns an empty dictionary, so the program prints nothing and its
+tests fail. Run them first, so you know what failure looks like:
+
+<<text:pyl-lab-fail>>=
+$ cd labs/ch15-python/projects/started
+$ python3 -m unittest test_roll_count
+FF.
+...
+Ran 3 tests in 0.001s
+
+FAILED (failures=2)
+@
+
+Write \texttt{status\_counts} until \texttt{python3 -m unittest
+test\_roll\_count} prints \texttt{OK} and
+\texttt{python3 roll\_count.py roll.txt} prints the same two lines as
+the complete copy. Try to write it from the description in its
+docstring before you look back at the chapter. \texttt{is\_date} is
+already there for you to use.
+
+\textbf{Part two: grades.py.} It looks up a team member's grade by
+name, and the started copy pastes the name into its SQL. Run it with
+\texttt{"x' OR '1'='1"} as the name and it prints the whole team. Fix
+\texttt{grade} with a placeholder until it prints
+\texttt{no one named x' OR '1'='1}, as the complete copy does, and
+until \texttt{python3 -m unittest test\_grades} passes.
+
+\textbf{Going further.} Add an option \texttt{--name NAME} that counts
+only that person's lines, with a test for it. Then make
+\texttt{roll\_count.py} accept several roll sheets
+(\texttt{nargs="+"} in \texttt{add\_argument}) and add their counts
+together.
 
 <<project:labs/ch15-python/projects/complete/roll.txt>>=
 2026-04-02 present Mia
@@ -629,70 +1646,123 @@ prints the whole team; fix it with a placeholder until it prints
 2026-04-04 present Mia
 @
 
+<<project:labs/ch15-python/projects/started/roll.txt>>=
+<<project:labs/ch15-python/projects/complete/roll.txt>>
+@
+
 <<project:labs/ch15-python/README.md>>=
 # Lab: who showed up
 
-    python3 labs/ch15-python/projects/complete/parse_log.py \
-        labs/ch15-python/projects/complete/roll.txt
+Work in `projects/started`. The finished programs
+are in `projects/complete`. The tests fail at first.
 
-Finish `level_counts` in `projects/started/parse_log.py`.
-Keep `main` as it is. Run the started program on the same roll
-sheet and compare.
+## Part one: roll_count.py
+
+    cd labs/ch15-python/projects/started
+    python3 -m unittest -v test_roll_count
+    python3 roll_count.py roll.txt
+
+Write `status_counts` in `roll_count.py` until the
+tests pass and the program prints what the complete
+copy prints:
+
+    python3 ../complete/roll_count.py roll.txt
 
 ## Part two: grades.py
 
-    python3 labs/ch15-python/projects/complete/grades.py Maya
-    python3 labs/ch15-python/projects/complete/grades.py "x' OR '1'='1"
+    python3 grades.py Maya
+    python3 grades.py "x' OR '1'='1"
+    python3 -m unittest -v test_grades
 
-The started `grades.py` builds its SQL with an f-string, so the
-second command prints the whole team. Change `grade` to use a `?`
-placeholder until it prints `no one named x' OR '1'='1`.
+The started `grades.py` builds its SQL with an
+f-string, so the second command prints the whole team.
+Change `grade` to use a `?` placeholder until it prints
+`no one named x' OR '1'='1` and the tests pass.
+
+Run every test at once with `python3 -m unittest -v`.
 
 Notebook: `notebooks/ch15-python.ipynb`.
 @
 
-<<project:labs/ch15-python/projects/complete/parse_log.py>>=
-import sys
-from pathlib import Path
+<<project:labs/ch15-python/projects/complete/roll_count.py>>=
+"""roll_count.py ROLL: count a roll sheet."""
+<<py:roll-count-imports>>
 
 <<py:level-counts>>
 
-def main(argv):
-    if len(argv) != 2:
-        print("usage: parse_log.py roll.txt", file=sys.stderr)
-        return 2
-    text = Path(argv[1]).read_text(encoding="utf-8")
-    for level, n in sorted(level_counts(text).items()):
-        print(f"{n:4d}  {level}")
-    return 0
+<<py:roll-count-main>>
 
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+<<pyfrag:pyl-main-guard>>
 @
 
-<<project:labs/ch15-python/projects/started/parse_log.py>>=
-import sys
-from pathlib import Path
+<<project:labs/ch15-python/projects/started/roll_count.py>>=
+"""roll_count.py ROLL: count a roll sheet."""
+<<py:roll-count-imports>>
 
-def level_counts(text):
-    """Return a dict mapping status word to a count.
+def is_date(word):
+    """True for a date written like 2026-04-02."""
+    return (len(word) == 10 and word[4] == "-"
+            and word[:4].isdigit())
 
-    A usable line starts with a date and then a status word.
-    TODO: implement this. Return {} until you do.
+def status_counts(text):
+    """Count each status word in a roll sheet.
+
+    A line counts if it starts with a date and has
+    a status word after it. Others are skipped.
+    Return a dict such as {"present": 3, "absent": 1}.
     """
+    # TODO: go through the lines of text. Split each
+    # one into words; skip it unless there are at least
+    # two and the first is a date (is_date). Count the
+    # second word in a dictionary, and return it.
     return {}
 
-def main(argv):
-    if len(argv) != 2:
-        print("usage: parse_log.py roll.txt", file=sys.stderr)
-        return 2
-    text = Path(argv[1]).read_text(encoding="utf-8")
-    for level, n in sorted(level_counts(text).items()):
-        print(f"{n:4d}  {level}")
-    return 0
+<<py:roll-count-main>>
+
+<<pyfrag:pyl-main-guard>>
+@
+
+<<project:labs/ch15-python/projects/complete/test_roll_count.py>>=
+"""Tests for roll_count.py: python3 -m unittest -v"""
+import io
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from roll_count import main, status_counts
+
+HERE = Path(__file__).resolve().parent
+
+
+class StatusCountsTest(unittest.TestCase):
+    def test_counts_each_status(self):
+        text = ("2026-04-02 present Mia\n"
+                "2026-04-02 absent Sam\n"
+                "2026-04-03 present Mia\n")
+        self.assertEqual(status_counts(text),
+                         {"present": 2, "absent": 1})
+
+    def test_skips_lines_without_a_date(self):
+        text = "# coach was late\n\nMia present\n"
+        self.assertEqual(status_counts(text), {})
+
+
+class MainTest(unittest.TestCase):
+    def test_main_only(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            status = main([str(HERE / "roll.txt"),
+                           "--only", "present"])
+        self.assertEqual(status, 0)
+        self.assertEqual(out.getvalue(), "4\n")
+
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    unittest.main()
+@
+
+<<project:labs/ch15-python/projects/started/test_roll_count.py>>=
+<<project:labs/ch15-python/projects/complete/test_roll_count.py>>
 @
 
 <<project:labs/ch15-python/projects/complete/grades.py>>=
@@ -716,13 +1786,45 @@ import sys
 <<py:pydb-team>>
 
 def grade(con, name):
-    # TODO: the name is pasted into the SQL. Try the name
-    # x' OR '1'='1, then use a ? placeholder instead.
+    # TODO: the name is pasted into the SQL. Try
+    # the name x' OR '1'='1, then use a ? placeholder.
     sql = ("SELECT name, grade FROM person"
            f" WHERE name = '{name}'")
     return con.execute(sql).fetchall()
 
 <<pyfrag:pydb-main>>
+@
+
+<<project:labs/ch15-python/projects/complete/test_grades.py>>=
+"""Tests for grades.py: python3 -m unittest -v"""
+import unittest
+
+from grades import grade, team_db
+
+
+class GradeTest(unittest.TestCase):
+    def setUp(self):
+        self.con = team_db()
+
+    def test_finds_a_member(self):
+        self.assertEqual(grade(self.con, "Maya"),
+                         [("Maya", 10)])
+
+    def test_injection_matches_nobody(self):
+        name = "x' OR '1'='1"
+        self.assertEqual(grade(self.con, name), [])
+
+    def test_apostrophe_is_a_character(self):
+        name = "O'Brien"
+        self.assertEqual(grade(self.con, name), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch15-python/projects/started/test_grades.py>>=
+<<project:labs/ch15-python/projects/complete/test_grades.py>>
 @
 
 Both copies of \texttt{grades.py} end with the same \texttt{main},
@@ -746,6 +1848,12 @@ if __name__ == "__main__":
     raise SystemExit(main(sys.argv))
 @
 
+This \texttt{main} reads \texttt{sys.argv}, the command line as a
+list, by hand: \texttt{sys.argv[0]} is the program's name and
+\texttt{sys.argv[1]} the first argument. For one argument that is
+enough. Compare it with \texttt{roll\_count.py}, where
+\texttt{argparse} wrote the usage message for you.
+
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
@@ -765,12 +1873,72 @@ if __name__ == "__main__":
 }
 @
 
+<<quiz:python-slice>>=
+{
+  "question": "name = \"robotics\". What is name[2:5]?",
+  "choices": [
+    "\"obo\"",
+    "\"bot\"",
+    "\"botic\"",
+    "\"obot\""
+  ],
+  "answer": 1,
+  "hint": "Count from 0, and stop before the second number.",
+  "context": "Positions 2, 3, and 4 are b, o, t. A slice includes its start and excludes its stop, the same rule as range(2, 5), so its length is 5 - 2 = 3."
+}
+@
+
+<<quiz:python-collection>>=
+{
+  "question": "You want to know quickly whether a login has already been seen, and you do not care about order or counts. Which type fits?",
+  "choices": [
+    "A list",
+    "A tuple",
+    "A set",
+    "A string"
+  ],
+  "answer": 2,
+  "hint": "Which one holds each value once and answers 'is it in here?'",
+  "context": "A set keeps each value once, and x in s is fast however big the set grows. A list would work, but x in a list checks every item. If you also wanted a count for each login, you would use a dictionary."
+}
+@
+
+<<quiz:python-default>>=
+{
+  "question": "def add(name, roster=[]): roster.append(name); return roster. You call add(\"Mia\") and then add(\"Sam\"). What does the second call return?",
+  "choices": [
+    "['Sam']",
+    "['Mia', 'Sam']",
+    "An error, because the list is empty",
+    "None"
+  ],
+  "answer": 1,
+  "hint": "When is the default list made: on every call, or once?",
+  "context": "The default value is made once, when Python reads the def, and every call that leaves roster out shares it. Use roster=None and make a new list inside the function."
+}
+@
+
+<<quiz:python-encoding>>=
+{
+  "question": "Why write open(path, encoding=\"utf-8\") instead of open(path)?",
+  "choices": [
+    "Without it, Python can only read ASCII",
+    "Without it, older Pythons use the system's settings, which differ between computers",
+    "It makes the file smaller",
+    "It is required for writing but not for reading"
+  ],
+  "answer": 1,
+  "hint": "The same program may run on a machine set up differently from yours.",
+  "context": "On most Linux machines the default is already UTF-8, which is why the bug hides. Python 3.15 makes UTF-8 the default everywhere; naming it costs nothing and works on every version."
+}
+@
+
 <<quiz:ch05-exit>>=
 {
-  "question": "Why does the parser raise SystemExit(main(...)) instead of calling sys.exit in the middle of the file?",
+  "question": "Why does the tool end with raise SystemExit(main()) instead of calling sys.exit inside main?",
   "choices": [
     "SystemExit is the only way to print",
-    "main stays a function that returns a status, and the bottom of the file is the only place that turns that status into a process exit",
+    "main stays a function a test can call; only the last line exits",
     "sys.exit is removed in Python 3",
     "The shell cannot see sys.exit"
   ],
@@ -782,10 +1950,10 @@ if __name__ == "__main__":
 
 <<quiz:ch05-stdlib>>=
 {
-  "question": "The chapter's parser imports only pathlib and sys. Why avoid a third-party library here?",
+  "question": "roll_count.py imports only argparse, pathlib, and sys. Why avoid a third-party library here?",
   "choices": [
     "Third-party libraries are forbidden on Linux",
-    "The standard library already reads text and splits lines, and a dependency is a thing you then have to install, version, and explain",
+    "The standard library does the job, and a dependency must be installed and explained",
     "pathlib cannot open files",
     "pip does not work in a virtual environment"
   ],
@@ -810,6 +1978,21 @@ if __name__ == "__main__":
 }
 @
 
+<<quiz:python-pep668>>=
+{
+  "question": "On Debian 13, python3 -m pip install cowsay stops with error: externally-managed-environment. What is the right next step?",
+  "choices": [
+    "Run it again with sudo",
+    "Add --break-system-packages",
+    "Install in a virtual environment, or apt install Debian's package",
+    "Uninstall Debian's Python"
+  ],
+  "answer": 2,
+  "hint": "The error message itself names the two good answers.",
+  "context": "Debian's own programs depend on the libraries apt installed for its Python. PEP 668 lets the distribution mark that Python as off-limits to pip. python3 -m venv .venv, then . .venv/bin/activate, gives pip a directory of its own; pipx does the same for command-line programs. sudo and --break-system-packages both damage the Python that Debian's own programs use."
+}
+@
+
 <<quiz:ch05-requirements>>=
 {
   "question": "What is requirements.txt for?",
@@ -820,7 +2003,7 @@ if __name__ == "__main__":
     "The printed output of the last run"
   ],
   "answer": 1,
-  "hint": "One name per line. This book's file names ipywidgets, jupyter, numpy, and sympy.",
+  "hint": "One name per line. This book's file names the libraries the notebooks import, such as jupyter, numpy, and pandas.",
   "context": "pip freeze writes a longer list, every distribution and its exact version, including libraries you did not ask for by name. The file you keep in the repository is the short one, the libraries the project actually imports."
 }
 @
@@ -866,7 +2049,7 @@ if __name__ == "__main__":
   ],
   "answer": 1,
   "hint": "The server lists the directory you started it in. 127.0.0.1 is your own machine.",
-  "context": "jupyter lab starts a web server on this computer and opens a browser onto it. Started at the repository root, that page can open a chapter notebook and still see the lab files the cells read."
+  "context": "jupyter lab starts a web server on this computer. Started at the repository root, its page can open a chapter notebook and still see the lab files the cells read."
 }
 @
 
@@ -875,27 +2058,37 @@ if __name__ == "__main__":
 % ===================================================================
 
 The Python tutorial is the next thing to read, and it is short:
-\url{https://docs.python.org/3/tutorial/}.
+\url{https://docs.python.org/3/tutorial/}. It covers everything in
+the first half of this chapter in more depth.
 Allen Downey's \emph{Think Python} is a free book aimed at someone
 new to programming:
 \url{https://greenteapress.com/wp/think-python-3rd-edition/}.
+The \texttt{argparse} tutorial in Python's documentation,
+\url{https://docs.python.org/3/howto/argparse.html}, goes past the
+two arguments the worked example needs.
 NumPy's absolute beginner's guide is the one linked in the sidebar.
 The Jupyter start page linked in its sidebar is the short tour of
 cells and kernels. Read it once while a notebook is open, and the
 menu names will match the page. The packaging tutorial is the
 longer version of the pip section:
 \url{https://packaging.python.org/en/latest/tutorials/installing-packages/}.
-Chapter~\ref{ch:office} opens a spreadsheet from Python. On Windows,
-with Excel installed, that conversation is COM. On Debian it is the
-file: CSV from the standard library, and XLSX through a file-format
-library.
+Chapter~\ref{ch:tdd} turns the one \texttt{unittest} example here
+into a way of working. Chapter~\ref{ch:langs} sets Python beside
+other languages. Chapter~\ref{ch:office} opens a spreadsheet from
+Python. On Windows, with Excel installed, that conversation is COM.
+On Debian it is the file: CSV from the standard library, and XLSX
+through a file-format library.
 
 \subsection{References}
 
 \begin{itemize}
 \item Python Software Foundation, \emph{The Python Tutorial}. \url{https://docs.python.org/3/tutorial/}
+\item Python Software Foundation, \emph{The Python Standard Library}: the pages for \texttt{argparse}, \texttt{csv}, \texttt{dataclasses}, \texttt{json}, \texttt{pathlib}, \texttt{re}, \texttt{tempfile}, and \texttt{unittest}. \url{https://docs.python.org/3/library/}
+\item Python Software Foundation, \emph{What's New In Python 3.13}, for the new interactive interpreter. \url{https://docs.python.org/3/whatsnew/3.13.html}
 \item Allen B. Downey, \emph{Think Python}, 3rd edition.
-\item The Python standard library pages for \texttt{csv}, \texttt{json}, \texttt{re}, and \texttt{pathlib}.
+\item PEP 668, \emph{Marking Python base environments as ``externally managed''}. \url{https://peps.python.org/pep-0668/}
+\item PEP 686, \emph{Make UTF-8 mode default}, the change planned for Python 3.15. \url{https://peps.python.org/pep-0686/}
+\item Python Software Foundation, \texttt{venv} --- Creation of virtual environments. \url{https://docs.python.org/3/library/venv.html}
 \item Project Jupyter, \emph{Jupyter documentation}. \url{https://docs.jupyter.org/}
 \item Python Software Foundation, \texttt{sqlite3} --- DB-API 2.0 interface for SQLite databases, including ``How to use placeholders to bind values in SQL queries.'' \url{https://docs.python.org/3/library/sqlite3.html}
 \item OWASP, \emph{SQL Injection Prevention Cheat Sheet}. \url{https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html}
@@ -904,18 +2097,35 @@ library.
 
 \subsection{Glossary}
 
+\paragraph{argparse.} The standard-library module that reads a program's command-line arguments and options, and writes its \texttt{--help} text and usage errors.
+\paragraph{Comprehension.} A short form for building a list, dictionary, or set from a loop: \texttt{[s * 10 for s in scores if s > 5]}.
 \paragraph{csv.} Comma-separated values, and the standard-library module that reads them without you splitting on commas yourself.
+\paragraph{Dataclass.} A class whose \texttt{\_\_init\_\_}, printout, and \texttt{==} are written by the \texttt{@dataclass} decorator from a list of fields.
+\paragraph{Dictionary.} A Python \texttt{dict}: a table that maps each key to a value, as in \texttt{\{"Mia": 10\}}.
+\paragraph{Docstring.} The string on the first line of a function, class, or module, which \texttt{help} and \texttt{pydoc} show.
+\paragraph{Exception.} The signal Python raises when an operation cannot be done. It stops the program with a traceback unless a \texttt{try}/\texttt{except} catches it.
+\paragraph{f-string.} A string with \texttt{f} before the quote, in which \texttt{\{expression\}} is replaced by its value: \texttt{f"\{n:4d\}"}.
 \paragraph{json.} JavaScript Object Notation. A text format for dictionaries, lists, numbers, and strings. The \texttt{json} module reads and writes it.
 \paragraph{Jupyter.} A program that shows a document of cells. A code cell runs in a kernel, a live Python process that remembers the cells you have actually run, in the order you ran them. \texttt{jupyter lab}, started in the repository root, is a web server on this computer at \texttt{127.0.0.1}. Its page lists \texttt{notebooks/} and \texttt{labs/}. This book's notebooks are generated from the same noweb files as the chapters.
+\paragraph{Module.} A file of Python code that another file can \texttt{import}.
+\paragraph{Mutable.} Changeable in place. Lists, dictionaries, and sets are mutable; numbers, strings, and tuples are immutable.
 \paragraph{NumPy.} A library of numerical arrays. \texttt{sudo apt install python3-numpy}, or \texttt{sudo dnf install python3-numpy} on Fedora.
-\paragraph{pathlib.} The standard-library module for filesystem paths.
+\paragraph{pathlib.} The standard-library module for filesystem paths. A \texttt{Path} joins with \texttt{/} and can read and write its file.
+\paragraph{PEP 668.} The Python proposal that lets a distribution mark its system Python as ``externally managed'', so that pip refuses to install into it outside a virtual environment.
 \paragraph{Placeholder.} A \texttt{?} in an SQL statement that stands for a value passed separately, as in \texttt{con.execute("... WHERE name = ?", (name,))}. The value is never read as SQL.
 \paragraph{pip.} The installer. \texttt{python3 -m pip install} writes a library into the active environment, downloading it from PyPI.
+\paragraph{pydoc.} Python's built-in manual. \texttt{python3 -m pydoc len} in the shell, or \texttt{help(len)} in the REPL.
 \paragraph{PyPI.} The Python Package Index. The server pip downloads libraries from, unless you tell it otherwise.
 \paragraph{re.} The standard-library regular-expression module.
+\paragraph{REPL.} Read, evaluate, print, loop: the interactive prompt \texttt{python3} starts when you give it no file.
 \paragraph{requirements.txt.} A text file of package names, one per line. \texttt{pip install -r} installs that list into the active environment. This book's file is at the repository root.
+\paragraph{Set.} A Python collection that holds each value once and has no order: \texttt{\{"Mia", "Sam"\}}.
+\paragraph{Slice.} Part of a string or list chosen by position. \texttt{name[2:5]} is positions 2, 3, and 4: it stops before the second number.
 \paragraph{SQL injection.} An attack, or an accident, in which text pasted into an SQL statement changes what the statement does. Placeholders prevent it.
 \paragraph{sqlite3 (module).} The standard-library module that opens SQLite databases from Python: \texttt{connect}, \texttt{execute}, \texttt{executemany}, and \texttt{with con:} for a transaction.
+\paragraph{Traceback.} The report Python prints when an exception stops a program: the calls it was in, oldest first, and the error on the last line.
+\paragraph{Tuple.} A fixed, unchangeable group of values, such as \texttt{("2026-04-02", "present", "Mia")}.
+\paragraph{unittest.} The standard library's test framework: test classes built on \texttt{unittest.TestCase}, run with \texttt{python3 -m unittest}.
 \paragraph{venv.} A virtual environment: a directory holding a Python interpreter and a private library folder for one project. Activating it puts that interpreter first on \texttt{PATH}.
 
 <<beamer:ch15>>=
@@ -926,26 +2136,45 @@ library.
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{Text and names}
+\begin{frame}{Values and names}
   \begin{itemize}
+    \item Every value has a type: \texttt{int}, \texttt{float}, \texttt{str}, \texttt{bool}, \texttt{None}.
+    \item Assignment gives an object another name. It does not copy.
+    \item Indentation is the block structure. Four spaces, no tabs.
+    \item The REPL and \texttt{python3 -m pydoc} answer small questions fast.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Strings and collections}
+  \begin{itemize}
+    \item f-strings fill in values: \texttt{f"\{n:4d\}"}.
+    \item Slices stop before the second number: \texttt{name[:3]}.
+    \item List for order, tuple for a record, dict for lookup, set for membership.
     \item A \texttt{str} is Unicode text. A \texttt{bytes} is bytes.
-    \item Assignment binds another name. It does not copy.
-    \item Indentation is the block structure. Do not mix tabs and spaces.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Functions and errors}
+  \begin{itemize}
+    \item Defaults and keyword arguments. Never a mutable default.
+    \item Comprehensions build a list in one line.
+    \item Read a traceback from the bottom.
+    \item \texttt{try}/\texttt{except} the error you expect; \texttt{raise} your own.
   \end{itemize}
 \end{frame}
 \begin{frame}{Programs}
   \begin{itemize}
-    \item \texttt{pathlib} for files. The standard library first.
+    \item \texttt{with open(path, encoding="utf-8")} and \texttt{pathlib}.
+    \item \texttt{argparse} writes the usage and \texttt{--help}.
     \item \texttt{main} returns a status. \texttt{SystemExit} reports it.
-    \item A venv keeps a project's libraries off the system interpreter.
+    \item The \texttt{\_\_main\_\_} guard lets a test import the file.
+    \item One \texttt{unittest}; Chapter~\ref{ch:tdd} has the rest.
   \end{itemize}
 \end{frame}
 \begin{frame}{pip and venv}
   \begin{itemize}
+    \item Debian's Python is externally managed (PEP 668). pip refuses it.
     \item A venv is a directory with its own interpreter and libraries.
     \item \texttt{activate} puts that interpreter first on \texttt{PATH}.
     \item \texttt{requirements.txt} is the list. \texttt{pip install -r} reads it.
-    \item The system interpreter belongs to apt.
   \end{itemize}
 \end{frame}
 \begin{frame}{Jupyter}
