@@ -1,4 +1,5 @@
 @ \chapter{Backups}
+\label{app:backups}
 
 
 % ===================================================================
@@ -9,22 +10,147 @@
 
 A backup you have never restored is a hope. The practice is: copy the
 files to a different device, keep more than one generation, and
-sometimes pull a file back to prove the copy is a file. The slogan
-3-2-1 is a memory aid. Three copies, on two kinds of media, with one
-copy somewhere that a fire in the room does not reach. A directory
-next to the original, on the same disk, fails all three counts.
+sometimes pull a file back to prove the copy is a file. This appendix
+builds that practice from the bottom up: what to copy, the difference
+between a copy and a backup, two programs that keep versioned,
+encrypted backups, a timer that runs one every day without you, and
+the part almost everyone skips, the \emph{restore drill}, in which you
+get a file back and prove it is the same file. The worked example runs
+a whole drill in a throwaway folder.
 
-\texttt{rsync} copies trees and can be told to change nothing.
+Think about what can go wrong, because each kind of loss needs a
+different kind of copy:
 
-<<bash:dry-run>>=
+\begin{itemize}
+\item You delete or overwrite a file by mistake, today or three weeks
+  ago and only notice now. You need an \emph{older version}.
+\item The disk dies, or the laptop is dropped, lost, or stolen. You
+  need a copy on \emph{another device}.
+\item A fire, a flood, or a burglar takes the laptop and the backup
+  disk beside it. You need a copy \emph{somewhere else}.
+\item Malicious software encrypts every file it can reach, including
+  a backup disk that is plugged in. You need a copy it \emph{cannot
+  reach}, or older versions it cannot change.
+\end{itemize}
+
+The slogan 3-2-1 is a memory aid for all four. Three copies, on two
+kinds of media, with one copy somewhere that a fire in the room does
+not reach. A directory next to the original, on the same disk, fails
+all three counts. For a student, a good 3-2-1 is: the files on your
+laptop, a backup on an external disk you plug in every few days, and
+a backup over the network to somewhere else, which might be a cloud
+storage account, a computer at a relative's house, or a school
+server you are allowed to use.
+
+A backup is not a snapshot. Chapter~\ref{ch:install} set up Timeshift
+or Snapper to take snapshots of the system, and Déjà Dup to back up
+your home. A snapshot lives on the same disk and undoes a bad update
+in a minute. It does nothing when the disk dies. A backup lives
+somewhere else. You want both, and this appendix is about the second.
+
+\marginphoto{library.jpg}{A catalog is an index of copies. A backup is the copy. The index is not the book.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+<<quiz:backups-same-disk>>=
+{
+  "question": "You copy ~/Documents to ~/Documents-backup every night. Which loss does that protect against?",
+  "choices": [
+    "A dead disk",
+    "A stolen laptop",
+    "Deleting a file by mistake, if you notice before the next night's copy",
+    "A fire"
+  ],
+  "answer": 2,
+  "hint": "Where does the copy live?",
+  "context": "It is one copy, on the same disk, with one generation. It fails all three counts of 3-2-1. It is better than nothing for one kind of mistake."
+}
+@
+
+
+% ===================================================================
+\section{What to back up}
+% ===================================================================
+
+Back up your home directory. That is where everything you made
+lives: documents, code, photos, the settings in
+\texttt{\textasciitilde/.config}, your SSH keys, your notes. It is
+also, usually, a small part of the disk.
+
+Do not back up the operating system the same way. Debian or Fedora
+installs again in twenty minutes from a USB stick, as in
+Chapter~\ref{ch:install}, and a backup of \texttt{/usr} would be
+gigabytes of files you could download again. What you cannot
+download is the list of what you installed and the few files you
+changed in \texttt{/etc}. Save the list into your home, where the
+backup will pick it up:
+
+<<bashfrag:package-list>>=
+apt-mark showmanual > ~/packages-debian.txt          # Debian, Ubuntu
+dnf repoquery --userinstalled > ~/packages-fedora.txt # Fedora
+@
+
+etckeeper, from Chapter~\ref{ch:install}, already keeps
+\texttt{/etc} in a Git repository; a copy of that repository, or of
+the handful of files you edited, is all of \texttt{/etc} you need.
+Snapshots cover the rest of the system on the same machine.
+
+Leave out what can be made again, because it costs space, time, and,
+for a cloud account, money:
+
+\begin{itemize}
+\item \texttt{\textasciitilde/.cache}, which Appendix~\ref{app:config}
+  defined as files a program can rebuild;
+\item \texttt{\textasciitilde/.local/share/Trash}, the desktop's trash;
+\item \texttt{node\_modules} and \texttt{.venv} folders in your
+  projects, which \texttt{npm install} and \texttt{pip install}
+  rebuild;
+\item virtual machine disks and downloaded installers, which are
+  large and can be fetched again;
+\item perhaps \texttt{\textasciitilde/Downloads}, if you treat it as a
+  place things pass through.
+\end{itemize}
+
+To find what is large, ask \texttt{du}, the disk-usage program, for
+the size of each folder in your home, smallest first, and look at the
+end of the list:
+
+<<bashfrag:du-home>>=
+du -h --max-depth=1 ~ | sort -h | tail -n 8
+@
+
+Think, too, about what is not on this computer at all. Photos on a
+phone, a school account's documents, and a game's saves on a console
+each need their own copy.
+
+<<quiz:backups-not-os>>=
+{
+  "question": "Why does this appendix back up your home directory but not /usr?",
+  "choices": [
+    "Backup programs cannot read /usr",
+    "/usr is the installed system, which a reinstall puts back; a list of your packages is enough",
+    "/usr holds nothing important",
+    "Backing up /usr is against the license"
+  ],
+  "answer": 1,
+  "hint": "Which of the two could you download again?",
+  "context": "Save the package list with apt-mark showmanual or dnf repoquery --userinstalled, and let snapshots cover the system on the machine itself."
+}
+@
+
+
+% ===================================================================
+\section{Copies, mirrors, and versions}
+% ===================================================================
+
+\texttt{rsync}, from Chapter~\ref{ch:net}, copies trees and can be
+told to change nothing.
+
+<<bashfrag:dry-run>>=
 #!/bin/sh
 set -eu
 src=${1:?usage: dry-run.sh source dest}
 dest=${2:?usage: dry-run.sh source dest}
 rsync -a --dry-run --itemize-changes "$src"/ "$dest"/
 @
-
-\marginphoto{library.jpg}{A catalog is an index of copies. A backup is the copy. The index is not the book.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
 \texttt{-a} means archive: preserve the structure and the usual
 metadata. \texttt{--dry-run} prints the plan and writes nothing.
@@ -51,8 +177,696 @@ have read a file back from it.
 }
 @
 
+\subsection{A mirror is not a backup}
+
+Add \texttt{--delete}, and \texttt{rsync} makes the destination an
+exact \emph{mirror} of the source: anything not in the source is
+deleted from the copy. That sounds tidy, and it is a trap. Delete a
+file by mistake on Monday, run the mirror on Monday night, and the
+copy loses it too. Save over your essay with an empty file, and the
+mirror faithfully copies the empty file. Let malicious software
+scramble your home, and the mirror copies the scrambled files over
+the good ones. A mirror protects you from one thing, a dead disk, and
+only between the moment it ran and the next time it runs.
+
+A \emph{versioned} backup keeps each run as a separate
+\emph{snapshot}: a complete picture of the files as they were at that
+moment, which you can browse and restore from long after the
+originals changed. Keeping a hundred complete copies would need a
+hundred times the space, so versioned backup programs use
+\emph{deduplication}: they cut each file into pieces, store each
+distinct piece once, and let every snapshot that contains it point
+to the same stored piece. A second backup of a home in which three
+files changed stores those three files' new pieces and little else.
+Good ones also \emph{encrypt} what they store, so a backup on a
+cloud server, or on a disk that is lost, is unreadable without your
+password.
+
+\maxim{A mirror copies your mistakes; a versioned backup lets you go back before them.}
+
+\texttt{rsync} can keep versions with its \texttt{--link-dest} option,
+which makes each night's copy a new folder whose unchanged files are
+hard links to the previous night's, and Timeshift's rsync mode works
+that way. For your home, though, the two programs in the next section
+do it better: they deduplicate inside files, not only whole files,
+encrypt, and check their own storage.
+
+<<quiz:backups-mirror>>=
+{
+  "question": "You run rsync -a --delete ~/ /media/ada/BACKUP/home/ every night. On Tuesday you notice that an essay was emptied by mistake on Sunday. Can you get Saturday's version back from the disk?",
+  "choices": [
+    "Yes, rsync keeps a week of versions",
+    "No: Sunday night's run copied the empty file over the good one, and the disk holds only the latest state",
+    "Yes, --delete keeps deleted files in a hidden folder",
+    "Only if the disk is formatted with ext4"
+  ],
+  "answer": 1,
+  "hint": "What does a mirror hold, after it runs?",
+  "context": "This is why a mirror is not a backup. A versioned backup would still have Saturday's snapshot."
+}
+@
+
+
+% ===================================================================
+\section{restic and borg}
+% ===================================================================
+
+Two free programs do versioned, deduplicated, encrypted backups well,
+and both are packaged by Debian and Fedora. They use the same ideas
+with different words. A \emph{repository} is the place a backup
+program stores everything: a folder on an external disk, a folder on
+another computer reached over SSH, or a cloud storage bucket. You
+create it once, with a password. Each backup run adds one snapshot,
+which borg calls an \emph{archive}. You list them, restore from any of
+them, and now and then \emph{forget} or \emph{prune} the old ones by a
+rule such as ``keep one a day for a week, one a week for a month, and
+one a month for a year,'' which frees the space only they used.
+
+restic is a single program, written in Go, and it can store a
+repository almost anywhere: a local folder, SFTP over SSH, its own
+small REST server, and the common cloud storage services. borg,
+written in Python and C, is a little faster and stores a repository in
+a local folder or over SSH on a machine where borg is also installed.
+Either is a good choice. This appendix uses restic in the worked
+example, because a backup to the cloud needs nothing extra.
+
+<<package:restic>>=
+{
+  "name": "restic",
+  "install": "sudo apt install restic",
+  "fedora": "sudo dnf install restic",
+  "home": "https://restic.net/",
+  "docs": "https://restic.readthedocs.io/en/stable/",
+  "tour": "https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html",
+  "note": "Debian 13 has restic 0.18 and Fedora 43 to 45 have 0.19. Every command in this appendix works on both. The repository format is the same, so a newer restic reads an older one's backups."
+}
+@
+
+<<package:borgbackup>>=
+{
+  "name": "BorgBackup",
+  "install": "sudo apt install borgbackup",
+  "fedora": "sudo dnf install borgbackup",
+  "home": "https://www.borgbackup.org/",
+  "docs": "https://borgbackup.readthedocs.io/en/stable/",
+  "tour": "https://borgbackup.readthedocs.io/en/stable/quickstart.html",
+  "note": "Debian 13 has borg 1.4.0 and Fedora has 1.4.5. A package called borgbackup2 holds test releases of borg 2, which uses a new repository format; use borgbackup until borg 2 is final."
+}
+@
+
+\begin{kaobox}[title={The same jobs in restic and borg 1.4}]
+\footnotesize\raggedright
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}@{}}
+\toprule
+\textbf{Job} & \textbf{restic} & \textbf{borg} \\
+\midrule
+Create the repository & \texttt{restic init} & \texttt{borg init -e repokey-blake2} \\
+\addlinespace
+Back up & \texttt{restic backup \textasciitilde} & \texttt{borg create ::\{hostname\}-\{now\} \textasciitilde} \\
+\addlinespace
+List snapshots & \texttt{restic snapshots} & \texttt{borg list} \\
+\addlinespace
+List files in one & \texttt{restic ls latest} & \texttt{borg list ::NAME} \\
+\addlinespace
+Restore & \texttt{restic restore ID -{}-target DIR -{}-include PATH} & \texttt{cd DIR \&\& borg extract ::NAME PATH} \\
+\addlinespace
+One file to the screen & \texttt{restic dump ID PATH} & \texttt{borg extract -{}-stdout ::NAME PATH} \\
+\addlinespace
+Thin out old ones & \texttt{restic forget -{}-keep-daily 7 -{}-prune} & \texttt{borg prune -{}-keep-daily 7}, then \texttt{borg compact} \\
+\addlinespace
+Check the repository & \texttt{restic check} & \texttt{borg check} \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+Both read the repository's location and the password from the
+environment, so you do not type them every time. restic uses
+\texttt{RESTIC\_REPOSITORY} and \texttt{RESTIC\_PASSWORD\_FILE}, the
+name of a file that holds the password; borg uses
+\texttt{BORG\_REPO} and \texttt{BORG\_PASSPHRASE}. \texttt{latest} in
+a restic command means the newest snapshot. In borg, a path to
+extract has no leading slash, and lands under the current directory.
+
+\subsection{The password is the backup}
+
+The encryption is real. Without the password, nobody can read the
+repository, and that includes you. If the laptop is stolen and the
+only copy of the password was in a file on the laptop, every backup
+you made is a pile of random bytes. Write the password down on paper
+and keep it at home, and put it in a password manager that does not
+live only on this laptop. borg has one more thing to keep: with
+\texttt{repokey} it stores the key in the repository, protected by the
+password, and \texttt{borg key export} saves a copy, which you should
+make once and keep beside the password.
+
+<<quiz:backups-password>>=
+{
+  "question": "Your laptop is stolen. Your restic backups are on a cloud server, and the password was in ~/.config/restic/password on the laptop, and nowhere else. What can you restore?",
+  "choices": [
+    "Everything, by asking the cloud company to decrypt it",
+    "Nothing: without the password the repository cannot be read",
+    "Everything, because the password file is inside the backup",
+    "Only files that were not encrypted"
+  ],
+  "answer": 1,
+  "hint": "The password file is inside the backup, but the backup is encrypted with it.",
+  "context": "Keep the password in two places that are not the computer being backed up: on paper at home, and in a password manager."
+}
+@
+
+
+% ===================================================================
+\section{Where the backups go}
+% ===================================================================
+
+\subsection{An external disk}
+
+A USB disk is the first copy: cheap, fast, and under your control.
+Plug it in, and the desktop mounts it under
+\texttt{/media/\emph{you}/\emph{LABEL}} on Debian and Ubuntu, or
+\texttt{/run/media/\emph{you}/\emph{LABEL}} on Fedora, where
+\emph{LABEL} is the disk's name. \texttt{lsblk -f} lists disks with
+their labels and where they are mounted. Give the disk a name you will
+recognise, such as \texttt{BACKUP}, so the path never changes. Then
+create the repository on it once:
+
+<<bashfrag:init-usb>>=
+export RESTIC_REPOSITORY=/media/ada/BACKUP/restic
+export RESTIC_PASSWORD_FILE=~/.config/restic/password
+mkdir -p ~/.config/restic
+nano ~/.config/restic/password       # one line: the password
+chmod 600 ~/.config/restic/password
+restic init
+@
+
+\texttt{chmod 600} lets only you read the password file. Unplug the
+disk between backups: a disk that is always plugged in is reachable by
+whatever goes wrong with the laptop, from a power surge to a program
+that encrypts every file it can find.
+
+\subsection{Over the network}
+
+The second copy goes somewhere else. restic reaches another computer
+by SFTP, over the SSH connection and keys from Chapter~\ref{ch:net}:
+the repository is \texttt{sftp:\emph{user}@\emph{host}:\emph{path}},
+for example \texttt{sftp:ada@nas.local:/srv/backup/ada}, and the other
+machine needs only an SSH server. restic also speaks to S3-compatible
+cloud storage and Backblaze B2 directly, and to many more services
+through the separate program rclone. borg reaches another computer by
+SSH too, as \texttt{ssh://ada@nas.local/srv/backup/ada}, and needs
+borg installed there. Several companies sell storage made for borg
+and restic.
+
+Encryption is what makes a remote copy safe: the server holds only
+scrambled pieces, and the password never leaves your machine. Ask
+before you use a school or family computer, and find out who can
+delete the files there.
+
+\subsection{Git plus a remote, for code}
+
+For your projects there is a backup you already make. A Git
+repository pushed to GitHub or another server, as in
+Chapter~\ref{ch:git}, is a second, off-site, versioned copy of every
+commit. It is a real backup of code, with one large gap: it holds
+only what you committed and pushed. Work you have not committed, files
+listed in \texttt{.gitignore}, and every folder that is not a
+repository are not in it. Two commands tell you what a push would add:
+
+<<bashfrag:unpushed>>=
+git status --short
+git log --oneline @{upstream}..
+@
+
+The first lists changed and new files that are not committed; the
+second lists commits that are not pushed. Empty output from both means
+the remote has everything Git knows about. A Git hosting account is
+someone else's computer, and accounts can be locked or deleted, so let
+your ordinary backup copy your repositories too. For a copy of one
+repository on a USB stick, \texttt{git bundle create
+project.bundle --all} writes the whole history into one file, and
+\texttt{git clone project.bundle} gets it back.
+
+
+% ===================================================================
+\section{Backups that run themselves}
+% ===================================================================
+
+A backup you must remember to run will stop running in the second
+week. Let the computer remember. This section writes a small script
+that does one backup, and two systemd units that run it every day.
+Appendix~\ref{app:config} introduced systemd user services; a
+\emph{timer} is a unit that starts a service at set times.
+
+\subsection{The script}
+
+\texttt{backup-home} reads where the repository is from a file of
+settings, refuses to run if the repository is on a disk that is not
+plugged in, backs up your home without the excluded folders, and then
+thins out the old snapshots.
+
+<<bashfrag:backup-home>>=
+#!/bin/sh
+# Back up your home to the repository named in ~/.config/restic/env,
+# then thin out old snapshots. Run by restic-backup.service, or by hand.
+set -eu
+. "$HOME/.config/restic/env"
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
+
+# A repository on a disk must have its config file. If it does not,
+# the disk is not plugged in; do not write to the empty mount point.
+case $RESTIC_REPOSITORY in
+  /*)
+    if [ ! -f "$RESTIC_REPOSITORY/config" ]; then
+      echo "backup-home: no repository at $RESTIC_REPOSITORY. Is the disk plugged in?" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+restic backup --exclude-file "$HOME/.config/restic/excludes" "$HOME"
+restic forget --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
+@
+
+<<text:restic-env>>=
+# ~/.config/restic/env: where the backups go, and where the password is.
+RESTIC_REPOSITORY=/media/ada/BACKUP/restic
+RESTIC_PASSWORD_FILE=$HOME/.config/restic/password
+@
+
+<<text:restic-excludes>>=
+# ~/.config/restic/excludes: one pattern per line.
+# restic replaces $HOME with your home folder.
+$HOME/.cache
+$HOME/.local/share/Trash
+$HOME/Downloads
+**/node_modules
+**/.venv
+@
+
+Save the script as \texttt{\textasciitilde/.local/bin/backup-home},
+make it executable with \texttt{chmod +x}, and run it once by hand.
+The \texttt{forget} rule keeps the last snapshot of each of the last
+seven days, five weeks, and twelve months, and \texttt{--prune} frees
+the space that only the forgotten ones used. Note that your password
+file is inside your home and so inside the backup. That is harmless,
+because it is encrypted with itself, and it is also no help: you
+still need the paper copy to open the backup.
+
+\subsection{The service and the timer}
+
+Two unit files go in \texttt{\textasciitilde/.config/systemd/user}.
+The service says what to run. \texttt{Type=oneshot} means it runs once
+and finishes, rather than staying up like a server, and
+\texttt{Nice=10} gives it a lower priority than the programs you are
+using.
+
+<<text:restic-backup-service>>=
+[Unit]
+Description=Back up my home folder with restic
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/backup-home
+Nice=10
+@
+
+The timer says when. It has the same name as the service, with
+\texttt{.timer} in place of \texttt{.service}, which is how systemd
+knows which service it starts. \texttt{OnCalendar=daily} means
+midnight. \texttt{Persistent=true} means that if the computer was off
+or asleep at midnight, the backup runs soon after it next wakes,
+which is what makes a timer better than cron for a laptop.
+\texttt{RandomizedDelaySec} spreads the start over fifteen minutes.
+
+<<text:restic-backup-timer>>=
+[Unit]
+Description=Back up my home folder every day
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target
+@
+
+<<cookbook:enable-backup-timer>>=
+{
+  "title": "Turn on the daily backup",
+  "steps": [
+    "cd ~/.config/systemd/user",
+    "systemd-analyze --user verify restic-backup.*",
+    "systemctl --user daemon-reload",
+    "systemctl --user enable --now restic-backup.timer",
+    "systemctl --user list-timers",
+    "systemctl --user start restic-backup.service",
+    "journalctl --user -u restic-backup.service -n 20"
+  ],
+  "note": "Enable the timer, not the service. list-timers shows each timer's next run and last run. start runs the backup now, to test it; it waits until the backup finishes. journalctl shows what restic printed. If the disk was not plugged in, systemctl --user status restic-backup.service says failed, with the script's message."
+}
+@
+
+Both units were checked with \texttt{systemd-analyze --user verify} in
+a Debian 13 container (systemd 257), where it printed nothing, and
+\texttt{systemd-analyze calendar daily} printed the next two
+midnights. The checker is worth having: misspell
+\texttt{OnCalendar} as \texttt{OnCalender}, and it says
+
+<<text:verify-broken-timer>>=
+broken.timer:5: Unknown key 'OnCalender' in section [Timer], ignoring.
+broken.timer: Timer unit lacks value setting. Refusing.
+Unit broken.timer has a bad unit file setting.
+@
+
+and if \texttt{backup-home} is missing or not executable, it says so
+too. A container has no running systemd, so \texttt{enable},
+\texttt{list-timers}, and an actual midnight run were not tested
+there; the commands are the ones in \texttt{man systemctl} and
+\texttt{man systemd.timer}. The script itself was run in a container
+with the disk missing (it printed its message and exited 1) and
+present (it backed up, and the snapshot held none of the excluded
+folders). Run twice in one day, it kept both snapshots. That is restic
+being careful: while there are fewer days of snapshots than a
+\texttt{--keep-daily} rule asks for, it also keeps the oldest one, and
+marks it \texttt{oldest daily snapshot} in the list.
+
+A user timer runs only while your user manager runs, which is while
+you are logged in. That suits a laptop. For a machine that should back
+up while nobody is logged in, \texttt{loginctl enable-linger} keeps
+the manager running.
+
+\subsection{Or cron}
+
+cron is the older scheduler, still common on servers (the package is
+\texttt{cron} on Debian, \texttt{cronie} on Fedora). \texttt{crontab
+-e} opens your list of jobs; each line is five fields, for minute,
+hour, day of month, month, and day of week, then the command.
+
+<<text:crontab-line>>=
+30 12 * * * $HOME/.local/bin/backup-home >> $HOME/.cache/backup.log 2>&1
+@
+
+That runs at 12:30 every day. A run missed because the laptop was
+asleep is skipped, and output is lost unless you send it to a file, as
+this line does. cron's \texttt{PATH} is short
+(Appendix~\ref{app:config}), but \texttt{restic} is in
+\texttt{/usr/bin}, which is on it.
+
+<<quiz:backups-timer>>=
+{
+  "question": "Your laptop is asleep every night at midnight. Which line makes the daily systemd timer still run a backup?",
+  "choices": [
+    "RandomizedDelaySec=15min",
+    "Persistent=true",
+    "Type=oneshot",
+    "WantedBy=timers.target"
+  ],
+  "answer": 1,
+  "hint": "Which setting remembers that a run was missed?",
+  "context": "With Persistent=true, systemd records when the timer last ran and starts the service soon after the machine wakes if a run was missed. cron skips it."
+}
+@
+
+
+% ===================================================================
+\section{The restore drill}
+\label{sec:backups-drill}
+% ===================================================================
+
+Everything so far is preparation. The restore is the backup. Programs
+have bugs, disks fill up, a password file is mistyped, an exclude
+pattern matches more than you meant, a timer stops after an update,
+and every one of those is silent until the day you need a file. The
+only way to know that a backup works is to restore from it, on a
+quiet day, and compare.
+
+Do a small drill once a month, and put it on your calendar:
+
+\begin{enumerate}
+\item List the snapshots. Is the newest one from yesterday? If not,
+  the timer has stopped; find out why.
+\item Pick a file you changed recently and restore it from an
+  older snapshot, into a new folder, never on top of the original.
+\item Compare it with \texttt{cmp} or \texttt{sha256sum}, or open it
+  and look. If you restored an older version, you should see the old
+  content.
+\item Run \texttt{restic check} to test the repository's structure,
+  and now and then \texttt{restic check --read-data-subset=10\%},
+  which reads a tenth of the stored data and checks it against its
+  checksums.
+\end{enumerate}
+
+<<cookbook:monthly-drill>>=
+{
+  "title": "The monthly restore drill",
+  "steps": [
+    "restic snapshots",
+    "restic restore latest --target /tmp/drill --include ~/notes.txt",
+    "cmp ~/notes.txt /tmp/drill$HOME/notes.txt",
+    "restic check --read-data-subset=10%",
+    "rm -r /tmp/drill"
+  ],
+  "note": "First load the settings with set -a; . ~/.config/restic/env; set +a. set -a exports every variable the file sets, so restic sees them. restore puts the file under the target with its whole path, so the copy is at /tmp/drill/home/you/notes.txt. cmp prints nothing when the files match. If you changed the file after the backup, they differ, and that is expected; restore an older snapshot's copy of a file you have not touched instead."
+}
+@
+
+Once a year, do the big drill. Pretend the laptop is gone. On another
+computer, or a live USB stick from Chapter~\ref{ch:install}, with only
+what is written on your paper, install restic, open the repository,
+and restore a folder. If you cannot, you have found out the cheap way.
+And if you do lose a file for real, restore it into a new folder
+first, compare, and only then move it into place.
+
+<<quiz:backups-drill>>=
+{
+  "question": "restic backup has printed snapshot saved every night for a year. What do you still not know?",
+  "choices": [
+    "Nothing; the message proves the backup works",
+    "Whether you can actually get a file back, with the password you have, from the repository as it is now",
+    "Whether restic is installed",
+    "What day it is"
+  ],
+  "answer": 1,
+  "hint": "Saved is a claim about writing. A backup is about reading.",
+  "context": "Restore a file into a new folder and compare it. Check the repository. Once a year, try it from another computer with only your written notes."
+}
+@
+
+
+% ===================================================================
+\section{Worked example: a restore drill in a scratch folder}
+\label{sec:backups-worked}
+% ===================================================================
+
+This script runs a whole drill without touching anything real. It
+makes a small home in \texttt{/tmp/restic-drill}, with a story, a
+spreadsheet, and a cache, and a repository on a pretend backup disk
+beside it. It backs up, damages the home by overwriting one file and
+deleting another, backs up again, restores the old version of the
+damaged file, and proves with a checksum that it is the original. Then
+it brings back the deleted file, checks that the repository holds no
+readable text, forgets the old snapshot, and checks the repository.
+Because it sets \texttt{HOME}, \texttt{RESTIC\_REPOSITORY}, and
+\texttt{RESTIC\_PASSWORD\_FILE} itself, it cannot reach your real
+files or a real repository.
+
+\subsection{Setting up}
+
+\texttt{mkdir} without \texttt{-p} fails if the folder already exists,
+so a second copy of the script running cannot trample the first, and
+\texttt{set -e} stops it there. Only after the folder is safely its
+own does \texttt{trap}, from Chapter~\ref{ch:shell}, arrange to delete
+it when the script ends, however it ends. \texttt{sha256sum} reads the
+file on its standard input and prints a 64-character fingerprint of
+its bytes; any change to the file changes the fingerprint. The
+password is 24 random bytes written as text.
+
+<<bashfrag:drill-setup>>=
+#!/bin/sh
+# A restore drill, in a throwaway folder: back up a small home,
+# damage it, restore the old version, and prove it with a checksum.
+set -eu
+work=${1:-/tmp/restic-drill}
+mkdir "$work"
+trap 'rm -rf "$work"' EXIT
+export HOME="$work/home"
+export RESTIC_REPOSITORY="$work/backup-disk/restic"
+export RESTIC_PASSWORD_FILE="$work/restic-password"
+
+echo "== a home to back up"
+mkdir -p "$HOME/Documents" "$HOME/.cache"
+echo "Chapter one. It was a dark and stormy night." > "$HOME/Documents/story.txt"
+printf 'day,minutes\nMon,40\nTue,25\n' > "$HOME/Documents/practice.csv"
+head -c 200000 /dev/urandom > "$HOME/.cache/thumbnails.db"
+find "$HOME" -type f | sort
+before=$(sha256sum < "$HOME/Documents/story.txt")
+
+echo "== a password, and a new repository"
+head -c 24 /dev/urandom | base64 > "$RESTIC_PASSWORD_FILE"
+chmod 600 "$RESTIC_PASSWORD_FILE"
+restic init --quiet
+ls "$RESTIC_REPOSITORY"
+@
+
+\subsection{Two backups, with damage between}
+
+\texttt{restic backup} ends its report with a line
+\texttt{snapshot \emph{ID} saved}; \texttt{awk} picks out the ID so
+the script can name each snapshot later. \texttt{restic diff} compares
+two snapshots: \texttt{-} is a file removed, \texttt{+} one added, and
+\texttt{M} one modified.
+
+<<bashfrag:drill-backups>>=
+echo "== backup 1"
+first=$(restic backup --exclude "$HOME/.cache" "$HOME" |
+          awk '/^snapshot/ {print $2}')
+echo "snapshot $first"
+
+echo "== damage: overwrite one file, delete another"
+echo "oops" > "$HOME/Documents/story.txt"
+rm "$HOME/Documents/practice.csv"
+
+echo "== backup 2"
+second=$(restic backup --exclude "$HOME/.cache" "$HOME" |
+           awk '/^snapshot/ {print $2}')
+echo "snapshot $second"
+restic snapshots --compact
+restic diff "$first" "$second" | grep '^[-+M] '
+@
+
+\subsection{The restore, and the proof}
+
+This is the drill. \texttt{--include} restores one file out of the
+snapshot, into a separate folder, under its full original path.
+
+<<bashfrag:drill-restore>>=
+echo "== restore the old story into a separate folder"
+restic restore "$first" --target "$work/restored" \
+  --include "$HOME/Documents/story.txt"
+after=$(sha256sum < "$work/restored$HOME/Documents/story.txt")
+echo "before: $before"
+echo "after:  $after"
+if [ "$before" = "$after" ]; then
+  echo "restored story.txt matches the original"
+else
+  echo "MISMATCH: restored story.txt differs" >&2
+  exit 1
+fi
+@
+
+\subsection{The rest of the tour}
+
+\texttt{restic dump} writes one file from a snapshot to standard
+output, which here goes straight back where the file was. The
+\texttt{grep} looks through every file in the repository for a word
+from the story; it must not find one. Then \texttt{forget} keeps only
+the newest snapshot, \texttt{--prune} frees the space the other one
+alone used, and \texttt{check --read-data} reads every stored piece
+and checks it.
+
+<<bashfrag:drill-finish>>=
+echo "== bring back the deleted file, straight from the snapshot"
+restic dump "$first" "$HOME/Documents/practice.csv" > "$HOME/Documents/practice.csv"
+cat "$HOME/Documents/practice.csv"
+
+echo "== the repository is encrypted"
+if grep -rq "stormy" "$RESTIC_REPOSITORY"; then
+  echo "found plain text in the repository" >&2
+  exit 1
+fi
+echo "no plain text of story.txt in the repository"
+
+echo "== keep the newest snapshot only, then check"
+restic forget --keep-last 1 --prune --quiet
+restic snapshots --compact
+restic check --read-data 2>&1 | tail -n 1
+@
+
+\subsection{Running it}
+
+It needs only \texttt{restic} and the usual tools, so it runs on your
+own machine, as \texttt{sh restic-drill.sh}. To see it on a clean
+system, run it in a container (Appendix~\ref{app:containers}) from
+the lab's \texttt{projects/complete} folder. \texttt{--hostname
+laptop} gives the container a name, which restic records with each
+snapshot.
+
+<<text:drill-run>>=
+$ docker run --rm --hostname laptop -e DEBIAN_FRONTEND=noninteractive \
+    -v "$PWD":/lab -w /lab debian:stable-slim sh -c \
+    'apt-get -qq update && apt-get -qq install -y restic > /dev/null &&
+     sh restic-drill.sh'
+== a home to back up
+/tmp/restic-drill/home/.cache/thumbnails.db
+/tmp/restic-drill/home/Documents/practice.csv
+/tmp/restic-drill/home/Documents/story.txt
+== a password, and a new repository
+config
+data
+index
+keys
+locks
+snapshots
+== backup 1
+snapshot 148fb9c2
+== damage: overwrite one file, delete another
+== backup 2
+snapshot adecd84e
+ID        Time                 Host    Tags    Size
+---------------------------------------------------
+148fb9c2  2026-12-21 06:55:30  laptop          71 B
+adecd84e  2026-12-21 06:55:31  laptop          5 B
+---------------------------------------------------
+2 snapshots
+-    /tmp/restic-drill/home/Documents/practice.csv
+M    /tmp/restic-drill/home/Documents/story.txt
+== restore the old story into a separate folder
+restoring snapshot 148fb9c2 of [/tmp/restic-drill/home] at 2026-12-21 06:55:30.41557413 +0000 UTC by root@laptop to /tmp/restic-drill/restored
+Summary: Restored 5 / 1 files/dirs (45 B / 45 B) in 0:00
+before: d110dd10970a5cacf2cbb3be2d2d3bb6f09622b96a7e42f0a9a7cc34edc68a57  -
+after:  d110dd10970a5cacf2cbb3be2d2d3bb6f09622b96a7e42f0a9a7cc34edc68a57  -
+restored story.txt matches the original
+== bring back the deleted file, straight from the snapshot
+day,minutes
+Mon,40
+Tue,25
+== the repository is encrypted
+no plain text of story.txt in the repository
+== keep the newest snapshot only, then check
+ID        Time                 Host    Tags    Size
+---------------------------------------------------
+adecd84e  2026-12-21 06:55:31  laptop          5 B
+---------------------------------------------------
+1 snapshots
+no errors were found
+@
+
+Your snapshot IDs and times will differ; the two checksums must not
+differ from each other, and the exit status is 0. The cache is not in
+the snapshot sizes: 71 bytes is the story and the spreadsheet, and
+5 bytes is \texttt{oops} and its newline. The repository's six
+entries are restic's own layout, the encrypted pieces in
+\texttt{data} and the list of snapshots in \texttt{snapshots}. On
+Fedora, \texttt{fedora:latest} with \texttt{dnf -q -y install restic}
+gives the same output from restic 0.19, plus a line
+\texttt{Timestamps shown in local time} under each table.
+
+For your own monthly drill, load \texttt{\textasciitilde/.config/restic/env}
+in place of the setup, as the cookbook shows, skip the damage, and restore from your real
+repository into \texttt{/tmp/drill}, as in the cookbook in the
+previous section. The rule carries over unchanged: restore into a new
+folder, compare, and only then believe it.
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
 <<project:labs/appendix-backups/README.md>>=
-# Lab: a dry run
+# Lab: a dry run, and a restore drill
+
+## Part 1: a dry run
 
 Make two directories under /tmp, put a file in one, and:
 
@@ -61,10 +875,42 @@ Make two directories under /tmp, put a file in one, and:
 The started script runs rsync without --dry-run. Put the dry run
 back so a first invocation cannot change the destination. Then run
 once for real, on purpose, and cmp a file.
+
+## Part 2: a restore drill
+
+restic-drill.sh works in /tmp/restic-drill and never touches your
+own files or a real repository. It needs restic
+(sudo apt install restic, or sudo dnf install restic). From
+projects/started:
+
+    sh restic-drill.sh
+
+The started copy backs up, damages the home, and then skips the
+restore. Fill in the TODO: restore story.txt from the first snapshot
+into "$work/restored", take its sha256sum, and stop with an error
+unless it matches $before. Success is the line
+"restored story.txt matches the original" and exit status 0.
+
+To run it on a clean Debian (with Podman, write podman for docker and
+"$PWD":/lab:Z for the volume):
+
+    docker run --rm --hostname laptop -e DEBIAN_FRONTEND=noninteractive \
+      -v "$PWD":/lab -w /lab debian:stable-slim sh -c \
+      'apt-get -qq update && apt-get -qq install -y restic > /dev/null &&
+       sh restic-drill.sh'
+
+## Part 3, on your own machine: the daily backup
+
+backup-home, restic-env, restic-excludes, restic-backup.service, and
+restic-backup.timer are the files from the appendix. Copy them to
+~/.local/bin/backup-home, ~/.config/restic/env,
+~/.config/restic/excludes, and ~/.config/systemd/user/, change the
+repository path in env to your disk, create the repository, and
+follow "Turn on the daily backup". Then do the monthly drill.
 @
 
 <<project:labs/appendix-backups/projects/complete/dry-run.sh>>=
-<<bash:dry-run>>
+<<bashfrag:dry-run>>
 @
 
 <<project:labs/appendix-backups/projects/started/dry-run.sh>>=
@@ -75,6 +921,71 @@ dest=${2:?usage: dry-run.sh source dest}
 # TODO: this copies for real. Make the default invocation a dry run
 # that only prints the plan.
 rsync -a "$src"/ "$dest"/
+@
+
+<<project:labs/appendix-backups/projects/complete/restic-drill.sh>>=
+<<bashfrag:drill-setup>>
+
+<<bashfrag:drill-backups>>
+
+<<bashfrag:drill-restore>>
+
+<<bashfrag:drill-finish>>
+@
+
+<<project:labs/appendix-backups/projects/started/restic-drill.sh>>=
+<<bashfrag:drill-setup>>
+
+<<bashfrag:drill-backups>>
+
+echo "== restore the old story into a separate folder"
+# TODO: restore $HOME/Documents/story.txt from snapshot $first into
+# "$work/restored" (restic restore ... --target ... --include ...),
+# set after to the sha256sum of the restored copy, and exit 1 with a
+# message unless "$after" equals "$before".
+echo "TODO: no restore yet"
+
+<<bashfrag:drill-finish>>
+@
+
+<<project:labs/appendix-backups/projects/complete/backup-home>>=
+<<bashfrag:backup-home>>
+@
+
+<<project:labs/appendix-backups/projects/complete/restic-env>>=
+<<text:restic-env>>
+@
+
+<<project:labs/appendix-backups/projects/complete/restic-excludes>>=
+<<text:restic-excludes>>
+@
+
+<<project:labs/appendix-backups/projects/complete/restic-backup.service>>=
+<<text:restic-backup-service>>
+@
+
+<<project:labs/appendix-backups/projects/complete/restic-backup.timer>>=
+<<text:restic-backup-timer>>
+@
+
+<<project:labs/appendix-backups/projects/started/backup-home>>=
+<<bashfrag:backup-home>>
+@
+
+<<project:labs/appendix-backups/projects/started/restic-env>>=
+<<text:restic-env>>
+@
+
+<<project:labs/appendix-backups/projects/started/restic-excludes>>=
+<<text:restic-excludes>>
+@
+
+<<project:labs/appendix-backups/projects/started/restic-backup.service>>=
+<<text:restic-backup-service>>
+@
+
+<<project:labs/appendix-backups/projects/started/restic-backup.timer>>=
+<<text:restic-backup-timer>>
 @
 
 
@@ -96,7 +1007,39 @@ rsync -a "$src"/ "$dest"/
   "context": "This is the sort of flag that eats an afternoon. A dry run is the cheap way to see it. The backup script in the shell-scripting chapter refuses to overwrite an archive, out of the same instinct: a copy command should show its work before it does something hard to undo."
 }
 @
+
+<<quiz:backups-321>>=
+{
+  "question": "Which setup meets 3-2-1?",
+  "choices": [
+    "The laptop, plus two folders of copies on the laptop's disk",
+    "The laptop, a USB disk at home, and an encrypted backup on a server in another building",
+    "The laptop and a USB disk kept plugged into it",
+    "The laptop, and Timeshift snapshots on the same disk"
+  ],
+  "answer": 1,
+  "hint": "Three copies, two kinds of media, one somewhere else.",
+  "context": "Snapshots and folders on the same disk die with the disk. A disk that is always plugged in shares the laptop's fate more often than you would like."
+}
 @
+
+
+
+<<quiz:backups-git>>=
+{
+  "question": "All your projects are on GitHub. Which of these does that not back up?",
+  "choices": [
+    "Commits you have pushed",
+    "The history of a pushed branch",
+    "Changes you have not committed, and files listed in .gitignore",
+    "Tags you have pushed"
+  ],
+  "answer": 2,
+  "hint": "A remote has only what you sent it.",
+  "context": "git status --short and git log @{upstream}.. show what the remote does not have. Let your ordinary backup copy your repositories too."
+}
+@
+
 
 % ===================================================================
 \section{For more information}
@@ -106,15 +1049,38 @@ rsync -a "$src"/ "$dest"/
 chapter is the policy around it, including what 3-2-1 means in
 practice:
 \url{https://www.debian.org/doc/manuals/debian-handbook/sect.backup.en.html}.
+restic's documentation is clear and short, and its chapter on
+restoring is worth reading before you need it. borg's quick start
+walks through a first backup and an automated one. \texttt{man
+systemd.timer} explains every timer setting, and
+\texttt{systemd-analyze calendar} tries out an \texttt{OnCalendar}
+value before you trust it.
 
 \subsection{References}
 
 \begin{itemize}
-\item \texttt{man rsync}.
+\item \texttt{man rsync}. \url{https://download.samba.org/pub/rsync/rsync.1}
+\item Debian Handbook, ``Backup.'' \url{https://www.debian.org/doc/manuals/debian-handbook/sect.backup.en.html}
+\item restic documentation. \url{https://restic.readthedocs.io/en/stable/}
+\item restic, ``Restoring from backup.'' \url{https://restic.readthedocs.io/en/stable/050_restore.html}
+\item restic, ``Removing backup snapshots.'' \url{https://restic.readthedocs.io/en/stable/060_forget.html}
+\item BorgBackup documentation, Quick Start. \url{https://borgbackup.readthedocs.io/en/stable/quickstart.html}
+\item \texttt{man systemd.timer} and \texttt{man systemd.time}.
+\item \texttt{man systemd-analyze}.
+\item ArchWiki, ``systemd/Timers.'' \url{https://wiki.archlinux.org/title/Systemd/Timers}
+\item \texttt{man 5 crontab}.
 \end{itemize}
 
 \subsection{Glossary}
 
 \paragraph{3-2-1.} Three copies, on two kinds of media, with one copy somewhere else.
+\paragraph{Archive (borg).} borg's word for one snapshot in a repository.
+\paragraph{Deduplication.} Storing each distinct piece of data once, however many files or snapshots contain it.
+\paragraph{Mirror.} A copy made to match the source exactly, deletions included. It holds only the latest state.
+\paragraph{Prune.} To delete old snapshots by a keep rule and free the space only they used.
+\paragraph{Repository (backup).} The place where restic or borg stores encrypted, deduplicated snapshots.
+\paragraph{Restore drill.} Restoring a file from a backup on purpose, into a new folder, and comparing it, to prove the backup works.
 \paragraph{rsync.} A program that copies a tree and can skip the parts that already match.
-
+\paragraph{Snapshot (backup).} One backup run's complete picture of the files, which can be restored later.
+\paragraph{Timer.} A systemd unit that starts a service at set times.
+\paragraph{Versioned backup.} A backup that keeps many past states of the files, not only the latest.

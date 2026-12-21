@@ -1,4 +1,5 @@
 @ \chapter{Configuration and settings}
+\label{app:config}
 
 
 % ===================================================================
@@ -6,6 +7,19 @@
 % ===================================================================
 
 \notebooklink{appendix-config}{Tell a system setting in /etc from a setting in your home directory.}
+
+Sooner or later a setting refuses to take. You add a line to a file,
+open a new terminal, and nothing has changed. Or a command works at
+your prompt and fails in a script, in a scheduled job, or from the
+application menu. Every one of those puzzles has the same answer: the
+setting lives in a place that this particular program, started this
+particular way, never read. This appendix is the map. It covers where
+settings live, which shell startup file runs when, how
+\texttt{PATH} is built, how a program runs in the background under
+your name, and how to keep your own settings in Git so that a new
+machine feels like yours in five minutes. It ends with a worked
+example you can run in a container: a dotfiles repository, a script
+that puts it in place, and a test.
 
 System configuration lives in \texttt{/etc}, owned by root, shared by
 every user. Your configuration lives in your home directory, in files
@@ -26,39 +40,1029 @@ not be required for the labs in this book.
 echo "HOME=$HOME"
 echo "PATH has $(printf '%s' "$PATH" | tr ':' '\n' | wc -l) directories"
 echo "shell startup files present:"
-for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.tcshrc" "$HOME/.cshrc"; do
+for f in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bashrc" \
+         "$HOME/.zprofile" "$HOME/.zshrc" "$HOME/.tcshrc" "$HOME/.cshrc"; do
   if [ -f "$f" ]; then
     echo "  $f"
   fi
 done
+echo "settings folder: ${XDG_CONFIG_HOME:-$HOME/.config}"
 @
 
 <<cookbook:which-config>>=
 {
   "title": "Which file did I just change",
   "steps": [
-    "ls -la ~/.bashrc ~/.zshrc ~/.profile",
+    "ls -la ~/.bashrc ~/.zshrc ~/.profile ~/.bash_profile",
     "echo $PATH"
   ],
   "note": "Some of those files will be absent. That is an answer. A new shell picks up a startup file; the shell you already have does not, until you start another one or source the file. Scripts do not source it unless they say so."
 }
 @
 
+\subsection{The system's files: /etc}
+
+\texttt{/etc} holds the settings for the whole machine: the host name
+in \texttt{/etc/hostname}, the accounts in \texttt{/etc/passwd}, the
+package sources in \texttt{/etc/apt} or \texttt{/etc/yum.repos.d},
+the SSH server's rules in \texttt{/etc/ssh}. Everyone can read most
+of it, and only root can change it. Edit one with
+\texttt{sudoedit /etc/hosts}: it copies the file, opens the copy in
+your own editor as you, and writes it back as root when you quit. That
+is safer than running a whole editor as root with \texttt{sudo nano}.
+
+Many programs keep their built-in defaults under \texttt{/usr}, in
+\texttt{/usr/lib} or \texttt{/usr/share}, where the package manager
+owns them and replaces them on every update. \texttt{/etc} is where
+the administrator, which on your laptop means you, overrides them.
+Look for a directory whose name ends in \texttt{.d}, such as
+\texttt{/etc/ssh/sshd\_config.d} or \texttt{/etc/sudoers.d}. A
+\emph{drop-in} file there adds to the main file without editing it,
+so an update can replace the main file and keep your change.
+
 \texttt{/etc} is not a place to experiment on a machine other people
 use. On your practice machine, the distribution's files there are the
-ones its packages will edit. A local change belongs in a file the
-distribution promised to leave alone, often something like
-\texttt{/etc/something/conf.d}, when the software has that pattern.
-Read the software's note before you add a line to a file a package
-update might replace.
+ones its packages will edit, so a local change belongs in a drop-in
+when the software has that pattern. Read the software's note before you add a line to a file a package
+update might replace. If you do edit a package's own file, the
+package manager notices at the next update. Debian stops and asks
+whether to keep your version or take the new one; Fedora keeps yours
+and saves the new one beside it with \texttt{.rpmnew} on the end.
+etckeeper, from Chapter~\ref{ch:install}, keeps the history of every
+change in Git.
+
+\subsection{Your files: the home directory}
+
+Your own settings are in your home directory. \texttt{ls} hides any
+name that starts with a dot, so \texttt{ls -a} shows them:
+\texttt{.bashrc} and \texttt{.profile} for the shell,
+\texttt{.ssh} for your SSH keys and host list (Chapter~\ref{ch:net}),
+\texttt{.gitconfig} for Git, and three directories, \texttt{.config},
+\texttt{.local}, and \texttt{.cache}, that hold most of the rest. A
+file there affects only you, and you can change it without
+\texttt{sudo}. Delete one, and the program starts again from its
+defaults the next time it runs.
+
+\subsection{The most specific setting wins}
+
+Most programs read settings in layers, and the later layer wins: the
+built-in default, then the system's file in \texttt{/etc}, then your
+file in your home, then a file in the project you are working in,
+then an environment variable, then an option on the command line. Git
+shows the layers plainly, because it can tell you where each value
+came from. This experiment makes a throwaway home, sets an editor in
+your user file and a different one in a single repository, and asks:
+
+<<bash:git-layers>>=
+#!/bin/bash
+# One setting at two levels: your user file, and one repository's
+# own file. The more specific one wins.
+set -eu
+export HOME=$(mktemp -d) GIT_CONFIG_NOSYSTEM=1
+cd "$HOME"
+git init -q demo
+cd demo
+mkdir -p ~/.config/git
+git config --file ~/.config/git/config core.editor nano
+git config --local core.editor vim
+git config --show-scope --show-origin --get-all core.editor |
+  sed "s|$HOME|~|"
+echo "Git uses: $(git config core.editor)"
+git config --show-scope --show-origin --get-all user.name ||
+  echo "user.name: set nowhere (exit status $?)"
+rm -rf "$HOME"
+@
+
+<<text:git-layers-output>>=
+global	file:~/.config/git/config	nano
+local	file:.git/config	vim
+Git uses: vim
+user.name: set nowhere (exit status 1)
+@
+
+\texttt{GIT\_CONFIG\_NOSYSTEM=1} tells Git to skip
+\texttt{/etc/gitconfig}, so your machine's own settings do not leak
+into the answer. Git calls the user layer \texttt{global} and the
+repository's layer \texttt{local}. Inside \texttt{demo}, Git uses vim;
+in every other repository you own, nano. When a program is doing
+something you did not ask for, \texttt{git config --show-origin
+--list} is the kind of question to ask it: not ``what is the
+setting?'' but ``which file said so?''
+
+<<quiz:config-layers>>=
+{
+  "question": "Your ~/.config/git/config sets core.editor to nano, but one repository opens vim. Where should you look first?",
+  "choices": [
+    "/etc/gitconfig, because the system wins",
+    "That repository's .git/config, because the more specific layer wins",
+    "~/.bashrc, because Git reads it",
+    "Nowhere: Git picks an editor at random"
+  ],
+  "answer": 1,
+  "hint": "Run git config --show-origin core.editor inside that repository.",
+  "context": "The order is built-in default, system, user, repository, environment, command line. The last one that sets a value wins."
+}
+@
+
+
+% ===================================================================
+\section{The XDG base directories}
+% ===================================================================
+
+Chapter~\ref{ch:desktops} introduced the XDG Base Directory
+specification, the freedesktop.org rule for where a program keeps its
+files in your home. Here is the whole list. Each place has an
+environment variable, and a default for when the variable is not set,
+which on most machines is always.
+
+\begin{itemize}
+\item \texttt{XDG\_CONFIG\_HOME}, default \texttt{\textasciitilde/.config}:
+  settings you chose. Back these up.
+\item \texttt{XDG\_DATA\_HOME}, default \texttt{\textasciitilde/.local/share}:
+  data a program keeps for you, such as fonts you installed, desktop
+  files, and a mail client's messages. Back these up too.
+\item \texttt{XDG\_STATE\_HOME}, default \texttt{\textasciitilde/.local/state}:
+  things worth keeping between runs but not worth moving to another
+  machine, such as a history or the list of recent files. Added to
+  the specification in 2021, so older programs put these elsewhere.
+\item \texttt{XDG\_CACHE\_HOME}, default \texttt{\textasciitilde/.cache}:
+  files a program can rebuild, such as thumbnails and downloaded
+  packages. Safe to delete. Leave it out of backups.
+\item \texttt{XDG\_RUNTIME\_DIR}, usually \texttt{/run/user/1000}
+  (your user number): sockets and small files for the current login.
+  It is in memory and is emptied when you log out.
+\end{itemize}
+
+There are system-wide lists as well. \texttt{XDG\_CONFIG\_DIRS},
+default \texttt{/etc/xdg}, is where a program looks when you have no
+file of your own, and \texttt{XDG\_DATA\_DIRS}, default
+\texttt{/usr/local/share:/usr/share}, is where installed programs put
+their desktop files and icons. \texttt{\textasciitilde/.local/bin},
+for programs you install just for yourself, is not one of the
+variables, but the specification mentions it and both Debian and
+Fedora treat it as yours.
+
+A script of your own should follow the same rule. The shell's
+\texttt{\$\{NAME:-default\}}, from Chapter~\ref{ch:files}, gives the
+variable's value, or the default when it is unset or empty:
+
+<<bashfrag:xdg-config-dir>>=
+config=${XDG_CONFIG_HOME:-$HOME/.config}/myscript
+mkdir -p "$config"
+@
+
+Older programs keep their own dotfile, from before the specification
+existed: \texttt{.bashrc}, \texttt{.ssh}, \texttt{.vimrc}. Some read
+both places. Git reads \texttt{\textasciitilde/.config/git/config} and
+\texttt{\textasciitilde/.gitconfig}, and if both exist, the second
+wins. Pick one and delete the other, or you will edit the one that
+loses.
+
+Desktop settings are a special case. GNOME keeps its settings in
+dconf, a binary database you read with \texttt{gsettings}, and
+Plasma keeps them in text files such as
+\texttt{\textasciitilde/.config/kdeglobals}; Chapter~\ref{ch:desktops}
+shows both. To save GNOME's settings as text, so you can keep or
+restore them, \texttt{dconf dump /org/gnome/ > gnome.ini} writes them
+out and \texttt{dconf load /org/gnome/ < gnome.ini} reads them back.
+
+<<quiz:config-cache>>=
+{
+  "question": "Your disk is nearly full. Which folder can you empty without losing a setting or a file you made?",
+  "choices": [
+    "~/.config",
+    "~/.local/share",
+    "~/.cache",
+    "~/.ssh"
+  ],
+  "answer": 2,
+  "hint": "Which XDG directory is defined as things a program can rebuild?",
+  "context": "Programs refill the cache as they need it, so the first start afterwards may be slower. Run du -sh ~/.cache to see how much it holds."
+}
+@
+
+
+% ===================================================================
+\section{Shell startup files}
+\label{sec:config-startup}
+% ===================================================================
+
+A shell reads startup files before it shows you a prompt. Which ones
+it reads depends on two questions about how it was started.
+
+A \emph{login shell} is the first shell of a session: the one you get
+when you log in on a text console, or over SSH, and the one many
+desktops run once, out of sight, when you log in graphically, to pick
+up your environment. Its name starts with a dash, so
+\texttt{echo \$0} prints \texttt{-bash} in a login shell and
+\texttt{bash} in any other. An \emph{interactive shell} is one with a
+prompt, reading what you type. A terminal window is interactive but,
+on GNOME Terminal and Konsole, not a login shell. A script is
+neither. So is \texttt{bash -c 'command'}.
+
+\subsection{An experiment}
+
+Rather than trust a table, ask the shells. This script makes a
+throwaway home in which every startup file does one thing, print its
+own name, and then starts each shell three ways: running one command,
+interactive, and login. \texttt{env -i} starts each shell with an
+empty environment plus the three variables given, so your real
+settings play no part.
+
+<<bash:startup-files>>=
+#!/bin/bash
+# Which startup files does each kind of shell read? Each file in a
+# throwaway home only says its own name.
+h=$(mktemp -d)
+for f in .profile .bashrc .zshenv .zprofile .zshrc .zlogin .cshrc .login; do
+  echo "echo \"  read $f\"" > "$h/$f"
+done
+run() {
+  echo "$*"
+  env -i HOME="$h" PATH=/usr/bin:/bin TERM=dumb "$@" < /dev/null 2> /dev/null
+}
+run bash -c true
+run bash -i -c true
+run bash -l -c true
+if command -v zsh > /dev/null; then
+  run zsh -c true
+  run zsh -i -c true
+  run zsh -l -c true
+fi
+if command -v tcsh > /dev/null; then
+  run tcsh -c true
+fi
+rm -r "$h"
+@
+
+In a Debian container with zsh and tcsh installed, it prints:
+
+<<text:startup-files-output>>=
+bash -c true
+bash -i -c true
+  read .bashrc
+bash -l -c true
+  read .profile
+zsh -c true
+  read .zshenv
+zsh -i -c true
+  read .zshenv
+  read .zshrc
+zsh -l -c true
+  read .zshenv
+  read .zprofile
+  read .zlogin
+tcsh -c true
+  read .cshrc
+@
+
+Three facts are in that output. A bash running a command reads no
+startup file at all. An interactive bash reads \texttt{.bashrc}, and a
+login bash reads \texttt{.profile} and not \texttt{.bashrc}. That
+last one surprises everyone once; it is why Debian's own
+\texttt{.profile} contains a few lines that read \texttt{.bashrc}
+when the shell is bash. zsh reads \texttt{.zshenv} every time, even
+for a script, and tcsh reads \texttt{.cshrc} every time, which is why
+the \texttt{.cshrc} in Chapter~\ref{ch:scrim} tests
+\texttt{\$?prompt} before doing anything meant for a person.
+
+\subsection{Which file runs when}
+
+\begin{kaobox}[title={Startup files, in the order each shell reads them}]
+\footnotesize\raggedright
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.1\linewidth}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+\toprule
+\textbf{Shell} & \textbf{Login} & \textbf{Interactive, not login} & \textbf{Script or -c} \\
+\midrule
+bash & \texttt{/etc/profile}, then the first of \texttt{.bash\_profile}, \texttt{.bash\_login}, \texttt{.profile} & \texttt{/etc/bash.bashrc} (Debian), \texttt{.bashrc} & none, unless \texttt{BASH\_ENV} names one \\
+\addlinespace
+zsh & \texttt{.zshenv}, \texttt{.zprofile}, \texttt{.zshrc} if interactive, \texttt{.zlogin} & \texttt{.zshenv}, \texttt{.zshrc} & \texttt{.zshenv} \\
+\addlinespace
+tcsh & \texttt{.tcshrc} (or else \texttt{.cshrc}), then \texttt{.login} & \texttt{.tcshrc} or \texttt{.cshrc} & \texttt{.tcshrc} or \texttt{.cshrc} \\
+\addlinespace
+sh (dash) & \texttt{/etc/profile}, \texttt{.profile} & the file named by \texttt{ENV} & none \\
+\bottomrule
+\end{tabular}
+\end{kaobox}
+
+The bash row has a trap in it. A login bash reads only the
+\emph{first} of its three files that exists. Debian gives a new
+account \texttt{.profile} and \texttt{.bashrc}. Fedora gives it
+\texttt{.bash\_profile} and \texttt{.bashrc}, and so on Fedora, bash
+never reads \texttt{.profile} at all. A line that you add to
+\texttt{.profile} on Fedora does nothing, without a word of
+complaint. The worked example at the end of this appendix keeps one
+\texttt{.profile} and gives bash a two-line \texttt{.bash\_profile}
+that reads it, so the same files work on both.
+
+zsh, likewise, does not read \texttt{.profile}. A graphical login on
+Debian or Fedora runs your login shell to read your environment, so
+if your shell is zsh, put the environment in \texttt{.zprofile}.
+
+\subsection{What goes where}
+
+The environment is inherited. A variable you export in the login
+shell is copied to everything that session starts: the desktop, each
+terminal window, each shell in it, each program you run. Aliases,
+functions, and the prompt are not inherited; each new shell has to
+define them again. That gives one rule:
+
+\begin{itemize}
+\item \texttt{PATH}, \texttt{EDITOR}, and other exported variables go
+  in \texttt{.profile} (\texttt{.zprofile} for zsh), which runs once
+  per login.
+\item Aliases, functions, the prompt, and history settings go in
+  \texttt{.bashrc} (\texttt{.zshrc}, \texttt{.cshrc}), which runs in
+  every interactive shell.
+\end{itemize}
+
+\maxim{Variables go in the file that runs once; aliases go in the file that runs every time.}
+
+Two consequences follow. A change to \texttt{.profile} takes effect
+at your next login, so log out and back in, or test it at once with
+\texttt{bash -l}, a new login shell. A change to \texttt{.bashrc}
+takes effect in the next terminal you open, or in this one after
+\texttt{. \textasciitilde/.bashrc}. And no startup file is read by a
+script, by a scheduled job, by a systemd service, or by a program you
+start from the application menu. They get the environment, if they
+were started from your session, and nothing else.
+
+<<quiz:config-login>>=
+{
+  "question": "On Fedora, you add a line to ~/.profile, log out, and log in. Nothing changes. Why?",
+  "choices": [
+    "Fedora does not have login shells",
+    "bash reads the first of .bash_profile, .bash_login, and .profile, and Fedora ships a .bash_profile",
+    ".profile is read only by root",
+    "You must reboot, not just log out"
+  ],
+  "answer": 1,
+  "hint": "Look at the bash row of the table, Login column.",
+  "context": "Either put the line in .bash_profile, or have .bash_profile read .profile, as the worked example does."
+}
+@
+
+
+% ===================================================================
+\section{Environment variables and PATH}
+\label{sec:config-path}
+% ===================================================================
+
+Chapter~\ref{ch:shell} explained the environment: names and values
+that each program gets a copy of from its parent, set with
+\texttt{export}. \texttt{printenv} lists them, and
+\texttt{printenv NAME} prints one. A few are worth knowing by name.
+\texttt{EDITOR} and \texttt{VISUAL} name the editor that Git,
+\texttt{crontab -e}, and \texttt{sudoedit} open. \texttt{PAGER} names
+the program that shows long output one screen at a time.
+\texttt{LANG} sets the language and the way dates and numbers are
+written. And \texttt{PATH} decides which program runs when you type a
+name.
+
+\subsection{How the shell finds a command}
+
+\texttt{PATH} is a list of directories separated by colons. When you
+type a name that is not an alias, a function, or a command built into
+the shell, the shell looks in each directory, left to right, and runs
+the first match. Order is the whole point. This experiment makes a
+fake \texttt{ls} in a throwaway directory and puts that directory
+first at the end of \texttt{PATH}, then at the front:
+
+<<bash:path-order>>=
+#!/bin/bash
+# Two programs called ls. The shell runs the first one it finds
+# on PATH, reading the directories from left to right.
+d=$(mktemp -d)
+mkdir "$d/bin"
+printf '#!/bin/sh\necho "not the real ls"\n' > "$d/bin/ls"
+chmod +x "$d/bin/ls"
+echo "== $d/bin at the end of PATH"
+PATH="$PATH:$d/bin"
+type -a ls
+ls -d /
+echo "== $d/bin at the front of PATH"
+PATH="$d/bin:$PATH"
+hash -r
+command -v ls
+ls -d /
+rm -r "$d"
+@
+
+<<text:path-order-output>>=
+== /tmp/tmp.zQNT2G6tK1/bin at the end of PATH
+ls is /usr/bin/ls
+ls is /bin/ls
+ls is /tmp/tmp.zQNT2G6tK1/bin/ls
+/
+== /tmp/tmp.zQNT2G6tK1/bin at the front of PATH
+/tmp/tmp.zQNT2G6tK1/bin/ls
+not the real ls
+@
+
+Your directory's name will differ. \texttt{type -a ls} lists every
+\texttt{ls} the shell could run, in the order it would try them; on
+your own machine its first line may be an alias, such as
+\texttt{ls is aliased to `ls --color=auto'}. The real one appears
+more than once because \texttt{/bin} is a link to \texttt{/usr/bin}
+on current Debian and Fedora, so the same file has two names; on
+Fedora, where \texttt{/usr/sbin} is a link too, it appears four
+times. \texttt{command -v ls} prints just the one that
+would run. Put your directory at the front, and your \texttt{ls} wins.
+\texttt{hash -r} is there because bash remembers where it found each
+command; after you move programs around, it makes bash look again.
+
+That is how \texttt{\textasciitilde/.local/bin} works: it goes at the
+front, so a newer tool you install there is found before the older
+one the distribution ships. It is also the danger. A file called
+\texttt{python3} or \texttt{ls} in a directory at the front of
+\texttt{PATH} replaces the real one for every command you type. When
+a command behaves strangely, \texttt{type -a} is the first question.
+
+\subsection{Changing PATH safely}
+
+Add to \texttt{PATH}; never replace it. In \texttt{.profile} the line
+looks like this:
+
+<<bashfrag:path-prepend>>=
+PATH="$HOME/.local/bin:$PATH"
+@
+
+Four mistakes are common, and each one is easy to avoid:
+
+\begin{itemize}
+\item \texttt{PATH=\$HOME/bin}, without \texttt{:\$PATH}, throws the
+  old list away, and the next shell cannot find \texttt{ls}. If it
+  happens, type \texttt{export PATH=/usr/local/bin:/usr/bin:/bin} to
+  get a working shell, then fix the file, using the editor's full
+  path, \texttt{/usr/bin/nano}, if you have to.
+\item \texttt{\textasciitilde} is not expanded inside double quotes,
+  so \texttt{"\textasciitilde/bin"} puts a directory literally named
+  \texttt{\textasciitilde/bin} on the list. Write \texttt{\$HOME}.
+\item A \texttt{.} on \texttt{PATH}, the current directory, means that
+  any file called \texttt{ls} in whatever folder you happen to be in
+  runs when you type \texttt{ls}. Type \texttt{./script} instead.
+\item The line in \texttt{.bashrc} instead of \texttt{.profile}. Every
+  shell started inside another one, such as typing \texttt{bash} at a
+  prompt, adds the directory again, and \texttt{PATH} grows.
+\end{itemize}
+
+The last mistake has a cousin: a \texttt{.profile} that is read twice
+in one session. Some desktops read it at login, and then a terminal
+or \texttt{tmux} starts a login shell that reads it again. Debian's
+\texttt{/etc/profile} resets \texttt{PATH} at the start of every login
+shell, which hides the problem there. Fedora's does not, so on Fedora
+a login shell inside another lists \texttt{\textasciitilde/.local/bin}
+twice. Two entries are harmless to the search, but they are a sign
+that you do not know which file ran, and the next mistake will be
+harder to find. The cure is to add a directory only when it is not
+already on the list. Fedora's own \texttt{/etc/profile} does this with
+a function called \texttt{pathmunge}, and this is the same idea:
+
+<<bashfrag:add-path>>=
+# Put a directory at the front of PATH, unless it is already there.
+add_path() {
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *) PATH="$1:$PATH" ;;
+  esac
+}
+add_path "$HOME/.local/bin"
+@
+
+The colons around \texttt{\$PATH} make every entry, the first and the
+last included, look like \texttt{:dir:}, so the pattern matches whole
+entries only and \texttt{/usr/bin} does not match
+\texttt{/usr/bin2}. To see the list one entry to a line, run
+\texttt{printenv PATH | tr : '\textbackslash n'}.
+
+Programs that do not start from a shell need the environment from
+somewhere else. systemd's user services and, on GNOME, the desktop
+itself read files in \texttt{\textasciitilde/.config/environment.d},
+which hold plain \texttt{NAME=value} lines. \texttt{cron} gives its
+jobs a short fixed \texttt{PATH}, often just
+\texttt{/usr/bin:/bin}, which is why a scheduled script should use
+full paths or set \texttt{PATH} itself on its first lines.
+
+<<quiz:config-path-front>>=
+{
+  "question": "You installed a newer pandoc in ~/.local/bin, but pandoc --version still shows the old one. What does type -a pandoc most likely show?",
+  "choices": [
+    "Only ~/.local/bin/pandoc",
+    "/usr/bin/pandoc first, so ~/.local/bin is after /usr/bin on PATH, or missing",
+    "Nothing, because type only works on aliases",
+    "An error, because two programs may not share a name"
+  ],
+  "answer": 1,
+  "hint": "The shell runs the first match, reading PATH from left to right.",
+  "context": "Put ~/.local/bin at the front in .profile, log in again, and run hash -r in any shell that remembered the old location."
+}
+@
+
+
+% ===================================================================
+\section{systemd user services, briefly}
+% ===================================================================
+
+Some programs should run without a terminal: a file-sync program, a
+small web server, a nightly backup. systemd, the program that starts
+the system's services at boot, also runs a \emph{user manager} for
+each person logged in, and it will start your own programs, restart
+them if they crash, and keep their messages in the journal. You talk
+to it with \texttt{systemctl --user}, with no \texttt{sudo}.
+
+A service is described by a \emph{unit file}, a short text file in
+\texttt{\textasciitilde/.config/systemd/user}. This one serves your
+\texttt{Public} folder on port 8000 to this computer only, with
+Python's web server from Chapter~\ref{ch:net}:
+
+<<text:share-public-service>>=
+[Unit]
+Description=Share ~/Public on this computer only, on port 8000
+
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 8000 --bind 127.0.0.1 --directory %h/Public
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+@
+
+\texttt{ExecStart} is the command, with a full path, because a
+service reads no startup file and has only a short \texttt{PATH}.
+\texttt{\%h} is systemd's name for your home directory.
+\texttt{Restart=on-failure} starts it again if it crashes.
+\texttt{WantedBy=default.target} in the \texttt{[Install]} section
+means ``start this whenever my user manager starts,'' which is when
+you log in. Save it as
+\texttt{\textasciitilde/.config/systemd/user/share-public.service},
+and then:
+
+<<cookbook:user-service>>=
+{
+  "title": "Run a program of your own as a service",
+  "steps": [
+    "cd ~/.config/systemd/user",
+    "systemd-analyze --user verify share-public.service",
+    "systemctl --user daemon-reload",
+    "systemctl --user enable --now share-public.service",
+    "systemctl --user status share-public.service",
+    "journalctl --user -u share-public.service",
+    "systemctl --user disable --now share-public.service"
+  ],
+  "note": "verify prints nothing when the file is good. daemon-reload makes the user manager reread its unit files; run it after every edit. enable --now starts the service and starts it again at each login; disable --now undoes both. status shows whether it is running and its last few lines of output; journalctl shows all of them."
+}
+@
+
+A user service runs while you are logged in and stops when you log
+out. \texttt{loginctl enable-linger} keeps your user manager running
+from boot to shutdown, for a service that must run when you are not
+there; most people do not need it. A unit file that came with a
+package lives under \texttt{/usr/lib/systemd/user}; to change one,
+run \texttt{systemctl --user edit NAME}, which writes a drop-in in
+your home instead of editing the package's file.
+Appendix~\ref{app:backups} adds a \emph{timer}, a unit that starts a
+service on a schedule, to run a backup every day. (The unit above
+passes \texttt{systemd-analyze --user verify} on Debian 13; the other
+steps need a running systemd, which a test container does not have.)
+
+
+
+% ===================================================================
+\section{Keeping dotfiles in Git}
+% ===================================================================
+
+Your startup files, your Git settings, and your editor's settings are
+small text files that you will refine for years. Put them in a Git
+repository, usually called \emph{dotfiles}, and three things become
+easy: a new machine gets your settings in a minute, \texttt{git diff}
+shows what you changed last week when something broke, and a bad
+change is one \texttt{git checkout} away from undone. Pushed to a
+remote, as in Chapter~\ref{ch:git}, the repository is also a backup of
+your settings.
+
+There are three common ways to arrange it.
+
+\begin{description}
+\item[A folder and links.] The files live in
+  \texttt{\textasciitilde/dotfiles}, under names without the dot, and
+  a script makes a \emph{symbolic link} from each place in your home
+  to the file in the repository. A symbolic link is a small file that
+  points to another, made with \texttt{ln -s}; a program that opens
+  \texttt{\textasciitilde/.bashrc} reads the repository's
+  \texttt{bashrc}. The repository is an ordinary one, and you can see
+  exactly what it holds. The worked example uses this.
+\item[GNU Stow.] The same arrangement, with a program that makes the
+  links for you from a folder laid out like your home. Debian and
+  Fedora both package it as \texttt{stow}.
+\item[A bare repository.] The Git data lives in
+  \texttt{\textasciitilde/.dotfiles} and the working tree is your
+  whole home, so there are no links. A shell function stands in for
+  \texttt{git}:
+\end{description}
+
+<<bashfrag:bare-dotfiles>>=
+git init --bare "$HOME/.dotfiles"
+dot() { git --git-dir="$HOME/.dotfiles" --work-tree="$HOME" "$@"; }
+dot config status.showUntrackedFiles no
+dot add ~/.bashrc
+dot commit -m "bashrc"
+@
+
+\texttt{status.showUntrackedFiles no} matters: without it,
+\texttt{dot status} lists every file in your home as untracked, and
+one careless \texttt{dot add .} commits all of them. The bare
+repository is tidy, and it is easy to get wrong. Start with the folder
+and links.
+
+\subsection{What never goes in the repository}
+
+A dotfiles repository is often public, so that you can clone it
+anywhere without a password. Even a private one is copied to every
+machine you set up. Treat everything in it as public, and keep these
+out:
+
+\begin{itemize}
+\item private keys: \texttt{\textasciitilde/.ssh/id\_*} without
+  \texttt{.pub}, and \texttt{\textasciitilde/.gnupg};
+\item tokens and passwords: \texttt{\textasciitilde/.git-credentials},
+  \texttt{\textasciitilde/.netrc}, a \texttt{.env} file, the GitHub
+  command's \texttt{\textasciitilde/.config/gh/hosts.yml}, any line
+  that says \texttt{token} or \texttt{password};
+\item your backup password (Appendix~\ref{app:backups});
+\item shell history files, which hold every command you typed,
+  including any password you once typed on a command line;
+\item a browser's profile, and other large folders that change by
+  themselves.
+\end{itemize}
+
+When a startup file needs something secret, or something true only of
+one machine, read it from a second file that is not in the
+repository, such as \texttt{\textasciitilde/.bashrc.local}, and list
+that name in the repository's \texttt{.gitignore}. If a secret does
+get committed, deleting it in the next commit is not enough, as
+Chapter~\ref{ch:git} explained: the old commit still holds it. Change
+the password or revoke the token, then clean up.
+
+<<quiz:config-secret>>=
+{
+  "question": "Which of these is safe to commit to a public dotfiles repository?",
+  "choices": [
+    "~/.ssh/id_ed25519",
+    "~/.git-credentials",
+    "A .bashrc that reads ~/.bashrc.local if it exists",
+    "~/.bash_history"
+  ],
+  "answer": 2,
+  "hint": "Three of them contain something an attacker could use.",
+  "context": "The .bashrc names the private file but does not contain it. The key, the credentials, and the history can each hold a secret."
+}
+@
+
+
+% ===================================================================
+\section{Worked example: a dotfiles repository}
+\label{sec:config-dotfiles}
+% ===================================================================
+
+Here is a small, complete dotfiles repository. It works with bash on
+Debian and on Fedora, and with zsh, and it comes with a script that
+puts it in place and a script that tests it. The test starts login
+shells the way a desktop, a terminal, and SSH would, and checks that
+\texttt{\textasciitilde/.local/bin} is on \texttt{PATH} exactly once:
+not zero times, which is the ``my command is not found'' bug, and not
+twice, which is the ``which file ran?'' bug.
+
+\subsection{The files}
+
+\texttt{profile} becomes \texttt{\textasciitilde/.profile}. It holds
+the environment and nothing else, uses \texttt{add\_path} from the
+previous section, and reads \texttt{.bashrc} when the shell is bash,
+as Debian's does. \texttt{unset -f} removes the helper function, so
+it does not linger in your shell.
+
+<<bashfrag:dotfiles-profile>>=
+# ~/.profile: read once, by the login shell, when you log in.
+# The environment goes here: PATH and other variables, no aliases.
+
+# Put a directory at the front of PATH, unless it is already there.
+add_path() {
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *) PATH="$1:$PATH" ;;
+  esac
+}
+add_path "$HOME/.local/bin"
+unset -f add_path
+export PATH
+export EDITOR=nano VISUAL=nano
+
+# A login bash reads this file and not ~/.bashrc, so read it here.
+if [ -n "${BASH_VERSION:-}" ] && [ -f "$HOME/.bashrc" ]; then
+  . "$HOME/.bashrc"
+fi
+@
+
+\texttt{bash\_profile} and \texttt{zprofile} exist only to send bash
+on Fedora, and zsh everywhere, to that one file. \texttt{emulate sh -c}
+tells zsh to read it the way \texttt{sh} would.
+
+<<bashfrag:dotfiles-bash-profile>>=
+# ~/.bash_profile: when this file exists, a login bash reads it
+# instead of ~/.profile. Fedora ships one. Hand over to ~/.profile.
+if [ -f "$HOME/.profile" ]; then
+  . "$HOME/.profile"
+fi
+@
+
+<<bashfrag:dotfiles-zprofile>>=
+# ~/.zprofile: a login zsh reads this, not ~/.profile.
+# Read ~/.profile as sh would.
+emulate sh -c '. "$HOME/.profile"'
+@
+
+\texttt{bashrc} is for shells with a prompt. Fedora's system-wide
+settings are in \texttt{/etc/bashrc}, which bash on Fedora reads only
+when asked, so the file asks. \texttt{\$-} holds the shell's option
+letters, and an \texttt{i} among them means interactive; a
+non-interactive shell stops reading at \texttt{return}. The last lines
+read the private, per-machine file if there is one.
+
+<<bashfrag:dotfiles-bashrc>>=
+# ~/.bashrc: read by every interactive bash. Aliases, functions,
+# the prompt. Nothing here changes PATH.
+# Fedora's system-wide settings; Debian's bash reads its own.
+if [ -f /etc/bashrc ]; then
+  . /etc/bashrc
+fi
+
+case $- in            # the rest is for a shell with a prompt
+  *i*) ;;
+  *) return ;;
+esac
+
+HISTSIZE=5000
+HISTCONTROL=ignoredups
+alias ll='ls -l'
+PS1='\u@\h:\w\$ '
+
+# This machine only, and secrets: a file not in the repository.
+if [ -f "$HOME/.bashrc.local" ]; then
+  . "$HOME/.bashrc.local"
+fi
+@
+
+The repository has two more files, shown in full in the lab.
+\texttt{gitconfig} goes to the XDG place,
+\texttt{\textasciitilde/.config/git/config}, with your name, your
+default branch, and your editor; use the private \texttt{noreply}
+address GitHub offers, so that your real address is not printed in
+every public commit. \texttt{gitignore} becomes the repository's own
+\texttt{.gitignore}: \texttt{*.local}, \texttt{.env},
+\texttt{id\_*}, \texttt{*.pem}, \texttt{*.key}, \texttt{.netrc},
+and \texttt{.git-credentials}, names Git will then refuse to
+\texttt{add}.
+
+\subsection{The install script}
+
+\texttt{install.sh} links each file to its place. It is safe to run
+twice: a link that already points to the right file is left alone. A
+real file in the way, such as the \texttt{.bashrc} your distribution
+gave you, is renamed with the date and time on the end, never deleted,
+so you can compare it with yours and take back anything you miss.
+\texttt{readlink} prints where a link points, or fails if the name is
+not a link; the \texttt{|| true} keeps that failure from stopping a
+script that runs under \texttt{set -e}.
+
+<<bashfrag:dotfiles-install>>=
+#!/bin/sh
+# Link each file in this repository to its place in your home.
+# Safe to run again: a link that is already right is left alone,
+# and a file that is in the way is renamed, never deleted.
+set -eu
+repo=$(cd "$(dirname "$0")" && pwd)
+stamp=$(date +%Y%m%d-%H%M%S)
+
+link() {
+  src=$repo/$1
+  dest=$HOME/$2
+  if [ "$(readlink "$dest" || true)" = "$src" ]; then
+    echo "ok      ~/$2"
+    return
+  fi
+  mkdir -p "$(dirname "$dest")"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    mv "$dest" "$dest.before-dotfiles-$stamp"
+    echo "saved   ~/$2.before-dotfiles-$stamp"
+  fi
+  ln -s "$src" "$dest"
+  echo "linked  ~/$2"
+}
+
+link profile      .profile
+link bash_profile .bash_profile
+link bashrc       .bashrc
+link zprofile     .zprofile
+link gitconfig    .config/git/config
+mkdir -p "$HOME/.local/bin"
+@
+
+The last line creates \texttt{\textasciitilde/.local/bin} if it is
+missing. Debian's stock \texttt{.profile} adds that directory only if
+it already existed when you logged in, which is a common reason for a
+freshly installed command not to be found.
+
+\subsection{The check}
+
+\texttt{check.sh} is the test. \texttt{times\_in\_path} starts a shell
+with an empty environment, as a fresh login would, lets it print its
+\texttt{PATH}, splits that at the colons, and counts the lines that
+are exactly \texttt{\$HOME/.local/bin}. The four cases are a login, a
+login started inside a login, an ordinary terminal opened after a
+login, and \texttt{.profile} read twice; zsh gets a fifth if it is
+installed. The last part uses \texttt{git grep}, which searches only
+the files Git tracks, for the first line of a private key and for the
+shapes of a GitHub token. \texttt{':(exclude)check.sh'} leaves out
+the script itself, whose search pattern would otherwise match.
+
+<<bashfrag:dotfiles-check>>=
+#!/bin/sh
+# Is ~/.local/bin in PATH exactly once, however the shell starts?
+# Does anything in the repository look like a key or a token?
+set -u
+repo=$(cd "$(dirname "$0")" && pwd)
+status=0
+show='echo "$PATH"'
+
+times_in_path() {
+  env -i HOME="$HOME" PATH=/usr/bin:/bin TERM=dumb "$@" 2> /dev/null |
+    tr ':' '\n' | grep -c -x "$HOME/.local/bin"
+}
+
+once() {
+  what=$1
+  shift
+  n=$(times_in_path "$@")
+  if [ "$n" = 1 ]; then
+    echo "ok    $what: once"
+  else
+    echo "FAIL  $what: $n times"
+    status=1
+  fi
+}
+
+once "bash login" bash -l -c "$show"
+once "bash login inside a login" bash -l -c "bash -l -c '$show'"
+once "terminal after login" bash -l -c "bash -i -c '$show'"
+once ".profile read twice" sh -c ". \"\$HOME/.profile\"; . \"\$HOME/.profile\"; $show"
+if command -v zsh > /dev/null; then
+  once "zsh login" zsh -l -c "$show"
+fi
+
+if git -C "$repo" grep -n -I -E 'PRIVATE KEY|ghp_|github_pat_|password *=' \
+     -- . ':(exclude)check.sh'; then
+  echo "FAIL  the lines above look like secrets"
+  status=1
+else
+  echo "ok    no keys or tokens in the repository"
+fi
+exit $status
+@
+
+\subsection{Running it}
+
+The lab's \texttt{try-dotfiles.sh} runs the whole example in a
+throwaway home made by \texttt{mktemp -d}: it sets \texttt{HOME} to
+that folder, copies the repository there, renames
+\texttt{gitignore}, commits, puts an old \texttt{.bashrc} in the way,
+runs \texttt{install.sh} twice, and runs \texttt{check.sh}. Because
+\texttt{HOME} points at the throwaway folder, your own files are
+never touched.
+
+
+To see it on a clean system, run it in a container (Appendix~\ref{app:containers}).
+From the lab's \texttt{projects/complete} folder, with Docker
+(Podman takes the same command, with \texttt{podman} for
+\texttt{docker}):
+
+<<text:dotfiles-run>>=
+$ docker run --rm -e DEBIAN_FRONTEND=noninteractive \
+    -v "$PWD":/lab -w /lab debian:stable-slim sh -c \
+    'apt-get -qq update && apt-get -qq install -y git zsh > /dev/null &&
+     sh try-dotfiles.sh'
+...
+== install
+linked  ~/.profile
+linked  ~/.bash_profile
+saved   ~/.bashrc.before-dotfiles-20261221-065128
+linked  ~/.bashrc
+linked  ~/.zprofile
+linked  ~/.config/git/config
+== install again
+ok      ~/.profile
+ok      ~/.bash_profile
+ok      ~/.bashrc
+ok      ~/.zprofile
+ok      ~/.config/git/config
+== check
+ok    bash login: once
+ok    bash login inside a login: once
+ok    terminal after login: once
+ok    .profile read twice: once
+ok    zsh login: once
+ok    no keys or tokens in the repository
+@
+
+The \texttt{...} stands for \texttt{git ls-files}' list of the
+eight files committed. Success is the second install saying \texttt{ok} five times and every
+check line starting with \texttt{ok}; the script's exit status is 0.
+The same run in \texttt{fedora:latest}, with \texttt{dnf -y install
+git zsh} in place of the \texttt{apt-get} lines, prints the same.
+
+A test is only worth something if it can fail, so here is what it
+says about the two mistakes from the section on \texttt{PATH}. With
+the plain \texttt{PATH=\dots} line in \texttt{profile} in place of
+\texttt{add\_path}, on Fedora:
+
+<<text:dotfiles-fail-profile>>=
+ok    bash login: once
+FAIL  bash login inside a login: 2 times
+ok    terminal after login: once
+FAIL  .profile read twice: 2 times
+ok    zsh login: once
+ok    no keys or tokens in the repository
+@
+
+On Debian, the second line passes, because Debian's
+\texttt{/etc/profile} resets \texttt{PATH}, and only the fourth fails.
+With the plain line moved to the end of \texttt{bashrc} instead, the
+check fails \texttt{terminal after login: 2 times} on both. And with a
+file holding a line \texttt{-----BEGIN OPENSSH PRIVATE KEY-----} added
+to the repository, it prints that file's name and line and then
+\texttt{FAIL  the lines above look like secrets}.
+
+\subsection{Using it for real}
+
+Copy the lab's \texttt{dotfiles} folder to
+\texttt{\textasciitilde/dotfiles}, rename \texttt{gitignore} to
+\texttt{.gitignore}, put your own name in \texttt{gitconfig}, read
+every file, commit, and push it to a new repository of your own. Then
+follow the cookbook below. Compare each \texttt{.before-dotfiles}
+file with its replacement using \texttt{diff}, and move anything you
+want to keep into the repository or into \texttt{.bashrc.local}. To
+undo it all, delete the links and rename the saved files back.
+
+<<cookbook:dotfiles-new-machine>>=
+{
+  "title": "Your settings on a new machine",
+  "steps": [
+    "git clone https://github.com/YOU/dotfiles.git ~/dotfiles",
+    "sh ~/dotfiles/install.sh",
+    "sh ~/dotfiles/check.sh"
+  ],
+  "note": "Replace YOU with your GitHub name. Log out and back in between the install and the check on a real desktop. Anything secret, or true of one machine only, goes in ~/.bashrc.local, which the repository never holds."
+}
+@
+
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+The lab has two parts. The first prints where your settings are. The
+second is the worked example, with one piece left for you.
 
 <<project:labs/appendix-config/README.md>>=
-# Lab: where settings are
+# Lab: where settings are, and a dotfiles repository
+
+## Part 1: where settings are
 
     sh labs/appendix-config/projects/complete/show-config.sh
 
-The started script prints HOME only. Add PATH's directory count and
-the list of startup files that exist.
+The started script prints HOME only. Add PATH's directory count, the
+list of startup files that exist, and the settings folder.
+
+## Part 2: dotfiles
+
+projects/started/dotfiles is the worked example's repository, except
+that add_path in `profile` adds the directory every time. Run the
+check in a throwaway home (try-dotfiles.sh never touches your own),
+from projects/started:
+
+    sh try-dotfiles.sh
+
+Some check lines fail. Make add_path add the directory only when it is
+not already on PATH, until every line says ok. Then run it on a clean
+Debian and a clean Fedora:
+
+    docker run --rm -e DEBIAN_FRONTEND=noninteractive \
+      -v "$PWD":/lab -w /lab debian:stable-slim sh -c \
+      'apt-get -qq update && apt-get -qq install -y git zsh > /dev/null &&
+       sh try-dotfiles.sh'
+    docker run --rm -v "$PWD":/lab -w /lab fedora:latest sh -c \
+      'dnf -q -y install git zsh > /dev/null 2>&1 && sh try-dotfiles.sh'
+
+With Podman, write podman for docker and "$PWD":/lab:Z for the volume.
 @
 
 <<project:labs/appendix-config/projects/complete/show-config.sh>>=
@@ -68,7 +1072,142 @@ the list of startup files that exist.
 <<project:labs/appendix-config/projects/started/show-config.sh>>=
 #!/bin/sh
 echo "HOME=$HOME"
-# TODO: count PATH entries and list the startup files that exist.
+# TODO: count PATH entries, list the startup files that exist, and
+# print the settings folder, ${XDG_CONFIG_HOME:-$HOME/.config}.
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/profile>>=
+<<bashfrag:dotfiles-profile>>
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/profile>>=
+# ~/.profile: read once, by the login shell, when you log in.
+# The environment goes here: PATH and other variables, no aliases.
+
+# Put a directory at the front of PATH, unless it is already there.
+add_path() {
+  # TODO: this adds the directory every time. Add it only when
+  # ":$PATH:" does not already contain ":$1:".
+  PATH="$1:$PATH"
+}
+add_path "$HOME/.local/bin"
+unset -f add_path
+export PATH
+export EDITOR=nano VISUAL=nano
+
+# A login bash reads this file and not ~/.bashrc, so read it here.
+if [ -n "${BASH_VERSION:-}" ] && [ -f "$HOME/.bashrc" ]; then
+  . "$HOME/.bashrc"
+fi
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/bash_profile>>=
+<<bashfrag:dotfiles-bash-profile>>
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/bash_profile>>=
+<<bashfrag:dotfiles-bash-profile>>
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/zprofile>>=
+<<bashfrag:dotfiles-zprofile>>
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/zprofile>>=
+<<bashfrag:dotfiles-zprofile>>
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/bashrc>>=
+<<bashfrag:dotfiles-bashrc>>
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/bashrc>>=
+<<bashfrag:dotfiles-bashrc>>
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/gitconfig>>=
+[user]
+	name = Ada
+	email = ada@users.noreply.github.com
+[init]
+	defaultBranch = main
+[core]
+	editor = nano
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/gitconfig>>=
+[user]
+	name = Ada
+	email = ada@users.noreply.github.com
+[init]
+	defaultBranch = main
+[core]
+	editor = nano
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/gitignore>>=
+# Never in this repository, even by accident:
+*.local
+.env
+id_*
+*.pem
+*.key
+.netrc
+.git-credentials
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/gitignore>>=
+# Never in this repository, even by accident:
+*.local
+.env
+id_*
+*.pem
+*.key
+.netrc
+.git-credentials
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/install.sh>>=
+<<bashfrag:dotfiles-install>>
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/install.sh>>=
+<<bashfrag:dotfiles-install>>
+@
+
+<<project:labs/appendix-config/projects/complete/dotfiles/check.sh>>=
+<<bashfrag:dotfiles-check>>
+@
+
+<<project:labs/appendix-config/projects/started/dotfiles/check.sh>>=
+<<bashfrag:dotfiles-check>>
+@
+
+<<project:labs/appendix-config/projects/complete/try-dotfiles.sh>>=
+#!/bin/sh
+# The worked example, start to finish, in a throwaway home.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+HOME=$(mktemp -d)
+export HOME
+cp -R "$here/dotfiles" "$HOME/dotfiles"
+cd "$HOME/dotfiles"
+mv gitignore .gitignore
+git init -q
+git add .
+git -c user.name=Ada -c user.email=ada@example.org commit -q -m "My dotfiles"
+git ls-files
+echo "PS1='old> '" > "$HOME/.bashrc"
+echo "== install"
+sh ./install.sh
+echo "== install again"
+sh ./install.sh
+echo "== check"
+sh ./check.sh
+@
+
+<<project:labs/appendix-config/projects/started/try-dotfiles.sh>>=
+<<project:labs/appendix-config/projects/complete/try-dotfiles.sh>>
 @
 
 
@@ -90,25 +1229,80 @@ echo "HOME=$HOME"
   "context": "This is why the shell-scripting chapter's scripts set their own flags and use full behavior, instead of assuming an alias. An alias is a personal convenience. A script is a program."
 }
 @
+
+<<quiz:config-bashrc-path>>=
+{
+  "question": "You put export PATH=\"$HOME/tools:$PATH\" at the end of ~/.bashrc. After typing bash twice at a prompt, how many times is ~/tools on PATH?",
+  "choices": [
+    "Once, because export happens only once",
+    "Three times: once for the terminal's shell and once for each shell started inside it",
+    "Zero times, because .bashrc cannot change PATH",
+    "Twice, because .profile removes one"
+  ],
+  "answer": 1,
+  "hint": "Each interactive bash reads .bashrc, and each inherits PATH from the one before.",
+  "context": "Set PATH in .profile, which runs once per login, and guard the line so a second reading adds nothing."
+}
 @
+
+<<quiz:config-cron>>=
+{
+  "question": "A script that runs your program by name works at the prompt but fails from cron with command not found. Why?",
+  "choices": [
+    "cron runs programs as root",
+    "cron does not read your startup files and gives its jobs a short PATH without ~/.local/bin",
+    "cron cannot run shell scripts",
+    "The program needs a terminal to be found"
+  ],
+  "answer": 1,
+  "hint": "Where did ~/.local/bin get onto PATH at your prompt?",
+  "context": "Use the program's full path in the script, or set PATH on the script's first lines. The same is true of systemd services."
+}
+@
+
+
+
 
 % ===================================================================
 \section{For more information}
 % ===================================================================
 
-\texttt{man 5 bashrc} and the Bash manual's startup files section
-are the map of which file runs when:
-\url{https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html}.
+\texttt{man bash}, under INVOCATION, and the Bash manual's startup
+files section are the map of which file runs when, and \texttt{man
+zsh}, under STARTUP/SHUTDOWN FILES, is the same for zsh. The XDG
+Base Directory specification is two pages long. For systemd's user
+services, \texttt{man systemd.service} and \texttt{man
+systemd.unit} are thorough; the Arch Linux wiki's page on user units
+is the friendliest introduction, and almost all of it applies to
+Debian and Fedora. Before you copy someone's dotfiles from GitHub,
+read every line: they are programs that run each time you open a
+terminal.
 
 \subsection{References}
 
 \begin{itemize}
-\item Bash manual, ``Bash Startup Files.''
+\item Bash manual, ``Bash Startup Files.'' \url{https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html}
+\item \texttt{man zsh}, ``Startup/Shutdown Files.'' \url{https://zsh.sourceforge.io/Doc/Release/Files.html}
+\item \texttt{man tcsh}, ``Startup and shutdown.''
+\item XDG Base Directory Specification. \url{https://specifications.freedesktop.org/basedir-spec/latest/}
+\item \texttt{man git-config}, ``Files'' and ``Scopes.''
+\item \texttt{man systemd.unit} and \texttt{man systemd.service}.
+\item \texttt{man systemd-analyze} and \texttt{man environment.d}.
+\item ArchWiki, ``systemd/User.'' \url{https://wiki.archlinux.org/title/Systemd/User}
+\item ArchWiki, ``Dotfiles.'' \url{https://wiki.archlinux.org/title/Dotfiles}
+\item GNU Stow manual. \url{https://www.gnu.org/software/stow/manual/}
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Bare repository.} A Git repository with no working tree of its own; used for dotfiles with your home as the working tree.
 \paragraph{Dotfile.} A file whose name starts with a dot, usually configuration in your home directory. \texttt{ls} hides it unless you ask.
+\paragraph{Drop-in.} A small file in a \texttt{.d} directory that adds to or overrides a main configuration file without editing it.
 \paragraph{/etc.} The directory of system-wide configuration.
+\paragraph{Interactive shell.} A shell that reads commands from you at a prompt.
+\paragraph{Login shell.} The first shell of a session, started by logging in; it reads \texttt{.profile} or its equivalent.
+\paragraph{PATH.} The colon-separated list of directories the shell searches, left to right, for a command.
 \paragraph{Startup file.} A script the shell runs when it starts. \texttt{.bashrc} is the usual one for interactive bash.
-
+\paragraph{Symbolic link.} A small file that points to another file by name, made with \texttt{ln -s}.
+\paragraph{Unit file.} A text file that tells systemd how to run a service, a timer, or another unit.
+\paragraph{XDG Base Directory specification.} The freedesktop.org rule for where programs keep settings, data, state, and cache in your home.
