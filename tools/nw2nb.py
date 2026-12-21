@@ -51,6 +51,11 @@ DISPLAY = {
 _BRACE = r"(?:[^{}]|\{[^{}]*\})*"
 
 
+
+def unescape(body):
+    """Undo noweb's code escapes: @<< is <<, and @@ at the start of a line is @."""
+    return re.sub(r"(?m)^@@", "@", body.replace("@<<", "<<"))
+
 def _lang_of(name: str) -> str:
     return name.split(":", 1)[0]
 
@@ -274,7 +279,7 @@ def parse_nw(path: str) -> list[dict]:
                 kind = "workbench"
             else:
                 kind = "code"
-            body = body.replace("@<<", "<<")
+            body = unescape(body)
             segments.append({"kind": kind, "name": name, "body": body})
             continue
         ref = CHUNK_REF.match(lines[i])
@@ -285,7 +290,7 @@ def parse_nw(path: str) -> list[dict]:
                 {
                     "kind": "ref",
                     "name": name,
-                    "body": defs[name].strip("\n").replace("@<<", "<<"),
+                    "body": unescape(defs[name].strip("\n")),
                 }
             )
         else:

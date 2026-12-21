@@ -15,8 +15,11 @@ still the fastest way to answer ``what does this file actually say?''
 A server log is one example of that shape. It is not the only one,
 and it is not the interesting one. Your draft is.
 
-The lab ships a small access log. Count the interesting lines
-without writing a program:
+The lab ships a small log: one event per line, each starting with a
+date, plus a comment, a blank line, and a line that does not belong.
+Run \texttt{make labs} once from the top of the book's repository to
+unpack the lab files, then count the interesting lines without
+writing a program:
 
 <<bash:first-grep>>=
 #!/bin/sh
@@ -28,7 +31,23 @@ echo "== unique events, counted =="
 grep -E '^[0-9]' "$log" | sort | uniq -c
 @
 
-\marginphoto{kernighan.jpg}{Brian Kernighan, co-author of the C book and of awk, the pattern language behind half of these pipelines.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+It prints:
+
+<<text:txt-first-grep-out>>=
+== errors and warnings ==
+2024-01-01 error disk full
+2024-01-01 error disk full
+2024-01-02 warn retry
+2024-01-02 warn retry
+
+== unique events, counted ==
+      2 2024-01-01 error disk full
+      1 2024-01-01 info started
+      2 2024-01-02 info started
+      2 2024-01-02 warn retry
+@
+
+\marginphoto{kernighan.jpg}{Brian Kernighan, co-author of the C book and the K in awk, the pattern language you meet later in this chapter.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
 \texttt{grep} keeps lines that match. \texttt{sort} orders them.
 \texttt{uniq -c} collapses neighbors that are equal and counts the
@@ -58,18 +77,20 @@ terminal was often a printer. You did not see a screen of text. You
 addressed lines by number and by regular expression and you printed
 the ones you wanted. \texttt{grep} is a descendant of that idea: the
 name is the \texttt{ed} command \texttt{g/re/p}, global regular
-expression print. Ken Thompson wrote the first \texttt{grep} in an
-evening, by lifting the matcher out of \texttt{ed}.
+expression print. As Brian Kernighan tells it, Ken Thompson wrote the
+first \texttt{grep} overnight, by lifting the matcher out of
+\texttt{ed}.
 
 \marginphoto{stallman.jpg}{Richard Stallman, who turned a set of editor macros into GNU Emacs and the GNU project.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-Bill Joy, at Berkeley, built a screen editor on top of \texttt{ed}'s
-language. \texttt{vi} is modal. You are either typing a command or
-inserting text, and the same key means different things in the two
-modes. That feels hostile for an afternoon and then it disappears,
-because the commands are the \texttt{ed} commands you can also use in
-search, in \texttt{sed}, and in many other programs. Learn this much,
-and learn it by typing it, not by reading it:
+Bill Joy, at Berkeley, wrote \texttt{ex}, an extended \texttt{ed},
+and then gave it a full-screen mode, \texttt{vi}. \texttt{vi} is
+\emph{modal}: you are either typing a command or inserting text, and
+the same key means different things in the two modes. That feels
+hostile for an afternoon and then it disappears, because the commands
+are the \texttt{ed} commands you can also use in search, in
+\texttt{sed}, and in many other programs. Learn this much, and learn
+it by typing it, not by reading it:
 
 <<text:vi-survival>>=
 Esc          leave insert mode
@@ -82,13 +103,14 @@ x dd         delete a character, delete a line
 
 GNU Emacs comes from a different room. It began as Editor MACroS for
 the TECO editor at MIT, and Stallman rebuilt it as a programmable
-environment. It is not modal. You hold Control or Meta and type a
-command. A survival set:
+environment. It is not modal. You hold Control or Meta (the Alt key
+on most keyboards) and type a command; \texttt{C-x} means
+Control-x. A survival set:
 
 <<text:emacs-survival>>=
 C-x C-s      save
 C-x C-c      quit
-C-g          cancel the command you are in the middle of
+C-g          cancel the command you are typing
 C-s text     search forward
 C-k          kill to end of line
 C-y          yank the kill back
@@ -98,6 +120,8 @@ Use both for a week. People who tell you that one of them is serious
 and the other is a joke are reporting their own history. The serious
 fact is that your editor must be able to open a log, jump to a line a
 compiler named, and save the file without a mouse. Both can.
+
+% WORKBENCH: the author's editor/regex story (questionnaire Ch4.1–4.3) goes here
 
 <<cookbook:open-at-a-line>>=
 {
@@ -114,39 +138,102 @@ compiler named, and save the file without a mouse. Both can.
 \section{Regular expressions}
 % ===================================================================
 
-A regular expression describes a set of strings. \texttt{grep} prints
-every line that contains a match. In basic regular expressions, which
-is what \texttt{grep} uses without \texttt{-E}, some characters are
-special only when escaped, and the dialect is easy to get wrong.
-\texttt{grep -E} selects extended regular expressions, which are the
-ones you should practise first:
+A \emph{regular expression} is a small pattern that describes a set
+of strings. \texttt{grep} prints every line that contains a match
+somewhere in it. Most characters match themselves: the pattern
+\texttt{disk} matches the letters d, i, s, k in a row. A few
+characters are special, and they are the point:
 
 \begin{itemize}
 \item \texttt{.} is any one character.
 \item \texttt{*} repeats the previous item zero or more times.
 \item \texttt{+} repeats it one or more times.
 \item \texttt{?} repeats it zero or one time.
-\item \texttt{[0-9]} is a digit. \texttt{[\^{}0-9]} is not a digit.
+\item \texttt{\{4\}} repeats it exactly four times.
+\item \texttt{[0-9]} is a digit. \texttt{[\^{}0-9]} is anything but a digit.
 \item \texttt{\^{}} matches the start of a line. \texttt{\$} matches the end.
 \item \texttt{a|b} matches either side.
 \item Parentheses group. \texttt{(ab)+} is \texttt{ab} repeated.
+\item A backslash takes the magic away: \texttt{\textbackslash.} is a real dot.
 \end{itemize}
 
 The pattern is not a glob. A shell glob \texttt{*.log} means ``names
 ending in \texttt{.log}.'' The regular expression \texttt{.*log}
-means ``anything, then the letters log.'' Quote patterns so the shell
-does not eat them.
+means ``anything, then the letters log.'' Quote patterns with single
+quotes so the shell does not treat them as globs first.
 
 <<bash:regex-lab>>=
 #!/bin/sh
 log=${1:-labs/ch04-text/projects/complete/access.log}
-echo "-- lines that are not comments --"
+echo "-- lines that start with a digit --"
 grep -E '^[0-9]' "$log"
-echo "-- lines mentioning disk --"
-grep -E 'disk' "$log"
+echo "-- lines that end with retry or full --"
+grep -E '(retry|full)$' "$log"
 @
 
-<<quiz:star>>=
+<<text:txt-regex-lab-out>>=
+-- lines that start with a digit --
+2024-01-01 info started
+2024-01-01 error disk full
+2024-01-01 error disk full
+2024-01-02 info started
+2024-01-02 warn retry
+2024-01-02 warn retry
+2024-01-02 info started
+-- lines that end with retry or full --
+2024-01-01 error disk full
+2024-01-01 error disk full
+2024-01-02 warn retry
+2024-01-02 warn retry
+@
+
+\subsection{Basic and extended}
+
+That list is the \emph{extended} dialect, ERE for short. There is an
+older one, the \emph{basic} dialect (BRE), and it is what
+\texttt{grep} and \texttt{sed} speak unless you ask otherwise. In the
+basic dialect, \texttt{+ ? | ( ) \{ \}} are ordinary characters, and
+you put a backslash in front of them to make them special:
+\texttt{\textbackslash(ab\textbackslash)*}, \texttt{a\textbackslash+}.
+(The backslash spellings of \texttt{+ ? |} are GNU additions; other
+Unix systems may not have them.) The characters \texttt{. * [ ]
+\^{} \$} work the same in both. One switch selects the extended
+dialect: \texttt{grep -E} and \texttt{sed -E}. The same pattern,
+read both ways:
+
+<<bash:basic-extended>>=
+#!/bin/sh
+echo "== grep 'a+b': basic, + is a plain character =="
+printf '%s\n' 'a+b' 'aab' | grep 'a+b'
+echo "== grep -E 'a+b': extended, + is one or more =="
+printf '%s\n' 'a+b' 'aab' | grep -E 'a+b'
+echo "== the same split in sed =="
+echo 'aab and a+b' | sed 's/a+b/X/'
+echo 'aab and a+b' | sed -E 's/a+b/X/'
+@
+
+<<text:txt-basic-extended-out>>=
+== grep 'a+b': basic, + is a plain character ==
+a+b
+== grep -E 'a+b': extended, + is one or more ==
+aab
+== the same split in sed ==
+aab and X
+X and a+b
+@
+
+Each tool found a match, and they were different matches. Neither
+command printed an error, which is what makes the mix-up dangerous.
+Pick one dialect and say so every time: this book writes
+\texttt{grep -E} and \texttt{sed -E} whenever a pattern uses
+\texttt{+}, \texttt{?}, \texttt{|}, parentheses, or braces.
+(\texttt{egrep} is the old name for \texttt{grep -E}. It still works on
+most systems, but the GNU \texttt{grep} manual calls it obsolete.) \texttt{awk}, later
+in this chapter, always speaks the extended dialect.
+
+\maxim{In grep and sed, a pattern with + ? | ( ) or \{ \} needs -E.}
+
+<<quiz:text-regex-star>>=
 {
   "question": "In grep -E, what does a* match?",
   "choices": [
@@ -162,28 +249,165 @@ grep -E 'disk' "$log"
 @
 
 % ===================================================================
-\section{diff, and the shape of a change}
+\section{Small tools, one job each}
 % ===================================================================
 
-\texttt{diff} compares two files and prints the smallest edit it can
-find, in the sense of the Hunt--McIlroy algorithm from 1976. You will
-live in its output. A unified diff, \texttt{diff -u}, shows a few
-lines of context, marks removed lines with \texttt{-} and added lines
-with \texttt{+}, and names the files in a header that \texttt{patch}
-can read.
+Each of these programs reads lines, does one thing to them, and
+prints lines. Because they all speak lines, you can put any of them
+after any other with a pipe, \texttt{|}, as in
+Chapter~\ref{ch:files}.
 
-<<bash:show-diff>>=
+\begin{itemize}
+\item \texttt{head -n 3} prints the first three lines.
+\texttt{tail -n 3} prints the last three, and \texttt{tail -n +2}
+prints everything from line 2 on, which is how you drop a header.
+\item \texttt{wc} counts lines, words, and bytes; \texttt{-l},
+\texttt{-w}, and \texttt{-c} pick one.
+\item \texttt{cut} keeps some \emph{fields}, the pieces of a line
+between separators. \texttt{cut -d, -f2} splits each line at commas
+and keeps the second piece.
+\item \texttt{sort} orders lines. \texttt{-n} compares them as
+numbers, \texttt{-r} reverses, \texttt{-u} keeps one of each,
+\texttt{-t,} says fields are split at commas, and \texttt{-k3,3}
+sorts by the third field only.
+\item \texttt{uniq} collapses adjacent equal lines; \texttt{-c} puts a
+count in front of each.
+\item \texttt{tr} translates characters, one for one. It reads only
+standard input, never a file name, so you feed it with \texttt{<}.
+\end{itemize}
+
+The lab has a reading log for English class, saved as CSV
+(\emph{comma-separated values}: one record per line, fields split
+by commas, a header line naming the fields):
+
+<<bash:small-tools>>=
 #!/bin/sh
-left=${1:-labs/ch04-text/projects/complete/left.conf}
-right=${2:-labs/ch04-text/projects/complete/right.conf}
-diff -u "$left" "$right" || true
+csv=${1:-labs/ch04-text/projects/complete/reading.csv}
+echo "== head -n 3 =="
+head -n 3 "$csv"
+echo "== the books, with how many days each =="
+tail -n +2 "$csv" | cut -d, -f2 | sort | uniq -c
+echo "== the biggest day =="
+tail -n +2 "$csv" | sort -t, -k3,3n | tail -n 1
+echo "== lines =="
+wc -l < "$csv"
 @
 
-The \texttt{|| true} is there because \texttt{diff} exits with status
-1 when the files differ. A shell with \texttt{set -e} would stop. The
-difference is not a failure. It is the result. Read the header, then
-the hunks. Ignore the urge to rewrite the file until you can say, in
-a sentence, what changed.
+<<text:txt-small-tools-out>>=
+== head -n 3 ==
+date,book,pages
+2024-03-01,The Hobbit,34
+2024-03-02,The Hobbit,41
+== the books, with how many days each ==
+      2 Dune
+      2 Holes
+      3 The Hobbit
+== the biggest day ==
+2024-03-06,Holes,47
+== lines ==
+8
+@
+
+\texttt{wc -l < "\$csv"} prints a bare number because \texttt{wc}
+never learns the file's name; it reads standard input. Eight lines
+is the header and seven days.
+
+One warning about \texttt{cut}. A CSV field that holds a comma, such
+as \texttt{"Hello, World"}, arrives in quotes, and \texttt{cut} does
+not know about quotes; it splits there anyway. For your own simple
+files that is fine. For a CSV someone else made, use a real CSV
+reader, such as Python's \texttt{csv} module in
+Chapter~\ref{ch:office}.
+
+\texttt{tr} needs a short demonstration of its own:
+
+<<bash:tr-demo>>=
+#!/bin/sh
+echo 'Hello, World' | tr a-z A-Z
+echo 'Hello,    World' | tr -s ' '
+echo 'Hello, World' | tr -d ','
+echo "Don't panic, it's 6:40." | tr -cs A-Za-z '\n'
+@
+
+<<text:txt-tr-demo-out>>=
+HELLO, WORLD
+Hello, World
+Hello World
+Don
+t
+panic
+it
+s
+@
+
+The first line maps each lowercase letter to its capital. The second
+\emph{squeezes} (\texttt{-s}) each run of spaces to one. The third
+deletes (\texttt{-d}) commas. The last one is the clever one.
+\texttt{-c} means the \emph{complement}: every character that is not
+in \texttt{A-Za-z}. Each of those becomes a newline, and \texttt{-s}
+squeezes a run of them into a single newline. What is left is one
+word per line. It is not perfect: the apostrophe split ``Don't'' into
+\texttt{Don} and \texttt{t}, and a letter outside A to Z, such as the
+\'e in caf\'e, splits a word too. For counting the words in an essay,
+that is close enough.
+
+\subsection{Your own essay, by the numbers}
+
+Put those together and you can ask your essay which words it leans on.
+The lab's \texttt{essay.txt} is a short persuasive essay; when the
+script works on that, run it on your own:
+
+<<bash:word-freq>>=
+#!/bin/sh
+# Usage: wordfreq.sh [file]: the ten commonest words
+essay=${1:-labs/ch04-text/projects/complete/essay.txt}
+tr -cs A-Za-z '\n' < "$essay" \
+  | tr A-Z a-z \
+  | sort \
+  | uniq -c \
+  | sort -rn \
+  | head
+@
+
+<<text:txt-word-freq-out>>=
+     14 the
+      6 to
+      6 and
+      5 we
+      5 school
+      5 of
+      5 it
+      5 is
+      4 are
+      4 a
+@
+
+Read it as a pipeline of six small steps. Split into words. Fold
+capitals to lowercase, so \texttt{The} and \texttt{the} count
+together. Sort, so equal words sit next to each other. Count each run.
+Sort the counts as numbers, largest first. Keep the top ten, which is
+what \texttt{head} does when you give it no number. Words with the
+same count come out in reverse alphabetical order, because
+\texttt{-r} reverses the whole comparison, including the tie-break.
+
+The top of the list is small words, as it is in almost any English
+text. The first word that says something is \texttt{school}, five
+times in under two hundred words. That is a fact your teacher might
+also notice. Whether five is too many is a question for you, not for
+\texttt{sort}.
+
+This exact pipeline has a history. In 1986 Jon Bentley asked Donald
+Knuth to write a program that prints the most common words in a text,
+as a demonstration of \emph{literate programming}, the method this
+book is built with (Chapter~\ref{ch:noweb}). Knuth's answer was a
+carefully explained program several pages long. Doug McIlroy, asked
+to review it, admired it, and then wrote six lines of shell that do
+the same job: \texttt{tr -cs A-Za-z}, \texttt{tr A-Z a-z},
+\texttt{sort}, \texttt{uniq -c}, \texttt{sort -rn}, and a last
+command that keeps the top lines. His point was not that Knuth was
+wrong. It was that a few small tools, already written and already
+tested, can be put together faster than one big program can be
+written.
 
 <<cookbook:sort-uniq>>=
 {
@@ -196,6 +420,480 @@ a sentence, what changed.
   "note": "uniq only collapses adjacent duplicates, so sort comes first. uniq -d prints the lines that were duplicated. sort -u sorts and keeps one copy of each line, which is often all you wanted."
 }
 @
+
+% ===================================================================
+\section{sed, the stream editor}
+% ===================================================================
+
+\texttt{sed} is \texttt{ed}'s commands without the screen and without
+the waiting. It reads text a line at a time, applies the commands you
+gave it to each line, and prints the result. The file you name is
+only read; the changed text goes to standard output. (You can tell
+\texttt{sed} to change the file itself. That comes at the end of this
+section, with a warning.)
+
+\subsection{Substitution}
+
+The command you will use most is \texttt{s}, for substitute:
+\texttt{s/old/new/} replaces the first match of the regular
+expression \texttt{old} on each line with \texttt{new}. A
+\texttt{g} after the last slash, for \emph{global}, replaces every
+match on the line:
+
+<<bash:sed-substitute>>=
+#!/bin/sh
+echo 'the cat saw the dog' | sed 's/the/a/'
+echo 'the cat saw the dog' | sed 's/the/a/g'
+echo '/home/ada/games/save.dat' | sed 's|/home/ada|~|'
+echo 'error: disk full' | sed -E 's/^([a-z]+):/[\1]/'
+echo 'disk full' | sed 's/disk/[&]/'
+@
+
+<<text:txt-sed-substitute-out>>=
+a cat saw the dog
+a cat saw a dog
+~/games/save.dat
+[error] disk full
+[disk] full
+@
+
+The first line changed only the first \texttt{the}; the second, with
+\texttt{g}, changed both. Forgetting the \texttt{g} is the most
+common \texttt{sed} surprise.
+
+The third line uses a different \emph{delimiter}. The character
+right after \texttt{s} is the separator, and it can be almost any
+character. With slashes, a path such as \texttt{/home/ada} would need
+every slash escaped, \texttt{s/\textbackslash/home\textbackslash/ada/\textasciitilde/},
+a mess people call leaning-toothpick syndrome. With \texttt{|} as the
+delimiter, the slashes are ordinary characters.
+
+The last two lines show the replacement's own special characters.
+With \texttt{-E}, parentheses capture a piece of the match, and
+\texttt{\textbackslash1} puts the first captured piece back. An
+\texttt{\&} in the replacement means ``the whole text that matched.''
+If you want a real ampersand, write \texttt{\textbackslash\&}.
+
+\subsection{Addresses: which lines}
+
+Put an \emph{address} in front of a command and the command runs only
+on the lines it picks. An address is a line number, a range of
+numbers such as \texttt{2,3}, a regular expression between slashes, a
+range from one pattern to another, or \texttt{\$} for the last line.
+Two commands go with addresses all the time: \texttt{p} prints the
+line, and \texttt{d} deletes it (leaves it out of the output). Since
+\texttt{sed} prints every line anyway, \texttt{p} alone would print
+the matches twice; \texttt{-n} turns the automatic printing off, so
+only what you print with \texttt{p} appears.
+
+<<bash:sed-addresses>>=
+#!/bin/sh
+log=${1:-labs/ch04-text/projects/complete/access.log}
+echo "== sed -n '2,3p' =="
+sed -n '2,3p' "$log"
+echo "== sed -n '/warn/p' =="
+sed -n '/warn/p' "$log"
+echo "== sed -n '/^#/,/warn/p' =="
+sed -n '/^#/,/warn/p' "$log"
+echo "== sed '/^#/d; /^\$/d; \$d' =="
+sed '/^#/d; /^$/d; $d' "$log"
+@
+
+<<text:txt-sed-addresses-out>>=
+== sed -n '2,3p' ==
+2024-01-01 error disk full
+
+== sed -n '/warn/p' ==
+2024-01-02 warn retry
+2024-01-02 warn retry
+== sed -n '/^#/,/warn/p' ==
+# maintenance window, ignore this note
+2024-01-02 info started
+2024-01-02 warn retry
+== sed '/^#/d; /^$/d; $d' ==
+2024-01-01 info started
+2024-01-01 error disk full
+2024-01-01 error disk full
+2024-01-02 info started
+2024-01-02 warn retry
+2024-01-02 warn retry
+2024-01-02 info started
+@
+
+Line 3 of the log is blank, so \texttt{2,3p} printed a line and an
+empty line. The range \texttt{/\^{}\#/,/warn/} starts at the first
+line that matches the first pattern and stops at the next line that
+matches the second. The last command is three commands separated by
+semicolons: delete comment lines, delete empty lines (\texttt{\^{}\$}
+is a line with nothing between its start and its end), and delete the
+last line. What is left is the clean log, without a single
+\texttt{grep}.
+
+\texttt{sed -n '/warn/p'} does what \texttt{grep warn} does. That is
+not an accident; \texttt{grep} is the \texttt{g/re/p} of \texttt{ed},
+and \texttt{sed} is the rest of \texttt{ed}.
+
+\subsection{Editing a file in place}
+
+\texttt{sed -i} writes the result back into the file instead of to
+the screen. That is the moment \texttt{sed} can destroy work, so do
+it with a net. \texttt{-i.bak} keeps the original under a new name,
+the old name plus \texttt{.bak}, before it writes the new one. The
+lab essay has a typo twice, \texttt{teh}; this script fixes it in a
+scratch copy:
+
+<<bash:sed-in-place>>=
+#!/bin/sh
+set -eu
+dir=$(mktemp -d)
+cp labs/ch04-text/projects/complete/essay.txt "$dir"
+cd "$dir"
+echo "== before =="
+grep -n -i -w teh essay.txt
+sed -i.bak 's/Teh/The/g; s/teh/the/g' essay.txt
+echo "== after =="
+grep -n -i -w teh essay.txt || echo "no teh left"
+echo "== the backup =="
+ls
+grep -c -i -w teh essay.txt.bak
+echo "== the classic mistake =="
+sed 's/the/a/' essay.txt > essay.txt
+wc -c essay.txt
+cd /
+rm -rf "$dir"
+@
+
+<<text:txt-sed-in-place-out>>=
+== before ==
+13:worst. Teh teacher talks, we nod, and by lunch we
+24:for. If teh goal of school is learning, the school
+== after ==
+no teh left
+== the backup ==
+essay.txt
+essay.txt.bak
+2
+== the classic mistake ==
+0 essay.txt
+@
+
+The \texttt{grep -w} option matches whole words only, so
+\texttt{-i -w teh} finds the typo in any capitalization without
+matching inside a longer word. After the edit, \texttt{essay.txt} is
+fixed and \texttt{essay.txt.bak} still holds both typos.
+
+The last two commands are the mistake to see once, in a scratch
+directory, and never again. \texttt{sed ... essay.txt > essay.txt}
+looks as if it reads the file and writes it back. It does not. The
+shell sets up the \texttt{>} before \texttt{sed} starts, and setting
+it up empties the file. \texttt{sed} then reads an empty file and
+writes nothing. The essay is gone: zero bytes. The same trap waits in
+\texttt{sort file > file} and in any command that reads and writes
+one file through \texttt{>}.
+
+\texttt{sed -i} without a backup is safer than that, but not safe. A
+wrong pattern is applied to the whole file at once and saved, and
+there is no undo. Two habits make it survivable. Use \texttt{-i.bak}
+and compare (\texttt{diff -u essay.txt.bak essay.txt}, later in this
+chapter) before you delete the backup. Or commit the file with Git
+first (Chapter~\ref{ch:git}): then \texttt{git diff} shows exactly
+what \texttt{sed} did, and \texttt{git restore essay.txt} takes it
+back.
+
+\maxim{Before sed -i, make a copy or a commit.}
+
+On a Mac, \texttt{sed} is the BSD version. \texttt{-i.bak} works
+there too, but a bare \texttt{-i} does not: BSD \texttt{sed} takes the
+next word as the backup suffix, and the command fails or does
+something odd. One more reason to always give the suffix.
+
+\subsection{shazam and shazamf}
+
+For years the author kept two tiny commands in his shell built on
+exactly this. \texttt{shazam A B} read standard input and replaced
+every match of the regular expression \texttt{A} with \texttt{B}.
+\texttt{shazamf A B FILE} did the same to a file, in place. He used
+them mostly with plain text, and plain text is a regular expression
+too, as long as it holds no special characters. The originals stayed
+behind with a former employer; these are the book's reconstruction,
+written as shell \emph{functions}, small commands of your own like
+the \texttt{have} function in Chapter~\ref{ch:install}:
+
+<<bashfrag:shazam-functions>>=
+# Replace every match of regular expression $1 with $2.
+shazam()  { sed "s|$1|$2|g"; }
+# The same, in file $3, keeping the original as $3.bak.
+shazamf() { sed -i.bak "s|$1|$2|g" "$3"; }
+@
+
+Add those lines to the end of \texttt{\textasciitilde/.bashrc} (or
+\texttt{\textasciitilde/.zshrc} if your shell is zsh) and open a new
+terminal; from then on, \texttt{shazam} works like any other command.
+The book's \texttt{shazamf} keeps a \texttt{.bak} copy, the habit from
+the last section. Chapter~\ref{ch:tdd} rebuilds both, test first, as
+one Python program.
+
+Inside the double quotes, the shell puts your two arguments into the
+\texttt{sed} command before \texttt{sed} sees it. So whatever you
+type becomes part of a \texttt{sed} program, and \texttt{sed}'s rules
+apply to it. Those rules are the sharp edges:
+
+<<bash:shazam-edges>>=
+#!/bin/sh
+shazam() { sed "s|$1|$2|g"; }
+echo 'my favourite colour' | shazam colour color
+echo 'version 1.5, room 105' | shazam 1.5 2.0
+echo 'version 1.5, room 105' | shazam '1\.5' 2.0
+echo 'rock and roll' | shazam and '&'
+echo 'rock and roll' | shazam and '\&'
+echo 'cat and dog' | shazam 'cat|dog' pet 2>&1 \
+  || echo '(sed refused)'
+@
+
+<<text:txt-shazam-edges-out>>=
+my favourite color
+version 2.0, room 2.0
+version 2.0, room 105
+rock and roll
+rock & roll
+sed: -e expression #1, char 13: unknown option to `s'
+(sed refused)
+@
+
+\begin{itemize}
+\item Plain text works: \texttt{colour} became \texttt{color}, and
+\texttt{favourite} was left alone because you did not ask about it.
+\item A dot matches any character, so \texttt{1.5} also matched the
+\texttt{105} in the room number. A backslash, \texttt{1\textbackslash.5},
+makes it a real dot. The same goes for \texttt{* [ ] \^{} \$} and the
+backslash itself.
+\item An \texttt{\&} in the replacement means ``what matched,'' so
+replacing \texttt{and} with \texttt{\&} changed nothing you can see.
+Write \texttt{\textbackslash\&} for a real ampersand.
+\item A \texttt{|} in either argument ends that part of the
+\texttt{s} command early, because \texttt{|} is the delimiter. You
+meant ``cat or dog''; \texttt{sed} saw the command
+\texttt{s|cat|dog|pet|g} and refused it. (In the basic dialect,
+alternation is spelled \texttt{\textbackslash|} anyway.)
+\item And \texttt{shazamf} edits the file. Check the result with
+\texttt{diff -u FILE.bak FILE} before you trust it.
+\end{itemize}
+
+<<cookbook:sed-recipes>>=
+{
+  "title": "sed in one line",
+  "steps": [
+    "sed 's/old/new/g' file",
+    "sed -n '10,20p' file",
+    "sed '/^#/d' file",
+    "sed -i.bak 's|/old/path|/new/path|g' file"
+  ],
+  "note": "Replace every match on every line; print lines 10 to 20; delete comment lines; edit a file in place, keeping file.bak. Without -i, sed never changes the file, so you can try a command as many times as you like before you add -i.bak."
+}
+@
+
+% ===================================================================
+\section{awk, a language for columns}
+% ===================================================================
+
+You have already run an \texttt{awk} program: the extensions script
+in Chapter~\ref{ch:files} used one to count the kinds of files in a
+tree. Now it is time to read the language properly. \texttt{awk} is
+named for its authors, Alfred Aho, Peter Weinberger, and Brian
+Kernighan, who wrote it at Bell Labs in 1977 for exactly the files in
+this chapter: lines made of fields.
+
+An \texttt{awk} program is a list of pairs, each a \emph{pattern}
+followed by an \emph{action} in braces. For each input line,
+\texttt{awk} tries every pattern in order, and when one matches it
+runs that action. A missing pattern matches every line; a missing
+action prints the line. Before the action runs, \texttt{awk} has
+already split the line into fields at runs of spaces and tabs:
+
+\begin{itemize}
+\item \texttt{\$1}, \texttt{\$2}, \ldots\ are the fields, and
+\texttt{\$0} is the whole line.
+\item \texttt{NF} is the number of fields, so \texttt{\$NF} is the
+last field.
+\item \texttt{NR} is the number of the current line (the record).
+\item \texttt{-F,} makes a comma the separator instead.
+\end{itemize}
+
+As the sidebar in Chapter~\ref{ch:files} explained, the program goes
+in single quotes so the shell leaves its \texttt{\$} signs alone.
+
+<<bash:awk-fields>>=
+#!/bin/sh
+log=${1:-labs/ch04-text/projects/complete/access.log}
+awk '/^[0-9]/ { print NR, NF, $2, $NF }' "$log"
+@
+
+<<text:txt-awk-fields-out>>=
+1 3 info started
+2 4 error full
+4 4 error full
+6 3 info started
+7 3 warn retry
+8 3 warn retry
+9 3 info started
+@
+
+Each line of output is a line number, a field count, the second field,
+and the last. Line 3 (blank) and line 5 (the comment) fail the
+pattern, so no action runs for them; line 10 does not start with a
+digit either. The date is field 1, so \texttt{\$2} is the level. The
+\texttt{error} lines have four fields, so their last one is
+\texttt{full}. The commas in \texttt{print} put a space between the
+items.
+
+\subsection{Counting and summing}
+
+Variables in \texttt{awk} need no declaration, and they start as zero
+(or as empty text). That makes a running total one line long. Two
+special patterns run outside the loop over lines: \texttt{BEGIN}
+before the first line is read, and \texttt{END} after the last. An
+\emph{array} indexed by text, such as \texttt{days[\$2]}, keeps one
+number per distinct value, and \texttt{for (b in days)} visits each
+key.
+
+Here is the reading log again, summed:
+
+<<bash:awk-reading>>=
+#!/bin/sh
+csv=${1:-labs/ch04-text/projects/complete/reading.csv}
+echo "== the week =="
+awk 'BEGIN { FS = "," }
+     NR > 1 { pages += $3; days++ }
+     END { printf "%d pages in %d days, %.1f a day\n",
+                  pages, days, pages / days }' "$csv"
+echo "== per book: days, pages =="
+awk -F, '
+NR == 1 { next }
+        { days[$2]++; pages[$2] += $3 }
+END {
+  for (b in days)
+    printf "%-12s %4d %6d\n", b, days[b], pages[b]
+}' "$csv" | sort
+@
+
+<<text:txt-awk-reading-out>>=
+== the week ==
+227 pages in 7 days, 32.4 a day
+== per book: days, pages ==
+Dune            2     55
+Holes           2     59
+The Hobbit      3    113
+@
+
+The first program sets the field separator, \texttt{FS}, in a
+\texttt{BEGIN} block, before any line is split; \texttt{-F,} on the
+command line does the same thing. Its main pattern, \texttt{NR > 1},
+skips the header line, and its \texttt{END} block prints the totals
+with \texttt{printf}, which prints with a format. Each \texttt{\%}
+in the format takes the next value: \texttt{\%d} is a whole number,
+and \texttt{\%.1f} is a number with one digit after the point, so
+$227/7$ prints as \texttt{32.4}. In the second program,
+\texttt{\%-12s} is text, left-aligned in 12 columns, and
+\texttt{\%4d} is a whole number, right-aligned in 4. Unlike
+\texttt{print}, \texttt{printf} adds no newline, so each format ends
+with \texttt{\textbackslash n}.
+
+The second program also uses \texttt{next}, which stops work on the
+current line and moves on, another way to skip a header. Then it
+ends in \texttt{| sort}, and here is why. The order in which
+\texttt{for (b in days)} visits the keys is up to the \texttt{awk}
+you have: on the same file, \texttt{gawk} printed \texttt{The Hobbit}
+first and \texttt{mawk} printed it last. When order matters, sort
+the report afterward, as the extensions script did.
+
+Here is the log, counted by level, the most common first:
+
+<<bash:awk-levels>>=
+#!/bin/sh
+log=${1:-labs/ch04-text/projects/complete/access.log}
+awk '/^[0-9]/ { n[$2]++ }
+     END { for (level in n) print n[level], level }' \
+  "$log" | sort -rn
+@
+
+<<text:txt-awk-levels-out>>=
+3 info
+2 warn
+2 error
+@
+
+That is the \texttt{grep | sort | uniq -c} pipeline from the start of
+the chapter, aimed at one column instead of the whole line.
+
+\subsection{Which awk you have}
+
+There are several programs named \texttt{awk}. Debian and Ubuntu
+install \texttt{mawk}, a small fast one, as \texttt{awk}; Fedora
+installs GNU \texttt{awk}, called \texttt{gawk}. Run
+\texttt{awk -W version} to see which you have; both understand it.
+Every program in this chapter prints the same thing under both.
+\texttt{gawk} has more built in, such as sorting an array and
+clearer error messages, and its manual is the best book on the
+language that you do not have to buy.
+
+<<package:awk-sed>>=
+{
+  "name": "sed and awk",
+  "install": "sudo apt install sed gawk",
+  "fedora": "sudo dnf install sed gawk",
+  "home": "https://www.gnu.org/software/sed/manual/",
+  "docs": "https://www.gnu.org/software/gawk/manual/",
+  "tour": "https://www.gnu.org/software/gawk/manual/html_node/Getting-Started.html",
+  "note": "sed and an awk come with every install; on Debian and Ubuntu the awk is mawk. Installing gawk adds GNU awk beside it, and on Debian and Ubuntu the awk command then runs gawk. The links are the GNU sed manual, the gawk manual, and its getting-started chapter, which is the right first hour."
+}
+@
+
+% ===================================================================
+\section{diff, and the shape of a change}
+% ===================================================================
+
+\texttt{diff} compares two files and prints an edit that would turn
+the first into the second: which lines to remove and which to add.
+The original Unix \texttt{diff} used an algorithm by James Hunt and
+Doug McIlroy, from 1976. The GNU \texttt{diff} on your machine uses a
+later one, Eugene Myers' from 1986, which finds the shortest such
+edit; when two big files differ a lot, GNU \texttt{diff} takes a
+shortcut that is faster and nearly as short (\texttt{diff -{}-minimal} asks it not
+to). Git's default diff is Myers' algorithm too. You will live in its
+output. A unified diff, \texttt{diff -u}, shows a few lines of
+context, marks removed lines with \texttt{-} and added lines with
+\texttt{+}, and names the files in a header that \texttt{patch} can
+read.
+
+<<bash:show-diff>>=
+#!/bin/sh
+left=${1:-labs/ch04-text/projects/complete/left.conf}
+right=${2:-labs/ch04-text/projects/complete/right.conf}
+diff -u "$left" "$right" || true
+@
+
+<<text:txt-show-diff-out>>=
+--- labs/ch04-text/projects/complete/left.conf	2026-12-21 07:37:27.179025874 +0000
++++ labs/ch04-text/projects/complete/right.conf	2026-12-21 07:37:27.217138482 +0000
+@@@ -1,3 +1,4 @@
+ port=8080
+ user=ada
+-debug=false
++debug=true
++workers=4
+@
+
+The dates and times on the \texttt{-{}-{}-} and \texttt{+++} lines
+are when the files were last changed, so yours will differ. The
+\texttt{@@} line says where the \emph{hunk}, the changed region,
+lives: lines 1 to 3 of the old file become lines 1 to 4 of the new
+one. Lines that start with a space are context, unchanged.
+
+The \texttt{|| true} is there because \texttt{diff} exits with status
+1 when the files differ. A shell with \texttt{set -e} would stop. The
+difference is not a failure. It is the result. Read the header, then
+the hunks. Ignore the urge to rewrite the file until you can say, in
+a sentence, what changed.
 
 % ===================================================================
 \section{How long, what is at the end, and what your friend changed}
@@ -222,32 +920,67 @@ What did my friend change? \texttt{diff -u} prints the edit.
 not have to send the whole story back. They send the diff. You
 read it, and if you agree, you apply it. If you do not agree, you
 do not apply it. That is the whole social contract, and it is the
-same contract Git, in Chapter~\ref{ch:git}, keeps with more bookkeeping.
+same contract Git, in Chapter~\ref{ch:git}, keeps with more
+bookkeeping.
+
+In the script below, your draft ends with a line pasted twice by
+accident. Your friend's copy drops the last line with
+\texttt{sed '\$d'} and adds a new one:
 
 <<bash:story-tools>>=
 #!/bin/sh
 dir=$(mktemp -d)
-story=$dir/story.txt
-cat > "$story" << 'EOF'
+cd "$dir"
+printf '%s\n' 'The hallway was dark.' \
+  'Mia checked her phone.' \
+  'The lights came on.' \
+  'The lights came on.' > story.txt
+echo "== words, lines, bytes =="
+wc story.txt
+echo "== just the ending =="
+tail -n 2 story.txt
+sed '$d' story.txt > friend.txt
+echo 'Then the phone rang.' >> friend.txt
+echo "== what the friend changed =="
+diff -u story.txt friend.txt > friend.diff || true
+cat friend.diff
+patch story.txt friend.diff
+echo "== story after patch =="
+cat story.txt
+cd /
+rm -rf "$dir"
+@
+
+<<text:txt-story-tools-out>>=
+== words, lines, bytes ==
+ 4 16 85 story.txt
+== just the ending ==
+The lights came on.
+The lights came on.
+== what the friend changed ==
+--- story.txt	2026-12-21 07:37:31.122259012 +0000
++++ friend.txt	2026-12-21 07:37:31.123259012 +0000
+@@@ -1,4 +1,4 @@
+ The hallway was dark.
+ Mia checked her phone.
+ The lights came on.
+-The lights came on.
++Then the phone rang.
+patching file story.txt
+== story after patch ==
 The hallway was dark.
 Mia checked her phone.
 The lights came on.
-The lights came on.
-EOF
-echo "== words, lines, bytes =="
-wc "$story"
-echo "== just the ending =="
-tail -n 2 "$story"
-cp "$story" "$dir/story-friend.txt"
-printf '%s\n' "Then the phone rang." >> "$dir/story-friend.txt"
-echo "== what the friend added =="
-diff -u "$story" "$dir/story-friend.txt" > "$dir/friend.diff" || true
-cat "$dir/friend.diff"
-patch "$story" "$dir/friend.diff"
-echo "== story after patch =="
-cat "$story"
-rm -rf "$dir"
+Then the phone rang.
 @
+
+The dates on the \texttt{-{}-{}-} and \texttt{+++} lines will be
+yours. Four lines, sixteen words, 85 bytes: \texttt{wc} counts each
+line's newline as a byte. \texttt{tail -n 2} shows the repeat at
+once, which is the point of rereading the ending. The diff says the
+whole change in two lines: one line out, one line in. \texttt{patch}
+names the file it changed, and your story now matches your friend's
+copy.
 
 <<package:textutils>>=
 {
@@ -257,7 +990,7 @@ rm -rf "$dir"
   "home": "https://www.gnu.org/software/grep/manual/",
   "docs": "https://www.gnu.org/software/diffutils/manual/",
   "tour": "https://www.gnu.org/software/diffutils/manual/html_node/Merging-with-patch.html",
-  "note": "grep and diffutils (diff, cmp, sdiff) come with every install; patch usually does too. The links are the grep manual, whose chapter on regular expressions is worth reading once, the diff manual, and its section on patch. Run patch from the directory the diff expects, and read the diff before you apply it."
+  "note": "grep and diffutils (diff, cmp, sdiff) come with every install; patch usually does too, but a minimal system or container may lack it. The links are the grep manual, whose chapter on regular expressions is worth reading once, the diff manual, and its section on patch. Run patch from the directory the diff expects, and read the diff before you apply it."
 }
 @
 
@@ -293,9 +1026,10 @@ The sample below is a log because the shape is the same as the
 story: lines you did not write by hand, some of them repeated, some
 of them noise. The skill is the skill you just used on the story.
 
-The sample log has blank lines, comments, and repeated events. A
-report wants dated lines only, one of each, with a count. This is the
-pipeline, and then it is a script so you do not retype it.
+The sample log has a blank line, a comment, an undated line, and
+repeated events. A report wants dated lines only, one of each, with
+a count. This is the pipeline, and then it is a script so you do not
+retype it.
 
 <<bash:clean-log>>=
 #!/bin/sh
@@ -307,8 +1041,19 @@ grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}' "$log" \
   | sort -n
 @
 
-The pattern anchors at the start of the line, then asks for a date.
-Lines that begin with \texttt{\#} fall out. \texttt{sort} makes
+Run it with the lab's log as its argument, as the lab's README shows.
+It prints:
+
+<<text:txt-clean-log-out>>=
+      1 2024-01-01 info started
+      2 2024-01-01 error disk full
+      2 2024-01-02 info started
+      2 2024-01-02 warn retry
+@
+
+The pattern anchors at the start of the line, then asks for a date:
+four digits, a dash, two digits, a dash, two digits. The comment,
+the blank line, and the undated line fall out. \texttt{sort} makes
 identical events adjacent. \texttt{uniq -c} counts them. The last
 \texttt{sort -n} puts the rare events at the top, which is usually
 where you should look. Notice that we did not parse the message.
@@ -338,24 +1083,60 @@ change one word, save, and quit, in each editor, without leaving a
 swap file behind.
 
 Then make the started cleaner match the complete one. The started
-script sorts and counts, and leaves the date filter as a TODO.
+script sorts and counts, and leaves the date filter as a TODO: the
+regular expression is yours to write. Two more tasks use what the
+chapter built: run the word-frequency script on an essay of your
+own, and fix the sample essay's typo with \texttt{sed -i.bak},
+checking the change with \texttt{diff -u}.
 
 <<project:labs/ch04-text/README.md>>=
-# Lab: read a log, then clean it
+# Lab: read a log, count an essay, fix a typo
+
+Run every command from the top of the book's repository, after
+`make labs`.
+
+## 1. Clean the log
 
     less labs/ch04-text/projects/complete/access.log
     sh labs/ch04-text/projects/complete/clean-log.sh \
         labs/ch04-text/projects/complete/access.log
 
-Edit `projects/started/clean-log.sh` until:
+Edit `projects/started/clean-log.sh` and replace the TODO with a
+`grep -E` that keeps only the lines beginning with a date, until
 
     sh labs/ch04-text/projects/started/clean-log.sh \
         labs/ch04-text/projects/complete/access.log
 
-matches the complete script. Also run `diff -u` on the two config
-files in `projects/complete/`.
+prints the same four lines as the complete script. As shipped, the
+started version also counts the comment, the blank line, and the
+undated line. Then run `diff -u` on the two config files in
+`projects/complete/`.
 
-Open the log in vi and in Emacs. Change nothing you cannot explain.
+## 2. Count your own words
+
+    sh labs/ch04-text/projects/complete/wordfreq.sh \
+        labs/ch04-text/projects/complete/essay.txt
+    sh labs/ch04-text/projects/complete/wordfreq.sh ~/my-essay.txt
+
+Save one of your own essays as plain text first (in LibreOffice
+Writer: File, Save As, file type Text). Which word that is not a
+small word comes first? Change `head` to `head -n 30` to see further
+down the list.
+
+## 3. Fix a typo with sed, safely
+
+    cp labs/ch04-text/projects/complete/essay.txt /tmp/essay.txt
+    sh labs/ch04-text/projects/complete/fix-typo.sh /tmp/essay.txt
+
+The script edits the copy in place, keeps `/tmp/essay.txt.bak`, and
+shows the change as a diff. Read the diff before you believe it.
+Then try a substitution of your own on the copy, and use
+`diff -u /tmp/essay.txt.bak /tmp/essay.txt` to see what you did.
+
+## 4. Editors
+
+Open the log in vi and in Emacs. Change one word, save, and quit.
+Change nothing you cannot explain.
 
 Notebook: `notebooks/ch04-text.ipynb`.
 @
@@ -371,6 +1152,45 @@ Notebook: `notebooks/ch04-text.ipynb`.
 2024-01-02 warn retry
 2024-01-02 info started
 not a dated line
+@
+
+<<project:labs/ch04-text/projects/complete/reading.csv>>=
+date,book,pages
+2024-03-01,The Hobbit,34
+2024-03-02,The Hobbit,41
+2024-03-02,Holes,12
+2024-03-03,Dune,25
+2024-03-04,The Hobbit,38
+2024-03-05,Dune,30
+2024-03-06,Holes,47
+@
+
+<<project:labs/ch04-text/projects/complete/essay.txt>>=
+Why School Should Start Later
+
+Every morning the bus comes at 6:40, and every
+morning half of the people on it are asleep. I am
+one of them. Teenagers are not lazy. Our body clocks
+shift later in the teen years, so most of us cannot
+fall asleep before eleven, no matter how early we go
+to bed.
+
+When school starts at 7:30, we lose the last hours
+of sleep, and those are the hours the brain uses to
+sort out what it learned. First period is the
+worst. Teh teacher talks, we nod, and by lunch we
+remember almost nothing from it.
+
+Some schools have moved the first bell to 8:30. In
+those schools, students sleep more, miss fewer days,
+and get to class on time more often. The buses and
+the sports schedules had to change, and the schools
+found a way.
+
+Our school could do the same. A later start is not a
+reward. It is a schedule that fits the people it is
+for. If teh goal of school is learning, the school
+day should start when we are awake enough to learn.
 @
 
 <<project:labs/ch04-text/projects/complete/left.conf>>=
@@ -390,19 +1210,37 @@ workers=4
 <<bash:clean-log>>
 @
 
+<<project:labs/ch04-text/projects/complete/wordfreq.sh>>=
+<<bash:word-freq>>
+@
+
+<<project:labs/ch04-text/projects/complete/fix-typo.sh>>=
+#!/bin/sh
+# Usage: fix-typo.sh FILE
+# Fix "teh" in FILE, in place; keep FILE.bak; show the change.
+set -eu
+file=${1:?usage: fix-typo.sh FILE}
+sed -i.bak 's/Teh/The/g; s/teh/the/g' "$file"
+diff -u "$file.bak" "$file" || true
+@
+
 <<project:labs/ch04-text/projects/started/clean-log.sh>>=
 #!/bin/sh
-# TODO: keep only lines that begin with a date YYYY-MM-DD,
-# then sort, count adjacent duplicates, and sort the counts.
+# Usage: clean-log.sh access.log
 log=${1:?usage: clean-log.sh access.log}
-sort "$log" | uniq -c
+# TODO: keep only the lines that begin with a date, YYYY-MM-DD.
+# Put a grep -E here that reads "$log", and pipe its output into
+# sort instead of sorting the whole log.
+sort "$log" \
+  | uniq -c \
+  | sort -n
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch02-uniq>>=
+<<quiz:text-uniq>>=
 {
   "question": "Why does uniq -c under-count when you forget to sort?",
   "choices": [
@@ -417,7 +1255,7 @@ sort "$log" | uniq -c
 }
 @
 
-<<quiz:ch02-grep-name>>=
+<<quiz:text-grep-name>>=
 {
   "question": "Where does the name grep come from?",
   "choices": [
@@ -432,7 +1270,52 @@ sort "$log" | uniq -c
 }
 @
 
-<<quiz:ch02-diff-status>>=
+<<quiz:text-sed-g>>=
+{
+  "question": "What does echo 'the cat saw the dog' | sed 's/the/a/' print?",
+  "choices": [
+    "a cat saw a dog",
+    "a cat saw the dog",
+    "the cat saw a dog",
+    "Nothing: sed needs a file name"
+  ],
+  "answer": 1,
+  "hint": "Without a g after the last slash, s replaces only the first match on each line.",
+  "context": "The g, for global, comes from ed, where it meant the same thing. sed reads standard input when you give it no file, like most filters."
+}
+@
+
+<<quiz:text-redirect-same-file>>=
+{
+  "question": "What does sed 's/a/b/' notes.txt > notes.txt leave in notes.txt?",
+  "choices": [
+    "The notes with each first a changed to b",
+    "The notes, unchanged",
+    "Nothing: an empty file",
+    "Two copies of the notes"
+  ],
+  "answer": 2,
+  "hint": "The shell sets up the > redirection, which empties the file, before sed starts reading.",
+  "context": "Use sed -i.bak to edit a file in place, or write to a new name and move it over the old one after you have checked it."
+}
+@
+
+<<quiz:text-awk-nf>>=
+{
+  "question": "In awk, what is $NF?",
+  "choices": [
+    "The number of fields on the line",
+    "The last field on the line",
+    "The line number",
+    "A shell variable named NF"
+  ],
+  "answer": 1,
+  "hint": "NF is a number; the dollar sign turns a number into the field at that position.",
+  "context": "$1 is the first field, $NF the last, and $(NF-1) the one before it. $0 is the whole line."
+}
+@
+
+<<quiz:text-diff-status>>=
 {
   "question": "diff -u exits with status 1. What does that status mean?",
   "choices": [
@@ -443,7 +1326,7 @@ sort "$log" | uniq -c
   ],
   "answer": 1,
   "hint": "Status 0 is identical, status 1 is a difference, status 2 is a real error such as a missing file.",
-  "context": "Hunt and McIlroy's 1976 paper is still the ancestor of the diffs you read in code review. Git uses a different algorithm for speed, and the same idea: a change is an edit script."
+  "context": "Hunt and McIlroy's 1976 paper gave Unix its first diff; GNU diff and Git use Myers' 1986 algorithm. The idea is the same: a change is an edit script, lines out and lines in."
 }
 @
 
@@ -454,28 +1337,44 @@ sort "$log" | uniq -c
 The GNU grep manual's introduction to regular expressions is the
 page to keep open:
 \url{https://www.gnu.org/software/grep/manual/html_node/Regular-Expressions.html}.
-\emph{vimtutor} and the Emacs tour linked in the sidebars are the
-getting-started guides. Do one of them all the way through.
-Chapter~\ref{ch:tex} is the typesetting, and the place the name
-WYSIWYM is explained.
+The GNU sed manual is short and has a chapter of example
+scripts. For awk, the gawk manual is free and thorough, and
+\emph{The AWK Programming Language}, by its three authors, is the
+classic, now in a second edition. \emph{vimtutor} and the Emacs tour
+linked in the sidebars are the getting-started guides. Do one of them
+all the way through. Chapter~\ref{ch:tex} is the typesetting, and the
+place the name WYSIWYM is explained.
 
 \subsection{References}
 
 \begin{itemize}
-\item \texttt{man grep}, \texttt{man diff}, \texttt{man patch}, \texttt{man wc}, \texttt{man tail}.
-\item Ken Thompson, ``Regular Expression Search Algorithm,'' \emph{Communications of the ACM}, 1968.
-\item James Hunt and Douglas McIlroy, ``An Algorithm for Differential File Comparison,'' Bell Laboratories Computing Science Technical Report 41, 1976.
+\item \texttt{man grep}, \texttt{man sed}, \texttt{man awk}, \texttt{man tr}, \texttt{man cut}, \texttt{man sort}, \texttt{man uniq}, \texttt{man diff}, \texttt{man patch}, \texttt{man wc}, \texttt{man tail}.
+\item Ken Thompson, ``Regular Expression Search Algorithm,'' \emph{Communications of the ACM} 11(6), 1968.
+\item Brian Kernighan, \emph{UNIX: A History and a Memoir}, 2019: grep written overnight, and the stories of sed and awk.
+\item James W. Hunt and M. Douglas McIlroy, ``An Algorithm for Differential File Comparison,'' Bell Laboratories Computing Science Technical Report 41, 1976.
+\item Eugene W. Myers, ``An O(ND) Difference Algorithm and Its Variations,'' \emph{Algorithmica} 1, 1986, pp.~251--266. GNU diff's source (\texttt{diffseq.h}, from gnulib) cites this paper.
+\item Jon Bentley, Donald Knuth, and M. Douglas McIlroy, ``Programming Pearls: A Literate Program,'' \emph{Communications of the ACM} 29(6), June 1986, pp.~471--483: the word-frequency program and McIlroy's pipeline.
+\item Alfred V. Aho, Brian W. Kernighan, and Peter J. Weinberger, \emph{The AWK Programming Language}, Addison-Wesley, 1988; second edition, 2023.
+\item GNU sed manual, \url{https://www.gnu.org/software/sed/manual/}; gawk manual, \url{https://www.gnu.org/software/gawk/manual/}.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{awk.} A small language for files made of lines and fields: a list of pattern and action pairs, tried on every line.
+\paragraph{CSV.} Comma-separated values: a text file of records, one per line, with fields split by commas and usually a header line.
+\paragraph{cut.} A program that keeps chosen fields, or columns of characters, from each line.
 \paragraph{diff.} A program that prints an edit which would turn one file into another.
 \paragraph{Emacs.} A programmable editor. The program you run is a Lisp interpreter that happens to edit.
+\paragraph{Extended regular expression.} The dialect selected by \texttt{grep -E} and \texttt{sed -E}, in which \texttt{+ ? | ( ) \{ \}} are special without a backslash.
+\paragraph{Field.} One piece of a line, between separators such as spaces or commas.
 \paragraph{grep.} A program that prints the lines of a file that match a pattern.
+\paragraph{In-place edit.} Changing a file by writing the result back over it, as \texttt{sed -i} does. Keep a backup or a commit first.
 \paragraph{Pager.} A program that shows text one screen at a time. less and more are pagers.
 \paragraph{patch.} A program that applies a diff to a file.
 \paragraph{Regular expression.} A small language for describing a set of strings. Not the same language as a shell glob.
+\paragraph{sed.} The stream editor: applies editing commands, such as \texttt{s/old/new/}, to each line of its input.
 \paragraph{tail.} A program that prints the end of a file, or follows the file as it grows.
+\paragraph{tr.} A program that translates, squeezes, or deletes characters in its standard input.
 \paragraph{uniq.} A program that collapses adjacent duplicate lines. It does not search the whole file. sort first.
 \paragraph{vi.} A modal editor. Vim is the version you are likely to have. \texttt{vimtutor} is the lesson.
 \paragraph{wc.} Word count. It also counts lines and bytes.
@@ -492,7 +1391,7 @@ WYSIWYM is explained.
   \begin{itemize}
     \item \texttt{grep} keeps lines. \texttt{sort} orders them.
     \item \texttt{uniq} only sees adjacent lines, so sort first.
-    \item \texttt{less} pages. \texttt{cat} does not.
+    \item \texttt{cut}, \texttt{tr}, \texttt{head}, \texttt{wc}: one job each.
   \end{itemize}
 \end{frame}
 \begin{frame}{Editors}
@@ -502,11 +1401,18 @@ WYSIWYM is explained.
     \item Learn a survival set in each, including save and quit.
   \end{itemize}
 \end{frame}
-\begin{frame}{Patterns and diffs}
+\begin{frame}{Patterns}
   \begin{itemize}
-    \item \texttt{grep -E} is the dialect to practise.
+    \item \texttt{grep -E} and \texttt{sed -E}: the extended dialect.
     \item A glob is not a regular expression.
+    \item \texttt{sed 's/old/new/g'}; \texttt{-i.bak} before you trust it.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Columns and changes}
+  \begin{itemize}
+    \item \texttt{awk}: pattern, then action in braces; fields \texttt{\$1} to \texttt{\$NF}.
     \item \texttt{diff -u} is an edit script. Exit status 1 means ``different.''
+    \item \texttt{patch} applies the edit you agreed to.
   \end{itemize}
 \end{frame}
 \end{document}

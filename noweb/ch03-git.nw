@@ -7,6 +7,14 @@
 \section{You need yesterday}
 % ===================================================================
 
+You change one line in your game, and now the score never resets.
+Yesterday it worked. \emph{Version control} is the tool that keeps
+yesterday: every time you say so, it saves a snapshot of the whole
+project, with a note about why, and it can show you or give you back
+any snapshot you saved. \emph{Git} is the version-control program
+almost everyone uses, from the Linux kernel to your classmate's
+homework site.
+
 <<package:git>>=
 {
   "name": "Git",
@@ -19,38 +27,75 @@
 }
 @
 
-Make a repository that is not your real work. The script below
-creates a temporary directory, writes two commits, branches, and
-merges. Then it prints the log. Nothing in your home directory is
-configured: the name and email are set only inside that repository.
+A \emph{repository} is a project folder plus Git's database of its
+snapshots, which lives in a hidden \texttt{.git} directory inside the
+folder. Make one that is not your real work. The script below
+creates a temporary directory, makes a repository there, saves two
+snapshots, starts a second line of work, and joins it back. Then it
+prints the history. Nothing in your home directory is configured:
+the name and email are set only inside that repository, and the
+person is an example, Ada Lovelace.
 
 <<bash:git-demo>>=
 #!/bin/sh
 set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
 demo=$(mktemp -d)
 cd "$demo"
-git init -q
-git config user.email demo@example.com
-git config user.name "Linux Book"
+git init -q -b main
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
 echo one > notes.txt
 git add notes.txt
-git commit -q -m "start the notes"
+git commit -q -m "Start the notes"
 echo two >> notes.txt
-git commit -q -am "record a second line"
-git checkout -q -b side
+git commit -q -am "Record a second line"
+git switch -q -c side
 echo "a side note" > side.txt
 git add side.txt
-git commit -q -m "add a side note"
-git checkout -q -
-git merge -q --no-ff side -m "merge the side note"
+git commit -q -m "Add a side note"
+git switch -q main
+git merge -q --no-ff side -m "Merge the side note"
 echo "repository: $demo"
 git log --oneline --decorate
 @
+
+Save it as \texttt{git-demo.sh} and run \texttt{sh git-demo.sh}. It
+prints this:
+
+<<text:git-demo-output>>=
+repository: /tmp/tmp.tD3t3Hegdl
+c801992 (HEAD -> main) Merge the side note
+d1c433e Record a second line
+2cbe273 (side) Add a side note
+7ec76cd Start the notes
+@
+
+Your directory name will differ, because \texttt{mktemp} picks a
+random one. The seven-character codes on the left should match. Each
+one is the start of a \emph{hash}, a fingerprint Git computes from
+every byte of the snapshot, the message, the author, and the time.
+The script fixes the author and the time, so your Git computes the
+same fingerprints as the one that ran for this book (Git 2.47, on
+Debian). A Git version that changes how it builds a commit would
+print different codes; the shape of the history would be the same.
 
 <<shell:set-eu>>=
 {
   "title": "set -eu",
   "body": "`set` changes how the shell behaves for the rest of the script. `-e` means stop at the first command that fails, instead of carrying on as if it had worked: if a `git commit` fails, there is no point in trying to merge. `-u` means treat a variable that was never set as a mistake, so a misspelled name such as `$dmeo` stops the script instead of quietly becoming empty. Without these two letters, a script can fail halfway through and still print lines that look like success. Most scripts later in the book start the same way.",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
+<<shell:export-dates>>=
+{
+  "title": "export, and the fixed dates",
+  "body": "A variable you set in a script belongs to that script. `export` also hands it to every program the script starts, as an environment variable. Git looks for `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE` and, when it finds them, stamps each commit with that time instead of the clock's. That is why the hashes in this chapter come out the same on your machine. In your real projects, leave these two alone.",
+  "example": "export GREETING=hi; sh -c 'echo $GREETING'",
   "see": [
     "ch:shell"
   ]
@@ -70,13 +115,33 @@ git log --oneline --decorate
 
 \marginphoto{linus.jpg}{Linus Torvalds wrote Git in 2005, after the kernel project lost its license to use BitKeeper.}{Wikimedia Commons. CC BY-SA 3.0.}
 
-Read the log from the bottom. Each line is a commit: a snapshot of
-the whole tree, not a pile of edits. The merge commit has two
-parents. The branch names on the right are stickers on commits.
-They move. The commits do not. That side branch was a second
-name for a second line of commits. The sections after the object
-model are about when that name is worth making, and about a second
-directory when you need two checkouts at once.
+Here is what each step did.
+
+\begin{itemize}
+\item \texttt{git init -q -b main} made the repository, with its
+      first line of work named \texttt{main}. (\texttt{-q} means
+      quiet. Without \texttt{-b main}, Git~2.47 names that line
+      \texttt{master} and prints a hint about it.)
+\item \texttt{git config user.name} and \texttt{user.email} told Git
+      who is signing the snapshots, in this repository only.
+\item \texttt{git add notes.txt} chose the file for the next
+      snapshot, and \texttt{git commit -m "..."} saved the snapshot
+      with that message. A saved snapshot is a \emph{commit}.
+\item \texttt{git switch -c side} started a \emph{branch}, a second
+      line of commits named \texttt{side}, and moved onto it.
+\item \texttt{git merge} joined \texttt{side} back into
+      \texttt{main} with a new commit.
+\end{itemize}
+
+Read the log from the bottom, oldest first. Each line is a commit: a
+snapshot of the whole tree, not a pile of edits. The merge commit at
+the top has two parents, the two commits it joined. The names in
+parentheses are stickers on commits: \texttt{main} is on the merge,
+\texttt{side} on the side note. \texttt{HEAD -> main} means ``you are
+here, on \texttt{main}.'' Stickers move when you commit. The commits
+do not.
+
+% WORKBENCH: the author's Git story (questionnaire Ch3.1–3.4) goes here
 
 <<cookbook:daily-git>>=
 {
@@ -88,7 +153,7 @@ directory when you need two checkouts at once.
     "git commit",
     "git log --oneline -5"
   ],
-  "note": "status tells you what is staged. diff shows the unstaged edit. add -p lets you stage a hunk at a time, which is how a commit stays about one thing. commit records the index. log shows what you just claimed."
+  "note": "status tells you which branch you are on and what is staged. diff shows the edits you have not staged. add -p offers each hunk, one changed block, for you to stage or skip, which is how a commit stays about one thing. commit opens your editor for the message and records what you staged. log shows what you saved."
 }
 @
 
@@ -96,8 +161,8 @@ directory when you need two checkouts at once.
 \section{Objects, the index, and branches}
 % ===================================================================
 
-Git stores four kinds of object, each named by a cryptographic hash
-of its contents.
+Git stores four kinds of \emph{object}, each named by the hash of its
+contents.
 
 \begin{itemize}
 \item A \emph{blob} is the bytes of a file, without the file's name.
@@ -112,31 +177,112 @@ of its contents.
 Because the name is the contents, two files with the same bytes are
 stored once, and a commit that changes one file shares every
 unchanged blob with its parent. History is cheap because it is a
-graph of hashes, not a directory of copies.
+graph of hashes, not a folder of copies.
 
-The \emph{index} is the staging area, a tree you are assembling for
-the next commit. \texttt{git add} copies the working file into the
-index. \texttt{git commit} writes a tree from the index and a commit
-that points at it. Until you add, the working file and the index
+The \emph{index}, also called the staging area, is the next commit
+you are assembling. \texttt{git add} copies a file from your working
+folder into the index. \texttt{git commit} writes a commit from the
+index, not from your folder. Until you add, the folder and the index
 disagree, and \texttt{git diff} shows that disagreement.
 \texttt{git diff --staged} shows the disagreement between the index
 and the last commit.
 
-A branch is a file in \texttt{.git/refs/heads} that contains a commit
-hash. \texttt{git checkout} (or \texttt{git switch}) points your
-working tree at that commit and moves \texttt{HEAD} to the branch.
-Creating a branch does not copy files. It writes one more sticker.
+A \emph{diff} lists the changed lines in blocks. Each block is called
+a \emph{hunk}: a run of changed lines with up to three unchanged
+lines on each side, so you can see where it sits. The next script
+changes two lines far apart in one file. One change is a real fix,
+the speed. The other turns on debugging, which you want on your
+machine and not in the project. \texttt{git add -p} (for
+``patch'') offers each hunk and asks \texttt{y} or \texttt{n}; the
+script answers for you.
+
+<<bash:git-hunks>>=
+#!/bin/sh
+set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+demo=$(mktemp -d)
+cd "$demo"
+git init -q -b main
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+printf '%s\n' "speed: 3" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 3" "level: 1" \
+  "gravity: 10" "jump: 4" "coins: 0" \
+  "debug: off" > game.txt
+git add game.txt
+git commit -q -m "Start the game settings"
+printf '%s\n' "speed: 4" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 3" "level: 1" \
+  "gravity: 10" "jump: 4" "coins: 0" \
+  "debug: on" > game.txt
+git diff
+# Answer y to the first hunk and n to the second.
+printf 'y\nn\n' | git add -p > /dev/null
+echo "---- status ----"
+git status --short
+echo "---- staged: what the commit will hold ----"
+git diff --staged | grep '^[-+][a-z]'
+echo "---- not staged: stays on your disk ----"
+git diff | grep '^[-+][a-z]'
+@
+
+<<text:git-hunks-output>>=
+diff --git a/game.txt b/game.txt
+index 1992b21..c0604d6 100644
+--- a/game.txt
++++ b/game.txt
+@@@ -1,4 +1,4 @@
+-speed: 3
++speed: 4
+ weapon: pea shooter
+ enemies: 5
+ music: on
+@@@ -7,4 +7,4 @@ level: 1
+ gravity: 10
+ jump: 4
+ coins: 0
+-debug: off
++debug: on
+---- status ----
+MM game.txt
+---- staged: what the commit will hold ----
+-speed: 3
++speed: 4
+---- not staged: stays on your disk ----
+-debug: off
++debug: on
+@
+
+Each hunk starts with an \texttt{@@} line. \texttt{-1,4 +1,4} means
+``four lines starting at line 1, before and after.'' A line starting
+with \texttt{-} was removed, \texttt{+} was added, and a space means
+unchanged context. After \texttt{add -p}, \texttt{git status --short}
+prints two letters: the first column is the index, the second is
+your folder. \texttt{MM} says the file is modified in both places,
+because the index holds the speed fix and your folder also has the
+debug line. A \texttt{git commit} now would save the speed and leave
+the debug line out.
+
+A \emph{branch} is a small file in \texttt{.git/refs/heads} that
+contains one commit's hash. \texttt{git switch} points your working
+folder at that commit and moves \texttt{HEAD}, Git's name for ``the
+commit you have checked out,'' to the branch. Creating a branch does
+not copy files. It writes one more sticker. The next script looks
+inside the demo repository from the first section.
 
 <<bash:git-look>>=
 #!/bin/sh
 set -eu
-# Run from inside the demo repository printed by the previous script,
-# or pass that directory as the argument.
-demo=${1:?usage: pass the demo repository path}
+# Pass the directory the demo printed on its
+# "repository:" line.
+demo=${1:?usage: sh git-look.sh REPOSITORY}
 cd "$demo"
-echo "HEAD is $(git rev-parse --short HEAD) ($(git cat-file -t HEAD))"
+echo "HEAD is $(git rev-parse --short HEAD)"
 echo "---- branches ----"
 git branch
+echo "---- parents of HEAD ----"
+git log -1 --format=%p HEAD
 echo "---- files in HEAD ----"
 git ls-tree --name-only HEAD
 @
@@ -151,6 +297,25 @@ git ls-tree --name-only HEAD
   ]
 }
 @
+
+Run as \texttt{sh git-look.sh /tmp/tmp.tD3t3Hegdl}, with your own
+directory name, it prints:
+
+<<text:git-look-output>>=
+HEAD is c801992
+---- branches ----
+* main
+  side
+---- parents of HEAD ----
+d1c433e 2cbe273
+---- files in HEAD ----
+notes.txt
+side.txt
+@
+
+The star marks the branch you are on. The merge has two parents,
+and they are the two commits under it in the demo's log. Run it with
+no directory and it stops with the usage message instead.
 
 <<quiz:branch>>=
 {
@@ -168,6 +333,154 @@ git ls-tree --name-only HEAD
 @
 
 % ===================================================================
+\section{One change, one commit}
+% ===================================================================
+
+\texttt{git log -p} can always show \emph{what} changed. Only the
+message can say \emph{why}. A good message has two parts, separated
+by a blank line:
+
+\begin{itemize}
+\item A \emph{summary line} of about 50 characters or fewer, written
+      as an order to the code: ``Reset the score when a life is
+      lost,'' not ``updates'' or ``fixed stuff.'' It is what
+      \texttt{git log --oneline} shows, so it must make sense alone.
+\item A \emph{body}, wrapped at about 72 characters, that says why:
+      what was wrong, why this is the fix, anything surprising. A
+      one-line fix may need no body.
+\end{itemize}
+
+When you run \texttt{git commit} without \texttt{-m}, Git opens your
+editor for the message. A message for the score bug might read:
+
+<<text:commit-message>>=
+Reset the score when a life is lost
+
+The score kept counting after the player died, so
+the game-over screen could show more points than
+the last life earned. Reset it in lose_life(),
+where the lives counter already changes.
+@
+
+Stage only the hunks that serve that summary. If the index holds two
+ideas, make two commits. Some day you will hunt a bug with
+\texttt{git bisect}, which finds the first commit where something
+broke by checking out commits halfway between a good one and a bad
+one. It is far more useful when each commit is about one thing.
+
+\texttt{git commit -am} stages every change to every file Git
+already tracks, then commits. The demo uses it because you have
+watched the one line get written. Used without a look at
+\texttt{git diff}, it is how the debug line from the last section
+rides into the history.
+
+% ===================================================================
+\section{Files Git should not see: .gitignore}
+% ===================================================================
+
+Some files in a project folder should never be committed: what the
+build makes (you can always rebuild it), Python's \texttt{.venv}
+folder of installed packages (Chapter~\ref{ch:python} makes one),
+and anything secret, such as a \texttt{.env} file with a password or
+an API key. A file named \texttt{.gitignore} at the top of the
+repository lists them, one pattern per line. A name ending in
+\texttt{/} means a folder and everything in it. \texttt{\#} starts a
+comment, and \texttt{*.pdf} means every file ending in
+\texttt{.pdf}.
+
+The script below makes a folder with a game, a build output, a
+\texttt{.venv}, a secret, and a local settings file, and shows what
+\texttt{git status} sees before and after the ignore file exists.
+Then it shows the trap: a file you commit and only then ignore.
+
+<<bash:git-ignore>>=
+#!/bin/sh
+set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+demo=$(mktemp -d)
+cd "$demo"
+git init -q -b main
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+echo 'print("score: 0")' > game.py
+echo "debug = on" > settings.local
+mkdir build .venv
+echo "machine code" > build/game.bin
+echo "made by python3 -m venv" > .venv/pyvenv.cfg
+echo "API_KEY=not-a-real-key" > .env
+echo "---- before .gitignore ----"
+git status --short --untracked-files=all
+printf '%s\n' 'build/' '.venv/' '.env' > .gitignore
+echo "---- after .gitignore ----"
+git status --short --untracked-files=all
+git check-ignore -v .env
+git add .gitignore game.py settings.local
+git commit -q -m "Add the game and the ignore rules"
+echo "settings.local" >> .gitignore
+echo "debug = off" > settings.local
+echo "---- ignored, but already committed ----"
+git status --short
+git rm -q --cached settings.local
+echo "---- after git rm --cached ----"
+git status --short
+ls settings.local
+@
+
+<<text:git-ignore-output>>=
+---- before .gitignore ----
+?? .env
+?? .venv/pyvenv.cfg
+?? build/game.bin
+?? game.py
+?? settings.local
+---- after .gitignore ----
+?? .gitignore
+?? game.py
+?? settings.local
+.gitignore:3:.env	.env
+---- ignored, but already committed ----
+ M .gitignore
+ M settings.local
+---- after git rm --cached ----
+ M .gitignore
+D  settings.local
+settings.local
+@
+
+\texttt{??} means \emph{untracked}: a file Git sees but has never
+committed. Before the ignore file, a careless \texttt{git add .}
+would have taken the secret and the build output with the game.
+After it, those three are gone from the list. \texttt{git
+check-ignore -v .env} explains why a file is ignored: line 3 of
+\texttt{.gitignore}, the pattern \texttt{.env}.
+
+The second half is the trap. \texttt{settings.local} was committed,
+then added to \texttt{.gitignore}, and Git still reports it as
+modified. Ignore rules apply only to untracked files. A file Git
+already tracks stays tracked. \texttt{git rm --cached} removes it
+from the index (the \texttt{D} in the first column, for deleted) and
+leaves it on your disk, as the last \texttt{ls} shows. Your next
+commit records it as removed from the project. Every older commit
+still contains it, which is why a secret that was ever committed has
+to be changed, not only ignored. The bestiary at the end of the
+chapter comes back to that.
+
+Write the ignore file when you create the repository, before the
+junk exists. A typical start for a Python game:
+
+<<text:gitignore-example>>=
+# made by the build: rebuild instead of committing
+build/
+*.o
+# Python's packages and caches
+.venv/
+__pycache__/
+# secrets: never in Git
+.env
+@
+
+% ===================================================================
 \section{When to make a branch}
 % ===================================================================
 
@@ -178,8 +491,8 @@ game'' or ``the lab.'' While \texttt{main} points at a snapshot you
 are willing to call current, anyone who checks out \texttt{main}
 gets a version that runs.
 
-A brand-new repository may name that first branch \texttt{master}
-until you rename it. The tool does not care what the letters are.
+Older repositories, and some tutorials, call that first branch
+\texttt{master}. The tool does not care what the letters are.
 \texttt{git branch --show-current} prints the name you are on. This
 book says \texttt{main} for the line you would hand in.
 
@@ -201,31 +514,29 @@ where it is.
       turns in one directory, on one branch, is how you overwrite
       each other's uncommitted edits.
 \item You want someone to review one change as its own sequence
-      before that sequence becomes the current version.
+      before that sequence becomes the current version. On GitHub,
+      that is a pull request, later in this chapter.
 \end{itemize}
 
 A one-commit spelling fix, on a project only you have, can stay on
 the branch you are already on. You have looked at the diff, and the
-whole of it belongs on that line. A branch for every typo is a name
-you then have to merge. The expensive mistake runs the other way: a
-week of unfinished commits on the only name the project has.
+whole of it belongs on that line. The expensive mistake runs the
+other way: a week of unfinished commits on the only name the project
+has.
 
-\texttt{git switch -c weapon} creates the branch and checks it out.
-\texttt{git checkout -b weapon} is the older spelling of the same
-step. The demo at the start of the chapter uses the older one.
-\texttt{git switch main} moves this directory back onto the playable
-line, when the working tree is clean. If you have uncommitted edits
-that would be overwritten, Git stops. That stop is the moment for a
-worktree, which is the next section, or for a commit on the branch
-you are already on, if the edits are ready.
+\texttt{git switch -c weapon} creates the branch and moves you onto
+it. \texttt{git checkout -b weapon} is the older spelling of the
+same step, and you will see it in older tutorials.
+\texttt{git switch main} moves this folder back onto the playable
+line. If you have uncommitted edits that the switch would overwrite,
+Git stops instead. Commit them, or see the worktree section.
 
 Deleting a branch deletes the sticker. \texttt{git branch -d weapon}
 refuses when the branch has commits that are not merged into the
 branch you are on. The refusal is the moment to look again.
 \texttt{git branch -D weapon} deletes the name anyway. The commits
-stay in the reflog for a while, and they drop out of
-\texttt{git branch}. If you meant to keep the experiment, the
-sticker was the easy way to find it.
+stay in the reflog for a while (see ``Undoing safely''), and they
+drop out of \texttt{git branch}.
 
 <<cookbook:make-a-branch>>=
 {
@@ -233,144 +544,636 @@ sticker was the easy way to find it.
   "steps": [
     "git status",
     "git switch -c weapon",
-    "git switch main"
+    "git switch main",
+    "git merge weapon",
+    "git branch -d weapon"
   ],
-  "note": "status names the branch you are about to leave. switch -c creates the experiment and checks it out. switch main brings this directory back when the working tree is clean. If this directory is dirty and you need the other branch at the same time, add a worktree."
+  "note": "status names the branch you are about to leave. switch -c creates the experiment and moves onto it. switch main comes back when you have committed. merge brings the experiment in if you liked it. branch -d removes the sticker once it is merged."
 }
 @
 
 % ===================================================================
-\section{Worktrees}
+\section{Merging, and resolving a conflict}
 % ===================================================================
 
-A worktree is a second working directory attached to the same
-repository. It has its own checked-out commit, its own index, and
-its own uncommitted edits. The objects, the branches, and the
-commits are the ones in the original \texttt{.git}. The new
-directory's \texttt{.git} is a file that points back at that
-database. Delete the original \texttt{.git} and every worktree
-breaks with it.
+When two branches change different lines, \texttt{git merge} combines
+them by itself. When they change the same line, Git cannot know
+which you want. It stops, writes both versions into the file, and
+waits for you. That is a \emph{merge conflict}. It is normal, it
+does not damage anything, and you resolve it by editing a text file.
 
-Use one when this directory should stay where it is.
+The script below makes one. The game starts with a pea shooter. On
+a branch named \texttt{laser}, you try a laser. Meanwhile, on
+\texttt{main}, the slingshot from class goes in. Both commits change
+the weapon line.
 
-You are on \texttt{weapon}. The collision code is half edited, and
-the edits are not something you are willing to commit or to trust
-to a stash you will forget. Someone reports that the version from
-class does not reset the score. You need a clean checkout of
-\texttt{main}, one real commit, and you need the experiment
-directory to remain the experiment. \texttt{git worktree add
-../game-score main} creates that directory on \texttt{main}. You
-fix the score there. The weapon files in the first directory stay
-dirty and unstaged.
-
-A worktree is also the way to have both trees at once. You can run
-yesterday's game from one directory and today's experiment from the
-other, or leave a long build running on \texttt{main} while you
-edit the branch. Switching the first directory would have stopped
-the build, or carried the dirty files onto \texttt{main}, or
-refused.
-
-When the first directory is clean and you simply want to be on the
-other branch, \texttt{git switch} is the whole tool. A worktree is
-a second checkout, and a second checkout is what you want when one
-checkout is not enough. A second clone is a second copy of the
-database, for another machine or a sandbox you are willing to
-throw away entirely. For two views of one repository, the worktree
-is the smaller machine.
-
-Git will refuse to check out a branch that is already checked out
-in another worktree. Both directories would be moving one sticker.
-A commit in the first would change what the second thinks the
-branch is. Let the refusal stand. If you need the same snapshot in
-two directories, add the worktree at a new branch name.
-
-The script below does this in a temporary repository, so nothing in
-your home directory moves. It leaves the experiment directory dirty,
-commits the score fix in the second directory, and prints both
-paths. The last line of the experiment file is still the uncommitted
-idea.
-
-<<bash:git-worktree>>=
+<<bash:git-conflict>>=
 #!/bin/sh
 set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
 demo=$(mktemp -d)
 cd "$demo"
-git init -q
-git config user.email demo@example.com
-git config user.name "Linux Book"
-echo playable > game.txt
+git init -q -b main
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+printf '%s\n' "speed: 3" "weapon: pea shooter" \
+  "lives: 3" > game.txt
 git add game.txt
-git commit -q -m "a version that runs"
-base=$(git branch --show-current)
-git checkout -q -b experiment
-echo "half an idea" >> game.txt
-parent=$(mktemp -d)
-wt="$parent/score-fix"
-git worktree add -q "$wt" "$base"
-echo "score resets" >> "$wt/game.txt"
-git -C "$wt" commit -q -am "reset the score when a life is lost"
+git commit -q -m "Start the game settings"
+git switch -q -c laser
+printf '%s\n' "speed: 3" "weapon: laser" \
+  "lives: 3" > game.txt
+git commit -q -am "Try a laser"
+git switch -q main
+printf '%s\n' "speed: 3" "weapon: slingshot" \
+  "lives: 3" > game.txt
+git commit -q -am "Use the slingshot from class"
 echo "repository: $demo"
-echo "worktree: $wt"
-echo "---- worktree list ----"
-git worktree list
-echo "---- experiment (dirty, uncommitted) ----"
+if git merge laser; then
+  echo "merged with no conflict"
+else
+  echo "---- status ----"
+  git status --short
+  echo "---- game.txt ----"
+  cat game.txt
+fi
+@
+
+<<text:git-conflict-output>>=
+repository: /tmp/tmp.l7koaCdwUS
+Auto-merging game.txt
+CONFLICT (content): Merge conflict in game.txt
+Automatic merge failed; fix conflicts and then commit the result.
+---- status ----
+UU game.txt
+---- game.txt ----
+speed: 3
+@<<@<<@<<< HEAD
+weapon: slingshot
+=======
+weapon: laser
+>>>>>>> laser
+lives: 3
+@
+
+\texttt{git merge} fails, so the script takes the \texttt{else}
+branch of its \texttt{if} instead of stopping. \texttt{UU} means
+``unmerged'' on both sides. In the file, the lines between the row
+of less-than signs and the row of equals signs are your side,
+\texttt{HEAD}, which is \texttt{main}. The lines between the equals
+signs and the row of greater-than signs are the side you are merging
+in, \texttt{laser}. The lines outside the markers merged cleanly.
+
+To resolve it, open \texttt{game.txt} in your editor, read both
+sides, and write the lines you actually want, deleting all three
+marker lines. Then \texttt{git add game.txt} tells Git the file is
+resolved, and \texttt{git commit} finishes the merge. You may keep
+one side, the other, or something new. Here, the laser stays and
+the slingshot becomes the backup. The script below does with
+\texttt{printf} what you would do in the editor; pass it the
+directory the conflict script printed.
+
+<<bash:git-resolve>>=
+#!/bin/sh
+set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+# Pass the directory the conflict script printed.
+cd "${1:?usage: sh git-resolve.sh REPOSITORY}"
+printf '%s\n' "speed: 3" "weapon: laser" \
+  "backup weapon: slingshot" "lives: 3" > game.txt
+git add game.txt
+git commit -q -m "Merge the laser, keep the slingshot"
+git log --oneline --graph --decorate --all
+@
+
+<<text:git-resolve-output>>=
+*   b6e921d (HEAD -> main) Merge the laser, keep the slingshot
+|\
+| * b491879 (laser) Try a laser
+* | 079bd73 Use the slingshot from class
+|/
+* 1cbfe9d Start the game settings
+@
+
+\texttt{git log --oneline --graph --decorate --all} is the view to
+remember. \texttt{--graph} draws the lines of history at the left,
+\texttt{--decorate} shows the stickers, and \texttt{--all} includes
+every branch, not only the one you are on. The two lines split
+after the first commit and join at the merge. If you start a merge
+and want out before committing, \texttt{git merge --abort} puts
+everything back the way it was before the merge.
+
+% ===================================================================
+\section{Undoing safely}
+% ===================================================================
+
+Git has several undo commands, because there are several things to
+undo: an edit you have not staged, a file you staged by mistake, a
+commit nobody else has, and a commit everyone has.
+
+\begin{itemize}
+\item \texttt{git restore FILE} throws away your unstaged edits to
+      that file and puts back the version in the index. The edits
+      were never saved in Git, so they are gone for good.
+\item \texttt{git restore --staged FILE} takes the file out of the
+      index and leaves your edit on disk. Nothing is lost.
+\item \texttt{git revert COMMIT} makes a new commit that does the
+      opposite of an old one. History gains a commit and loses
+      nothing, so it is the safe undo for a commit you have already
+      shared.
+\item \texttt{git reset} moves the current branch's sticker back to
+      an older commit. The commits after it drop out of the log. It
+      comes in three strengths. \texttt{--soft} moves only the
+      sticker, and the undone commit's changes stay staged, ready to
+      commit again (handy when you committed too soon).
+      \texttt{--mixed}, the default, also resets the index, so the
+      changes stay in your files but unstaged. \texttt{--hard} also
+      overwrites your files to match. Any edit you had not committed
+      is destroyed, with no copy anywhere.
+\item \texttt{git reflog} lists every place \texttt{HEAD} has been
+      recently: each commit, switch, merge, and reset. It is the
+      safety net. A commit you ``lost'' with \texttt{reset} or by
+      deleting a branch is still listed there for about 90 days, by
+      default, and you can go back to it.
+\end{itemize}
+
+The script below tries each one on a score file.
+
+<<bash:git-undo>>=
+#!/bin/sh
+set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+demo=$(mktemp -d)
+cd "$demo"
+git init -q -b main
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+echo "score: 0" > score.txt
+git add score.txt
+git commit -q -m "Start the score at zero"
+echo "score: 10" > score.txt
+git commit -q -am "Count ten points per coin"
+echo "score: 999" > score.txt
+echo "---- an edit you regret ----"
 git status --short
-echo "---- $base, committed in the worktree ----"
-git -C "$wt" log --oneline --decorate
-echo "---- last line still in the experiment file ----"
-tail -n 1 game.txt
+git restore score.txt
+cat score.txt
+echo "score: 20" > score.txt
+git add score.txt
+echo "---- staged, then unstaged ----"
+git status --short
+git restore --staged score.txt
+git status --short
+git restore score.txt
+echo "---- revert the coin commit ----"
+git revert --no-edit HEAD > /dev/null
+git log --oneline
+cat score.txt
+echo "---- reset --hard throws a commit away ----"
+git reset -q --hard HEAD~1
+git log --oneline
+echo "---- the reflog still knows ----"
+git reflog -3
+git reset -q --hard "HEAD@{1}"
+git log --oneline
 @
 
-When you are finished with the extra directory and it is clean,
-\texttt{git worktree remove ../game-score} deletes it.
-\texttt{git worktree list} is how you remember what you added.
-Edits you have not committed live only in that directory. Commit
-them, or decide you mean to discard them, before you remove the
-worktree.
-
-<<cookbook:add-a-worktree>>=
-{
-  "title": "A second checkout",
-  "steps": [
-    "git worktree list",
-    "git worktree add ../game-score main",
-    "git worktree remove ../game-score"
-  ],
-  "note": "Run the add from the repository, while the first directory is on another branch. The new directory is on main. If your first branch is named master, pass that name instead. remove deletes the extra directory once it is clean."
-}
+<<text:git-undo-output>>=
+---- an edit you regret ----
+ M score.txt
+score: 10
+---- staged, then unstaged ----
+M  score.txt
+ M score.txt
+---- revert the coin commit ----
+999272f Revert "Count ten points per coin"
+b92fc37 Count ten points per coin
+aea802e Start the score at zero
+score: 0
+---- reset --hard throws a commit away ----
+b92fc37 Count ten points per coin
+aea802e Start the score at zero
+---- the reflog still knows ----
+b92fc37 HEAD@{0}: reset: moving to HEAD~1
+999272f HEAD@{1}: revert: Revert "Count ten points per coin"
+b92fc37 HEAD@{2}: commit: Count ten points per coin
+999272f Revert "Count ten points per coin"
+b92fc37 Count ten points per coin
+aea802e Start the score at zero
 @
 
-% ===================================================================
-\section{Worked example: one change, one commit}
-% ===================================================================
+Follow the letters. \texttt{restore} turned \texttt{999} back into
+the committed \texttt{10}. Staging put the \texttt{M} in the first
+column; \texttt{restore --staged} moved it to the second, and the
+edit was still there. \texttt{revert} added a commit and set the
+score back to \texttt{0}, with the coin commit still in the log.
+\texttt{reset --hard HEAD\textasciitilde{}1} moved \texttt{main}
+back one commit (\texttt{\textasciitilde{}1} means ``one parent
+back''), and the revert vanished from the log. The reflog still
+listed it as \texttt{HEAD@\{1\}}, ``where HEAD was one move ago,''
+and resetting to that name brought it back.
 
-A commit message answers ``why,'' because \texttt{git log -p} can
-already show ``what.'' Write the message as an order to the code:
-``reject empty names,'' not ``updates.'' Stage only the hunks that
-serve that sentence. If the index contains two ideas, make two
-commits. Future you, reading \texttt{git bisect} output at a bad
-hour, will use the boundary.
+\maxim{A commit is hard to lose for good; an edit you never committed is gone the moment it is overwritten.}
 
-The demo script is that discipline in miniature. The first commit
-creates the file. The second changes it. The side commit adds a
-different file, so the merge has nothing to conflict on. When you
-want a conflict, make both branches edit the same line and run the
-merge again. Git will stop and ask you to edit the file. The conflict
-markers are text. Remove them, leave the line you meant, \texttt{git
-add} the file, and commit. There is no special conflict object. There
-is only a file you have not staged.
+Commit often, even on a scratch branch, and the reflog can save you.
+Use \texttt{reset} only on commits you have not pushed (the next
+section explains pushing), and reach for \texttt{reset --hard} only
+when you have decided the uncommitted work is trash.
 
 <<cookbook:undo>>=
 {
   "title": "Undo the thing you just did",
   "steps": [
-    "git restore file",
-    "git restore --staged file",
-    "git revert COMMIT"
+    "git restore FILE",
+    "git restore --staged FILE",
+    "git reset --soft HEAD~1",
+    "git revert COMMIT",
+    "git reflog"
   ],
-  "note": "restore throws away unstaged edits to a file. restore --staged unstages without throwing the edit away. revert adds a new commit that undoes an old one. Prefer revert on a branch anyone else has fetched. Reserve git reset --hard for a repository you have not shared, and do not use it out of habit."
+  "note": "restore throws away unstaged edits to a file. restore --staged unstages and keeps the edit. reset --soft HEAD~1 undoes your last commit and keeps its changes staged; use it only before you push. revert adds a new commit that undoes an old one, and it is the right undo on a branch anyone else has. reflog lists where HEAD has been, so you can find a commit you thought you lost."
 }
 @
+
+% ===================================================================
+\section{Remotes: clone, fetch, pull, and push}
+% ===================================================================
+
+So far every repository has lived in one folder on one machine. A
+\emph{remote} is another copy of the repository, somewhere else,
+that yours knows by a short name. Usually it is on a server such as
+GitHub, so you, your classmates, and your other computer can all
+reach it. Every copy is a full copy, with the whole history. Git
+does not share anything until you tell it to, with four commands:
+
+\begin{itemize}
+\item \texttt{git clone URL} makes a new local copy of a remote
+      repository, and names that remote \texttt{origin}.
+\item \texttt{git push} sends your new commits to the remote and
+      moves the remote's branch sticker to match.
+\item \texttt{git fetch} downloads the remote's new commits and
+      updates your \emph{remote-tracking branches}, read-only
+      stickers such as \texttt{origin/main} that remember where the
+      remote's branches were when you last looked. It never changes
+      your own branches or your files.
+\item \texttt{git pull} is \texttt{git fetch} followed by
+      combining \texttt{origin/main} into your \texttt{main}: by a
+      merge, or by a rebase if you set that up.
+\end{itemize}
+
+You can practice all of this without an account or a network. A
+remote can be a plain folder path. The stand-in for GitHub is a
+\emph{bare repository}: one with only the \texttt{.git} database and
+no working files, so nobody edits in it and anybody can push to it.
+That is what GitHub keeps on its servers. \texttt{git init --bare}
+makes one.
+
+The script below sets up a practice area in a temporary directory: a
+bare repository \texttt{hub.git}, and two people. Ada starts the
+game and pushes it. Grace Hopper clones it, gives the player five
+lives, and pushes. Ada, who has not fetched, makes the player faster
+and tries to push.
+
+<<bash:git-remote>>=
+#!/bin/sh
+set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+top=$(mktemp -d)
+cd "$top"
+echo "practice area: $top"
+try_push() {
+  if git push -q 2> "$top/push.err"; then
+    echo "push accepted"
+  else
+    grep -F "[rejected]" "$top/push.err"
+  fi
+}
+# The stand-in for GitHub: a bare repository.
+git init -q --bare -b main hub.git
+# Ada starts the project and pushes it.
+git init -q -b main ada
+cd ada
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+printf '%s\n' "speed: 3" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 3" > game.txt
+git add game.txt
+git commit -q -m "Start the game settings"
+git remote add origin "$top/hub.git"
+git push -q -u origin main
+# Grace clones it, gives the player more lives,
+# and pushes.
+cd "$top"
+git clone -q hub.git grace
+cd grace
+git config user.name "Grace Hopper"
+git config user.email grace@example.com
+echo "---- grace's remote ----"
+git remote -v
+printf '%s\n' "speed: 3" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 5" > game.txt
+git commit -q -am "Give the player five lives"
+echo "---- grace pushes ----"
+try_push
+# Ada has not fetched. She makes the player faster.
+cd "$top/ada"
+printf '%s\n' "speed: 4" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 3" > game.txt
+git commit -q -am "Make the player faster"
+echo "---- ada pushes ----"
+try_push
+# Reconcile: fetch, look, merge, push.
+git fetch -q
+git status -sb | head -n 1
+git merge -q origin/main -m "Merge Grace's extra lives"
+try_push
+echo "---- ada's history ----"
+git log --oneline --graph --decorate --all
+cat game.txt
+# Grace has no new commits, so pull fast-forwards.
+cd "$top/grace"
+git pull -q
+echo "---- grace after pull ----"
+git log --oneline -1
+@
+
+<<shell:function-push>>=
+{
+  "title": "A function that reports instead of stopping",
+  "body": "`try_push() { ... }` defines a small function, as in Chapter 1, so the script can push three times without repeating itself. A rejected push is a failure, and `set -e` would stop the script on it. Inside `if`, a failure only picks the `else` branch, so the script keeps going and shows you the rejection. `2> \"$top/push.err\"` saves Git's error messages in a file, and `grep -F \"[rejected]\"` prints only the line that matters; `-F` means the brackets are plain characters, not a pattern.",
+  "see": [
+    "ch:shell"
+  ]
+}
+@
+
+<<text:git-remote-output>>=
+practice area: /tmp/tmp.BjLEEk86NW
+---- grace's remote ----
+origin	/tmp/tmp.BjLEEk86NW/hub.git (fetch)
+origin	/tmp/tmp.BjLEEk86NW/hub.git (push)
+---- grace pushes ----
+push accepted
+---- ada pushes ----
+ ! [rejected]        main -> main (fetch first)
+## main...origin/main [ahead 1, behind 1]
+Auto-merging game.txt
+push accepted
+---- ada's history ----
+*   c3a1385 (HEAD -> main, origin/main) Merge Grace's extra lives
+|\
+| * 2f86e50 Give the player five lives
+* | 6d99b43 Make the player faster
+|/
+* c88fff4 Start the game settings
+speed: 4
+weapon: pea shooter
+enemies: 5
+music: on
+lives: 5
+---- grace after pull ----
+c3a1385 Merge Grace's extra lives
+@
+
+Take it a step at a time. (Newer Git, such as 2.55, also shows an
+\texttt{origin/HEAD} sticker in Ada's history; the hashes are the
+same.)
+
+\paragraph{Connecting and the first push.} Ada's repository started
+with no remote. \texttt{git remote add origin PATH} gave it one, named
+\texttt{origin} by custom. \texttt{git push -u origin main} sent
+\texttt{main} there, and \texttt{-u} (for ``upstream'') remembered
+that her \texttt{main} goes with \texttt{origin/main}. That pairing
+is the branch's \emph{upstream}. After it, a bare \texttt{git push},
+\texttt{git pull}, or \texttt{git status} knows which remote branch
+you mean. You need \texttt{-u} once per branch. A clone sets up
+\texttt{main}'s upstream for you, which is why Grace never typed it.
+
+\paragraph{git remote -v.} It lists each remote's name and address,
+once for fetching and once for pushing. Here the address is a folder
+path; on GitHub it is a web address.
+
+\paragraph{The rejected push.} Grace pushed first. Ada's push would
+have moved the remote's \texttt{main} from Grace's commit to Ada's,
+and Ada's commit does not have Grace's as an ancestor, so Grace's
+work would drop off the branch. Git refuses. The rejection says
+\texttt{fetch first}, and the full message suggests
+\texttt{git pull}. Nothing is broken. The fix is always the same:
+get the remote's commits, combine them with yours, and push again.
+
+\paragraph{Fetch, look, merge.} \texttt{git fetch} brought Grace's
+commit in and moved \texttt{origin/main}, and changed nothing else.
+That is your chance to look. \texttt{git status -sb} prints a short
+status with the branch line, and \texttt{ahead 1, behind 1} means
+Ada has one commit the remote lacks and the remote has one she
+lacks: the history has split. \texttt{git log origin/main} or
+\texttt{git diff main origin/main} would show what Grace did.
+\texttt{git merge origin/main} joined the two lines. They changed
+different lines of \texttt{game.txt}, so Git combined them by itself;
+same lines would have been a conflict, resolved as in the last
+section. Then the push was accepted, because the remote's commit is
+now an ancestor of Ada's. The game has both changes: speed 4,
+lives 5.
+
+\paragraph{Pull.} Grace had no new commits, so her
+\texttt{git pull} only had to slide her \texttt{main} sticker
+forward to Ada's merge. That is called a \emph{fast-forward}: no new
+commit is needed. When both sides have new commits, \texttt{git pull}
+has to choose between a merge and a \emph{rebase} (replaying your
+commits on top of the remote's, which rewrites their hashes). Git
+2.47 will not choose for you. In the same situation as Ada, a
+\texttt{git pull} with nothing configured fetched and then stopped:
+
+<<text:pull-divergent>>=
+hint: You have divergent branches and need to specify how to reconcile them.
+hint: You can do so by running one of the following commands sometime before
+hint: your next pull:
+hint:
+hint:   git config pull.rebase false  # merge
+hint:   git config pull.rebase true   # rebase
+hint:   git config pull.ff only       # fast-forward only
+hint:
+hint: You can replace "git config" with "git config --global" to set a default
+hint: preference for all repositories. You can also pass --rebase, --no-rebase,
+hint: or --ff-only on the command line to override the configured default per
+hint: invocation.
+fatal: Need to specify how to reconcile divergent branches.
+@
+
+\texttt{pull.rebase false} makes \texttt{pull} merge, which is what
+this chapter has done by hand, and is the right choice while you are
+learning. \texttt{pull.ff only} makes \texttt{pull} refuse whenever a
+merge would be needed, so you always fetch and merge yourself. Set
+one in each repository, or with \texttt{--global} once you are sure.
+Until then, \texttt{git fetch} and \texttt{git merge} are two commands
+you can always understand.
+
+\maxim{Fetch first, look, then merge or push: Git never makes you overwrite work you have not seen.}
+
+<<cookbook:remote-day>>=
+{
+  "title": "Working with a remote",
+  "steps": [
+    "git clone URL",
+    "git remote -v",
+    "git fetch",
+    "git status -sb",
+    "git merge origin/main",
+    "git push",
+    "git push -u origin BRANCH"
+  ],
+  "note": "clone once. remote -v shows where origin points. fetch downloads without touching your work. status -sb shows ahead and behind. merge origin/main combines; resolve any conflict, add, and commit. push sends your commits. The first push of a new branch needs -u so later pushes and pulls know where it goes."
+}
+@
+
+% ===================================================================
+\section{GitHub}
+% ===================================================================
+
+GitHub is a website that keeps remote repositories, plus tools for
+people to discuss and review changes. GitLab, Codeberg, and others do
+the same job; the Git commands are identical. GitHub's terms require
+you to be 13 or older. Nothing in this section is run by the book's
+tests, because it needs a real account; GitHub changes its web pages
+from time to time, so if a button has moved, its help pages at
+\url{https://docs.github.com} are current.
+
+\paragraph{Creating a repository.} Signed in, choose \emph{New
+repository} from the \texttt{+} menu at the top right. Give it a name
+such as \texttt{game}, choose public or private, and leave ``Add a
+README'' unchecked when you are about to push a repository you
+already have. GitHub then shows the address, such as
+\texttt{https://github.com/YOUR-NAME/game.git}. From your repository:
+
+<<text:github-connect>>=
+git remote add origin https://github.com/YOUR-NAME/game.git
+git push -u origin main
+@
+
+\paragraph{Proving who you are.} GitHub needs to know the push is
+yours, and it no longer accepts your account password from
+\texttt{git}. There are two ways in.
+
+\begin{itemize}
+\item \emph{HTTPS}, with addresses starting
+      \texttt{https://github.com/}. When Git asks for a password,
+      you give it a \emph{personal access token}, a long random
+      string GitHub makes for you that works like a password for
+      programs, limited to the repositories and permissions you pick
+      and with an expiry date. GitHub recommends its
+      \emph{fine-grained} tokens: Settings, Developer settings,
+      Personal access tokens, Fine-grained tokens. Treat a token as
+      a password: never paste it into a file in a repository. To
+      avoid pasting it at every push, use a \emph{credential
+      helper}, a program Git asks for stored logins. GitHub suggests
+      either the GitHub command-line program, \texttt{gh} (install
+      the \texttt{gh} package and run \texttt{gh auth login}, which
+      signs you in through the browser and sets itself up as Git's
+      helper), or Git Credential Manager, which does the same job.
+\item \emph{SSH}, with addresses like
+      \nolinkurl{git@github.com:YOUR-NAME/game.git}. You make a key pair
+      once, give GitHub the public half under Settings, SSH and GPG
+      keys, and Git signs in with the private half from then on.
+      Chapter~\ref{ch:net} explains SSH keys and how to make them.
+      \texttt{git remote set-url origin
+      git@github.com:YOUR-NAME/game.git} switches an existing
+      repository over.
+\end{itemize}
+
+Either is fine. HTTPS with \texttt{gh} is the quicker start; SSH is
+handy once you also log in to other machines with keys.
+
+\paragraph{Pull requests.} A \emph{pull request} (PR) is a request,
+on GitHub, to merge one branch into another, with a page for
+discussing it. You push a branch (\texttt{git push -u origin
+laser}), and GitHub offers to open a pull request from
+\texttt{laser} into \texttt{main}. The page shows every commit and
+the whole diff. Your classmates \emph{review} it: they comment on
+lines, ask questions, and approve or request changes. You answer by
+pushing more commits to the same branch, and the pull request
+updates itself. When it is approved, someone presses the merge
+button. GitHub offers three ways: a merge commit (as in this
+chapter), \emph{squash} (all the branch's commits become one), or
+rebase. Afterwards, everyone runs \texttt{git pull} on
+\texttt{main}, and the branch can be deleted. Even on a solo project,
+a pull request is a good place to read your own diff once more
+before it lands.
+
+\paragraph{Forks.} You can only push to repositories you have been
+given access to. To change someone else's project, you \emph{fork}
+it: GitHub's Fork button makes your own copy of their repository,
+under your account. You clone your fork, push a branch to it, and
+open a pull request from your fork's branch to the original
+project. By custom, your clone calls the original
+\texttt{upstream} (\texttt{git remote add upstream URL}) and fetches
+from it to stay current, and pushes to \texttt{origin}, your fork.
+This is how most open-source contributions arrive.
+
+% ===================================================================
+\section{Worktrees}
+% ===================================================================
+
+A \emph{worktree} is a second working folder attached to the same
+repository, with its own checked-out branch, its own index, and its
+own uncommitted edits. The commits and branches are shared.
+
+You are on \texttt{weapon}. The collision code is half edited, and
+not ready to commit. Someone reports that the version from class
+does not reset the score. \texttt{git worktree add ../game-score
+main} makes a second folder on \texttt{main}. You fix and commit
+there, and the weapon edits in the first folder stay exactly as they
+were. A worktree is also how you run yesterday's game in one folder
+while you edit today's in the other.
+
+<<bash:git-worktree>>=
+#!/bin/sh
+set -eu
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+demo=$(mktemp -d)
+cd "$demo"
+git init -q -b main
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+echo playable > game.txt
+git add game.txt
+git commit -q -m "A version that runs"
+git switch -q -c experiment
+echo "half an idea" >> game.txt
+wt="$(mktemp -d)/score-fix"
+git worktree add -q "$wt" main
+echo "score resets" >> "$wt/game.txt"
+git -C "$wt" commit -q -am "Reset the score on death"
+echo "---- worktree list ----"
+git worktree list
+echo "---- experiment: still dirty ----"
+git status --short
+echo "---- main, committed in the worktree ----"
+git -C "$wt" log --oneline --decorate
+@
+
+<<text:git-worktree-output>>=
+---- worktree list ----
+/tmp/tmp.6wT3u6OvCH            2c617ae [experiment]
+/tmp/tmp.sQbroZyqC7/score-fix  791a61f [main]
+---- experiment: still dirty ----
+ M game.txt
+---- main, committed in the worktree ----
+791a61f (HEAD -> main) Reset the score on death
+2c617ae (experiment) A version that runs
+@
+
+\texttt{git -C DIR} runs a Git command as if you had first
+\texttt{cd}'d into \texttt{DIR}. Git refuses to check out one branch
+in two worktrees at once, since a commit in one would move the
+branch under the other; let the refusal stand, and use a new branch
+name. When the extra folder is clean and you are done,
+\texttt{git worktree remove ../game-score} deletes it. If the first
+folder is clean, you do not need a worktree at all: commit, and
+\texttt{git switch}.
 
 % ===================================================================
 \section{A bestiary}
@@ -388,11 +1191,11 @@ needed for one afternoon. \texttt{git commit} stores a snapshot.
 A later commit that deletes the file stores a new snapshot without
 it. The older snapshot still has the password, and
 \texttt{git log -p} will print it. If you have pushed, treat the
-password as copied. Change it. A \texttt{.gitignore} line keeps the
-next file of that name out of \texttt{git add}. It does nothing to
-a commit that already exists. Keep secrets out of the tree you
-commit. A scratch file outside the repository is a fine place for
-one afternoon's token.
+password as copied: change it, or delete the token on GitHub and
+make a new one. A \texttt{.gitignore} line keeps the next file of
+that name out of \texttt{git add}. It does nothing to a commit that
+already exists. Keep secrets outside the repository folder, or in an
+ignored file you created after writing the ignore rule.
 
 \subsection*{The message that says updates}
 
@@ -400,181 +1203,259 @@ one afternoon's token.
 weapon and the score bug together. \texttt{git log -p} can show the
 diff. It cannot tell your classmate which half of the diff was the
 point, and \texttt{git bisect} will hand you a commit that changes
-two things when you are hunting one bug. Write the message as the
-reason. Stage only the hunks that serve that reason. The demo
-script uses \texttt{git commit -am} because the whole of the one
-tracked file is the commit, and you just watched the line get
-written. \texttt{-a} stages every modification to every tracked
-file. Used without a look at \texttt{git diff}, it is how a debug
-print you meant to keep local rides into the history.
+two things when you are hunting one bug. Write the summary as the
+change and the body as the reason. Stage only the hunks that serve
+them.
 
 \subsection*{The add-everything}
 
-\texttt{git add .} stages whatever is in the directory and not
+\texttt{git add .} stages whatever is in the folder and not
 ignored: the password file, the PDF you built, Python's bytecode
-cache, the editor's swap file, a video the animation chapter just
+cache, the editor's swap file, a video the animation chapter
 wrote. Run \texttt{git status} and name the files you mean.
 \texttt{git add -p} is there when one file contains two ideas.
-Write the ignore rules for generated junk before the junk exists.
-The book's PDF is generated from the noweb sources. The sources are
-what the repository is for.
 
 \subsection*{The commit on the wrong name}
 
-\texttt{git status} names the branch in the first line. A commit
+\texttt{git status} names the branch in its first line. A commit
 you meant for \texttt{weapon} lands on \texttt{main} if that is the
 name you have checked out, and \texttt{main} now means the
-experiment. Moving those commits onto the right name is possible
+experiment. Moving those commits onto the right name is possible,
 and it is a worse afternoon than reading one line of status. Look
 before you commit.
 
 \subsection*{The hard reset}
 
-\texttt{git reset --hard} moves the branch and throws the index and
-the working tree away to match it. Edits that were never committed
-and never stashed are gone. There is no object for Git to find.
-\texttt{git clean} deletes untracked files with the same finality.
-The undo cookbook is the smaller set: \texttt{git restore} for one
-file, \texttt{git restore --staged} to unstage, \texttt{git revert}
-for a commit that should stay in the history while its effect is
-undone. Keep \texttt{reset --hard} for a repository you have not
-shared, in the moment you have decided the uncommitted work is
-trash. It is a bad gesture for ``I want to go back.''
+\texttt{git reset --hard} moves the branch and overwrites the index
+and your files to match. Edits that were never committed are gone.
+There is no object for Git to find, and the reflog cannot help,
+because the reflog lists commits. \texttt{git clean} deletes
+untracked files with the same finality. Reach for \texttt{restore},
+\texttt{restore --staged}, or \texttt{revert} first. Keep
+\texttt{reset --hard} for the moment you have decided the
+uncommitted work is trash.
 
 \subsection*{The force-push}
 
-\texttt{git push --force} moves a branch on the remote to a history
-that is not a descendant of the history the remote already had.
-On \texttt{main}, or on any branch other people have pulled, their
-next fetch does not simply add your new commits. The shared name
-now points somewhere else. Commits they made on top of the old name
-are stranded off to the side. On a shared branch, \texttt{git
-revert} adds a commit that undoes the bad one, and the old commit
-stays so everyone can see it. A force-push belongs on a branch only
-you use, when you mean to throw away the remote copy of those
-commits. \texttt{--force-with-lease} refuses the push when someone
-else has updated the remote branch since you last fetched. It is
-still a rewrite. It is the spelling to use on a personal branch,
-and it is the wrong tool on \texttt{main}.
+\texttt{git push --force} makes the remote accept the push Ada's was
+refused: it moves the remote branch to your history even though the
+remote's commits are not in it. Your classmates' commits drop off
+the shared branch, and their next pull is a mess. When a push is
+rejected, fetch and merge; do not force. On a shared branch,
+\texttt{git revert} adds a commit that undoes a bad one, and the old
+commit stays so everyone can see it. A force-push belongs only on a
+branch nobody else uses. \texttt{--force-with-lease} refuses when
+someone has updated the remote branch since you last fetched. It is
+the spelling to use on a personal branch, and it is still the wrong
+tool on \texttt{main}.
 
 \subsection*{The published rewrite}
 
-\texttt{git commit --amend} and \texttt{git rebase} build new
-commits with new hashes. On commits that exist only on your
-machine, that is how a fixup becomes one clean commit before anyone
-else has based work on the old hash. After you have pushed, and
-after a classmate has pulled, those commands are the force-push
-problem in disguise. Their repository still has the old hashes.
-Yours has new ones. Pulling does not reconcile that by itself.
-Amend and rebase the work you have not shared. Revert the work you
-have.
+\texttt{git commit --amend} (redo the last commit) and
+\texttt{git rebase} build new commits with new hashes. On commits
+that exist only on your machine, that is how a fixup becomes one
+clean commit before anyone else has based work on the old hash.
+After you have pushed, and after a classmate has pulled, those
+commands are the force-push problem in disguise: their repository
+has the old hashes and yours has new ones. Amend and rebase the work
+you have not shared. Revert the work you have.
 
 \subsection*{The file the build wrote}
 
-A PDF, a video, a dependency directory, a binary that changes every
+A PDF, a video, a dependency folder, a program that changes every
 time you compile. Git will store every version you commit, forever,
-because a commit names the bytes. The diff of a binary is noise.
-Merge conflicts in a generated file are conflicts in a file no
-person edited. Commit the script that builds the file. Leave the
-output untracked, or listed in \texttt{.gitignore}.
+because a commit names the bytes. The diff of a binary file is
+noise, and a merge conflict in a generated file is a conflict in a
+file no person edited. Commit the script that builds the file. List
+the output in \texttt{.gitignore}.
 
 \subsection*{The unread conflict}
 
-A merge that touches the same lines stops and writes marker lines
-into the file, rows of less-than signs and equals signs and
-greater-than signs, with both sides of the edit in between. The
-markers are text. Deleting them without reading keeps both
-behaviors stacked in the file, or one of them, by accident. The
-file may run. Read both sides, leave the lines you meant,
-\texttt{git add} the file, and commit. The chapter's worked example
-is that sequence. Committing the marker lines publishes the
-unfinished merge as if it were the decision.
+The conflict markers are text. Deleting the marker lines without
+reading between them keeps both versions stacked in the file, or one
+of them, by accident, and the file may still run. Read both sides,
+leave the lines you meant, \texttt{git add} the file, and commit.
+Committing the marker lines themselves publishes the unfinished
+merge as if it were the decision; \texttt{git diff --check} before
+you commit finds any that are left.
 
 \subsection*{The detached HEAD}
 
 You checked out a hash or a tag, and \texttt{git status} says
-detached HEAD. HEAD is the commit itself. It is not a branch name.
-Commits you make in that state have no sticker. Switch away and
-\texttt{git branch} will not list them. The reflog remembers for a
-while, which is a poor place to keep the only copy of an evening's
-work. When status says detached, \texttt{git switch -c notes} makes
-a branch at this commit before you commit anything you mean to
-keep.
-
-\subsection*{One branch, two worktrees}
-
-Git refuses to check a branch out in a second worktree when the
-first directory already has it. Forcing that lock open puts two
-directories on one sticker. A commit in one moves the branch under
-the other, and the other directory's notion of ``what this branch
-is'' changes underneath uncommitted work. Leave the refusal in
-place. Add the worktree at a new branch name when you need a second
-directory at the same snapshot.
+\texttt{HEAD detached}. \texttt{HEAD} is the commit itself, not a
+branch name. Commits you make in that state have no sticker. Switch
+away and \texttt{git branch} will not list them. The reflog
+remembers for a while, which is a poor place to keep the only copy
+of an evening's work. When status says detached,
+\texttt{git switch -c notes} makes a branch at this commit before
+you commit anything you mean to keep.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch03-git}{Add the side branch and the merge, and check that the merge has two parents.}
+\notebooklink{ch03-git}{Resolve a merge conflict, then reconcile two clones through a practice remote.}
 
-The complete script is the demo above. The started script makes the
-first two commits and stops. Add the side branch and the merge.
-Confirm with \texttt{git log --oneline --graph} that the merge has
-two parents. The worktree script is a second demo, in its own
-temporary directories. Run it. You do not have to extend it.
+The lab has three parts. The scripts are in
+\texttt{labs/}\allowbreak\texttt{ch03-git/}\allowbreak\texttt{projects/}.
+
+\begin{enumerate}
+\item \emph{Resolve a conflict.} \texttt{conflict.sh} is the
+      conflict script from this chapter. Run it, \texttt{cd} into the
+      directory it prints, and resolve the conflict by hand in your
+      editor: your choice of weapon, no marker lines left. Then
+      \texttt{git add}, \texttt{git commit}, and check the result
+      with \texttt{git log --oneline --graph --decorate --all}. The
+      merge should have two parents.
+\item \emph{Push, clone, and reconcile.} \texttt{remote-practice.sh}
+      builds a bare repository in \texttt{/tmp}, pushes Ada's
+      repository to it, clones it again as Grace, and makes a change in each.
+      In the started copy, the reconcile step is a \texttt{TODO}, so
+      Ada's second push is rejected too. Fill in the fetch and the
+      merge. You are done when the second push prints
+      \texttt{push accepted} and Grace's \texttt{git pull} brings
+      the merge.
+\item \emph{Optional: the same with GitHub.} Create an empty
+      repository on GitHub, push to it, clone it a second time
+      somewhere else, and repeat part~2 by hand with two clones. The
+      README has the steps. The book does not test this part.
+\end{enumerate}
 
 <<project:labs/ch03-git/README.md>>=
-# Lab: three commits and a merge
+# Lab: conflicts and remotes
 
-    sh labs/ch03-git/projects/complete/make-repo.sh
+All scripts work in temporary directories under /tmp and set
+the Git name and email only inside the repositories they make.
+They never touch your own Git configuration.
 
-The script prints a temporary directory. Inspect it:
+## 1. Resolve a conflict
 
-    git -C /that/directory log --oneline --graph --decorate
+    sh labs/ch03-git/projects/complete/conflict.sh
 
-Finish `projects/started/make-repo.sh` so it grows a side branch
-and merges it. Do not set a global user.name. Configure the
-temporary repository only.
+It prints `repository: /tmp/tmp.XXXXXXXXXX`. Then:
 
-The worktree demo uses temporary directories too:
+    cd /tmp/tmp.XXXXXXXXXX      # the name it printed
+    git status                  # game.txt is unmerged
+    nano game.txt               # or your editor
+    git add game.txt
+    git diff --staged --check   # no marker lines left?
+    git commit
+    git log --oneline --graph --decorate --all
 
-    sh labs/ch03-git/projects/complete/worktree-demo.sh
+`complete/resolve.sh DIR` shows one possible resolution.
+
+## 2. Push, clone, and reconcile
+
+    sh labs/ch03-git/projects/started/remote-practice.sh
+
+Ada's second push is rejected, because the reconcile step is
+a TODO. Fill it in so that the second push prints
+`push accepted`. Compare with `complete/remote-practice.sh`.
+
+## 3. Optional: a real GitHub repository
+
+Not tested by the book. You need a GitHub account (13 or older)
+and either `gh auth login` or an SSH key (see the book's
+networking chapter).
+
+1. On GitHub, make a new, empty repository named `practice`
+   (no README).
+2. In a new folder, `git init -b main`, set user.name and
+   user.email in that repository, commit a file, then
+
+       git remote add origin https://github.com/YOU/practice.git
+       git push -u origin main
+
+3. In another folder, `git clone` the same address, set the
+   name and email there too, commit a change, and push.
+4. Back in the first folder, commit a change to a different
+   line, push (rejected), then `git fetch`, `git status -sb`,
+   `git merge origin/main`, and `git push`.
+5. Open the repository's Commits page on GitHub and find the
+   merge.
 
 Notebook: `notebooks/ch03-git.ipynb`.
 @
 
-<<project:labs/ch03-git/projects/complete/make-repo.sh>>=
-<<bash:git-demo>>
+<<project:labs/ch03-git/projects/complete/conflict.sh>>=
+<<bash:git-conflict>>
 @
 
-<<project:labs/ch03-git/projects/complete/worktree-demo.sh>>=
-<<bash:git-worktree>>
+<<project:labs/ch03-git/projects/started/conflict.sh>>=
+<<bash:git-conflict>>
 @
 
-<<project:labs/ch03-git/projects/started/make-repo.sh>>=
+<<project:labs/ch03-git/projects/complete/resolve.sh>>=
+<<bash:git-resolve>>
+@
+
+<<project:labs/ch03-git/projects/complete/remote-practice.sh>>=
+<<bash:git-remote>>
+@
+
+<<project:labs/ch03-git/projects/started/remote-practice.sh>>=
 #!/bin/sh
 set -eu
-demo=$(mktemp -d)
-cd "$demo"
-git init -q
-git config user.email demo@example.com
-git config user.name "Linux Book"
-echo one > notes.txt
-git add notes.txt
-git commit -q -m "start the notes"
-echo two >> notes.txt
-git commit -q -am "record a second line"
-# TODO: create a branch named side, commit a new file on it,
-# return to the previous branch, and merge side with --no-ff.
-echo "repository: $demo"
-git log --oneline --decorate
+export GIT_AUTHOR_DATE="2026-01-10T16:00:00Z"
+export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+top=$(mktemp -d)
+cd "$top"
+echo "practice area: $top"
+try_push() {
+  if git push -q 2> "$top/push.err"; then
+    echo "push accepted"
+  else
+    grep -F "[rejected]" "$top/push.err"
+  fi
+}
+git init -q --bare -b main hub.git
+git init -q -b main ada
+cd ada
+git config user.name "Ada Lovelace"
+git config user.email ada@example.com
+printf '%s\n' "speed: 3" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 3" > game.txt
+git add game.txt
+git commit -q -m "Start the game settings"
+git remote add origin "$top/hub.git"
+git push -q -u origin main
+cd "$top"
+git clone -q hub.git grace
+cd grace
+git config user.name "Grace Hopper"
+git config user.email grace@example.com
+echo "---- grace's remote ----"
+git remote -v
+printf '%s\n' "speed: 3" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 5" > game.txt
+git commit -q -am "Give the player five lives"
+echo "---- grace pushes ----"
+try_push
+cd "$top/ada"
+printf '%s\n' "speed: 4" "weapon: pea shooter" \
+  "enemies: 5" "music: on" "lives: 3" > game.txt
+git commit -q -am "Make the player faster"
+echo "---- ada pushes ----"
+try_push
+# TODO: reconcile. Fetch Grace's commit, show how far
+# main and origin/main have split (git status -sb),
+# and merge origin/main into main, so that the push
+# below is accepted.
+try_push
+echo "---- ada's history ----"
+git log --oneline --graph --decorate --all
+cat game.txt
+cd "$top/grace"
+git pull -q
+echo "---- grace after pull ----"
+git log --oneline -1
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch04-index>>=
+<<quiz:ch03-index>>=
 {
   "question": "You edit a file and do not run git add. What does git commit record?",
   "choices": [
@@ -589,7 +1470,7 @@ git log --oneline --decorate
 }
 @
 
-<<quiz:ch04-hash>>=
+<<quiz:ch03-hash>>=
 {
   "question": "Two commits contain identical copies of a source file. How many blobs does Git store for that file?",
   "choices": [
@@ -604,7 +1485,67 @@ git log --oneline --decorate
 }
 @
 
-<<quiz:ch04-revert>>=
+<<quiz:ch03-ignore>>=
+{
+  "question": "settings.local is already committed. You add it to .gitignore and edit it. What does git status show?",
+  "choices": [
+    "Nothing, because the file is ignored now",
+    "settings.local as modified, because ignore rules apply only to untracked files",
+    "settings.local as deleted",
+    "An error, because a tracked file cannot be ignored"
+  ],
+  "answer": 1,
+  "hint": "The ignore script in this chapter printed M next to it.",
+  "context": "git rm --cached settings.local stops tracking it and leaves it on disk. Older commits still contain it."
+}
+@
+
+<<quiz:ch03-fetch>>=
+{
+  "question": "What does git fetch change in your repository?",
+  "choices": [
+    "Your branch and your files, to match the remote",
+    "Only the remote-tracking branches, such as origin/main, and the downloaded commits",
+    "Nothing at all until you pull",
+    "The remote, which receives your commits"
+  ],
+  "answer": 1,
+  "hint": "Fetch is the half of pull that only looks.",
+  "context": "git pull is fetch followed by a merge or a rebase into your branch. Fetching first lets you read what changed before anything of yours moves."
+}
+@
+
+<<quiz:ch03-rejected>>=
+{
+  "question": "Your push is rejected with (fetch first). What is the right next step?",
+  "choices": [
+    "git push --force, since your copy is the newest",
+    "git fetch, look at what arrived, merge origin/main, then push again",
+    "Delete your clone and clone again",
+    "git reset --hard origin/main, then push"
+  ],
+  "answer": 1,
+  "hint": "Someone else pushed commits you do not have. You need them in your history before the remote will move.",
+  "context": "Force would drop the other person's commits from the shared branch. reset --hard would throw away your own. Merging keeps both."
+}
+@
+
+<<quiz:ch03-reflog>>=
+{
+  "question": "You ran git reset --hard HEAD~1 and the last commit is gone from git log. Where can you find it?",
+  "choices": [
+    "Nowhere; reset --hard deleted it",
+    "In git reflog, which lists where HEAD has been",
+    "In .gitignore",
+    "Only on the remote, if you pushed"
+  ],
+  "answer": 1,
+  "hint": "The commit object still exists. Only the sticker moved.",
+  "context": "git reset --hard HEAD@{1} goes back to where HEAD was one move ago. What reset --hard really destroys is uncommitted edits, which never became objects."
+}
+@
+
+<<quiz:ch03-revert>>=
 {
   "question": "A bad commit is already on a shared branch. What is the safest undo?",
   "choices": [
@@ -619,7 +1560,7 @@ git log --oneline --decorate
 }
 @
 
-<<quiz:ch04-worktree>>=
+<<quiz:ch03-worktree>>=
 {
   "question": "You are halfway through an edit on a branch. The edit is not ready to commit. You need a clean checkout of main to fix a bug, and you need the half-done edit to stay as it is. What fits?",
   "choices": [
@@ -630,11 +1571,11 @@ git log --oneline --decorate
   ],
   "answer": 1,
   "hint": "A worktree is a second checkout of the same repository. switch would have to move this directory.",
-  "context": "If the working tree is clean, git switch main is enough and a worktree is extra machinery. The worktree earns its directory when you want this checkout to stay put, or when you want both trees open at once. Git will refuse to put the same branch in both directories."
+  "context": "If the working tree is clean, git switch main is enough and a worktree is extra machinery. Git will refuse to put the same branch in both directories."
 }
 @
 
-<<quiz:ch04-secret>>=
+<<quiz:ch03-secret>>=
 {
   "question": "You committed a password, pushed, and then committed a deletion of the file. Where is the password?",
   "choices": [
@@ -653,30 +1594,61 @@ git log --oneline --decorate
 \section{For more information}
 % ===================================================================
 
-\emph{Pro Git} is free, and its branching chapters are the next
-reading after this one:
-\url{https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell}.
-\texttt{git help worktree} is the short manual for a second
-checkout.
+\emph{Pro Git} is free, and its chapters on branching and on remotes
+are the next reading after this one:
+\url{https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell}
+and
+\url{https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes}.
+GitHub's own guides start at \url{https://docs.github.com/en/get-started}.
+\texttt{git help} followed by a command name, such as
+\texttt{git help pull}, opens that command's manual.
 
 \subsection{References}
 
 \begin{itemize}
 \item Scott Chacon and Ben Straub, \emph{Pro Git}. \url{https://git-scm.com/book/en/v2}
-\item \texttt{man git}, \texttt{git help everyday}, and \texttt{git help worktree}.
+\item \texttt{man git}, \texttt{git help everyday}, \texttt{git help
+      gitignore}, \texttt{git help pull}, and \texttt{git help
+      worktree}.
+\item GitHub Docs, ``About remote repositories'' (passwords are not
+      accepted for Git over HTTPS).
+      \url{https://docs.github.com/en/get-started/git-basics/about-remote-repositories}
+\item GitHub Docs, ``Caching your GitHub credentials in Git'' (GitHub
+      CLI or Git Credential Manager).
+      \url{https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git}
+\item GitHub Docs, ``Managing your personal access tokens''
+      (fine-grained tokens are recommended).
+      \url{https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens}
+\item GitHub Terms of Service, section B.3 (age 13 or older).
+      \url{https://docs.github.com/en/site-policy/github-terms/github-terms-of-service}
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Bare repository.} A repository with only the Git database and no working files, used as a shared remote.
 \paragraph{Branch.} A name for a commit, which moves forward as you commit.
-\paragraph{Commit.} A snapshot of the project, with a message and a parent.
+\paragraph{Clone.} A full local copy of a remote repository, with the whole history; also the command that makes one.
+\paragraph{Commit.} A snapshot of the project, with a message, an author, and its parent commits.
 \paragraph{Detached HEAD.} HEAD points at a commit, and at no branch name. New commits in that state have no sticker. Make a branch before you keep them.
+\paragraph{Fast-forward.} Moving a branch forward along existing commits, when it has nothing of its own to merge; no new commit is made.
+\paragraph{Fetch.} Download a remote's new commits and update the remote-tracking branches, without changing your own branches or files.
 \paragraph{Force-push.} A push that moves a remote branch to a history that does not descend from the history the remote already had. It rewrites the shared name.
+\paragraph{Fork.} Your own copy, on a hosting site such as GitHub, of someone else's repository.
 \paragraph{Git.} A distributed version-control system. The repository on your machine is a full copy.
-\paragraph{Hash.} The fingerprint of a commit's contents. Change a byte and the hash changes.
+\paragraph{.gitignore.} A file listing patterns of untracked files Git should not offer to add.
+\paragraph{Hash.} The fingerprint of an object's contents. Change a byte and the hash changes.
 \paragraph{HEAD.} The commit currently checked out. On a branch, HEAD follows that branch's pointer.
+\paragraph{Hunk.} One block of changed lines in a diff, with a few unchanged lines around it for context.
 \paragraph{Index.} The staging area. \texttt{git add} copies a change into it. \texttt{git commit} records the index.
-\paragraph{Repository.} The database of commits, usually the \texttt{.git} directory.
+\paragraph{Merge conflict.} A merge Git cannot finish alone, because both sides changed the same lines; you edit the file, add it, and commit.
+\paragraph{Personal access token.} A long random string that stands in for your password when a program signs in to GitHub, with limited permissions and an expiry date.
+\paragraph{Pull.} Fetch, then merge (or rebase) the remote branch into yours.
+\paragraph{Pull request.} A request on a hosting site to merge one branch into another, with a page for review and discussion.
+\paragraph{Push.} Send your commits to a remote and move its branch to match.
+\paragraph{Reflog.} Git's record of where HEAD has been, used to find commits that no branch points at any more.
+\paragraph{Remote.} Another copy of the repository, known by a short name such as \texttt{origin}.
+\paragraph{Repository.} The database of commits, usually the \texttt{.git} directory, together with the files checked out from it.
+\paragraph{Upstream.} The remote branch a local branch is paired with, set by \texttt{git push -u}.
 \paragraph{Worktree.} A second working directory attached to the same repository, with its own checkout and its own uncommitted edits.
 
 <<beamer:ch03>>=
@@ -697,30 +1669,38 @@ checkout.
 \begin{frame}{The index and the branch}
   \begin{itemize}
     \item \texttt{git add} updates the index. \texttt{git commit} records the index.
-    \item A branch is a pointer. Checking it out does not copy the project.
+    \item \texttt{git add -p} stages one hunk at a time.
+    \item A branch is a pointer. Creating one does not copy the project.
     \item A merge commit has two parents.
   \end{itemize}
 \end{frame}
-\begin{frame}{Habit}
+\begin{frame}{Habits}
   \begin{itemize}
-    \item One idea per commit. The message says why.
-    \item \texttt{git revert} on shared branches.
-    \item Set \texttt{user.name} inside the repository when you are experimenting.
+    \item One idea per commit. A short summary line; a body that says why.
+    \item Write \texttt{.gitignore} before the junk exists. Secrets never go in.
+    \item A conflict is text: read both sides, edit, add, commit.
   \end{itemize}
 \end{frame}
-\begin{frame}{Branches and worktrees}
+\begin{frame}{Undo}
   \begin{itemize}
-    \item A branch is the name of the line you would hand in, or the name of an experiment.
-    \item Make one when the experiment should leave that first name where it is.
-    \item \texttt{git switch} moves this directory, when the tree is clean.
-    \item A worktree is a second directory. Git will not check one branch out in both.
+    \item \texttt{restore} for an edit, \texttt{restore --staged} to unstage.
+    \item \texttt{reset} moves the branch; \texttt{--hard} destroys uncommitted edits.
+    \item \texttt{revert} on shared branches. \texttt{reflog} finds lost commits.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Remotes}
+  \begin{itemize}
+    \item \texttt{clone}, \texttt{fetch}, \texttt{pull}, \texttt{push}.
+    \item A rejected push: fetch, look, merge, push again. Never force on main.
+    \item Practice with a bare repository in \texttt{/tmp}.
+    \item GitHub: a token or \texttt{gh} for HTTPS, or an SSH key. Pull requests for review.
   \end{itemize}
 \end{frame}
 \begin{frame}{Bestiary}
   \begin{itemize}
     \item A deletion leaves the old snapshot in place. A committed password has to be changed.
-    \item One reason per commit. Read \texttt{git status} before you commit.
-    \item \texttt{git revert} on a shared branch. Force-push rewrites the shared name.
+    \item Read \texttt{git status} before you commit.
+    \item Force-push and published rebases rewrite the shared name.
     \item A detached HEAD has no branch sticker. Make one before you commit.
   \end{itemize}
 \end{frame}
