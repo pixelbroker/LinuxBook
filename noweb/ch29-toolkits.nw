@@ -29,8 +29,8 @@ will open on a Linux desktop use one of them. Chapter~\ref{ch:text}
 taught vi and Emacs side by side and had you do the lab in both. This
 chapter does the same with the two toolkits. You learn the shared
 ideas once, then you write the notes window in GTK and again in Qt,
-and the differences are easy to see because the problem is the same.
-Chapter~\ref{ch:desktops} then installs the finished program as a
+and because the problem is the same, every difference you see comes
+from the toolkit. Chapter~\ref{ch:desktops} then installs the finished program as a
 real application on the GNOME and KDE Plasma desktops.
 
 GTK began as the widget library for the GIMP, the GNU Image
@@ -38,7 +38,8 @@ Manipulation Program. Spencer Kimball and Peter Mattis wrote it in
 the middle of the 1990s so the GIMP could have buttons on X, the
 Unix window system of the time. The library outgrew the paint
 program. The GNOME desktop is built with it. The name was GTK+ for a
-long time, and GTK 4 dropped the plus. GTK is written in C.
+long time; the plus was dropped in 2019, while GTK 4 was being
+written. GTK is written in C.
 
 \marginphoto{tbl.jpg}{Tim Berners-Lee's web made documents portable. Qt, begun by Haavard Nord and Eirik Chambe-Eng in 1991, was one answer to the same hope for applications.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
@@ -49,10 +50,12 @@ operating system. It still does: the same Qt program runs on Linux,
 Windows, and macOS. The KDE Plasma desktop is built with Qt. Qt is
 written in C++.
 
-You will write both versions in Python. PyGObject is the Python
-bridge to GTK. PySide6 is the official Python bridge to Qt 6. In
-both cases the Python you write calls the real C or C++ library.
-There is no second toolkit written in Python.
+You will write both versions in Python, through a \emph{binding}: a
+Python module that lets Python call a library written in another
+language. PyGObject is the binding for GTK. PySide6 is the official
+binding for Qt 6, made by The Qt Company. In both cases the Python
+you write calls the real C or C++ library. There is no second
+toolkit written in Python.
 
 <<package:gtk>>=
 {
@@ -86,7 +89,7 @@ There is no second toolkit written in Python.
     "python3 labs/ch29-toolkits/projects/complete/notes_qt.py",
     "cat ~/.local/share/linuxbook-notes/notes.txt"
   ],
-  "note": "Install the two packages in the sidebars first. Each command opens a window. Type a note, press Enter, then press Save. The cat line shows every note you saved, one per line, from either toolkit, because both programs write the same file. If the Qt window fails with a message about the xcb platform plugin, install libxcb-cursor0 (Fedora: xcb-util-cursor). The notebook shows these programs but does not open the windows, because a window would wait forever inside a cell."
+  "note": "Install the two packages in the sidebars first. Each command opens a window. Type a note, press Enter, then press Save. The cat line shows every note you saved, one per line, from either toolkit, because both programs write the same file. If you installed PySide6 with pip and the Qt window fails with a message about the xcb platform plugin, install libxcb-cursor0 (Fedora: xcb-util-cursor); the apt and dnf packages bring it in for you. The notebook shows these programs but does not open the windows, because a window would wait forever inside a cell."
 }
 @
 
@@ -95,7 +98,7 @@ There is no second toolkit written in Python.
 % ===================================================================
 
 The two toolkits use different names, but underneath they work the
-same way. Learn these five ideas once and both libraries become
+same way. Learn these ideas once and both libraries become
 readable.
 
 \subsection{Widgets live in a tree}
@@ -130,7 +133,9 @@ last window is closed. A game is different. The shooter in
 Chapter~\ref{ch:shooter} owns its loop: it asks for events, moves
 things, and draws, sixty times a second, whether or not anyone
 pressed a key. A notes window sits still until a person does
-something. The toolkit owns the wait. Your code owns the reaction.
+something, and uses no processor time while it waits.
+
+\maxim{The toolkit owns the wait; your code owns the reaction.}
 
 \subsection{Signals and callbacks}
 
@@ -159,7 +164,7 @@ the toolkit calls your function. Your code never calls
 two questions: was it connected to the right signal, and did the
 program reach the event loop?
 
-<<quiz:ch28-who-calls>>=
+<<quiz:ch29-who-calls>>=
 {
   "question": "Who calls show_note in the notes window?",
   "choices": [
@@ -176,13 +181,58 @@ program reach the event loop?
 
 \subsection{One callback at a time}
 
-The event loop runs your callbacks one after another, on the same
-thread as the drawing. While a callback runs, nothing else happens:
-the window cannot redraw and the buttons cannot respond. Keep
-callbacks short. Saving one line to a file is fine. Downloading a
-large file in a callback freezes the window until the download ends.
-Both toolkits have ways to move slow work off the loop. You will not
-need them in this chapter.
+A \emph{thread} is one line of work inside a running program: one
+place in the code, one step after another. A program starts with
+one thread, the \emph{main thread}, and can start more to do several
+things at once. The event loop runs on the main thread, and so does
+all the drawing.
+
+The loop runs your callbacks one after another, on that same main
+thread. While a callback runs, nothing else happens: the window
+cannot redraw and the buttons cannot respond. Keep callbacks short.
+Saving one line to a file takes a thousandth of a second, which is
+fine. Downloading a large file in a callback freezes the window until
+the download ends, and the desktop may offer to close the program
+because it is ``not responding''.
+
+Both toolkits have ways to move slow work off the loop, onto another
+thread. They share one rule: only the main thread may touch a
+widget. A second thread that wants to change the label asks the main
+thread to do it, with \texttt{GLib.idle\_add} in GTK or a signal in
+Qt. You will not need any of this in this chapter, but you will meet
+the rule the first time a program you write freezes.
+
+\subsection{The window system underneath}
+
+A toolkit does not put pixels on the screen itself. It hands each
+window's picture to the \emph{display server}, the program that owns
+the screen, the keyboard, and the mouse for everyone. The display
+server and the program talk by a \emph{display protocol}, a fixed set
+of messages such as ``here is my window's new picture'' and ``a key
+was pressed in your window''. Linux has two:
+
+\begin{itemize}
+\item \textbf{X11}, the X Window System, from 1987. One program, the
+  X server, draws for everyone, and any program can watch any other
+  program's keys and windows.
+\item \textbf{Wayland}, its replacement, first released in 2012. The
+  display server is also the \emph{compositor}, the program that puts
+  every window together into the picture you see, and a program sees
+  only its own windows and its own input.
+\end{itemize}
+
+Current GNOME and Plasma sessions use Wayland. Programs that know
+only X11 still run, through a small X server called XWayland.
+Chapter~\ref{ch:desktops} takes the desktop side of this apart.
+
+Both toolkits speak both protocols and choose one when the program
+starts. You can make the choice yourself with an environment
+variable: \texttt{GDK\_BACKEND} for GTK (\texttt{wayland},
+\texttt{x11}, or \texttt{broadway}, which draws into a web page) and
+\texttt{QT\_QPA\_PLATFORM} for Qt (\texttt{wayland}, \texttt{xcb}, or
+\texttt{offscreen}). Qt's \texttt{offscreen} draws into memory with
+no screen at all. The lab's tests use it, so they can press the Save
+button on a machine with no display.
 
 % ===================================================================
 \section{The same program, twice}
@@ -212,7 +262,7 @@ def notes_path():
     return Path(base) / "linuxbook-notes" / "notes.txt"
 
 def append_note(text, path=None):
-    """Add one line to the notes file; return the path."""
+    """Add one note to the file; return its path."""
     path = Path(path) if path else notes_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as f:
@@ -391,10 +441,40 @@ loop. \texttt{setDesktopFileName} tells the desktop which desktop
 file belongs to this program, which is how Plasma and GNOME match
 the window to its icon. Chapter~\ref{ch:desktops} writes that file.
 
+Older Qt tutorials write \texttt{app.exec\_()}, with an underscore.
+In Python 2, \texttt{exec} was a reserved word and could not be a
+method's name, so the bindings added the underscore. Python 3 has no
+such rule. PySide6 still accepts \texttt{exec\_} so that old code
+runs, but it is deprecated: write \texttt{exec()}.
+
 \subsection{What is different}
 
 When you run the two programs you get the same window, give or take
-the look. The differences are all in how you ask for it.
+the look. The differences are all in how you ask for it. Here are the
+two listings, job by job.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Job} & \textbf{GTK 4} & \textbf{Qt 6} \\
+\midrule
+Application & \texttt{Gtk.Application} & \texttt{QApplication} \\
+Window & \texttt{Gtk.ApplicationWindow} & \texttt{QWidget} \\
+Text box & \texttt{Gtk.Entry} & \texttt{QLineEdit} \\
+Line of text & \texttt{Gtk.Label} & \texttt{QLabel} \\
+Button & \texttt{Gtk.Button} & \texttt{QPushButton} \\
+Column & \texttt{Gtk.Box} & \texttt{QVBoxLayout} \\
+Add to column & \texttt{append} & \texttt{addWidget} \\
+Enter pressed & \texttt{"activate"} & \texttt{returnPressed} \\
+Button pressed & \texttt{"clicked"} & \texttt{clicked} \\
+Read the text & \texttt{get\_text()} & \texttt{text()} \\
+Set the text & \texttt{set\_text(s)} & \texttt{setText(s)} \\
+Show the window & \texttt{present()} & \texttt{show()} \\
+Run the loop & \texttt{app.run(None)} & \texttt{app.exec()} \\
+\bottomrule
+\end{tabular}
+\end{center}
 
 \begin{itemize}
 \item \textbf{Names.} GTK's Python names use underscores:
@@ -424,7 +504,7 @@ the look. The differences are all in how you ask for it.
   \texttt{app.exec()}.
 \end{itemize}
 
-<<quiz:ch28-layout>>=
+<<quiz:ch29-layout>>=
 {
   "question": "The GTK window needs three widgets but set_child is called once. How does it hold them?",
   "choices": [
@@ -449,11 +529,17 @@ Both toolkits are free software. GTK is under the LGPL, the GNU
 Lesser General Public License, which lets any program, free or not,
 link to it. Qt is offered under the LGPL version 3, the GPL, or a
 commercial licence bought from The Qt Company. Some Qt modules are
-GPL or commercial only. PySide6 is LGPL. There is a second Python
-binding for Qt, PyQt6, from a different company, and it is GPL or
-commercial. None of this matters for a program you write for
+GPL or commercial only. PySide6, from The Qt Company, is offered
+under the same choices, so a program that uses it can be closed
+source as long as it follows the LGPL's rules. There is a second
+Python binding for Qt, PyQt6, from a different company, Riverbank
+Computing, and it is GPL version 3 or commercial: a program that
+uses it must be GPL itself unless you buy a licence. The two are
+nearly the same to program with, which is why this book uses the
+official one. None of this matters for a program you write for
 yourself. It matters when you sell a program or ship it inside a
-product, so look it up then.
+product, so look it up then. This paragraph is a summary, not legal
+advice.
 
 The licence also explains why there are two desktops. In 1996 the Qt
 licence was not one the GNU project would accept, so GNOME was
@@ -486,11 +572,26 @@ at all.
 \subsection{GTK 3 and GTK 4}
 
 You will find many GTK 3 tutorials online. GTK 3 and GTK 4 are
-separate libraries with different functions. A tutorial that calls
-\texttt{window.show\_all} or \texttt{box.add} is GTK 3. In GTK 4
-those are \texttt{present} and \texttt{append}. If a tutorial's code
-fails on a missing method, check which generation it was written
-for.
+separate libraries with different functions, and GTK 3 code fails on
+GTK 4 with an \texttt{AttributeError} that names the missing method.
+These are the changes you will meet first:
+
+\begin{itemize}
+\item \texttt{window.add(box)} is \texttt{window.set\_child(box)},
+  and \texttt{box.pack\_start(w, ...)} is \texttt{box.append(w)}.
+\item \texttt{window.show\_all()} is gone. GTK 4 widgets are visible
+  when they are made, and you show a window with
+  \texttt{present()}.
+\item There is no \texttt{Gtk.main()} to start the loop and no
+  \texttt{Gtk.main\_quit()} to end it. A \texttt{Gtk.Application}
+  runs the loop and ends it when its last window closes.
+\item Connecting to a window's \texttt{"destroy"} signal to quit is
+  no longer needed, for the same reason.
+\end{itemize}
+
+If a tutorial starts with \texttt{gi.require\_version("Gtk",
+"3.0")}, it is GTK 3. Look for a GTK 4 one instead of translating it
+line by line.
 
 \subsection{The same connection in C and C++}
 
@@ -571,6 +672,61 @@ box is empty, an empty Save says \texttt{Nothing to save}, and
 \texttt{cat \textasciitilde/.local/share/linuxbook-notes/notes.txt}
 shows the notes from both programs in the order you saved them.
 
+\subsection{Testing a window without looking at it}
+
+Clicking by hand checks the window once. A test checks it every time
+you change the code. The lab folder has \texttt{test\_notes.py}, and
+\texttt{notes\_store.py}, which holds the same \texttt{notes\_path}
+and \texttt{append\_note} as the top of each program, so the tests
+can import them without a toolkit.
+
+The window tests are written once and run twice. Each toolkit's test
+class says how to type into its text box, press its button, and read
+its label, in that toolkit's own words. The tests themselves only
+use those four words:
+
+<<pyfrag:notes-save-tests>>=
+class SaveTests:
+    """Run against each toolkit's window."""
+
+    def test_save_appends_and_clears(self):
+        self.type("buy milk")
+        self.press_save()
+        self.assertEqual(self.path.read_text(),
+                         "buy milk\n")
+        self.assertEqual(self.entry_text(), "")
+        self.assertEqual(self.label_text(),
+                         f"Saved to {self.path}")
+
+    def test_empty_note_is_not_saved(self):
+        self.type("   ")
+        self.press_save()
+        self.assertEqual(self.label_text(),
+                         "Nothing to save")
+        self.assertFalse(self.path.exists())
+@
+
+The tests point \texttt{XDG\_DATA\_HOME} at a temporary directory,
+so they never touch your real notes file. The Qt tests set
+\texttt{QT\_QPA\_PLATFORM=offscreen}, so no window appears. GTK has
+no off-screen backend, so its tests need a display: run them in your
+desktop session, where they make the window without showing it, or
+under \texttt{xvfb-run}, which starts an invisible X server. A test
+class whose toolkit is not installed, or has no display, is skipped
+and says why.
+
+<<bashfrag:run-notes-tests>>=
+cd labs/ch29-toolkits/projects/started
+python3 -m unittest -v test_notes
+@
+
+In the started copy, the four store tests pass and the four window
+tests fail with \texttt{no Save button yet}. When you have finished
+both programs, the last line is \texttt{OK}. If PySide6 is in a
+virtual environment, run the tests a second time with
+\texttt{\textasciitilde/.venvs/qt/bin/python}; that Python has no
+GTK, so it skips the GTK tests and runs the Qt ones.
+
 If you finish early, add a keyboard shortcut, Ctrl+S, that does the
 same as the button. In Qt, look up \texttt{QShortcut}. In GTK 4,
 look up \texttt{Gtk.ShortcutController}. Notice which one took
@@ -600,6 +756,13 @@ box, and show "Saved to <path>" in the label. Check with:
 
     cat ~/.local/share/linuxbook-notes/notes.txt
 
+Test both windows without clicking (the store tests pass from the
+start; the window tests pass when your Save button works):
+
+    cd labs/ch29-toolkits/projects/started
+    python3 -m unittest -v test_notes
+    # no desktop session: xvfb-run -a python3 -m unittest -v test_notes
+
 Stretch: make Ctrl+S save too (QShortcut in Qt,
 Gtk.ShortcutController in GTK 4).
 
@@ -622,6 +785,170 @@ Notebook: `notebooks/ch29-toolkits.ipynb`.
 <<py:notes-store>>
 
 <<pyfrag:qt-notes>>
+@
+
+<<project:labs/ch29-toolkits/projects/complete/notes_store.py>>=
+"""Where the notes go, and how one is added (Chapter 29).
+
+The same code is at the top of notes_gtk.py and notes_qt.py, so
+each program is one file. This copy lets the tests import it
+without a toolkit.
+"""
+<<py:notes-store>>
+@
+
+<<project:labs/ch29-toolkits/projects/started/notes_store.py>>=
+<<project:labs/ch29-toolkits/projects/complete/notes_store.py>>
+@
+
+<<project:labs/ch29-toolkits/projects/complete/test_notes.py>>=
+"""Tests for the notes lab: python3 -m unittest -v test_notes
+
+The store tests need no toolkit. The window tests type a note and
+press Save in each toolkit. Qt draws off screen. GTK needs a
+display: your desktop session, or xvfb-run. A toolkit that is
+missing, or has no display, is skipped.
+"""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("GTK_A11Y", "none")
+
+from notes_store import append_note, notes_path
+
+
+def use_temp_dir(test):
+    """Point HOME and XDG_DATA_HOME at a new temporary dir."""
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    env = mock.patch.dict(os.environ, {
+        "HOME": tmp.name, "XDG_DATA_HOME": tmp.name})
+    env.start()
+    test.addCleanup(env.stop)
+    return Path(tmp.name)
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = use_temp_dir(self)
+
+    def test_path_follows_xdg_data_home(self):
+        self.assertEqual(
+            notes_path(),
+            self.tmp / "linuxbook-notes" / "notes.txt")
+
+    def test_default_is_local_share(self):
+        del os.environ["XDG_DATA_HOME"]
+        self.assertEqual(
+            notes_path(),
+            self.tmp / ".local" / "share"
+            / "linuxbook-notes" / "notes.txt")
+
+    def test_append_makes_the_directory(self):
+        path = append_note("first")
+        self.assertEqual(path, notes_path())
+        self.assertEqual(path.read_text(), "first\n")
+
+    def test_append_strips_and_keeps_order(self):
+        append_note("  buy milk ")
+        append_note("phone Sam\n")
+        self.assertEqual(notes_path().read_text(),
+                         "buy milk\nphone Sam\n")
+
+
+<<pyfrag:notes-save-tests>>
+
+
+class QtWindowTest(SaveTests, unittest.TestCase):
+    def setUp(self):
+        self.path = notes_path_in(use_temp_dir(self))
+        try:
+            from PySide6.QtWidgets import (
+                QApplication, QPushButton)
+            import notes_qt
+        except ImportError as err:
+            self.skipTest(f"Qt: {err}")
+        self.app = (QApplication.instance()
+                    or QApplication([]))
+        self.win = notes_qt.NotesWindow()
+        buttons = self.win.findChildren(QPushButton)
+        if not buttons:
+            self.fail("no Save button yet")
+        self.button = buttons[0]
+
+    def type(self, text):
+        self.win.entry.setText(text)
+
+    def press_save(self):
+        self.button.click()
+
+    def entry_text(self):
+        return self.win.entry.text()
+
+    def label_text(self):
+        return self.win.label.text()
+
+
+class GtkWindowTest(SaveTests, unittest.TestCase):
+    app = None
+
+    def setUp(self):
+        self.path = notes_path_in(use_temp_dir(self))
+        try:
+            import gi
+            gi.require_version("Gtk", "4.0")
+            gi.require_version("Gdk", "4.0")
+            from gi.repository import Gdk, Gio, Gtk
+            import notes_gtk
+        except (ImportError, ValueError) as err:
+            self.skipTest(f"GTK: {err}")
+        if Gdk.Display.get_default() is None:
+            self.skipTest("GTK: no display (try xvfb-run)")
+        if GtkWindowTest.app is None:
+            # One app for every test. No id, so it never
+            # meets a real Notes window on the desktop.
+            app = Gtk.Application(
+                flags=Gio.ApplicationFlags.NON_UNIQUE)
+            app.register(None)
+            GtkWindowTest.app = app
+        self.win = notes_gtk.NotesWindow(self.app)
+        self.addCleanup(self.win.destroy)
+        self.button = None
+        child = self.win.get_child().get_first_child()
+        while child is not None:
+            if isinstance(child, Gtk.Button):
+                self.button = child
+            child = child.get_next_sibling()
+        if self.button is None:
+            self.fail("no Save button yet")
+
+    def type(self, text):
+        self.win.entry.set_text(text)
+
+    def press_save(self):
+        self.button.emit("clicked")
+
+    def entry_text(self):
+        return self.win.entry.get_text()
+
+    def label_text(self):
+        return self.win.label.get_text()
+
+
+def notes_path_in(tmp):
+    return tmp / "linuxbook-notes" / "notes.txt"
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch29-toolkits/projects/started/test_notes.py>>=
+<<project:labs/ch29-toolkits/projects/complete/test_notes.py>>
 @
 
 <<project:labs/ch29-toolkits/projects/started/notes_gtk.py>>=
@@ -719,7 +1046,7 @@ if __name__ == "__main__":
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch28-loop>>=
+<<quiz:ch29-loop>>=
 {
   "question": "GTK's app.run(None) and Qt's app.exec() do the same job. What is it?",
   "choices": [
@@ -734,7 +1061,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch28-gir>>=
+<<quiz:ch29-gir>>=
 {
   "question": "What does the gir1.2-gtk-4.0 package give PyGObject?",
   "choices": [
@@ -749,7 +1076,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch28-moc>>=
+<<quiz:ch29-moc>>=
 {
   "question": "Why does a C++ Qt project usually run the meta-object compiler, moc, before the C++ compiler?",
   "choices": [
@@ -764,7 +1091,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch28-pip>>=
+<<quiz:ch29-pip>>=
 {
   "question": "On Debian 13, pip install PySide6 stops with externally-managed-environment. What should you do?",
   "choices": [
@@ -779,7 +1106,7 @@ if __name__ == "__main__":
 }
 @
 
-<<quiz:ch28-portable>>=
+<<quiz:ch29-portable>>=
 {
   "question": "Which habit actually keeps the notes program portable to Windows and macOS?",
   "choices": [
@@ -802,8 +1129,10 @@ The PyGObject getting-started page and the Qt for Python quick start,
 linked from the sidebars, each build a first window in a few minutes.
 Do both. The GTK 4 documentation and the Qt documentation are the
 references you will look things up in later. They describe the C
-and C++ libraries, but the Python names follow from them in an
-obvious way. Chapter~\ref{ch:desktops} installs the notes window as
+and C++ libraries, and the Python names follow a pattern: the C
+function \texttt{gtk\_label\_set\_text(label, s)} is
+\texttt{label.set\_text(s)} in Python, and the C++ method
+\texttt{QLabel::setText} is \texttt{label.setText}. Chapter~\ref{ch:desktops} installs the notes window as
 a desktop application and shows where GNOME and KDE Plasma keep
 their settings.
 
@@ -815,27 +1144,35 @@ their settings.
 \item Qt for Python. \url{https://doc.qt.io/qtforpython-6/}
 \item Qt documentation, including signals and slots. \url{https://doc.qt.io/qt-6/signalsandslots.html}
 \item Qt licensing. \url{https://www.qt.io/licensing/}
+\item GTK 4 migration guide, from GTK 3. \url{https://docs.gtk.org/gtk4/migrating-3to4.html}
+\item Wayland. \url{https://wayland.freedesktop.org/}
 \item PEP 668, Marking Python base environments as externally managed. \url{https://peps.python.org/pep-0668/}
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Binding.} A module that lets one language call a library written in another. PyGObject and PySide6 are Python bindings.
 \paragraph{Callback.} A function you hand to a library so the library can call it later. A signal handler or a slot is a callback.
 \paragraph{Container.} A widget that holds other widgets and decides where they go. \texttt{Gtk.Box} is one.
+\paragraph{Display server.} The program that owns the screen, keyboard, and mouse and shows every program's windows. On Wayland it is the compositor; on X11 it is the X server.
 \paragraph{Event.} Something that happened that a program may react to: a key press, a mouse click, a window that must be redrawn.
 \paragraph{Event loop.} The loop inside a toolkit that waits for events and delivers them to widgets. GTK calls it the main loop. \texttt{app.run} and \texttt{app.exec} enter it.
 \paragraph{GIR.} A description of a GObject library's types and functions. PyGObject reads it so Python can call GTK.
 \paragraph{GObject.} The C type system under GTK. GObjects have properties and can emit signals.
 \paragraph{GTK.} The C widget toolkit that began with the GIMP. GTK 4 is the current generation. GNOME is built with it.
 \paragraph{Layout.} The work of placing widgets inside a window, and in Qt the object that does it, such as \texttt{QVBoxLayout}.
+\paragraph{Main thread.} The thread a program starts with. A toolkit's event loop and all its drawing run on it, and only it may change a widget.
 \paragraph{moc.} Qt's meta-object compiler. It reads C++ classes marked \texttt{Q\_OBJECT} and writes the code behind their signals and slots.
 \paragraph{PyGObject.} The Python bridge to GTK and other GObject libraries. The Debian package is \texttt{python3-gi}.
 \paragraph{PySide6.} The official Python bridge to Qt 6. The Debian package is \texttt{python3-pyside6.qtwidgets}.
 \paragraph{Qt.} A cross-platform C++ widget toolkit begun in 1991. KDE Plasma is built with it.
 \paragraph{Signal.} A named notification a widget emits when something happens to it, such as a click. You connect a callback to it.
 \paragraph{Slot.} Qt's word for a function connected to a signal.
+\paragraph{Thread.} One line of work inside a running program. A program can run several at once.
 \paragraph{Toolkit.} A library that provides widgets, draws them, and runs the event loop.
+\paragraph{Wayland.} The display protocol current Linux desktops use, between a program and the compositor. It replaced X11.
 \paragraph{Widget.} One element of a graphical program: a button, a text box, a label, or the window itself.
+\paragraph{X11.} The X Window System, the display protocol Unix desktops used from 1987. XWayland runs X11 programs on a Wayland desktop.
 
 <<beamer:ch29>>=
 \title{Chapter 29}

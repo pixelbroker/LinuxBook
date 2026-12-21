@@ -48,7 +48,8 @@ your choice of wallpaper is remembered until tomorrow. Here are the
 parts, with the GNOME and Plasma name for each.
 
 \paragraph{Display manager.} The program that shows the login screen.
-GNOME usually uses GDM. Plasma usually uses SDDM. Either one lists
+GNOME uses GDM. Plasma uses SDDM on Debian 13, and KDE's newer Plasma
+Login Manager on Fedora 45. Each one lists
 every desktop installed on the machine, usually behind a small gear
 or menu button, so you can choose before you type your password.
 
@@ -62,11 +63,13 @@ private image in memory. The \emph{compositor} takes all those
 images and puts them together into the one picture you see on the
 screen. It decides where windows go and which one is on top, and it
 passes your key presses and mouse clicks to the right window.
-GNOME's compositor is Mutter. Plasma's is KWin. Both speak Wayland,
-the modern display protocol: the set of rules a program and a
-compositor use to talk about windows. X11 is the older protocol.
-Programs that only speak X11 still run, through XWayland, a small
-X server that runs inside the Wayland session.
+GNOME's compositor is Mutter. Plasma's is KWin. On a Wayland session
+the compositor is also the display server of
+Chapter~\ref{ch:toolkits}, the program that owns the screen and the
+input, and it talks to programs in Wayland, the display protocol
+that replaced X11. Programs that only speak X11 still run, through
+XWayland, a small X server that the compositor starts inside the
+Wayland session.
 
 \paragraph{Shell.} The program that draws the desktop's own parts:
 the panel, the application launcher, the notifications. GNOME's is
@@ -82,14 +85,16 @@ around your programs, not a command language.
 choices. This is where GNOME and Plasma differ most, and it gets
 its own section below.
 
-\paragraph{Extensions and widgets.} Both desktops can be extended.
-GNOME Shell extensions are JavaScript that runs inside GNOME Shell.
-Plasma widgets are small QML programs that run inside the Plasma
-shell. Because both run inside the shell, a broken one can freeze or
-crash the shell. Install them one at a time, from a place you can
-name, and know how to remove them.
+\paragraph{Extensions and widgets.} An \emph{extension} is a small
+program that the desktop's shell loads into itself, to add or change
+a part of the desktop: a weather readout in the top bar, a different
+application menu. GNOME calls them extensions. Plasma calls them
+widgets, which is a different use of the word from the widgets of
+Chapter~\ref{ch:toolkits}. Because they run inside the shell, a
+broken one can freeze or crash it. The section on extensions below
+says where they live and how to remove one.
 
-<<quiz:ch29-compositor>>=
+<<quiz:ch30-compositor>>=
 {
   "question": "Which program puts every window's picture together into what you see on screen?",
   "choices": [
@@ -109,9 +114,10 @@ name, and know how to remove them.
 KDE came first. In 1996 Matthias Ettrich, a student at Tübingen in
 Germany, posted on Usenet that he wanted Unix programs to look and
 behave like one desktop instead of a dozen tools that each invented
-a menu. He built it on Qt. The project's name is now just KDE. Its
-desktop is Plasma, and the current generation, Plasma 6, is built on
-Qt 6.
+a menu. He built it on Qt and called it the Kool Desktop
+Environment. Since 2009 the name has been KDE alone, meaning the
+community that makes the software, and its desktop is called Plasma.
+The current generation, Plasma 6, is built on Qt 6.
 
 At that time Qt's licence did not let people change and share the
 library freely, and the GNU project would not ship a desktop that
@@ -157,12 +163,12 @@ program runs on Plasma and a Qt program runs on GNOME.
 <<package:desktop-tools>>=
 {
   "name": "Desktop command-line tools",
-  "install": "sudo apt install desktop-file-utils libglib2.0-bin libkf6config-bin",
+  "install": "sudo apt install desktop-file-utils libglib2.0-bin dconf-cli libkf6config-bin",
   "home": "https://www.freedesktop.org/wiki/Software/desktop-file-utils/",
   "docs": "https://specifications.freedesktop.org/desktop-entry-spec/latest/",
   "tour": "https://specifications.freedesktop.org/basedir-spec/latest/",
-  "note": "desktop-file-utils gives desktop-file-validate, the checker for desktop files. libglib2.0-bin gives gsettings, which GNOME uses. libkf6config-bin gives kreadconfig6 and kwriteconfig6, which Plasma uses. The full desktops already include the last two.",
-  "fedora": "sudo dnf install desktop-file-utils glib2 kf6-kconfig"
+  "note": "desktop-file-utils gives desktop-file-validate, the checker for desktop files. libglib2.0-bin gives gsettings, and dconf-cli gives dconf, which GNOME uses. libkf6config-bin gives kreadconfig6 and kwriteconfig6, which Plasma uses. A full desktop installs most of these for you.",
+  "fedora": "sudo dnf install desktop-file-utils glib2 dconf kf6-kconfig"
 }
 @
 
@@ -212,6 +218,23 @@ On GNOME it prints \texttt{GNOME}. On Ubuntu's GNOME it prints
 Plasma it prints \texttt{KDE}. A program that needs to behave
 differently on each desktop reads this variable. The light-or-dark
 program at the end of the chapter does exactly that.
+
+A second variable says which display protocol the session uses:
+
+<<bashfrag:session-type>>=
+echo "$XDG_SESSION_TYPE"
+@
+
+It prints \texttt{wayland} or \texttt{x11}. Debian 13 starts both
+GNOME and Plasma on Wayland. It still lists an X11 session for each
+on the login screen, ``GNOME on Xorg'' and ``Plasma (X11)'', for the
+rare graphics card or old program that needs one. Fedora 45 has
+Wayland sessions only, for both desktops. On Wayland a program
+cannot read another program's keys or take a picture of the whole
+screen. A screen recorder or a screen-sharing program has to ask
+the desktop, and the desktop asks you, which is why a video call
+shows a ``share your screen?'' dialog on Wayland and did not on
+X11.
 
 \subsection{How a program is listed: the desktop entry}
 
@@ -337,7 +360,7 @@ cd ~/.local/share/applications
 desktop-file-validate org.linuxbook.Notes.desktop
 @
 
-<<quiz:ch29-shared>>=
+<<quiz:ch30-shared>>=
 {
   "question": "You write one desktop file for the notes program. Where will it be listed?",
   "choices": [
@@ -379,11 +402,31 @@ gsettings get org.gnome.desktop.interface \
 It prints the value in quotes: \texttt{'default'},
 \texttt{'prefer-dark'}, or, on newer GNOME, \texttt{'prefer-light'}.
 \texttt{default} means you have not asked for dark, and programs
-draw their light look. To see every key in that schema with its
+draw their light look. To see which values a key accepts, ask for its
+range:
+
+<<bashfrag:gsettings-range>>=
+gsettings range org.gnome.desktop.interface \
+    color-scheme
+@
+
+The first line, \texttt{enum}, says the key takes one of a fixed list
+of words, and the next lines are the list: \texttt{'default'},
+\texttt{'prefer-dark'}, \texttt{'prefer-light'}. To see every key in that schema with its
 value, run \texttt{gsettings list-recursively
 org.gnome.desktop.interface}. To change a key, use
 \texttt{gsettings set} with the key and a value, and
-\texttt{gsettings reset} with the key puts the default back. A change
+\texttt{gsettings reset} with the key puts the default back.
+
+<<bashfrag:gsettings-set>>=
+gsettings set org.gnome.desktop.interface \
+    color-scheme prefer-dark
+gsettings reset org.gnome.desktop.interface \
+    color-scheme
+@
+
+\texttt{set} prints nothing when it works. The quotes are not needed
+around a plain word like \texttt{prefer-dark}. A change
 takes effect at once, in every running program, because dconf
 tells them. The graphical program \texttt{dconf-editor} lets you
 browse the whole tree.
@@ -405,7 +448,8 @@ live in \texttt{kdeglobals}. Each program has its own file too:
 \texttt{kwinrc} for KWin, \texttt{dolphinrc} for the Dolphin file
 manager. The colour scheme is the \texttt{ColorScheme} key in the
 \texttt{General} section of \texttt{kdeglobals}. Here is a short
-piece of a real one.
+sample, written for this book, with the kinds of lines a real one
+contains.
 
 <<text:kdeglobals>>=
 [General]
@@ -421,9 +465,13 @@ widgetStyle=Breeze
 Recent URLs[$e]=file:$HOME/My%20Notes/
 @
 
-Look at the things the default \texttt{configparser} would reject:
-\texttt{ColorScheme} appears twice, and the last line contains
-\texttt{\%20}, which is how a web address writes a space. The
+Look at the things the default \texttt{configparser} would reject.
+\texttt{ColorScheme} appears twice, which happens when a file has
+been edited by hand and by a program; the default parser stops with
+\texttt{DuplicateOptionError}. The last line contains
+\texttt{\%20}, which is how a web address writes a space; the
+default parser stops with \texttt{InterpolationSyntaxError} when you
+read that key. The
 \texttt{[\$e]} after the key is a KConfig flag that means ``expand
 \texttt{\$HOME} when reading.'' \texttt{read\_ini} copes with all of
 it.
@@ -478,11 +526,26 @@ That prints \texttt{BreezeDark} or \texttt{BreezeLight}.
 one way: KConfig also reads system-wide defaults from
 \texttt{/etc/xdg/kdeglobals}, which a distribution may use to set a
 different default, and the tool takes those into account.
-\texttt{read\_ini} reads only your own file. Writing is a different
-matter. \texttt{kwriteconfig6} changes the file but does not tell
-running programs, so nothing changes on screen. To switch the
+\texttt{read\_ini} reads only your own file.
+
+\texttt{kwriteconfig6} writes one key, with the same three options
+and the new value at the end.
+
+<<bashfrag:kwriteconfig>>=
+kwriteconfig6 --file kdeglobals --group General \
+    --key ColorScheme BreezeDark
+@
+
+It prints nothing. Read the key back with \texttt{kreadconfig6} and
+it says \texttt{BreezeDark}, but the screen does not change. A
+colour scheme is more than one key: applying one copies dozens of
+colours into \texttt{kdeglobals} and tells every running program to
+repaint. \texttt{kwriteconfig6 --notify} sends the ``this key
+changed'' message, but it cannot copy the colours. To switch the
 scheme for real, use \texttt{plasma-apply-colorscheme BreezeDark},
-or System Settings.
+or System Settings. Use \texttt{kwriteconfig6} for single settings
+that a program reads when it starts, and \texttt{--delete} instead
+of a value to remove a key and go back to the default.
 
 \subsection{The two side by side}
 
@@ -500,10 +563,11 @@ or System Settings.
 \item \textbf{Dark looks like.} GNOME: \texttt{'prefer-dark'}.
   Plasma: \texttt{BreezeDark}.
 \item \textbf{Backing up.} GNOME: \texttt{dconf dump /} prints the
-  whole tree as text. Plasma: copy the files.
+  whole tree as text, and \texttt{dconf load} reads it back
+  (Appendix~\ref{app:config}). Plasma: copy the files.
 \end{itemize}
 
-<<quiz:ch29-where>>=
+<<quiz:ch30-where>>=
 {
   "question": "Where does Plasma record your colour scheme?",
   "choices": [
@@ -515,6 +579,114 @@ or System Settings.
   "answer": 1,
   "hint": "Plasma's settings are text files you can open in an editor.",
   "context": "GNOME uses dconf and gsettings. The two desktops run the same programs but keep their own settings."
+}
+@
+
+% ===================================================================
+\section{Extensions: changing the desktop itself}
+% ===================================================================
+
+Settings choose among the options a desktop offers. An extension
+adds options it does not offer. Both desktops keep extensions as
+folders under \texttt{\textasciitilde/.local/share}, one folder per
+extension, and both have a command to list, add, and remove them.
+
+\subsection{GNOME Shell extensions}
+
+A GNOME Shell extension is a folder of JavaScript. Its name is a
+\emph{UUID}, a unique id written like an email address, such as
+\texttt{clock-tweak@example.org}, and the folder lives in
+\texttt{\textasciitilde/.local/share/gnome-shell/extensions/}. Inside
+are at least \texttt{metadata.json}, which gives the extension's
+name, its UUID, and the GNOME versions it was written for, and
+\texttt{extension.js}, the code. Extensions installed by
+\texttt{apt} or \texttt{dnf} are in
+\texttt{/usr/share/gnome-shell/extensions/} instead.
+
+The command is \texttt{gnome-extensions}:
+
+<<bashfrag:gnome-extensions>>=
+gnome-extensions list --enabled
+gnome-extensions info clock-tweak@example.org
+gnome-extensions disable clock-tweak@example.org
+@
+
+\texttt{list} prints one UUID per line. \texttt{info} prints the
+name, the path, and the state; \texttt{ACTIVE} means it is running,
+and \texttt{ERROR} means it failed to load. \texttt{enable} and
+\texttt{disable} turn one on and off, \texttt{install} takes the zip
+file an extension is shipped as, and \texttt{uninstall} deletes the
+folder. Which extensions are on is itself a GSettings key,
+\texttt{enabled-extensions} in the schema \texttt{org.gnome.shell}.
+On Wayland, GNOME Shell looks for new folders only when it starts, so
+log out and back in after installing one.
+
+Get extensions from \texttt{extensions.gnome.org}, where each one is
+reviewed by a person before it is listed, or from your distribution.
+Each GNOME release can break extensions written for the one before:
+GNOME Shell refuses an extension whose \texttt{metadata.json} does
+not name the running version. If an extension stops you from using
+the desktop, log in on a text console (Ctrl+Alt+F3) and turn them
+all off at once:
+
+<<bashfrag:disable-extensions>>=
+gsettings set org.gnome.shell \
+    disable-user-extensions true
+@
+
+Then log in to GNOME, and turn the extensions back on one at a time
+until you find the broken one.
+
+\subsection{Plasma widgets}
+
+A Plasma widget, also called a \emph{plasmoid}, is a folder of QML,
+Qt's language for describing interfaces, with a \texttt{metadata.json}
+beside it. Yours live in
+\texttt{\textasciitilde/.local/share/plasma/plasmoids/}, one folder
+per widget, named by an id written like a backwards web address,
+such as \texttt{org.example.clocktweak}. The ones that come with
+Plasma are in \texttt{/usr/share/plasma/plasmoids/}.
+
+The usual way in is the desktop itself: right-click the desktop or
+the panel, choose \emph{Add Widgets}, then \emph{Get New Widgets},
+which downloads from the KDE Store. Widgets there are uploaded by
+anyone and are not reviewed, so read the comments first. The
+command-line tool is \texttt{kpackagetool6}:
+
+<<bashfrag:kpackagetool>>=
+kpackagetool6 --type Plasma/Applet --list
+kpackagetool6 --type Plasma/Applet \
+    --install ./clocktweak
+kpackagetool6 --type Plasma/Applet \
+    --remove org.example.clocktweak
+@
+
+A widget you remove disappears from your panels. If the Plasma shell
+itself freezes, restart it without logging out with
+\texttt{systemctl --user restart plasma-plasmashell}; your programs
+keep running, because they are not part of the shell.
+
+\begin{itemize}
+\item \textbf{Language.} GNOME: JavaScript. Plasma: QML, with
+  JavaScript inside it.
+\item \textbf{Tool.} GNOME: \texttt{gnome-extensions}. Plasma:
+  \texttt{kpackagetool6 --type Plasma/Applet}.
+\item \textbf{Store.} GNOME: \texttt{extensions.gnome.org}, reviewed.
+  Plasma: the KDE Store, not reviewed.
+\end{itemize}
+
+<<quiz:ch30-extension>>=
+{
+  "question": "After a new GNOME extension, GNOME Shell freezes every time you log in. What is the safest first step?",
+  "choices": [
+    "Reinstall Debian",
+    "From a text console, run gsettings set org.gnome.shell disable-user-extensions true, then log in",
+    "Delete ~/.config",
+    "Switch the session to X11 forever"
+  ],
+  "answer": 1,
+  "hint": "Extensions run inside the shell, so turn them off without starting the shell.",
+  "context": "With user extensions off, GNOME starts as it was installed. Turn them back on one at a time with gnome-extensions enable to find the broken one, then uninstall it."
 }
 @
 
@@ -589,7 +761,8 @@ do it there, and use the sample file to test the other path.
 
 \subsection{Part 1: install the notes program}
 
-The installer copies the Chapter~\ref{ch:toolkits} program to
+The installer copies the notes program from
+Chapter~\ref{ch:toolkits} to the file
 \texttt{\textasciitilde/.local/bin/notes}, writes the desktop file
 with the full path filled in, and checks it with
 \texttt{desktop-file-validate}.
@@ -676,8 +849,23 @@ and the desktop file. The launcher forgets it within seconds.
 settings say, and the answer. The started copy's
 \texttt{preference} function always says \texttt{unknown}. Write it
 so it gives the right answer on GNOME and on Plasma, and still says
-\texttt{unknown} anywhere else. The tests are the five lines from
-the previous section. Then check on the real desktops:
+\texttt{unknown} anywhere else. \texttt{test\_prefer.py} checks it
+with the five cases from the previous section and a few more, and
+also checks the parts that already work: \texttt{read\_ini}, the
+sample \texttt{kdeglobals}, and the installer from Part~1, run with
+a temporary home directory so your real one is not touched.
+
+<<bashfrag:run-prefer-tests>>=
+cd labs/ch30-desktops/projects/started
+python3 -m unittest -v test_prefer
+@
+
+In the started copy, \texttt{test\_gnome} and \texttt{test\_kde}
+fail and the other six pass; \texttt{test\_unknown} passes already,
+because a function that always says \texttt{unknown} is right about
+XFCE. The installer test is skipped if
+\texttt{desktop-file-validate} is missing. When the last line says \texttt{OK}, check on the real
+desktops:
 
 \begin{itemize}
 \item On GNOME, go to \texttt{projects/started} and run
@@ -691,7 +879,8 @@ the previous section. Then check on the real desktops:
 \end{itemize}
 
 <<bashfrag:prefer-kde-sample>>=
-XDG_CURRENT_DESKTOP=KDE python3 prefer.py sample-kdeglobals
+XDG_CURRENT_DESKTOP=KDE python3 prefer.py \
+    sample-kdeglobals
 @
 
 <<project:labs/ch30-desktops/README.md>>=
@@ -718,6 +907,11 @@ Remove it with:
     rm ~/.local/bin/notes
     rm ~/.local/share/applications/org.linuxbook.Notes.desktop
 
+Check the installer and the parts that already work:
+
+    cd labs/ch30-desktops/projects/started
+    python3 -m unittest -v test_prefer
+
 ## Part 2: light or dark
 
     python3 labs/ch30-desktops/projects/complete/prefer.py
@@ -729,7 +923,10 @@ the KDE path anywhere with the sample file:
     cd labs/ch30-desktops/projects/started
     XDG_CURRENT_DESKTOP=KDE python3 prefer.py sample-kdeglobals
 
-The last line should be `preference: dark`.
+The last line should be `preference: dark`. Run the tests (test_gnome
+and test_kde fail until you finish it):
+
+    python3 -m unittest -v test_prefer
 
 Notebook: `notebooks/ch30-desktops.ipynb`.
 @
@@ -756,6 +953,95 @@ Notebook: `notebooks/ch30-desktops.ipynb`.
 
 <<project:labs/ch30-desktops/projects/started/sample-kdeglobals>>=
 <<text:kdeglobals>>
+@
+
+<<project:labs/ch30-desktops/projects/complete/test_prefer.py>>=
+"""Tests for the desktops lab: python3 -m unittest -v test_prefer"""
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import prefer
+from prefer import kde_scheme, preference, read_ini
+
+HERE = Path(__file__).resolve().parent
+
+
+class PreferenceTest(unittest.TestCase):
+    def test_gnome(self):
+        self.assertEqual(
+            preference("GNOME", gnome="prefer-dark"), "dark")
+        self.assertEqual(
+            preference("ubuntu:GNOME", gnome="default"),
+            "light")
+        self.assertEqual(
+            preference("GNOME", gnome="prefer-light"),
+            "light")
+
+    def test_kde(self):
+        self.assertEqual(
+            preference("KDE", kde="BreezeLight"), "light")
+        self.assertEqual(
+            preference("KDE", kde="BreezeDark"), "dark")
+        self.assertEqual(
+            preference("kde", kde="BreezeClassic"), "light")
+
+    def test_unknown(self):
+        self.assertEqual(preference("XFCE"), "unknown")
+        self.assertEqual(preference(""), "unknown")
+        self.assertEqual(preference("GNOME"), "unknown")
+
+
+class SettingsTest(unittest.TestCase):
+    def test_read_ini_keeps_percent_and_case(self):
+        cfg = read_ini("[Desktop Entry]\nExec=kwrite %U\n")
+        self.assertEqual(cfg["Desktop Entry"]["Exec"],
+                         "kwrite %U")
+
+    def test_sample_kdeglobals_is_dark(self):
+        text = (HERE / "sample-kdeglobals").read_text()
+        self.assertEqual(kde_scheme(text), "BreezeDark")
+
+    def test_missing_key_means_breeze_light(self):
+        self.assertEqual(kde_scheme(""), "BreezeLight")
+
+    def test_no_gsettings_means_none(self):
+        with mock.patch.object(prefer.shutil, "which",
+                               return_value=None):
+            self.assertIsNone(prefer.gnome_scheme())
+
+
+@unittest.skipUnless(shutil.which("desktop-file-validate"),
+                     "needs desktop-file-utils")
+class InstallerTest(unittest.TestCase):
+    def test_install_into_a_temporary_home(self):
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home)
+            env.pop("XDG_DATA_HOME", None)
+            run = subprocess.run(
+                ["sh", str(HERE / "install-notes.sh"), "gtk"],
+                env=env, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            notes = Path(home, ".local", "bin", "notes")
+            self.assertTrue(os.access(notes, os.X_OK))
+            desk = Path(home, ".local", "share",
+                        "applications",
+                        "org.linuxbook.Notes.desktop")
+            entry = read_ini(desk.read_text())
+            self.assertEqual(
+                entry["Desktop Entry"]["Exec"], str(notes))
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch30-desktops/projects/started/test_prefer.py>>=
+<<project:labs/ch30-desktops/projects/complete/test_prefer.py>>
 @
 
 <<project:labs/ch30-desktops/projects/complete/prefer.py>>=
@@ -837,7 +1123,7 @@ preference: dark
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch29-exec>>=
+<<quiz:ch30-exec>>=
 {
   "question": "You set Exec=labs/ch29-toolkits/projects/complete/notes_gtk.py. The launcher shows Notes, but clicking it does nothing. Why?",
   "choices": [
@@ -852,7 +1138,7 @@ preference: dark
 }
 @
 
-<<quiz:ch29-configparser>>=
+<<quiz:ch30-configparser>>=
 {
   "question": "configparser.ConfigParser() with default settings fails on a real kdeglobals file. Which change fixes it?",
   "choices": [
@@ -867,7 +1153,7 @@ preference: dark
 }
 @
 
-<<quiz:ch29-default>>=
+<<quiz:ch30-default>>=
 {
   "question": "On a fresh Plasma 6 account, kdeglobals has no ColorScheme key. Which scheme is in use?",
   "choices": [
@@ -882,7 +1168,7 @@ preference: dark
 }
 @
 
-<<quiz:ch29-both>>=
+<<quiz:ch30-both>>=
 {
   "question": "You start the GTK notes window in a Plasma session. What happens?",
   "choices": [
@@ -897,7 +1183,7 @@ preference: dark
 }
 @
 
-<<quiz:ch29-path>>=
+<<quiz:ch30-path>>=
 {
   "question": "After the installer runs, command -v notes prints nothing on Debian. What is the most likely fix?",
   "choices": [
@@ -933,6 +1219,8 @@ you do not recognise, the KConfig documentation explains it.
 \item Icon Naming Specification. \url{https://specifications.freedesktop.org/icon-naming-spec/latest/}
 \item \texttt{man gsettings}. GSettings and dconf overview. \url{https://wiki.gnome.org/Projects/dconf}
 \item KConfig. \url{https://api.kde.org/frameworks/kconfig/html/index.html}
+\item GNOME Shell extensions guide. \url{https://gjs.guide/extensions/}
+\item Plasma widget tutorial. \url{https://develop.kde.org/docs/plasma/widget/}
 \end{itemize}
 
 \subsection{Glossary}
@@ -941,7 +1229,8 @@ you do not recognise, the KConfig documentation explains it.
 \paragraph{dconf.} The binary database where GNOME's settings are stored.
 \paragraph{Desktop.} Everything around the windows: panel, launcher, window borders, settings. GNOME and KDE Plasma are desktops.
 \paragraph{Desktop file.} A \texttt{.desktop} text file that tells a desktop a program's name, icon, and command. Also called a desktop entry.
-\paragraph{Display manager.} The program that shows the login screen and starts the session you choose. GDM and SDDM are display managers.
+\paragraph{Display manager.} The program that shows the login screen and starts the session you choose. GDM, SDDM, and Plasma Login Manager are display managers.
+\paragraph{Extension.} A small program the desktop's shell loads into itself to add or change part of the desktop. GNOME Shell extensions are JavaScript; Plasma's are called widgets and are QML.
 \paragraph{freedesktop.org.} The project where Linux desktops agree on shared standards such as desktop files and the base directories.
 \paragraph{GNOME Shell.} GNOME's shell: the top bar, the Activities overview, and the application search.
 \paragraph{GSettings.} GNOME's settings system: keys grouped in schemas, read and written with \texttt{gsettings}.
@@ -951,12 +1240,17 @@ you do not recognise, the KConfig documentation explains it.
 \paragraph{KRunner.} Plasma's search line, opened with Alt+Space.
 \paragraph{KWin.} Plasma's compositor and window manager.
 \paragraph{Mutter.} GNOME's compositor and window manager.
+\paragraph{gnome-extensions.} The command that lists, enables, disables, installs, and removes GNOME Shell extensions.
+\paragraph{kpackagetool6.} The command that lists, installs, and removes Plasma widgets and other KDE packages.
 \paragraph{PATH.} The list of directories the shell searches when you type a command name.
+\paragraph{Plasmoid.} A Plasma widget: a folder of QML and a \texttt{metadata.json} that the Plasma shell loads.
 \paragraph{Plasma.} KDE's desktop shell: panel, launcher, and desktop. Plasma 6 is built on Qt 6.
 \paragraph{Session.} Everything that starts when you log in and stops when you log out: compositor, shell, and background services.
 \paragraph{Shell (desktop).} The program that draws a desktop's own parts, such as the panel and the launcher. Not the same as a command shell.
 \paragraph{Wayland.} The modern display protocol between programs and the compositor. X11 is the older one, and XWayland runs X11 programs inside a Wayland session.
+\paragraph{X11.} The older display protocol, from 1987. Debian 13 still offers X11 sessions; Fedora 45 does not.
 \paragraph{XDG.} The name used for the freedesktop.org standards, from the X Desktop Group. \texttt{XDG\_CONFIG\_HOME} and \texttt{XDG\_CURRENT\_DESKTOP} come from them.
+\paragraph{XWayland.} A small X server that a Wayland compositor runs so that programs that speak only X11 still work.
 
 <<beamer:ch30>>=
 \title{Chapter 30}
@@ -969,8 +1263,9 @@ you do not recognise, the KConfig documentation explains it.
 \begin{frame}{A desktop, not a toolkit}
   \begin{itemize}
     \item The toolkit draws a window. The desktop draws everything around it.
-    \item Login screen: GDM or SDDM. Compositor: Mutter or KWin.
-    \item Shell: GNOME Shell or Plasma. Both speak Wayland.
+    \item Login screen: GDM, or SDDM or Plasma Login Manager. Compositor: Mutter or KWin.
+    \item Shell: GNOME Shell or Plasma. Both default to Wayland;
+      \texttt{echo \$XDG\_SESSION\_TYPE} says which.
   \end{itemize}
 \end{frame}
 \begin{frame}{Shared standards}
@@ -988,6 +1283,13 @@ you do not recognise, the KConfig documentation explains it.
     \item Plasma: text files, \texttt{kdeglobals}, read with \texttt{kreadconfig6}.
     \item Dark is \texttt{'prefer-dark'} on GNOME, \texttt{BreezeDark} on Plasma.
     \item No key in \texttt{kdeglobals} means \texttt{BreezeLight}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Extensions}
+  \begin{itemize}
+    \item GNOME: JavaScript in \texttt{\textasciitilde/.local/share/gnome-shell/extensions/}, managed with \texttt{gnome-extensions}.
+    \item Plasma: QML widgets in \texttt{\textasciitilde/.local/share/plasma/plasmoids/}, managed with \texttt{kpackagetool6}.
+    \item They run inside the shell: install one at a time, and know how to turn them off.
   \end{itemize}
 \end{frame}
 \begin{frame}{One program, both desktops}
