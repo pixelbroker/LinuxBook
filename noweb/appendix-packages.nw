@@ -1,26 +1,55 @@
 @ \chapter{Package management}
+\label{app:packages}
 
+
+Chapter~\ref{ch:install} had you update the system, open the
+software center, and turn on Flathub. It also warned you away from
+commands that pipe a download into a shell. This appendix is the
+reference behind those habits: what a package is, how \texttt{apt}
+and \texttt{dnf} keep track of packages, why the servers sign what
+they send you, and where Flatpak, Snap, and AppImage fit. It ends
+with a worked example that asks three questions about one program,
+on Debian and on Fedora, inside containers, so nothing on your own
+machine changes while you learn.
 
 % ===================================================================
-\section{The distribution's database}
+\section{Packages and repositories}
 % ===================================================================
 
-\notebooklink{appendix-packages}{Ask the distribution database to install a package, and to remove it.}
+\notebooklink{appendix-packages}{Name the package manager, then ask which package owns a command and what removing it would take with it.}
 
-A package is a set of files plus a record of what they depend on.
-The package manager is the program that installs them into known
-places and can remove them again. \texttt{apt} is Debian's and
-Ubuntu's. \texttt{dnf} is Fedora's and, on current Red Hat
-Enterprise Linux and its cousins, the same family. \texttt{pacman}
-is Arch's. They disagree about flags and agree about the idea: you
-do not copy a binary into \texttt{/usr/bin} by hand if the
-distribution ships it.
+A \emph{package} is one file that holds a program's files and a
+description of them: the package's name, its version, who maintains
+it, and which other packages it needs. On Debian and Ubuntu the file
+ends in \texttt{.deb}; on Fedora and Red Hat it ends in
+\texttt{.rpm}. You rarely see the files themselves. You ask for a
+name, and a program fetches the file and unpacks it.
 
-The database is why \texttt{apt remove} can undo \texttt{apt install},
-and why \texttt{dnf remove} can undo \texttt{dnf install}. A file
-that appears in no package is a file you must remember yourself.
-Prefer the database. The blue sidebars in this book give both the
-Debian line and the Fedora line when a chapter needs a package.
+That program is the \emph{package manager}. \texttt{apt} is
+Debian's and Ubuntu's. \texttt{dnf} is Fedora's and, on current
+Red Hat Enterprise Linux and its cousins, the same family.
+\texttt{pacman} is Arch's. They disagree about flags and agree about
+the idea. Each keeps a database of every package installed and every
+file each one put on the disk. Debian's lives under
+\texttt{/var/lib/dpkg}; Fedora's under \texttt{/usr/lib/sysimage/rpm}.
+The database is why \texttt{apt remove} can undo \texttt{apt
+install}, why an update knows which files to replace, and why you
+can ask, months later, where a file came from. A file you copied into
+\texttt{/usr/local/bin} by hand appears in no package. You have to
+remember it yourself.
+
+A \emph{repository} is a server, or a folder on one, that holds
+packages and an index of them. Your distribution runs several: one
+for the release, one for updates, one for security fixes. The word is
+doing double duty in this book, since a Git repository
+(Chapter~\ref{ch:git}) is something else entirely; the sentence should
+say which. Your machine keeps a copy of each repository's index, the
+list of names, versions, and dependencies, so that searching does not
+need the network. Refreshing that copy is the first half of every
+update.
+
+Before any of the commands below, find out which manager you have.
+The script prints the family.
 
 <<bash:which-pm>>=
 #!/bin/sh
@@ -35,33 +64,763 @@ else
 fi
 @
 
-<<cookbook:install-gdb>>=
+On Debian or Ubuntu it prints \texttt{debian-family apt}; on Fedora,
+\texttt{fedora-family dnf}; on a Mac, the last line.
+
+<<quiz:pkg-database>>=
 {
-  "title": "Install gdb the boring way",
-  "steps": [
-    "sudo apt install gdb",
-    "sudo dnf install gdb",
-    "sudo pacman -S gdb"
+  "question": "You copied a program into /usr/local/bin by hand. What does apt know about it?",
+  "choices": [
+    "Everything; apt scans /usr",
+    "Nothing; it is in no package",
+    "Only its version",
+    "Only who wrote it"
   ],
-  "note": "Use the one line that matches the previous script. The other two will fail, correctly, on a machine that does not have that manager. Refresh the package index first if the manager says it cannot find gdb (apt update, dnf check-update, pacman -Sy)."
+  "answer": 1,
+  "hint": "The database records what packages installed.",
+  "context": "The package database lists the files each package installed. A file you put there yourself is in no package, so no update replaces it and no remove deletes it."
 }
 @
 
-A language's own installer, \texttt{pip} or a toolchain fetched from
-the web, is a second database. Keep it inside a virtual environment
-or a project directory, as Chapter~\ref{ch:python} said, so it does not fight the
-distribution's Python. A container, in Appendix~\ref{app:containers},
-is another place to keep a userspace of packages with the program
-that needs them. When a tutorial tells you to \texttt{curl} a
-script into a shell, read the script. The package manager is the
-path that leaves a record.
+% ===================================================================
+\section{Dependencies}
+% ===================================================================
+
+Almost no program stands alone. Git needs the C library, a library
+for talking to web servers, Perl, and more. A \emph{dependency} is
+one of those needs, written into the package as a name and often a
+minimum version. When you install Git, the package manager reads the
+list, then \emph{their} lists, and installs the whole tree in the
+right order: work you would otherwise do by hand, and get wrong.
+
+Dependencies come in strengths. A hard dependency (Debian's
+\texttt{Depends}, rpm's \texttt{Requires}) must be present or the
+program will not run. A \emph{recommendation} (\texttt{Recommends}
+in both) is something most people want with it; both managers
+install recommendations by default, which is why installing Git
+brings an SSH client and a pager with it. A \emph{suggestion} is
+only a hint, and nothing installs it for you.
+
+The manager also remembers \emph{why} each package is there. A
+package you named is \emph{manual}. A package that came along as a
+dependency is \emph{automatic}. That record matters when you remove
+something. In the worked example, installing Git on a bare Debian
+system brought in 49 automatic packages; removing Git leaves those
+49 behind, and \texttt{apt autoremove} is the command that notices
+nothing needs them any more. Fedora's \texttt{dnf remove} does that
+second step for you.
+
+Dependencies also point backwards. The packages that need Git are
+its \emph{reverse dependencies}, and removing Git removes them too,
+because they could not work without it. Read the list before you say
+yes: a short command can propose removing your desktop.
+
+<<quiz:pkg-automatic>>=
+{
+  "question": "apt remove git finished. Why are 49 other packages still installed?",
+  "choices": [
+    "apt failed halfway",
+    "They came in for git; autoremove takes them",
+    "They are part of the kernel",
+    "apt never removes anything"
+  ],
+  "answer": 1,
+  "hint": "Manual or automatic?",
+  "context": "apt marks packages that came in as dependencies as automatic. apt remove takes only what you named; apt autoremove takes the automatic ones nothing needs now. dnf remove does both at once."
+}
+@
+
+% ===================================================================
+\section{Debian and Ubuntu: apt}
+% ===================================================================
+
+On Debian and Ubuntu you type \texttt{apt}. Under it are
+\texttt{dpkg}, which handles single package files, and the older
+\texttt{apt-get} and \texttt{apt-cache}. In scripts use
+\texttt{apt-get}, whose output is promised not to change. Commands that change the system need \texttt{sudo}
+(Chapter~\ref{ch:install}); commands that only ask do not.
+
+\subsection{Refresh, then upgrade}
+
+<<bashfrag:apt-refresh>>=
+sudo apt update
+apt list --upgradable
+sudo apt upgrade
+sudo apt full-upgrade
+@
+
+\texttt{apt update} downloads each repository's new index and changes
+no program; \texttt{list --upgradable} shows what is newer. \texttt{apt upgrade} installs the newer versions, and
+may add a new package that one of them now needs, but it never
+removes a package. \texttt{apt full-upgrade} may remove one, when
+that is the only way to finish, for instance when a library was
+renamed. That is why Chapter~\ref{ch:install} uses
+\texttt{full-upgrade}: within one Debian release it is the complete
+update. Both show their plan and ask \texttt{[Y/n]} first.
+
+\subsection{Find, read, install}
+
+<<bashfrag:apt-find>>=
+apt search --names-only '^git$'
+apt show git
+apt policy git
+sudo apt install git
+@
+
+\texttt{apt search} looks for a word in names and descriptions;
+\texttt{--names-only} and the pattern \texttt{\^{}git\$} (start,
+\texttt{git}, end) narrow it to the one package called
+\texttt{git}. \texttt{apt show} prints the package's record: its
+\texttt{Depends} and \texttt{Recommends} lines, its size, and on
+Debian~13 in December 2026, \texttt{Version: 1:2.47.3-0+deb13u1}.
+The version has three parts. The \texttt{1:} is an
+\emph{epoch}, a counter the packagers bump when the numbering scheme
+changes. \texttt{2.47.3} is Git's own version. \texttt{-0+deb13u1}
+is Debian's revision: the first Debian~13 update of that release.
+\texttt{apt policy} says which version is installed, which would be,
+and which repository each comes from.
+
+\subsection{Remove, purge, autoremove}
+
+<<bashfrag:apt-remove>>=
+sudo apt remove git
+sudo apt purge git
+sudo apt autoremove
+@
+
+\texttt{apt remove} deletes the package's files but keeps its
+configuration files in \texttt{/etc}, in case you install it again.
+\texttt{dpkg -l} marks such a package \texttt{rc}: removed, config
+remains. \texttt{apt purge} deletes the configuration too. Neither
+touches your own files in your home directory; those are yours.
+\texttt{apt autoremove} removes the automatic packages that nothing
+installed needs any more. All three print their plan first. Add
+\texttt{--simulate} (or \texttt{-s}) to see the plan without running
+it, and without \texttt{sudo}.
+
+\subsection{Hold a version, and ask about files}
+
+When an update breaks something and the fix is a week away, you can
+tell apt to leave one package alone:
+
+<<bashfrag:apt-hold>>=
+sudo apt-mark hold tree
+apt-mark showhold
+sudo apt-mark unhold tree
+@
+
+A held package is skipped by \texttt{upgrade} and \texttt{full-upgrade}.
+The commands print \texttt{tree set on hold.}, then the list of held
+packages (here, \texttt{tree}), then \texttt{Canceled hold on tree.}
+A held package gets no security fixes, so release it when the fix
+arrives. Three \texttt{dpkg} questions answer most others:
+
+<<bashfrag:dpkg-ask>>=
+dpkg -S /usr/bin/ls
+dpkg -L git | head
+dpkg -l git
+@
+
+\texttt{dpkg -S} searches the database for a file and prints the
+owner: \texttt{coreutils: /usr/bin/ls}. \texttt{dpkg -L} lists every
+file and folder a package installed; Git's list is 988 lines,
+\texttt{/usr/bin/git} among the first. \texttt{dpkg -l} prints one
+line of status per package: \texttt{ii} for installed, \texttt{rc}
+for removed with configuration left.
+
+<<quiz:apt-upgrade>>=
+{
+  "question": "Which of these may remove a package to finish an update?",
+  "choices": [
+    "apt update",
+    "apt upgrade",
+    "apt full-upgrade",
+    "apt list --upgradable"
+  ],
+  "answer": 2,
+  "hint": "One only reads; one only adds and replaces.",
+  "context": "apt update only refreshes the index. apt upgrade never removes. apt full-upgrade removes a package when that is the only way to complete the update, and shows you which."
+}
+@
+
+% ===================================================================
+\section{Fedora and Red Hat: dnf}
+% ===================================================================
+
+On Fedora, and on Red Hat Enterprise Linux, CentOS Stream,
+AlmaLinux, and Rocky Linux, the tool is \texttt{dnf}. Older books say
+\texttt{yum}. Fedora~41 replaced dnf with a rewrite called
+\emph{dnf5} and kept the command name, so on Fedora \texttt{dnf}
+\emph{is} dnf5; Red Hat Enterprise Linux still ships the older
+dnf~4. Most commands are the same in both. Where they differ, this
+section says so. The examples were run on Fedora~45 with dnf5
+version~5.4.6. Under dnf sits \texttt{rpm}, which installs and
+queries single package files, as \texttt{dpkg} does on Debian.
+
+\subsection{Refresh, upgrade, find}
+
+<<bashfrag:dnf-refresh>>=
+sudo dnf upgrade --refresh
+dnf check-upgrade
+dnf search git
+dnf info git
+sudo dnf install git
+@
+
+dnf refreshes an old index by itself; \texttt{--refresh} forces it. There is no separate \texttt{full-upgrade}:
+\texttt{dnf upgrade} already removes what an update requires.
+\texttt{dnf check-upgrade} lists available updates without
+installing them, and exits with status 100 when there are some.
+\texttt{dnf search} looks in names and summaries, and prints the
+exact match first. \texttt{dnf info} prints the record:
+\texttt{Version : 2.56.1}, \texttt{Release : 1.fc45}, and the
+repository it would come from, \texttt{updates}.
+
+\subsection{Remove, and what comes with it}
+
+<<bashfrag:dnf-remove>>=
+dnf remove --assumeno git
+sudo dnf remove git
+@
+
+\texttt{--assumeno} answers no for you, so the first line prints the
+whole plan and stops. dnf divides the plan into packages you named
+(\texttt{Removing:}), packages that need them
+(\texttt{Removing dependent packages:}), and packages that came in as
+dependencies and that nothing else needs now
+(\texttt{Removing unused dependencies:}). That last group is what
+\texttt{apt autoremove} would remove on Debian; dnf does it in the
+same step, because Fedora turns on a setting called
+\texttt{clean\_requirements\_on\_remove}. For Git on a bare Fedora~45
+the plan removes 88 packages and frees 145~MiB. If you want only the
+one package gone, add \texttt{--no-autoremove}.
+
+\subsection{History, and undo}
+
+dnf numbers every transaction (every install, remove, or upgrade) and
+keeps the list.
+
+<<bashfrag:dnf-history>>=
+dnf history list
+dnf history info last
+sudo dnf history undo last
+@
+
+\texttt{dnf history list} shows one numbered line per
+transaction. \texttt{dnf history info} shows one in
+full: each package and the reason it was installed, \texttt{User} for
+what you named and \texttt{Dependency} for what came along.
+\texttt{dnf history undo} does the opposite of one transaction, by
+number or with \texttt{last}: undoing a remove installs the same
+packages again. It needs the old versions to still be available from
+a repository, so undo is for this week's mistake, not last year's.
+apt has no undo. Its log, \texttt{/var/log/apt/history.log}, records
+what happened, and you reverse it by hand.
+
+\subsection{Groups and environments}
+
+A \emph{group} is a named set of packages, kept in the repository's
+index: development tools, a C compiler and its friends, a desktop. An
+\emph{environment} is a larger set built from groups, such as
+``Fedora Workstation'' or ``KDE Plasma Workspaces''; it is the choice
+the installer offers. dnf5 lists the two separately.
+
+<<bashfrag:dnf-groups>>=
+dnf group list
+dnf group info development-tools
+sudo dnf group install c-development
+dnf environment list
+@
+
+Each group has an \emph{ID}, such as \texttt{c-development}, the
+first column of \texttt{dnf group list}, and a display \emph{name},
+such as ``C Development Tools and Libraries.'' Use the ID. In dnf5, \texttt{group info} accepts either,
+but \texttt{group install} matches IDs only: on Fedora~45,
+\texttt{sudo dnf group install "Development Tools"} fails with
+\texttt{No match for argument}, and \texttt{sudo dnf group install
+development-tools} works. The older dnf~4 on Red Hat Enterprise
+Linux accepts the quoted name. (Guides older still say
+\texttt{groupinstall}, one word; dnf5 dropped that spelling.)
+
+The two groups do different jobs. \texttt{development-tools} is Git,
+patch, Subversion, and similar tools. \texttt{c-development} has
+\texttt{gcc}, \texttt{gcc-c++}, \texttt{make}, \texttt{gdb}, and
+\texttt{glibc-devel} as mandatory members, which makes it Fedora's
+nearest twin to Debian's \texttt{build-essential}.
+
+\subsection{Lock a version, and ask rpm}
+
+dnf's \texttt{apt-mark hold} is \texttt{versionlock}, built into dnf5;
+on dnf~4 install \texttt{python3-dnf-plugin-versionlock} first.
+
+<<bashfrag:dnf-versionlock>>=
+sudo dnf versionlock add bash
+dnf versionlock list
+sudo dnf versionlock delete bash
+@
+
+\texttt{add} prints \texttt{Adding versionlock on "bash =
+5.3.15-2.fc45".} A locked package, like a held one, gets no security
+fixes. Then \texttt{rpm}:
+
+<<bashfrag:rpm-ask>>=
+rpm -qf /usr/bin/ls
+rpm -ql git-core | head
+rpm -q --requires git
+@
+
+\texttt{rpm -qf} (query, file) prints the owner of a file, here
+\texttt{coreutils} with its version and processor family. \texttt{rpm -ql} (query,
+list) prints a package's files. \texttt{rpm -q --requires} prints what
+a package needs, as rpm writes it: sometimes a package name, often a
+file such as \texttt{/usr/bin/perl} or a capability such as
+\texttt{perl(Getopt::Long)}, which some package provides. The worked
+example turns those into package names.
+
+Package names sometimes differ between the two families. Debian's
+\texttt{libsdl2-dev} is Fedora's \texttt{SDL2-devel}: Debian ends a
+package of headers for compiling in \texttt{-dev}, Fedora in
+\texttt{-devel}. Debian's \texttt{sqlite3} is Fedora's
+\texttt{sqlite}. Debian's \texttt{python3-gi} is Fedora's
+\texttt{python3-gobject}. Debian's \texttt{build-essential} is
+Fedora's \texttt{c-development} group. The blue package sidebars in
+this book give both lines, so when a chapter's prose mentions only
+\texttt{apt}, the sidebar next to it still has the \texttt{dnf} line.
+
+<<quiz:dnf-group-id>>=
+{
+  "question": "dnf group install \"Development Tools\" says No match. What now?",
+  "choices": [
+    "Switch to apt",
+    "Install by the ID dnf group list shows",
+    "Add --nogpgcheck",
+    "Use groupinstall"
+  ],
+  "answer": 1,
+  "hint": "Each group has two labels.",
+  "context": "dnf5 group install matches group IDs, such as development-tools or c-development. The display name works for group info, and for install on the older dnf 4."
+}
+@
+
+% ===================================================================
+\section{Signatures and keys}
+% ===================================================================
+
+Every package you install runs code as root, during installation and
+afterwards. So the question ``did this file really come from Debian?''
+is the most important question the package manager asks. It answers
+with signatures.
+
+A \emph{signature} is a short block of data made from a file and a
+secret key that only the signer has. Anyone with the matching
+\emph{public} key can check two things: that the signer made the
+signature, and that the file has not changed by one bit since. The
+public key can be published everywhere; it lets you check, not sign.
+Your distribution's public keys came with the installer, whose image
+you checked in Chapter~\ref{ch:install}. Everything after that rests
+on them.
+
+Debian signs the index of each repository. The index lists a
+checksum for every package, so a signed index vouches for every
+package in it. The file that tells apt where to look,
+\texttt{/etc/apt/sources.list.d/debian.sources}, has a
+\texttt{URIs: http://deb.debian.org/debian} line and, next to it,
+\texttt{Signed-By:} and the key file. Notice the \texttt{http}, not
+\texttt{https}. It does not matter: a
+mirror, or anyone between you and it, can read what you download,
+but cannot change it without breaking the signature, and apt refuses
+an index whose signature does not check. Fedora signs each package
+instead. Its repository files, in \texttt{/etc/yum.repos.d} or, on
+current Fedora, \texttt{/usr/share/dnf5/repos.d}, say
+\texttt{gpgcheck=1} and name the key in a \texttt{gpgkey=} line,
+a file under \nolinkurl{/usr/share/pki/rpm-gpg/}.
+
+Two rules follow. First, when apt or dnf complains about a missing or
+bad signature (\texttt{NO\_PUBKEY}, or \texttt{GPG check FAILED}), do
+not make the message go away with \texttt{--allow-unauthenticated} or
+\texttt{--nogpgcheck}. Find out why. Usually it is an old key that a
+routine update replaces; occasionally it is the attack signatures
+exist to stop. Second, adding a key is a decision about trust. The
+key does not say the software is good. It says the holder of that key
+may now install and replace software on your machine, as root, on
+every future update.
+
+\maxim{A repository key is a promise to run, as root, whatever its owner signs.}
+
+<<quiz:pkg-signature>>=
+{
+  "question": "Why can Debian's mirrors use plain http safely?",
+  "choices": [
+    "Mirrors are run by Debian staff",
+    "apt checks the signed index, so a change is caught",
+    "http is encrypted",
+    "Packages are too big to alter"
+  ],
+  "answer": 1,
+  "hint": "Reading and changing are different attacks.",
+  "context": "A signature does not hide the file. It proves who made it and that it is unchanged. apt refuses an index whose signature fails, and the index carries a checksum for every package."
+}
+@
+
+% ===================================================================
+\section{PPAs, COPRs, and other extra repositories}
+% ===================================================================
+
+Chapter~\ref{ch:install} said not to add random PPAs or COPRs. Here
+is what they are, so the warning has a reason.
+
+A \emph{PPA}, a Personal Package Archive, is a repository that any
+Launchpad user can create and fill with Ubuntu packages. Adding one
+is one line, \texttt{sudo add-apt-repository ppa:someone/something},
+which installs that person's key and source. A \emph{COPR} is
+Fedora's version: a build service where anyone with a Fedora account
+can publish packages, added with \texttt{sudo dnf copr enable
+someone/project}. Both are useful. Both make the person who controls
+them a supplier of root-level software to your machine, under the
+rule in the previous section. The distribution has reviewed none of
+it.
+
+The risks are concrete. The owner, or whoever steals the account, can
+ship something harmful that your next update installs. A PPA can
+replace a library the whole system uses, not only the program you
+wanted. And an abandoned PPA stops getting security fixes and can
+make the next release upgrade fail.
+
+A company's repository for a browser or an editor
+(Chapter~\ref{ch:ide} meets one) is the same trade with a
+better-known owner. First check the distribution, then Flathub. If
+you do add a repository, write it down, and remove it when done:
+\texttt{sudo add-apt-repository --remove ppa:someone/something}, or
+\texttt{sudo dnf copr remove someone/project}.
+
+<<quiz:pkg-ppa>>=
+{
+  "question": "What does adding a PPA give its owner?",
+  "choices": [
+    "Read access to your home directory",
+    "Root-level installs on your updates",
+    "Nothing, until you reboot",
+    "One install, once"
+  ],
+  "answer": 1,
+  "hint": "Think about every future apt upgrade.",
+  "context": "A PPA or COPR is a repository with its own key. Each later update may bring whatever its owner signs, and it runs as root while it installs."
+}
+@
+
+% ===================================================================
+\section{Four ways to get an application}
+% ===================================================================
+
+There are four ways to install an application now, and each trades
+something.
+
+\begin{description}
+\item[Distribution package.] Built and checked by the
+  distribution's people, sharing libraries with everything else, and
+  updated with the system. The cost: a stable release carries the
+  version that was current when it froze, sometimes a year or two
+  old. For tools, libraries, and compilers, the right choice.
+\item[Flatpak.] A desktop application on a shared \emph{runtime}
+  of libraries, in a sandbox with permissions you can read and
+  change, usually from Flathub. Newer versions, the same on every
+  distribution. The cost: disk space, and a sandboxed development
+  tool may not see your compilers (Appendix~\ref{app:containers}).
+\item[Snap.] Canonical's format, built into Ubuntu. It bundles and
+  sandboxes like Flatpak, can also carry command-line tools, comes
+  from one store that Canonical runs, and updates itself. On Ubuntu,
+  \texttt{apt install firefox} installs a snap.
+\item[AppImage.] One file holding the program and its libraries:
+  download, \texttt{chmod +x}, run; delete it to uninstall. No
+  sandbox, no updates unless the program does them, and no repository
+  signature, so it is as trustworthy as the page you got it from.
+\end{description}
+
+A rule of thumb: the system and your tools from the distribution;
+desktop applications the distribution lacks, or has only in an old
+version, from Flathub; AppImage only from the program's own official
+site, and only when nothing else exists. Language package managers,
+\texttt{pip} and its relatives, are a fifth source with their own
+database. Keep them inside a virtual environment or a project folder,
+as Chapter~\ref{ch:python} said, so they never fight the
+distribution's copy of Python.
+
+<<quiz:pkg-appimage>>=
+{
+  "question": "Which of these is updated only if the program does it itself?",
+  "choices": [
+    "A distribution package",
+    "A Flatpak from Flathub",
+    "A snap",
+    "An AppImage"
+  ],
+  "answer": 3,
+  "hint": "Which one has no manager at all?",
+  "context": "apt, dnf, flatpak, and snapd each know what they installed and update it. An AppImage is a single file you downloaded; nothing tracks it."
+}
+@
+
+% ===================================================================
+\section{Updating as a habit}
+% ===================================================================
+
+Most break-ins use a hole that already had a fix
+(Chapter~\ref{ch:install}). The habit in full:
+
+\begin{enumerate}
+\item \textbf{Weekly, at least.} \texttt{sudo apt update \&\& sudo
+      apt full-upgrade}, or \texttt{sudo dnf upgrade --refresh}. Then
+      \texttt{flatpak update}, a separate database, and on Ubuntu
+      \texttt{sudo snap refresh}.
+\item \textbf{Read the plan.} A long list is normal. A removal of
+      something you use is not; answer \texttt{n} and find out why.
+\item \textbf{Restart after a new kernel,} or after an update to the
+      C library or systemd. Until you do, the old version keeps
+      running. The Software app says when; on Fedora,
+      \texttt{dnf needs-restarting} asks.
+\item \textbf{Upgrade the release in time.} Each release has an end
+      of life. Fedora's last about thirteen months, so you upgrade
+      yearly; Debian stable gets about three years of regular
+      support, and Ubuntu's long-term releases five.
+\end{enumerate}
+
+Clean up now and then with \texttt{sudo apt autoremove} and
+\texttt{flatpak uninstall --unused}.
+
+% ===================================================================
+\section{Worked example: who owns git?}
+% ===================================================================
+
+Here is the task. For one program, Git, answer three questions on
+Debian and on Fedora:
+
+\begin{enumerate}
+\item Which package owns the file you run?
+\item What does that package depend on, and what depends on it?
+\item What would removing it take with it?
+\end{enumerate}
+
+The answers are different on the two systems, and the differences are
+the lesson. You will ask in containers, throwaway Linux systems that
+start in a second and vanish when you exit
+(Appendix~\ref{app:containers}), so you can install and remove freely
+and your own machine never changes. If you have no container tool
+yet, read the outputs below; they are the real ones, from December
+2026.
+
+\subsection{The script}
+
+The script asks, and changes nothing. It finds the command's file,
+follows any symbolic links to the real file, and then uses whichever
+database is there. Read it once from top to bottom; each line is one
+of the commands from earlier in this appendix.
+
+<<bashfrag:owns>>=
+#!/bin/sh
+# owns.sh COMMAND: which package owns a command, what
+# it needs, what needs it, and what removing it would
+# take with it. It asks. It changes nothing.
+set -eu
+say() { printf '%-10s %s\n' "$1" "${2:-(none)}"; }
+words() { sort -u | xargs; }
+
+cmd=${1:?usage: owns.sh COMMAND}
+path=$(command -v "$cmd") || {
+  echo "no command called $cmd" >&2; exit 1; }
+path=$(readlink -f "$path")
+say file: "$path"
+
+if command -v dpkg >/dev/null 2>&1; then
+  pkg=$(dpkg -S "$path" | cut -d: -f1)
+  say package: "$pkg"
+  say needs: "$(apt-cache depends --important "$pkg" |
+    awk '/Depends:/ {print $2}' | words)"
+  say "needed by:" "$(apt-cache rdepends --installed \
+    "$pkg" | sed '1,2d; s/^ *|*//' | words)"
+  plan=$(apt-get remove --simulate "$pkg")
+  say removes: "$(echo "$plan" |
+    awk '/^Remv/ {print $2}' | xargs)"
+  extra=$(echo "$plan" |
+    sed -n '/no longer required/,/autoremove/p' |
+    sed '1d; $d' | wc -w | xargs)
+  say unused: "$extra other packages"
+elif command -v rpm >/dev/null 2>&1; then
+  pkg=$(rpm -qf --queryformat '%{NAME}\n' "$path")
+  say package: "$pkg"
+  say needs: "$(dnf -q repoquery --installed \
+    --providers-of=requires --queryformat '%{name}\n' \
+    "$pkg" | words)"
+  say "needed by:" "$(dnf -q repoquery --installed \
+    --whatrequires "$pkg" --queryformat '%{name}\n' |
+    words)"
+  plan=$(dnf remove --assumeno "$pkg" 2>&1 || true)
+  say removes: "$(echo "$plan" |
+    sed -n '/^Removing:/,/^Removing unused/p' |
+    awk '/^ / {print $1}' | xargs)"
+  extra=$(echo "$plan" |
+    sed -n '/^Removing unused/,/^$/p' |
+    awk '/^ / {n++} END {print n+0}')
+  say unused: "$extra other packages"
+else
+  echo "neither dpkg nor rpm is here" >&2
+  exit 1
+fi
+@
+
+\texttt{say} prints a label and a value, or \texttt{(none)};
+\texttt{words} sorts a list, drops repeats, and joins it onto one
+line. On Debian, \texttt{apt-cache depends --important} lists only
+hard dependencies, \texttt{rdepends --installed} the installed
+packages that need this one, and \texttt{apt-get remove --simulate}
+prints the removal plan: \texttt{Remv} lines for what would go, and a
+paragraph after \texttt{no longer required} for what
+\texttt{autoremove} would take next. On Fedora,
+\texttt{--providers-of=requires} turns rpm's requirements (files and
+capabilities) into package names, \texttt{--whatrequires} finds the
+reverse, and \texttt{dnf remove --assumeno} prints the plan and stops.
+(dnf~4 spells \texttt{--providers-of=requires} as \texttt{--requires
+--resolve}.)
+
+\subsection{On Debian}
+
+From the top of the book's folder, after \texttt{make} has written the
+lab files, start a Debian container with the lab's scripts visible,
+read-only, at \texttt{/lab}. Use \texttt{podman} or \texttt{docker};
+the words after it are the same.
+
+<<bashfrag:owns-debian-start>>=
+podman run --rm -it \
+  -v "$PWD/labs/appendix-packages/projects/complete":/lab:ro,Z \
+  docker.io/library/debian:stable bash
+apt-get update
+apt-get install -y git
+sh /lab/owns.sh git
+@
+
+The first command gives you a root prompt inside the container
+(\texttt{:ro,Z} is explained in Appendix~\ref{app:containers}); type
+the other three there.
+
+<<text:owns-debian>>=
+file:      /usr/bin/git
+package:   git
+needs:     git-man libc6 libcurl3t64-gnutls liberror-perl
+           libexpat1 libpcre2-8-0 perl zlib1g
+needed by: (none)
+removes:   git
+unused:    49 other packages
+@
+
+(The \texttt{needs} line is one line on screen.) The file is
+\texttt{/usr/bin/git} and the package is \texttt{git}: on Debian,
+the obvious answer. It has eight hard dependencies, and nothing
+installed needs it. Removing it removes it alone, and leaves
+49~packages that came in with it, Perl, an SSH client, and many
+libraries, for \texttt{autoremove}. Eight direct dependencies became
+49 because each dependency has its own, and recommendations were
+installed too. Now do it: \texttt{apt-get remove -y git}, and
+\texttt{dpkg -l git} shows \texttt{rc}; \texttt{apt-get autoremove
+-y} takes the 49; \texttt{apt-get purge -y git}, and \texttt{dpkg -l
+git} says \texttt{no packages found matching git}. Type
+\texttt{exit}; the container, and everything you did in it, is gone.
+
+\subsection{On Fedora}
+
+<<bashfrag:owns-fedora-start>>=
+podman run --rm -it \
+  -v "$PWD/labs/appendix-packages/projects/complete":/lab:ro,Z \
+  registry.fedoraproject.org/fedora:latest bash
+dnf install -y git
+sh /lab/owns.sh git
+@
+
+<<text:owns-fedora>>=
+file:      /usr/bin/git
+package:   git-core
+needs:     bash expat glibc less libcurl openssh-clients
+           openssl-libs pcre2 zlib-ng-compat
+needed by: git git-core-doc
+removes:   git-core git
+unused:    86 other packages
+@
+
+\textbf{The owner is not the package you installed.} You asked for
+\texttt{git}, and \texttt{/usr/bin/git} belongs to \texttt{git-core}.
+Fedora splits Git: \texttt{git-core} is the program,
+\texttt{git-core-doc} the documentation, \texttt{perl-Git} the Perl
+parts, and \texttt{git} is a small package of eight files that pulls
+in the rest. The owner comes from the database, never from the name
+you typed.
+
+\textbf{Reverse dependencies.} Because \texttt{git} needs
+\texttt{git-core}, removing \texttt{git-core} removes \texttt{git}
+too.
+
+\textbf{Unused dependencies go at once.} On Debian, 49 packages
+waited for \texttt{autoremove}. On Fedora, dnf removes the 86 in the
+same step: 88 packages in all, 145~MiB. Fedora also installed more to
+begin with, 88 against Debian's 50, partly because packages in its
+tree recommend extras that Debian's do not, such as \texttt{bat} and
+\texttt{7zip}; dnf lists those under \texttt{Installing weak
+dependencies}.
+
+Now remove it and take it back. After \texttt{dnf remove -y
+git-core}, \texttt{rpm -q git} says \texttt{package git is not
+installed}, and \texttt{dnf history list} shows the remove as one
+transaction that altered 88 packages. \texttt{dnf history undo -y
+last} installs the same 88 again, and \texttt{rpm -q git-core git}
+prints both packages' full names and versions.
+
+\subsection{What the example shows}
+
+The answers differed; the reasoning did not. The database knows each
+file's owner, each package's needs, and why each package is there.
+Versions will have moved by the time you run this; the shape of the
+answer will not. Try \texttt{ls} too. Debian says \texttt{needed by: (none)}
+even though everything needs it: \texttt{coreutils} is marked
+\emph{essential}, so no package bothers to list it. The script's
+\texttt{removes} line still says \texttt{coreutils}, because a
+simulation skips one check that a real removal makes: type
+\texttt{apt-get remove coreutils} and apt stops with \texttt{Removing
+essential system-critical packages is not permitted.}
+
+% ===================================================================
+\section{Lab}
+% ===================================================================
+
+\notebooklink{appendix-packages}{Finish which-pm.sh, then the Fedora half of owns.sh, and run both in containers.}
+
+The lab has two scripts. \texttt{which-pm.sh} in the started copy
+always prints \texttt{unknown}: make it detect apt, dnf, or pacman.
+\texttt{owns.sh} in the started copy answers on Debian and stops on
+Fedora: write the Fedora half, using \texttt{rpm -qf}, \texttt{dnf
+repoquery}, and \texttt{dnf remove --assumeno}, and check that it
+prints the six lines above in a Fedora container.
 
 <<project:labs/appendix-packages/README.md>>=
-# Lab: name the package manager
+# Lab: ask the package database
 
-    sh labs/appendix-packages/projects/complete/which-pm.sh
+1. Name the package manager:
 
-The started script always prints unknown. Detect apt, dnf, or pacman.
+        sh labs/appendix-packages/projects/complete/which-pm.sh
+
+   The started which-pm.sh always prints unknown.
+   Detect apt, dnf, or pacman.
+
+2. Ask who owns a command, in a container so nothing
+   changes on your machine:
+
+        podman run --rm -it \
+          -v "$PWD/labs/appendix-packages/projects/started":/lab:ro,Z \
+          registry.fedoraproject.org/fedora:latest bash
+        dnf install -y git
+        sh /lab/owns.sh git
+
+   The started owns.sh handles Debian only. Write the
+   Fedora half. Compare with projects/complete/owns.sh
+   and with the appendix's output.
+
+Notebook: `notebooks/appendix-packages.ipynb`.
 @
 
 <<project:labs/appendix-packages/projects/complete/which-pm.sh>>=
@@ -74,84 +833,49 @@ The started script always prints unknown. Detect apt, dnf, or pacman.
 echo "unknown"
 @
 
-% ===================================================================
-\section{Debian and Ubuntu: apt}
-% ===================================================================
+<<project:labs/appendix-packages/projects/complete/owns.sh>>=
+<<bashfrag:owns>>
+@
 
-On Debian and Ubuntu the tool you type is \texttt{apt}. The older
-name \texttt{apt-get} still works. The index of what the servers
-offer is refreshed with \texttt{apt update}. Installing a package
-and the packages it needs is \texttt{apt install}. Removing it is
-\texttt{apt remove}. Asking which package owns a file is
-\texttt{dpkg -S}, and listing what a package put on the disk is
-\texttt{dpkg -L}.
-
-<<bash:apt-common>>=
+<<project:labs/appendix-packages/projects/started/owns.sh>>=
 #!/bin/sh
-# The four verbs you will actually type.
-echo "sudo apt update"
-echo "sudo apt install gdb"
-echo "sudo apt remove gdb"
-echo "dpkg -S \$(command -v gdb)"
+# owns.sh COMMAND: which package owns a command, what
+# it needs, what needs it, and what removing it would
+# take with it. It asks. It changes nothing.
+set -eu
+say() { printf '%-10s %s\n' "$1" "${2:-(none)}"; }
+words() { sort -u | xargs; }
+
+cmd=${1:?usage: owns.sh COMMAND}
+path=$(command -v "$cmd") || {
+  echo "no command called $cmd" >&2; exit 1; }
+path=$(readlink -f "$path")
+say file: "$path"
+
+if command -v dpkg >/dev/null 2>&1; then
+  pkg=$(dpkg -S "$path" | cut -d: -f1)
+  say package: "$pkg"
+  say needs: "$(apt-cache depends --important "$pkg" |
+    awk '/Depends:/ {print $2}' | words)"
+  say "needed by:" "$(apt-cache rdepends --installed \
+    "$pkg" | sed '1,2d; s/^ *|*//' | words)"
+  plan=$(apt-get remove --simulate "$pkg")
+  say removes: "$(echo "$plan" |
+    awk '/^Remv/ {print $2}' | xargs)"
+  extra=$(echo "$plan" |
+    sed -n '/no longer required/,/autoremove/p' |
+    sed '1d; $d' | wc -w | xargs)
+  say unused: "$extra other packages"
+elif command -v rpm >/dev/null 2>&1; then
+  # TODO: the same five answers, from rpm -qf,
+  # dnf repoquery, and dnf remove --assumeno.
+  echo "Fedora: not written yet" >&2
+  exit 1
+else
+  echo "neither dpkg nor rpm is here" >&2
+  exit 1
+fi
 @
-
-The blue sidebars label that line Debian. Use it when
-\texttt{which-pm.sh} printed \texttt{debian-family apt}.
-
-% ===================================================================
-\section{Fedora and Red Hat: dnf}
-% ===================================================================
-
-On Fedora, and on current Red Hat Enterprise Linux, CentOS Stream,
-AlmaLinux, and Rocky Linux, the tool is \texttt{dnf}. Older books
-say \texttt{yum}. On a machine from the last several years,
-\texttt{dnf} is the command. Refreshing the index is
-\texttt{dnf check-update}, or simply the next install, which
-refreshes when it needs to. Installing is \texttt{dnf install}.
-Removing is \texttt{dnf remove}. Asking which package owns a file
-is \texttt{rpm -qf}, and listing a package's files is
-\texttt{rpm -ql}.
-
-A \emph{group} is a named set of packages. Development tools, a
-desktop, and some language stacks are groups. You install one with
-\texttt{dnf group install} and a quoted name:
-\texttt{sudo dnf group install "Development Tools"}. Older guides
-spell it \texttt{groupinstall}; Fedora's current dnf dropped that
-spelling. The blue
-sidebars in this book use a group when Debian's
-\texttt{build-essential} or a desktop task package has no single
-Fedora twin.
-
-<<bash:dnf-common>>=
-#!/bin/sh
-echo "sudo dnf check-update"
-echo "sudo dnf install gdb"
-echo "sudo dnf remove gdb"
-echo "rpm -qf \$(command -v gdb)"
-echo "sudo dnf group install \"Development Tools\""
-@
-
-<<cookbook:apt-and-dnf>>=
-{
-  "title": "The same install, two managers",
-  "steps": [
-    "sudo apt install gdb",
-    "sudo dnf install gdb",
-    "sudo apt remove gdb",
-    "sudo dnf remove gdb",
-    "dpkg -S $(command -v gdb)",
-    "rpm -qf $(command -v gdb)"
-  ],
-  "note": "Run the apt lines on Debian or Ubuntu. Run the dnf and rpm lines on Fedora or RHEL. The package name is often the same. When it is not, the sidebar in the chapter that needs the tool has both lines."
-}
-@
-
-Package names sometimes differ. Debian's \texttt{libsdl2-dev} is
-Fedora's \texttt{SDL2-devel}. Debian's \texttt{python3-gi} is
-Fedora's \texttt{python3-gobject}. Debian's \texttt{build-essential}
-is the Development Tools group. The sidebars already pick the
-Fedora name. When a chapter's prose mentions only \texttt{apt},
-the sidebar next to it still has the \texttt{dnf} line.
 
 % ===================================================================
 \section{Chapter quiz}
@@ -162,28 +886,43 @@ the sidebar next to it still has the \texttt{dnf} line.
   "question": "Why prefer the distribution's gdb over a copy you found on a website?",
   "choices": [
     "Website binaries are faster",
-    "The package is built for this system, its dependencies are recorded, and it can be removed",
+    "The package is built for this system, signed, its dependencies are recorded, and it can be removed",
     "gdb only runs from apt, never from dnf",
     "Packages are not executable"
   ],
   "answer": 1,
   "hint": "The database is the feature. The file is the payload.",
-  "context": "This is the checksum you run on an installer image, one level up. A package has a maintainer and a removal path. A loose binary has a story. apt and dnf are two managers that keep that database."
+  "context": "A package has a maintainer, a signature your system checks, a record of what it needs, and a removal path. A loose binary has a story."
 }
 @
 
-<<quiz:dnf-vs-apt>>=
+<<quiz:pkg-owner-fedora>>=
 {
-  "question": "You are on Fedora and need gdb. Which command matches this appendix?",
+  "question": "On Fedora you installed git. What does rpm -qf /usr/bin/git print?",
   "choices": [
-    "sudo apt install gdb",
-    "sudo dnf install gdb",
-    "sudo pacman -S gdb, because Fedora uses pacman",
-    "curl a binary into /usr/bin"
+    "git, because that is what you installed",
+    "git-core, the package that really holds the program",
+    "Nothing; rpm cannot see files",
+    "perl, because git needs it"
   ],
   "answer": 1,
-  "hint": "which-pm.sh printed fedora-family dnf. Use that manager.",
-  "context": "apt is Debian and Ubuntu. dnf is Fedora and current RHEL cousins. pacman is Arch. The package name is often the same. When it is not, the chapter sidebar has both lines."
+  "hint": "Fedora splits git into several packages.",
+  "context": "The package you name and the package that owns a file can differ. git on Fedora is a small package that depends on git-core. Ask the database, not the name you typed."
+}
+@
+
+<<quiz:pkg-remove-purge>>=
+{
+  "question": "dpkg -l shows rc next to a package. What does that mean?",
+  "choices": [
+    "Recently changed",
+    "Removed, but its configuration files remain",
+    "Ready to compile",
+    "Root can use it"
+  ],
+  "answer": 1,
+  "hint": "remove and purge differ in one way.",
+  "context": "apt remove keeps the package's files in /etc in case you reinstall it. apt purge removes them too. Neither touches your own files in your home directory."
 }
 @
 
@@ -191,27 +930,38 @@ the sidebar next to it still has the \texttt{dnf} line.
 \section{For more information}
 % ===================================================================
 
-The Debian Handbook's packaging chapter is the one to read for
-\texttt{apt}:
-\url{https://www.debian.org/doc/manuals/debian-handbook/packaging.en.html}.
-Fedora's documentation for \texttt{dnf} is
-\url{https://docs.fedoraproject.org/en-US/quick-docs/dnf/}.
-\texttt{man apt} and \texttt{man dnf} are enough for the verbs in
-this appendix.
+The Debian Handbook's chapters on the packaging system and on apt are
+the clearest long explanation of how a Debian system is put together.
+Fedora's documentation covers dnf5 and its changes from dnf~4. The
+manual pages are complete and, for these tools, readable:
+\texttt{man apt}, \texttt{man apt-get}, \texttt{man dpkg},
+\texttt{man dnf5}, \texttt{man dnf5-group}, \texttt{man rpm}.
 
 \subsection{References}
 
 \begin{itemize}
-\item Debian Handbook, chapter on the package manager.
-\item Fedora Docs, DNF.
-\item \texttt{man apt}, \texttt{man dnf}.
+\item Debian Handbook, ``Packaging System'' and ``Maintenance and
+      Updates: The APT Tools.''
+      \url{https://www.debian.org/doc/manuals/debian-handbook/}
+\item Debian Wiki, ``SecureApt,'' on signed repositories.
+      \url{https://wiki.debian.org/SecureApt}
+\item Fedora Docs, ``Using the DNF software package manager.''
+      \url{https://docs.fedoraproject.org/en-US/quick-docs/dnf/}
+\item DNF5 documentation, including ``Changes from DNF4.''
+      \url{https://dnf5.readthedocs.io/}
+\item Launchpad, Personal Package Archives.
+      \url{https://help.launchpad.net/Packaging/PPA}
+\item Fedora Copr. \url{https://copr.fedorainfracloud.org/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{apt.} Debian's and Ubuntu's package tool. \texttt{apt install} fetches a package and the packages it needs.
-\paragraph{dnf.} Fedora's package tool, and the one on current Red Hat Enterprise Linux and its cousins. \texttt{dnf install} is the twin of \texttt{apt install}. Older books call the same family \texttt{yum}.
-\paragraph{rpm.} The package file format and query tool on Fedora and RHEL. \texttt{rpm -qf} asks which package owns a file, the way \texttt{dpkg -S} does on Debian.
-\paragraph{Package.} A file the distribution ships: a program, its files, and a record of what it depends on.
-\paragraph{Repository.} Here, the distribution's collection of packages, not a Git repository. The word is doing double duty in this book. The sentence should say which.
-
+\paragraph{apt.} Debian's and Ubuntu's package tool. \texttt{apt install} fetches a package and the packages it needs; \texttt{apt-get} is the older spelling, for scripts.
+\paragraph{dnf.} Fedora's package tool, and the one on Red Hat Enterprise Linux and its cousins. On Fedora~41 and later it is dnf5. Older books call the same family \texttt{yum}.
+\paragraph{Dependency.} A package another package needs, written into it by name and often a minimum version. A reverse dependency is a package that needs this one.
+\paragraph{Group (dnf).} A named set of packages, such as \texttt{c-development}, installed with \texttt{dnf group install} and its ID. An environment is a larger set built from groups.
+\paragraph{Package.} A file the distribution ships: a program's files and a record of its version, maintainer, and dependencies.
+\paragraph{PPA.} A Personal Package Archive: an extra Ubuntu repository run by one Launchpad user. COPR is Fedora's equivalent.
+\paragraph{Repository.} Here, a server holding packages and a signed index of them, not a Git repository.
+\paragraph{rpm.} The package file format of Fedora and Red Hat, and the tool under dnf that queries it: \texttt{rpm -qf} asks which package owns a file, \texttt{rpm -ql} lists a package's files.
+\paragraph{Signature.} Data made from a file and a secret key, which anyone with the public key can check, proving who made the file and that it has not changed.

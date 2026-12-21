@@ -2,123 +2,629 @@
 \label{app:containers}
 
 
+The package manager in Appendix~\ref{app:packages} installs programs
+onto the machine you are sitting at. That is the right default. It
+is a poor fit when a program needs a different generation of a
+library than your distribution shipped, when you want to try
+something without changing your system, or when you want a whole
+class to have exactly the same tools. A container is one answer: a
+small Linux userspace, packed into an image, that runs on your
+kernel. A Flatpak is the same idea aimed at one desktop application.
+This appendix explains both, builds and runs a container, and then
+takes apart the container this book itself is tested in.
+
 % ===================================================================
-\section{A userspace you can carry}
+\section{What a container is}
 % ===================================================================
 
-The package manager in the previous appendix installs programs onto
-the machine you are sitting at. That is the right default. It is a
-poor fit when a program needs a different generation of a library
-than the one Debian shipped, or when you want the lab's packages on
-a machine whose packages you do not administer. A container is one
-answer. A Flatpak is the other, aimed at a desktop application
-rather than at a service.
+\notebooklink{appendix-containers}{Check a Containerfile for the two mistakes this appendix fixes.}
 
-A virtual machine pretends to be a whole computer, firmware and
-kernel included. A container does less. It is a process, or a small
-family of processes, running on the host's kernel, with its own
-idea of the filesystem, its own process ids, and often its own
-network. The kernel is shared, which is why a container starts
-quickly and why it is the wrong place to hide from a hostile
-program that can attack the kernel. Isolation here is about the
-files and the packages. It is a packaging boundary.
+Chapter~\ref{ch:install} described a virtual machine: a program that
+pretends to be a whole computer, with its own firmware, its own
+kernel, and a disk that is a file on the host. A container does much
+less. It is an ordinary process, or a small family of processes,
+running on the host's own kernel. What makes it a container is that
+the kernel shows it a different view of the machine.
 
-The old form of the idea is \texttt{chroot}, from Version 7 Unix in
-1979: run a process with a different directory as its root. FreeBSD
-jails, from Poul-Henning Kamp in 2000, made that a real boundary
-with its own users and its own network. Linux grew the same
-machinery as namespaces and as cgroups, the second of those from
-Paul Menage's work at Google, merged around 2007. Docker, shown by
-Solomon Hykes in 2013, wrapped that machinery in an image you could
-build from a short file and hand to someone else. In 2015 the Open
-Container Initiative took the image format and the runtime out of
-one company's hands, which is why Podman, from Red Hat in 2018, can
-run the images people still call Docker images. Podman does it
-without a daemon running as root.
+Two kernel features do that work. A \emph{namespace} gives a process
+its own private copy of one thing the kernel normally shares. A
+\textbf{mount} namespace gives it its own filesystems, so
+\texttt{/} can be a Debian tree on a Fedora host. A \textbf{PID}
+namespace gives it its own process numbers, starting at 1. A
+\textbf{network} namespace gives it its own interfaces and ports. A
+\textbf{user} namespace gives it its own user numbers, so it can be
+root inside and an ordinary user outside. A few more cover the host
+name and how processes signal each other.
+
+A \emph{cgroup}, a control group, limits and counts what a group of
+processes may use: memory, processor time, the number of processes.
+Namespaces decide what a container can \emph{see}; cgroups decide how
+much it can \emph{use}.
+
+With no second kernel, a container starts in a fraction of a second.
+The same fact is its weakness: a program that can attack the one
+kernel can attack every container and the host. A virtual machine is
+the stronger wall. Treat a container as a packaging boundary, not as a
+cage for a program you do not trust.
+
+You can see the shared kernel. The program below, run inside the
+container you will build in a moment, reports the system, the kernel,
+its own process number, and its user number.
+
+<<pyfrag:hello-box>>=
+import os
+import platform
+
+with open("/etc/os-release") as f:
+    info = dict(line.rstrip("\n").split("=", 1)
+                for line in f if "=" in line)
+
+print("system:", info["PRETTY_NAME"].strip('"'))
+print("kernel:", platform.release())
+print("pid:", os.getpid())
+print("user:", os.getuid())
+@
+
+<<text:hello-box-run>>=
+system: Debian GNU/Linux 13 (trixie)
+kernel: 6.12.54-linuxkit
+pid: 1
+user: 0
+@
+
+The system is Debian, because the container's files are Debian's.
+The kernel is whatever the host is running. On a Linux machine it
+matches what \texttt{uname -r} prints outside; a Fedora container on
+the same machine reports the same kernel. The output above came from
+a Mac, where Docker runs a small Linux virtual machine, and
+\texttt{linuxkit} is that machine's kernel: containers need a Linux
+kernel, so on a Mac or Windows there is always a hidden VM
+underneath. The process is number 1, because it is the first process
+in its PID namespace. The user is 0, root, inside the container.
+
+The idea is old: \texttt{chroot} in 1979, FreeBSD's jails in 2000,
+Linux's namespaces through the 2000s and cgroups, from Google, in
+2008. Docker, in 2013, wrapped them in an image you could build from
+a short file and hand to someone. The Open Container Initiative made
+the format a shared standard in 2015, which is why Podman runs the
+same images.
+
+<<quiz:ctr-kernel>>=
+{
+  "question": "A Debian container runs on a Fedora laptop. Whose kernel runs it?",
+  "choices": [
+    "Debian's, from the image",
+    "Fedora's, the host's",
+    "A kernel Docker downloads",
+    "None; containers need no kernel"
+  ],
+  "answer": 1,
+  "hint": "What does a container not bring?",
+  "context": "An image carries files, not a kernel. Every container on a Linux host uses the host's kernel, which is why it starts fast and why it is a weaker wall than a virtual machine."
+}
+@
+
+% ===================================================================
+\section{Images, layers, and registries}
+% ===================================================================
+
+An \emph{image} is a packed filesystem plus a little configuration:
+the command to run, the working directory, the user. A
+\emph{container} is one running copy of an image, with a thin
+writable layer on top where its changes go. You can start ten
+containers from one image. Deleting a container deletes its writable
+layer and nothing else; the image is untouched, and the next
+container starts clean. That is the property the worked example in
+Appendix~\ref{app:packages} relied on.
+
+An image is built in \emph{layers}. Each step of the recipe that
+changes files produces one layer, a record of just those changes, and
+the image is the stack. Layers are shared: ten images built on
+\texttt{debian:stable} store Debian once. And a rebuild reuses every
+layer whose step and inputs have not changed, which makes the second
+build of an image take seconds.
+
+A \emph{registry} is a server that stores images, as a repository
+stores packages. The big public one is Docker Hub,
+\texttt{docker.io}; others include \texttt{quay.io} and Fedora's own
+\texttt{registry.fedoraproject.org}. In the full name
+\texttt{docker.io/library/debian:stable}, \texttt{docker.io} is the
+registry, \texttt{library} the owner (Docker Hub's official images),
+\texttt{debian} the name, and the \emph{tag} after the colon picks a
+version. Tags move:
+\texttt{debian:stable} meant Debian~12 until the summer of 2025 and
+Debian~13 after, so the same name can give you a different system next
+year. A tag such as \texttt{debian:13} moves less. Docker lets you
+leave out the registry and the owner, and fills in
+\texttt{docker.io/library}. Podman, on Fedora, refuses to guess: two
+registries may both have an image called \texttt{debian}, and picking
+the wrong one is a way to run a stranger's software. In a terminal it
+asks you which; in a script or a build it fails with \texttt{short-name
+resolution enforced but cannot prompt without a TTY}. Write the full
+name, and both tools are happy.
+
+<<quiz:ctr-image-container>>=
+{
+  "question": "You delete a container. What happens to its image?",
+  "choices": [
+    "It is deleted too",
+    "Nothing; the next container starts from it clean",
+    "It keeps the container's changes",
+    "It is sent back to the registry"
+  ],
+  "answer": 1,
+  "hint": "The container's changes live in its own top layer.",
+  "context": "An image is read-only layers. A container adds one writable layer, and deleting the container deletes only that layer."
+}
+@
+
+% ===================================================================
+\section{Podman and Docker}
+% ===================================================================
+
+Two tools run these images on a Linux machine, and their commands are
+nearly word for word the same: \texttt{run}, \texttt{ps},
+\texttt{images}, \texttt{build}, \texttt{rm}. The difference is in how
+they are built.
+
+\textbf{Docker} has a \emph{daemon}, \texttt{dockerd}, a background
+service that runs as root and does the work the \texttt{docker}
+command asks for. Using it without \texttt{sudo} means joining the
+\texttt{docker} group, which Docker's documentation warns is
+equivalent to root: a member can mount the host's whole disk into a
+container. The package is \texttt{docker.io} on Debian and
+\texttt{moby-engine} on Fedora; Mac and Windows get Docker Desktop.
+
+\textbf{Podman} has no daemon. Each \texttt{podman} command starts the
+container itself, as you. It is \emph{rootless} by default: it puts
+the container in a user namespace in which root inside is your own
+account outside, and the other user numbers inside map to a private
+range of numbers set aside for you in \texttt{/etc/subuid} and
+\texttt{/etc/subgid}. A process that escapes a rootless container is
+you, not root. Rootless containers cannot listen on ports below 1024,
+and their images live in your home directory, under
+\texttt{\textasciitilde/.local/share/containers}. Fedora installs
+Podman by default; this book prefers it on Linux. The package
+\texttt{podman-docker} adds a \texttt{docker} command that runs
+Podman, for scripts that say \texttt{docker}.
 
 <<package:podman>>=
 {
   "name": "Podman",
   "install": "sudo apt install podman",
+  "fedora": "sudo dnf install podman",
   "home": "https://podman.io/",
   "docs": "https://docs.podman.io/",
-  "tour": "https://podman.io/",
-  "note": "The lab checks a recipe with Python. It does not pull an image and it does not start a container. Podman is the command you use on Debian when you want to.",
-  "fedora": "sudo dnf install podman"
+  "tour": "https://github.com/containers/podman/blob/main/docs/tutorials/podman_tutorial.md",
+  "note": "Usually already installed on Fedora. Runs containers without a root daemon. Add podman-docker if a script expects a docker command."
+}
+@
+
+A first container:
+
+<<bashfrag:ctr-first-run>>=
+podman run --rm docker.io/library/debian:stable echo hello
+podman run --rm -it docker.io/library/debian:stable bash
+@
+
+The first time, Podman downloads the image, about 50~MB, and then
+prints \texttt{hello}. \texttt{run} creates a container from the
+image and starts the command after the image name in it.
+\texttt{--rm} removes the container when the command ends. The second
+line adds \texttt{-i} (keep standard input open) and \texttt{-t}
+(give it a terminal), which together let you type into
+\texttt{bash} inside. Your prompt becomes \texttt{root@} and a short
+hexadecimal name, the container's ID. \texttt{exit} leaves, and
+\texttt{--rm} cleans up. With Docker, every line in this appendix is
+the same with \texttt{docker} in place of \texttt{podman}.
+
+A few more verbs cover daily use. \texttt{podman ps} lists running
+containers, and \texttt{ps -a} stopped ones too. \texttt{podman exec
+-it NAME bash} opens a shell inside a running container.
+\texttt{podman logs NAME} prints what its main process wrote.
+\texttt{podman stop NAME} asks it to finish, and after ten seconds
+insists. \texttt{NAME} is the last column of \texttt{ps}, or one you
+gave with \texttt{--name}.
+
+<<quiz:ctr-rootless>>=
+{
+  "question": "In a rootless Podman container you are root. Outside, who are you?",
+  "choices": [
+    "root, on the host too",
+    "Your own user account",
+    "Nobody; the process has no user",
+    "The docker group"
+  ],
+  "answer": 1,
+  "hint": "A user namespace maps numbers inside to numbers outside.",
+  "context": "Rootless Podman maps root inside the container to the user who started it. Docker's daemon runs as root, and the docker group is equivalent to root."
 }
 @
 
 % ===================================================================
-\section{An image, and a container}
+\section{A Containerfile}
 % ===================================================================
 
-An image is a packed filesystem plus the command that should run
-when the filesystem is started. A container is one running copy of
-that image. You can start two containers from one image, and
-throwing a container away does not throw the image away. The file
-Podman reads is a Containerfile. Docker calls the same file a
-Dockerfile. The four lines below are a whole one: a Debian base, a
-package, and a command.
+An image is built from a recipe. Podman calls the file a
+\emph{Containerfile}; Docker calls it a \emph{Dockerfile}; the
+contents are the same. Here is one that makes a Debian image with
+Python and the small program from the first section:
 
 <<text:containerfile>>=
-FROM debian:stable
-RUN apt-get install -y python3
-CMD ["python3"]
+FROM docker.io/library/debian:stable
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      python3 \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY hello.py .
+CMD ["python3", "hello.py"]
 @
 
-The lab uses a smaller checklist, one fact per line, so a program
-can see that the name, the base, the package, and the command are
-all present. It is the same four facts. It is not the file Podman
-builds.
+It has six instructions. \texttt{FROM} names the image to start from,
+by its full name. \texttt{RUN} runs a shell command in the image being
+built and keeps the files it changed as a new layer; the backslashes
+continue one command over several lines, and \texttt{\&\&} runs each
+part only if the one before succeeded. \texttt{WORKDIR} makes
+\texttt{/app} the current directory, for later steps and for the
+container. \texttt{COPY} copies \texttt{hello.py} from the folder you
+build in. \texttt{CMD} is the command a container runs if you name
+none, written as a list so no shell is involved.
 
-<<py:container-recipe>>=
-import json
+Each detail in the \texttt{RUN} step is there for a reason, and the
+first is the one that matters. A Debian image ships \emph{without}
+apt's index, to stay small, so \texttt{apt-get install} on its own
+fails: an earlier version of this appendix had exactly that bug, and
+building it stops with
 
-def fields(text):
-    found = {}
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        key, value = line.split(":", 1)
-        found[key.strip()] = value.strip()
-    return found
-
-def missing(found, needed):
-    absent = []
-    for name in needed:
-        if name not in found:
-            absent.append(name)
-    return absent
-
-recipe = """name: lab
-base: debian
-package: python3
-command: python3
-"""
-manifest = (
-    '{"app-id": "org.linuxbook.Lab",'
-    ' "runtime": "org.freedesktop.Platform",'
-    ' "command": "lab"}'
-)
-need = ("name", "base", "package", "command")
-flat = ("app-id", "runtime", "command")
-print(missing(fields(recipe), need))
-print(missing(json.loads(manifest), flat))
+<<text:containerfile-bug>>=
+E: Unable to locate package python3
 @
 
-Both lines print an empty list. An empty list means the required
-names were there.
+The fix is \texttt{apt-get update} first, \emph{in the same}
+\texttt{RUN}. If the update had its own \texttt{RUN}, its layer would
+be cached, and a rebuild months later could reuse a stale index that
+names package versions the servers no longer have. One \texttt{RUN}
+means the index is always fresh when the install reads it.
+\texttt{-y} answers yes, since nobody is there to type it.
+\texttt{--no-install-recommends} skips the recommended extras from
+Appendix~\ref{app:packages}, which an image rarely needs. And deleting
+\texttt{/var/lib/apt/lists} in the same step keeps the index, about
+20~MB, out of the layer.
 
-<<cookbook:run-container>>=
+Put the Containerfile and \texttt{hello.py} in one folder, and build
+and run from inside it:
+
+<<bashfrag:ctr-build>>=
+podman build -t hello-box .
+docker build -f Containerfile -t hello-box .
+podman run --rm hello-box
+podman image history hello-box
+@
+
+\texttt{-t} names the image. The dot is the \emph{build context},
+the folder whose files \texttt{COPY} may use. Podman finds a
+\texttt{Containerfile} there by itself; Docker looks only for
+\texttt{Dockerfile}, so it needs \texttt{-f Containerfile}. The run
+prints the four lines from the first section.
+\texttt{image history} shows the layers, newest first; in Docker it
+is \texttt{docker history}. Here is Docker's, cut to its last two
+columns, what made each layer and its size:
+
+<<text:hello-box-history>>=
+CMD ["python3" "hello.py"]                     0B
+COPY hello.py . # buildkit                  12.3kB
+WORKDIR /app                                8.19kB
+RUN /bin/sh -c apt-get update  && apt-get…  41.1MB
+# debian.sh --arch 'arm64' out/ 'stable'…    156MB
+@
+
+The bottom layer is Debian; the \texttt{RUN} added 41~MB. Change one line of \texttt{hello.py} and build
+again. Docker marks the \texttt{RUN} step \texttt{CACHED} and redoes
+only the \texttt{COPY}, so the second build takes a second or two.
+That is why the steps that change least go first.
+
+\maxim{Refresh the index and install in the same step, or the image remembers a list that the servers have forgotten.}
+
+% ===================================================================
+\section{Volumes and bind mounts}
+% ===================================================================
+
+A container's own changes vanish with it: a container that appends
+a line to \texttt{/tmp/log} and counts the lines prints \texttt{1}
+every time. To keep data, mount something in. A \emph{volume} is
+named storage that Podman or Docker manages, outside every container:
+
+<<bashfrag:ctr-volume>>=
+podman volume create notes
+podman run --rm -v notes:/data docker.io/library/debian:stable \
+  sh -c 'echo run >> /data/log; wc -l < /data/log'
+podman volume rm notes
+@
+
+Run the middle command twice and it prints \texttt{1}, then
+\texttt{2}: \texttt{-v notes:/data} mounts the volume at
+\texttt{/data}. A \emph{bind mount} instead puts a folder of yours
+into the container, to work on your files with its tools:
+
+<<bashfrag:ctr-bind>>=
+podman run --rm -it -v "$PWD":/work:Z -w /work \
+  docker.io/library/debian:stable bash
+@
+
+\texttt{-v "\$PWD":/work} mounts the current folder at
+\texttt{/work}, and \texttt{-w /work} starts there. A path on the
+left makes a bind mount; a plain name, a volume. \texttt{:ro} makes a
+mount read-only. On Fedora, SELinux labels keep containers out of your
+files, and \texttt{:Z} relabels the folder for this container; never
+use it on your whole home directory or a system folder.
+
+Ownership is the surprise. With rootful Docker on Linux, a file
+created as root inside the container is owned by root on your disk,
+and you will need \texttt{sudo} to delete it. With rootless Podman,
+root inside is you, so the file is yours, while a non-root user inside
+maps to one of your private numbers and leaves files you cannot
+easily delete. \texttt{--userns=keep-id} makes Podman run the
+container as your own user number instead. Docker Desktop on a Mac
+translates ownership for you, which is why a file made inside shows
+up as yours there.
+
+<<quiz:ctr-volume>>=
 {
-  "title": "Run a container, on your machine",
-  "steps": [
-    "sudo apt install podman",
-    "sudo dnf install podman",
-    "podman run --rm docker.io/library/debian:stable echo hello"
+  "question": "A container wrote to /tmp/log and exited with --rm. Where is the file?",
+  "choices": [
+    "In the image",
+    "In your /tmp",
+    "Gone, with the container's layer",
+    "In the registry"
   ],
-  "note": "Use the apt line on Debian or Ubuntu, or the dnf line on Fedora or RHEL. The image is the public Debian image. The container prints hello and is removed. The lab does not run this. A program you do not trust does not become safe because it is inside a container: it still uses the host kernel."
+  "answer": 2,
+  "hint": "Was anything mounted there?",
+  "context": "Without a volume or bind mount, a container's changes live in its own writable layer and are deleted with it."
+}
+@
+
+% ===================================================================
+\section{Ports}
+% ===================================================================
+
+A container has its own network namespace, so a server inside it
+listens on the container's ports, not yours. \texttt{-p} publishes
+one:
+
+<<bashfrag:ctr-port>>=
+podman run -d --name web -p 127.0.0.1:8080:8000 hello-box \
+  python3 -m http.server 8000
+curl -s http://127.0.0.1:8080/ | head -3
+podman stop web
+podman rm web
+@
+
+\texttt{-d} runs the container in the background. The command after
+the image name replaces its \texttt{CMD}: here, Python's web server
+(Chapter~\ref{ch:net}) on port 8000 inside. \texttt{-p
+127.0.0.1:8080:8000} connects port 8080 on your machine to it, and
+\texttt{curl} prints \texttt{<!DOCTYPE HTML>}, the start of a
+directory listing. \texttt{podman ps} shows the mapping as
+\texttt{127.0.0.1:8080->8000/tcp}.
+
+The \texttt{127.0.0.1} matters. Without it, \texttt{-p 8080:8000}
+publishes on every network interface, so any computer on the same
+Wi-Fi can reach the server. Docker's rootful daemon also writes its
+own firewall rules, which take effect before a firewall such as
+\texttt{ufw} gets a say. Publish to \texttt{127.0.0.1} unless you mean
+to share. Rootless Podman cannot publish ports below 1024; use 8080,
+not 80.
+
+% ===================================================================
+\section{Cleaning up}
+% ===================================================================
+
+<<bashfrag:ctr-clean>>=
+podman system df
+podman image rm hello-box
+podman image prune
+podman system prune
+@
+
+\texttt{system df} sums up what images, containers, volumes, and the
+build cache use; \texttt{ps -a} with \texttt{rm}, and \texttt{images}
+with \texttt{image rm}, find and delete single ones.
+\texttt{image prune} deletes \emph{dangling} images, the unnamed
+leftovers of rebuilds. \texttt{system prune} deletes all stopped
+containers, unused networks, dangling images, and the build cache,
+after a confirmation; add \texttt{-a} to delete every image no
+container uses, and \texttt{--volumes} to delete unused volumes too.
+Volumes are left out by default because they hold data.
+
+On a Mac, Docker Desktop keeps everything inside one large file, its
+virtual machine's disk, \texttt{Docker.raw}, under
+\nolinkurl{~/Library/Containers/com.docker.docker/}. Finder may report
+its maximum size, not what it uses. Deleting files inside a running
+container frees nothing; deleting images and containers does, so
+\texttt{docker system prune} is the tool there too. The maximum is a
+slider in Docker Desktop's settings, and lowering it deletes the file
+and everything in it.
+On Linux the files live in \texttt{/var/lib/docker} for Docker and,
+for rootless Podman, in your home directory.
+
+<<quiz:ctr-prune>>=
+{
+  "question": "What does system prune leave alone by default?",
+  "choices": [
+    "Stopped containers",
+    "Dangling images",
+    "Named volumes",
+    "The build cache"
+  ],
+  "answer": 2,
+  "hint": "Which of these holds your data?",
+  "context": "Prune deletes things that are cheap to recreate. Volumes may hold a database or your work, so they go only with --volumes."
+}
+@
+
+% ===================================================================
+\section{Worked example: the book's own test container}
+% ===================================================================
+
+This book's shell examples are meant for Linux, and its author writes
+it on a Mac, whose \texttt{sed}, \texttt{date}, and \texttt{script}
+differ from yours. So the book carries its own Linux, in two files in
+\texttt{tools/linux-test}, and every shell chunk is checked there.
+Chapter~\ref{ch:ide} mentioned them; here they are line by line.
+
+\subsection{The Dockerfile}
+
+<<text:linux-test-dockerfile>>=
+# A small Debian for testing the book's shell code on real Linux:
+# bash 5, zsh, tcsh, util-linux script, GNU coreutils, sed, and awk.
+# TeX is left out; the PDF builds on the host.
+FROM debian:stable-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      bash zsh tcsh bsdutils util-linux coreutils findutils grep sed \
+      gawk git python3 make noweb procps less file ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+# A user whose home is inside the container, so a test never touches
+# the host's home directory.
+RUN useradd --create-home --shell /bin/bash tester
+USER tester
+WORKDIR /book
+@
+
+The comments say what the image is for, and why TeX, hundreds of
+megabytes, is left out: the PDF is built on the host.
+\texttt{FROM debian:stable-slim} starts from Debian's \emph{slim}
+image, which also drops manual pages; the short name works because the
+book uses Docker, and Podman would want
+\texttt{docker.io/library/debian:stable-slim}. The first \texttt{RUN}
+is the update, install, delete pattern from the Containerfile section,
+and its list is the book's needs: three shells, so a chunk can be
+checked in each; util-linux's \texttt{script}; GNU's
+\texttt{coreutils}, \texttt{sed}, \texttt{grep}, and \texttt{gawk},
+the versions a Linux reader has; Git, Python, \texttt{make}, and
+\texttt{noweb} for the labs; and \texttt{ca-certificates} so Git and
+Python can check HTTPS servers. \texttt{useradd --create-home} makes an
+ordinary user, \texttt{tester}, whose home directory,
+\texttt{/home/tester}, exists \emph{inside the image}. \texttt{USER
+tester} makes every container run as that user instead of root, and
+\texttt{WORKDIR /book} is where the repository will be mounted.
+
+\subsection{The script}
+
+<<text:linux-test-run>>=
+#!/bin/sh
+# Run a command in the Linux test container, with this repository
+# mounted read-write at /book and HOME at /home/tester inside the
+# container. Builds the image the first time.
+#   tools/linux-test/run.sh bash -c 'echo $BASH_VERSION'
+#   OFFICE=1 tools/linux-test/run.sh soffice --version
+set -eu
+here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+root=$(CDPATH= cd -- "$here/../.." && pwd)
+image=linuxbook-test
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  docker build -t "$image" "$here"
+fi
+# OFFICE=1 adds LibreOffice, the SQLite ODBC driver, and pandas.
+if [ "${OFFICE:-0}" = 1 ]; then
+  if ! docker image inspect linuxbook-office >/dev/null 2>&1; then
+    docker build -t linuxbook-office -f "$here/Dockerfile.office" "$here"
+  fi
+  image=linuxbook-office
+fi
+exec docker run --rm -i -v "$root":/book -w /book "$image" "$@"
+@
+
+\texttt{set -eu} stops at the first failing command or unset
+variable (Chapter~\ref{ch:shell}). \texttt{here} is the folder the
+script lives in, as a full path, wherever you run it from
+(\texttt{CDPATH=} switches off a setting that could send \texttt{cd}
+elsewhere), and \texttt{root} is two levels up, the top of the
+repository. \texttt{docker image inspect} succeeds if the image
+exists; if not, \texttt{docker build} builds it, so the first run
+takes a few minutes and later ones start at once. \texttt{OFFICE=1}
+picks a second, larger image for the chapters that drive LibreOffice;
+\texttt{\$\{OFFICE:-0\}} means ``\texttt{OFFICE}, or \texttt{0} if
+unset,'' which \texttt{set -u} needs.
+
+The last line does the work. \texttt{exec} replaces the script with
+the container, so the container's exit status becomes the script's.
+\texttt{--rm} throws the container away afterwards; \texttt{-i} passes
+standard input through; \texttt{-v "\$root":/book} bind-mounts the
+repository read-write, and \texttt{-w /book} starts there.
+\texttt{"\$@"} is every argument you gave \texttt{run.sh}, passed on
+untouched as the command.
+
+\subsection{Running it}
+
+From the top of the repository:
+
+<<bashfrag:linux-test-try>>=
+tools/linux-test/run.sh sh -c 'whoami; echo "HOME=$HOME"; pwd'
+tools/linux-test/run.sh bash -c 'echo $BASH_VERSION'
+tools/linux-test/run.sh sh -c 'touch ~/marker; ls ~'
+tools/linux-test/run.sh sh -c 'ls -A ~'
+tools/linux-test/run.sh sh -c 'exit 3'; echo "status $?"
+echo 'echo from stdin' | tools/linux-test/run.sh sh
+@
+
+<<text:linux-test-output>>=
+tester
+HOME=/home/tester
+/book
+5.2.37(1)-release
+marker
+.bash_logout
+.bashrc
+.profile
+status 3
+from stdin
+@
+
+Read the output against the script. The user is \texttt{tester} and
+the home is \texttt{/home/tester}, from the Dockerfile. The folder is
+\texttt{/book}, the repository. Bash is version 5.2, Debian's, not the
+Mac's 3.2. The third line made a file called \texttt{marker} in the
+home directory, and the fourth, a new container, no longer has it:
+only Debian's three starting files. The exit status~3 came through
+\texttt{exec}, and the piped line came through \texttt{-i}.
+
+\subsection{Why the home lives inside}
+
+The book has programs that write to your home directory: scrimshell's
+logs, dotfiles, \texttt{\textasciitilde/.plan}. Testing them on the
+author's Mac would write to the author's real home. In the container,
+\texttt{HOME} is \texttt{/home/tester}, a folder that exists only in
+the container's writable layer. A test can create, overwrite, and
+delete there freely, and \texttt{--rm} erases all of it, so every test
+starts from the same empty home and none can depend on what an
+earlier one left. The repository is the only thing shared, and Git
+shows every change a test makes to it. Chapter~\ref{ch:agents} uses
+the same container to give an AI agent somewhere to work for the same
+reason: it can touch the repository, which Git can undo, and nothing
+else.
+
+Under rootless Podman, with \texttt{podman-docker} supplying the
+\texttt{docker} command, two things would change: the full image name,
+and \texttt{--userns=keep-id} on the \texttt{run} line, because
+\texttt{tester}, user~1000 inside, otherwise maps to one of your
+private numbers and may not be allowed to write in \texttt{/book}.
+The book's tests run with Docker on a Mac; these two changes follow
+Podman's documentation and have not been run here.
+
+<<quiz:ctr-linux-test-home>>=
+{
+  "question": "Why does run.sh's container use /home/tester and not your home?",
+  "choices": [
+    "Docker cannot mount home directories",
+    "So tests never write to your real home",
+    "tester is faster than root",
+    "The Mac has no home directory"
+  ],
+  "answer": 1,
+  "hint": "What do the book's programs write to?",
+  "context": "The home lives in the container's writable layer, so --rm erases it. Only /book, the repository, is shared, and Git shows every change."
 }
 @
 
@@ -126,65 +632,139 @@ names were there.
 \section{Flatpak}
 % ===================================================================
 
-Flatpak is a format for desktop applications. Alexander Larsson
-began it as xdg-app in 2015, and the project took the name Flatpak
-in 2016. Where a container image often carries a whole userspace for
-one service, a Flatpak app names a runtime it shares with other
-apps: a Freedesktop runtime, a GNOME one, or a KDE one. The app
-carries what is peculiar to it. The runtime carries the libraries
-the desktop already agreed on.
+Flatpak applies the same kernel features to one desktop application.
+Alexander Larsson began it as xdg-app in 2015, and it took the name
+Flatpak in 2016. Chapter~\ref{ch:install} turned on Flathub; this
+section explains what you turned on.
 
-The sandbox is bubblewrap. The app sees a filesystem that is mostly
-the runtime and its own files. A permission has to say when it may
-also see your home directory, the network, or a device. A file
-dialog goes through a portal, a small helper outside the sandbox, so
-the app can ask for one file without being handed the directory.
-That list of permissions is the point of the format. An app with
-permission to read all of your home directory is an app you have
-chosen to trust with your home directory.
+\subsection{Applications and runtimes}
 
-\texttt{apt} or \texttt{dnf} remains how you install the system.
-Flatpak is how you install an application that is not packaged for
-your distribution, or that you want kept to those permissions.
-Snap, from Ubuntu, is a second system with the same ambition and a
-different store. This appendix follows Flatpak.
+A Flatpak app has an ID in reversed domain-name form, such as
+\texttt{org.gnome.Calculator}. An app does not carry a whole system.
+It names a \emph{runtime}, a shared set of libraries, and carries only
+what is peculiar to itself. There are a few runtimes: the Freedesktop
+one at the base, GNOME's and KDE's built on it. Each has a
+\emph{branch} named for its release, such as \texttt{51} for GNOME or
+\texttt{26.08} for Freedesktop. Two apps that name the same runtime
+share one copy of it. The first app is expensive: installing the
+Calculator on an empty system in December 2026 brought the GNOME~51
+runtime, graphics drivers, and codecs with it, 2.5~GB in all. The next
+GNOME app costs a few megabytes.
+
+\subsection{The sandbox}
+
+When an app runs, a small program called \texttt{bubblewrap} builds
+its world from namespaces: a filesystem that is the runtime, the app,
+and the app's own data folder,
+\texttt{\textasciitilde/.var/app/}\textit{ID}, and little else. By
+default the app cannot see your files, the network, or your devices.
+Each of those is a \emph{permission} the app's author asks for in its
+manifest, and you can read and change the list:
+
+<<text:calculator-permissions>>=
+[Context]
+shared=ipc;network;
+sockets=fallback-x11;wayland;
+devices=dri;
+@
+
+That is what \texttt{flatpak info} printed for the Calculator, with
+\texttt{--show-permissions}. The Calculator may use the network (for
+currency rates), may draw windows through Wayland or, failing that,
+X11, and may use the graphics card (\texttt{dri}). It has no
+\texttt{filesystems} line, so it sees none of your files. An app that
+says \texttt{filesystems=home} can read and write your whole home
+directory, and \texttt{host} means nearly the whole disk. Flathub shows
+the list on each app's page, and marks broad ones. Read it before you
+install.
+
+The sandbox is made of the same namespaces as a container. Tested
+inside an unprivileged container for this appendix, \texttt{flatpak
+install} worked but \texttt{bubblewrap} stopped with \texttt{Creating
+new namespace failed: Operation not permitted}.
+
+\subsection{Portals}
+
+An editor that cannot see your files is useless; one that sees all
+of them is a risk. A \emph{portal} is the way between: a service
+outside the sandbox that shows you the ordinary file dialog and makes
+the file you pick, and only that file, visible to the app. Other
+portals open links, take screenshots, and print. GTK and Qt apps use
+them automatically. The difference is that you, not the app, chose
+the file.
+
+\subsection{Installing, running, and changing permissions}
 
 <<package:flatpak>>=
 {
   "name": "Flatpak",
   "install": "sudo apt install flatpak",
+  "fedora": "sudo dnf install flatpak",
   "home": "https://flatpak.org/",
   "docs": "https://docs.flatpak.org/",
-  "tour": "https://flatpak.org/",
-  "note": "Flathub is a public store of Flatpak applications. The lab checks a tiny manifest. It does not install an application.",
-  "fedora": "sudo dnf install flatpak"
+  "tour": "https://flathub.org/setup",
+  "note": "Fedora Workstation has it already. Flathub's setup page has the one-time remote-add line for each distribution. Restart after the first install so the software center sees Flathub."
 }
 @
 
-A manifest names the application id, the runtime, and the command.
-The checklist in the previous section accepts the same three names
-as JSON.
-
-<<text:flatpak-manifest>>=
-{
-  "app-id": "org.linuxbook.Lab",
-  "runtime": "org.freedesktop.Platform",
-  "runtime-version": "24.08",
-  "sdk": "org.freedesktop.Sdk",
-  "command": "lab"
-}
+<<bashfrag:flatpak-use>>=
+flatpak remote-add --if-not-exists flathub \
+  https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install flathub org.gnome.Calculator
+flatpak run org.gnome.Calculator
+flatpak list --app
+flatpak info --show-permissions org.gnome.Calculator
+flatpak update
+flatpak uninstall org.gnome.Calculator
+flatpak uninstall --unused
 @
 
-<<cookbook:flatpak-calc>>=
+\texttt{remote-add} adds Flathub once, at the address Flathub's setup
+page gives. \texttt{install} names the remote and the app ID, lists
+what it will download, runtimes included, and asks; add
+\texttt{--user} to install into your home directory instead of
+system-wide. \texttt{run} starts an app by ID (it is also in your
+menu). \texttt{list --app} leaves out runtimes. \texttt{update} is
+the separate step in Appendix~\ref{app:packages}'s habit.
+\texttt{uninstall} keeps the app's data in
+\texttt{\textasciitilde/.var/app} unless you add
+\texttt{--delete-data}, and \texttt{--unused} removes runtimes no app
+needs.
+
+To change an app's permissions, use \texttt{flatpak override}:
+
+<<bashfrag:flatpak-override>>=
+flatpak override --user --nofilesystem=home org.example.Editor
+flatpak override --user --filesystem=xdg-documents:ro org.example.Editor
+flatpak override --user --show org.example.Editor
+flatpak override --user --reset org.example.Editor
+@
+
+The first line takes away an app's access to your home directory. The
+second gives it your Documents folder, read-only (\texttt{:ro}).
+\texttt{--show} prints your overrides, such as
+\texttt{filesystems=!home;}, where \texttt{!} means taken away, and
+\texttt{--reset} removes them all. \texttt{--user} keeps the change
+to your account. Taking a permission away can break an app that
+needed it; \texttt{--reset} is the way back.
+
+Flatseal, a Flatpak whose ID is
+\nolinkurl{com.github.tchx84.Flatseal}, does the same with switches:
+it lists every app and every permission, and writes the same
+overrides.
+
+<<quiz:flatpak-portal>>=
 {
-  "title": "Install a Flatpak calculator",
-  "steps": [
-    "sudo apt install flatpak",
-    "sudo dnf install flatpak",
-    "flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo",
-    "flatpak install flathub org.gnome.Calculator"
+  "question": "A sandboxed editor has no filesystem permission. How does it open your essay?",
+  "choices": [
+    "It cannot",
+    "A portal shows the file dialog and passes in only the file you pick",
+    "It asks for your password",
+    "It copies your home directory first"
   ],
-  "note": "Use the apt or dnf line for your distribution. The remote is added once. The install fetches a runtime if you do not already have it. Remove the app with flatpak uninstall org.gnome.Calculator. Read the permission list before you grant a filesystem."
+  "answer": 1,
+  "hint": "Who chooses the file?",
+  "context": "A portal is a service outside the sandbox. The dialog is yours; the app receives one file, not the folder."
 }
 @
 
@@ -192,64 +772,158 @@ as JSON.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{appendix-containers}{Add the missing command so the recipe check prints two empty lists.}
+\notebooklink{appendix-containers}{Add the rule that catches apt-get install without apt-get update, then build the image.}
 
-The complete check prints two empty lists: the recipe has its four
-names, and the manifest has its three. The started recipe has no
-command. Add it.
+The lab folder has the Containerfile and \texttt{hello.py} from this
+appendix, and a short Python program that checks a Containerfile for
+the two mistakes this appendix fixed: a \texttt{FROM} without a
+registry, and an \texttt{apt-get install} whose \texttt{RUN} has no
+\texttt{apt-get update} before it. It is not a full parser, just two
+rules.
+
+<<py:container-lint>>=
+def steps(text):
+    """Instructions, as (WORD, rest)."""
+    joined = text.replace("\\\n", " ")
+    found = []
+    for line in joined.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            word, _, rest = line.partition(" ")
+            rest = " ".join(rest.split())
+            found.append((word.upper(), rest))
+    return found
+
+def problems(text):
+    """What is wrong with a Containerfile."""
+    found = []
+    for word, rest in steps(text):
+        host = rest.split("/")[0]
+        if word == "FROM" and "." not in host:
+            found.append(f"FROM {rest}: "
+                         "name the registry")
+        if word == "RUN" and "apt-get install" in rest:
+            before = rest.split("apt-get install")[0]
+            if "apt-get update" not in before:
+                found.append(f"RUN {rest}: "
+                             "apt-get update first")
+    return found or ["no problems"]
+
+old = """FROM debian:stable
+RUN apt-get install -y python3
+CMD ["python3"]
+"""
+new = """FROM docker.io/library/debian:stable
+RUN apt-get update \\
+ && apt-get install -y --no-install-recommends \\
+      python3 \\
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY hello.py .
+CMD ["python3", "hello.py"]
+"""
+for name, text in (("old", old), ("new", new)):
+    for line in problems(text):
+        print(name, "|", line)
+@
+
+\texttt{steps} first joins lines that end in a backslash, as the
+shell would, then splits each instruction into its first word and the
+rest. \texttt{problems} applies the rules. It prints:
+
+<<text:container-lint-out>>=
+old | FROM debian:stable: name the registry
+old | RUN apt-get install -y python3: apt-get update first
+new | no problems
+@
+
+The started copy has no \texttt{apt-get update} rule, so it passes the
+old file's \texttt{RUN} line. Add the rule. Then build the image from
+the lab folder with \texttt{podman build -t hello-box .} and run it.
 
 <<project:labs/appendix-containers/README.md>>=
-# Lab: a recipe names a command
+# Lab: check a Containerfile, then build it
 
-    python3 labs/appendix-containers/projects/complete/check_recipe.py
+    python3 labs/appendix-containers/projects/complete/lint.py
 
-Both lines are empty lists.
-Finish projects/started/check_recipe.py so the recipe
-includes command: python3.
+prints two problems for the old Containerfile and
+"no problems" for the new one. The started lint.py misses
+the apt-get install without apt-get update. Add that rule.
+
+Then build and run the image (Podman finds Containerfile;
+Docker needs -f Containerfile):
+
+    cd labs/appendix-containers/projects/complete
+    podman build -t hello-box .
+    podman run --rm hello-box
+    podman image rm hello-box
 
 Notebook: `notebooks/appendix-containers.ipynb`.
 @
 
-<<project:labs/appendix-containers/projects/complete/check_recipe.py>>=
-<<py:container-recipe>>
+<<project:labs/appendix-containers/projects/complete/lint.py>>=
+<<py:container-lint>>
 @
 
-<<project:labs/appendix-containers/projects/started/check_recipe.py>>=
-import json
+<<project:labs/appendix-containers/projects/complete/Containerfile>>=
+<<text:containerfile>>
+@
 
-def fields(text):
-    found = {}
-    for line in text.splitlines():
+<<project:labs/appendix-containers/projects/complete/hello.py>>=
+<<pyfrag:hello-box>>
+@
+
+<<project:labs/appendix-containers/projects/started/Containerfile>>=
+<<text:containerfile>>
+@
+
+<<project:labs/appendix-containers/projects/started/hello.py>>=
+<<pyfrag:hello-box>>
+@
+
+<<project:labs/appendix-containers/projects/started/lint.py>>=
+def steps(text):
+    """Instructions, as (WORD, rest)."""
+    joined = text.replace("\\\n", " ")
+    found = []
+    for line in joined.splitlines():
         line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        key, value = line.split(":", 1)
-        found[key.strip()] = value.strip()
+        if line and not line.startswith("#"):
+            word, _, rest = line.partition(" ")
+            rest = " ".join(rest.split())
+            found.append((word.upper(), rest))
     return found
 
-def missing(found, needed):
-    absent = []
-    for name in needed:
-        if name not in found:
-            absent.append(name)
-    return absent
+def problems(text):
+    """What is wrong with a Containerfile."""
+    found = []
+    for word, rest in steps(text):
+        host = rest.split("/")[0]
+        if word == "FROM" and "." not in host:
+            found.append(f"FROM {rest}: "
+                         "name the registry")
+        # TODO: a RUN that has apt-get install with no
+        # apt-get update before it is a problem:
+        # f"RUN {rest}: apt-get update first"
+    return found or ["no problems"]
 
-recipe = """name: lab
-base: debian
-package: python3
-# TODO: add a line, command: python3
+old = """FROM debian:stable
+RUN apt-get install -y python3
+CMD ["python3"]
 """
-manifest = (
-    '{"app-id": "org.linuxbook.Lab",'
-    ' "runtime": "org.freedesktop.Platform",'
-    ' "command": "lab"}'
-)
-need = ("name", "base", "package", "command")
-flat = ("app-id", "runtime", "command")
-print(missing(fields(recipe), need))
-print(missing(json.loads(manifest), flat))
+new = """FROM docker.io/library/debian:stable
+RUN apt-get update \\
+ && apt-get install -y --no-install-recommends \\
+      python3 \\
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY hello.py .
+CMD ["python3", "hello.py"]
+"""
+for name, text in (("old", old), ("new", new)):
+    for line in problems(text):
+        print(name, "|", line)
 @
-
 
 % ===================================================================
 \section{Chapter quiz}
@@ -266,22 +940,22 @@ print(missing(json.loads(manifest), flat))
   ],
   "answer": 1,
   "hint": "A virtual machine brings a kernel. A container is a process on the kernel you already booted.",
-  "context": "An image is the packed filesystem and the command. A container is one running copy. Podman runs OCI images without a root daemon. Sharing the kernel is why a container is a weak security boundary against a hostile program."
+  "context": "Namespaces give a container its own view; cgroups limit what it uses. Sharing the kernel is why a container starts fast and why it is a weak boundary against a hostile program."
 }
 @
 
-<<quiz:flatpak-why>>=
+<<quiz:ctr-update-bug>>=
 {
-  "question": "What is a Flatpak manifest's permission list for?",
+  "question": "A Containerfile says FROM debian:stable, then RUN apt-get install -y python3. The build fails with Unable to locate package python3. Why?",
   "choices": [
-    "It chooses the Debian mirror",
-    "It says which parts of the desktop and your files the application may use",
-    "It replaces apt for the kernel",
-    "It is the same file as a Containerfile"
+    "Debian has no python3 package",
+    "The image ships without apt's index; run apt-get update first, in the same RUN",
+    "apt-get needs sudo in a Containerfile",
+    "python3 must be spelled python"
   ],
   "answer": 1,
-  "hint": "The runtime is shared. The sandbox is the application's own files plus the permissions you granted.",
-  "context": "Flatpak grew out of xdg-app. Bubblewrap builds the filesystem the app sees. A portal is how a file dialog can return one file. apt remains how the system itself is installed."
+  "hint": "What does apt read to find a package?",
+  "context": "Images leave out /var/lib/apt/lists to stay small. Updating in the same RUN keeps the index fresh even when other layers are cached."
 }
 @
 
@@ -289,27 +963,39 @@ print(missing(json.loads(manifest), flat))
 \section{For more information}
 % ===================================================================
 
-Podman's own tutorial is the place to build the Containerfile from
-this appendix and run it. Flatpak's documentation is the place to
-read a real manifest, including the permission names. The package
-appendix is still how the host system gets Podman and Flatpak in
-the first place.
+Podman's tutorials, starting with the rootless one, are the place to
+go further with containers; Docker's documentation covers the same
+commands and Docker Desktop. The Flatpak documentation explains the
+sandbox and every permission name, and Flathub's pages show each
+app's permissions before you install it. \texttt{man podman-run} is
+long, and it is the complete list of what \texttt{run} can do.
 
 \subsection{References}
 
 \begin{itemize}
-\item \url{https://podman.io/}
-\item \url{https://docs.flatpak.org/}
-\item \url{https://flathub.org/}
-\item \url{https://opencontainers.org/}
+\item Podman documentation. \url{https://docs.podman.io/}
+\item Podman, ``Basic Setup and Use of Podman in a Rootless
+      environment.''
+      \url{https://github.com/containers/podman/blob/main/docs/tutorials/rootless_tutorial.md}
+\item Docker documentation, Dockerfile reference.
+      \url{https://docs.docker.com/reference/dockerfile/}
+\item Docker Desktop for Mac, FAQs, on the disk image.
+      \url{https://docs.docker.com/desktop/troubleshoot-and-support/faqs/macfaqs/}
+\item \texttt{man 7 namespaces}, \texttt{man 7 cgroups}.
+\item Flatpak documentation, ``Sandbox Permissions'' and the command
+      reference. \url{https://docs.flatpak.org/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Container.} A process, or a few processes, with their own view of the filesystem and of process ids, running on the host kernel.
-\paragraph{Flatpak.} A format for desktop applications. The app names a shared runtime and a list of permissions. The project was xdg-app, and took this name in 2016.
-\paragraph{Image.} The packed filesystem and the command a container is started from. The container is the running copy.
-\paragraph{Podman.} A tool that runs OCI containers. It does not need a daemon running as root.
+\paragraph{cgroup.} A control group: a kernel feature that limits and counts the memory, processor time, and processes a group of processes may use.
+\paragraph{Container.} A process, or a few processes, with their own view of the filesystem, process ids, and network, running on the host kernel. One running copy of an image.
+\paragraph{Flatpak.} A format for desktop applications. The app names a shared runtime, runs in a sandbox, and lists the permissions it needs. The project was xdg-app, and took this name in 2016.
+\paragraph{Image.} A packed filesystem in layers, plus the command a container is started with.
+\paragraph{Namespace.} A kernel feature that gives a process its own private copy of something normally shared: mounts, process ids, network, or user ids.
+\paragraph{Podman.} A tool that runs OCI containers without a daemon, rootless by default.
+\paragraph{Portal.} A service outside a Flatpak's sandbox that does one thing on the app's behalf, such as showing a file dialog, with you choosing.
+\paragraph{Volume.} Named storage managed by Podman or Docker that outlives the containers that use it.
 
 <<beamer:appendix-containers>>=
 \title{Containers and Flatpak}
@@ -322,15 +1008,33 @@ the first place.
 \begin{frame}{A process, not a second computer}
   \begin{itemize}
     \item A container shares the host kernel and carries its own files.
-    \item An image is the packed filesystem. A container is a running copy.
-    \item Podman runs OCI images without a root daemon.
+    \item Namespaces decide what it sees; cgroups decide what it uses.
+    \item An image is read-only layers. A container adds one writable layer.
+  \end{itemize}
+\end{frame}
+\begin{frame}[fragile]{A Containerfile that builds}
+\begin{verbatim}
+FROM docker.io/library/debian:stable
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      python3 \
+ && rm -rf /var/lib/apt/lists/*
+CMD ["python3"]
+\end{verbatim}
+  Update and install in the same \texttt{RUN}.
+\end{frame}
+\begin{frame}{Podman and Docker}
+  \begin{itemize}
+    \item Same commands: run, ps, build, rm, system prune.
+    \item Podman is rootless: root inside is you outside.
+    \item Volumes keep data; \texttt{-p 127.0.0.1:8080:8000} publishes a port to you alone.
   \end{itemize}
 \end{frame}
 \begin{frame}{Flatpak}
   \begin{itemize}
     \item A desktop app, a shared runtime, and a list of permissions.
     \item A portal returns one file. The home directory stays out unless you grant it.
-    \item apt still installs the system.
+    \item \texttt{flatpak override} or Flatseal changes the list.
   \end{itemize}
 \end{frame}
 \end{document}

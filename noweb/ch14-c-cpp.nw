@@ -451,7 +451,7 @@ a word counter.
   "docs": "https://gcc.gnu.org/onlinedocs/",
   "tour": "https://gcc.gnu.org/onlinedocs/gcc/Invoking-G_002b_002b.html",
   "note": "build-essential is the Debian metapackage: gcc, g++, make, and the headers. The library reference you will live in is not GNU's. It is cppreference.com.",
-  "fedora": "sudo dnf group install 'Development Tools'"
+  "fedora": "sudo dnf group install c-development"
 }
 @
 

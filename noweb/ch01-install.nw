@@ -1020,10 +1020,10 @@ when a later chapter names one.
   "title": "Packages this book uses",
   "steps": [
     "sudo apt install build-essential gdb git python3 python3-venv sqlite3 libsdl2-dev noweb texlive-latex-recommended texlive-latex-extra texlive-fonts-extra",
-    "sudo dnf group install \"Development Tools\"",
+    "sudo dnf group install c-development",
     "sudo dnf install gdb git python3 python3-pip sqlite SDL2-devel texlive-latex texlive-collection-latexextra texlive-collection-fontsextra"
   ],
-  "note": "The apt line is Debian and Ubuntu. The two dnf lines are Fedora and RHEL: the Development Tools group brings the compiler and make, then the second line names the rest. (Older guides say dnf groupinstall; current dnf spells it dnf group install.) Fedora does not package noweb, and you do not need it: make uses the book's own tools/nnw.py instead. The Fedora line leaves noweb out. Install what a later chapter names when a command is missing."
+  "note": "The apt line is Debian and Ubuntu. The two dnf lines are Fedora and RHEL: the c-development group brings gcc, g++, make, and gdb, Fedora's match for Debian's build-essential, then the second line names the rest. (Older guides say dnf groupinstall \"Development Tools\"; current dnf spells it dnf group install and accepts only a group's ID, such as c-development, not its display name.) Fedora does not package noweb, and you do not need it: make uses the book's own tools/nnw.py instead. The Fedora line leaves noweb out. Install what a later chapter names when a command is missing."
 }
 @
 
