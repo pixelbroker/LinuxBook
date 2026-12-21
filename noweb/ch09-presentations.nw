@@ -836,7 +836,8 @@ sees after the title:
     \item There are $\log n$ levels of splitting and each level moves $n$
       elements, so mergesort is $O(n \log n)$ every time
     \item Quicksort picks the middle element as the pivot, partitions so
-      smaller elements are on the left, and recurses on the two sides
+      smaller elements are on the left, recurses into the smaller side,
+      and loops on the larger
     \item Quicksort is $O(n \log n)$ on average and $O(n^2)$ in the worst
       case, for example a long run of equal keys
     \item John von Neumann described mergesort in 1945 and Tony Hoare
