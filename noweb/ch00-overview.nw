@@ -8,36 +8,54 @@
 \section{Sit down at the machine}
 % ===================================================================
 
-Open a terminal. The window that appears is not the computer. It is a
-program, a \emph{shell}, waiting to read a line from you and start
-another program because you asked it to. This book assumes a Linux
-userland. The examples lean on Debian and Ubuntu, and the blue
-sidebars also give the Fedora and RHEL \texttt{dnf} line. When a
-chapter introduces a program you might not have yet, that sidebar
-has the install commands and the links for its home page, its
-documentation, and a tour.
+This chapter starts at a Linux machine. If Linux is not on your
+computer yet, Chapter~\ref{ch:install} shows you how to put it there.
+Come back here when it is running.
+
+Three words come up on almost every page of this book, so here they
+are first. A \emph{terminal} is a window that shows lines of text and
+passes what you type to a program running inside it. On Ubuntu,
+Ctrl-Alt-T opens one; on any desktop, you can search your
+applications for ``Terminal''. The \emph{shell} is the program the
+terminal starts for you. It prints a short \emph{prompt}, often
+ending in \texttt{\$}, and waits. You type a line and press Enter,
+and the shell runs the command you named. A \emph{program} is a file
+of instructions the computer can carry out. The command
+\texttt{date} is a program, the shell is a program, and so is
+everything you will write in this book. So: the terminal shows the
+text, the shell reads your commands, and programs do the work. Most
+Linux systems start a shell called \texttt{bash}.
+
+The book is written for Linux and tested on Debian, the system Ubuntu
+is built from. Where Fedora or Red Hat Enterprise Linux (RHEL) does
+something differently, the book says so.
 
 \begin{cookbookbox}[title={How to read the code in this book}]
-The programs in this book are written in noweb, the same file as the
-prose. A chunk of code has a name in angle brackets, then an equals
-sign. A line that contains only \texttt{@} ends the chunk. When one
-chunk names another, the second chunk is inserted there, the way a
-function call inserts another function.
+This book is written with noweb, a tool that keeps the code and the
+explanation in one file. Each piece of code, a \emph{chunk}, starts
+with a name in angle brackets, such as
+\texttt{bash:first-hour}. The word before the colon says what kind of
+code it is: \texttt{bash} for commands, \texttt{py} for Python,
+\texttt{text} for output you should expect to see. When one chunk
+names another, the second chunk's code goes in that spot, the way a
+function call stands for the code of the function.
 
-You do not have to write a chunk yet. You do have to know that the
-file you are reading is the source, and that \texttt{make} turns it
-into this PDF, into the labs, and into the notebooks. The chapter
-on literate programming, Chapter~\ref{ch:noweb}, is where you write
-a chunk of your own. Until then, treat a named chunk as a function
-you can read in place.
+You do not have to write a chunk yet. It is enough to know that the
+noweb files are the source, and that a program called \texttt{make}
+turns them into this PDF, into the labs, and into the notebooks.
+Chapter~\ref{ch:noweb}, on literate programming, is where you write
+chunks of your own. Until then, read a named chunk the way you would
+read a function: in place.
 
 A line too long for the page continues on the next printed line
 after an arrow, $\hookrightarrow$. It is still one line. Type it as
 one line, or copy it from the lab file, where it is whole.
 \end{cookbookbox}
 
-Type the following, one line at a time. Do not paste a whole block
-until you have watched each line answer.
+Open a terminal and type the following, one line at a time, pressing
+Enter after each. Watch each line answer before you type the next.
+The first line starts with \texttt{\#}, which makes it a
+\emph{comment}: the shell ignores it, so you can skip it.
 
 <<bash:first-hour>>=
 #!/bin/sh
@@ -51,21 +69,56 @@ echo "wrote /tmp/linuxbook-hello.txt:"
 cat /tmp/linuxbook-hello.txt
 @
 
+Here is what it printed in the small Debian system, a
+\emph{container}, that this book's code is tested in:
+
+<<text:first-hour-output>>=
+user: tester
+kernel: Linux 6.12.54-linuxkit aarch64
+where: /home/tester
+--- a few processes ---
+    1 sh
+   11 ps
+   12 head
+wrote /tmp/linuxbook-hello.txt:
+hello from the filesystem
+@
+
+Your user name, kernel version, and directory will be different, and
+your process list will be longer. The container runs almost nothing,
+so it lists three programs. On your desktop the list starts with
+process~1, which is usually \texttt{systemd}, the program that starts
+everything else, and it stops after six lines because of
+\texttt{head -n 6}. If the last line says
+\texttt{hello from the filesystem}, everything worked.
+
+Three pieces of notation appear in those lines.
+\texttt{\$(...)} runs the command inside the parentheses and puts
+what it prints into the line, so \texttt{echo "user: \$(id -un)"}
+prints \texttt{user:} followed by your user name. The bar
+\texttt{|} is a \emph{pipe}: it sends what \texttt{ps} prints into
+\texttt{head}, which keeps only the first lines. The \texttt{>} sends
+what \texttt{printf} prints into a file instead of onto the screen.
+Chapter~\ref{ch:files} covers all three properly.
+
 \marginphoto{ken-dennis.jpg}{Ken Thompson and Dennis Ritchie, who built Unix and C.}{Wikimedia Commons. Public domain.}
 
-You asked four different questions and got four different kinds of
-answer. \texttt{id} asked the kernel who you are. \texttt{uname} asked
-what kernel is running. \texttt{pwd} asked the shell which directory
-is current, because the shell, not the kernel, remembers that bit of
-your session. \texttt{ps} asked for the table of running programs.
-The last two lines created a file and read it back. The file is just
-bytes with a name. The name lives in a directory. The directory is
-itself a file.
+You asked four questions and got four kinds of answer. \texttt{id}
+asked the \emph{kernel}, the central program of the operating system,
+which user you are. \texttt{uname} asked which kernel is running.
+\texttt{pwd} was answered by the shell itself: in \texttt{bash},
+\texttt{pwd} is built into the shell, and the shell keeps track of
+which \emph{directory} you are in. A directory is what a desktop
+calls a folder. \texttt{ps} asked for the list of running programs.
+The last three lines created a file and read it back. A file is a
+sequence of \emph{bytes}, the smallest unit a computer stores, each
+big enough for one letter of plain English text. The file's name
+lives in a directory, and the directory is itself a kind of file.
 
 That is the whole surface of the system you are about to program:
-named bytes, running programs, and a shell that connects them.
-Everything else in this book is a way of being precise about those
-three things.
+named bytes, running programs, and a shell that connects them. The
+rest of this book is a way of being precise about those three
+things.
 
 <<cookbook:prove-linux>>=
 {
@@ -84,13 +137,13 @@ three things.
   "question": "You type pwd and the terminal prints a directory. Which program decided the answer?",
   "choices": [
     "The kernel, because only the kernel knows about files",
-    "The shell, which keeps the current directory for the session",
+    "The shell, which keeps track of the current directory for the session",
     "The terminal window, which stores a path in its title bar",
     "pwd, which scans the disk from the root on every call"
   ],
   "answer": 1,
-  "hint": "The kernel tracks each process's current directory, but the number you see is the one the shell remembered and passed along when it started pwd.",
-  "context": "A shell is an ordinary user program. The first Unix shell was written by Ken Thompson. Replacing it does not require replacing the kernel, which is why bash, tcsh, and zsh can coexist on one machine."
+  "hint": "In bash, pwd is built into the shell. The terminal only shows the text the shell prints.",
+  "context": "A shell is an ordinary program. The first Unix shell was written by Ken Thompson. Replacing the shell does not require replacing the kernel, which is why bash, tcsh, and zsh can all live on one machine."
 }
 @
 
@@ -98,117 +151,154 @@ three things.
 \section{What the operating system is doing}
 % ===================================================================
 
-A useful picture has two layers.
+The \emph{operating system} is the software that runs the machine on
+behalf of every other program. A useful picture of it has two layers.
 
-The \emph{kernel} is the program that stays running. It schedules the
-processor, hands out memory, and is the only code allowed to talk
-directly to the disk, the network, and the screen. When your program
-wants any of those, it makes a \emph{system call}: a controlled jump
-into the kernel, which checks the request and either does the work or
-refuses.
+The \emph{kernel} is the program that stays running from the moment
+the computer starts until it shuts down. It decides which program
+gets the processor next, hands out memory, and is the only code
+allowed to talk directly to the disk, the network, and the screen.
+When your program wants any of those, it makes a \emph{system call}:
+a request to the kernel, passed through a controlled door. Your
+program pauses, the kernel checks the request, and then it either
+does the work or refuses.
 
 \marginphoto{linus.jpg}{Linus Torvalds, who began the Linux kernel in 1991.}{Wikimedia Commons. CC BY-SA 3.0.}
 
-Everything else is a \emph{process}: a running program with its own
-memory and a short list of open files. The shell is a process. The
-\texttt{ps} you just ran was a process, created by the shell, alive
-for a fraction of a second, then gone. The file
-\texttt{/tmp/linuxbook-hello.txt} outlived it. Files last. Processes
-are temporary, and that is a feature. You can kill a process without
-deleting the files it wrote. You can replace a program without
+Everything else is a \emph{process}: a running copy of a program,
+with its own memory and a short list of open files. The shell is a
+process. The \texttt{ps} you ran was a process, started by the
+shell, alive for a fraction of a second, then gone. The file
+\texttt{/tmp/linuxbook-hello.txt} outlived it. Files last, and
+processes end, and that is useful: you can stop a process without
+deleting the files it wrote, and you can replace a program without
 restarting the machine.
 
-Unix, and Linux after it, made a severe simplifying choice.
-Directories, disks, keyboards, and many other devices are presented
-as files. A program that can read and write bytes can talk to all of
-them. Pipes, which you will use in Chapter~\ref{ch:files}, are files that
-connect one process's output to another's input. The same three
-system calls, \texttt{read}, \texttt{write}, and \texttt{close}, move
-the bytes.
+All the processes together, and the programs they run, are called
+\emph{userland}: everything that is not the kernel. The shell,
+\texttt{ls}, the compiler, and the programs you write are userland.
+When this book says it assumes a Linux userland, it means the
+commands and their options as Linux systems ship them.
 
-The price of the simplification is that the interesting behaviour is
-in the conventions, not in a single application. A text file is a text
-file because programs agree that bytes are characters. A log file is a
-log file because programs agree to append lines. This book is about
-those agreements, and about the programs you write that join them.
+Unix, and Linux after it, made one bold simplifying choice.
+Directories, disks, keyboards, and many other devices are presented
+as files. Even your terminal is one: type \texttt{tty} and the shell
+prints its file name, something like \texttt{/dev/pts/0}. So a
+program that can read and write bytes can talk to all of them, with
+the same four system calls. \texttt{open} takes a file's name and
+hands back a small number for it. \texttt{read} and \texttt{write}
+move bytes through that number. \texttt{close} gives the number
+back. A pipe, like the one between \texttt{ps} and \texttt{head},
+works the same way, with one process's output as the other's input.
+
+The price of that simplicity is that much of the interesting behavior
+lives in agreements between programs, not in any single program. A
+text file is a text file because programs agree to read its bytes as
+characters. A log file is a log file because programs agree to add
+lines to its end. This book is about those agreements, and about the
+programs you will write that keep them.
 
 % ===================================================================
 \section{A short history, so the names make sense}
 % ===================================================================
 
-In 1969 Ken Thompson, then Dennis Ritchie, began Unix at Bell Labs
-after Bell Labs withdrew from the Multics project. The early system
-ran on a DEC PDP-7 and then a PDP-11. It was small enough that the
-people who used it were the people who changed it. Ritchie designed C
-so that the system itself could be written in a language that was
-portable and still close to the machine. By the mid-1970s Unix was
-spreading to universities, and the University of California at
-Berkeley became a second centre of development. That line is BSD.
+In 1969 Ken Thompson, soon joined by Dennis Ritchie, began Unix at
+Bell Labs, after Bell Labs withdrew from a larger operating-system
+project called Multics. The early system ran on a DEC PDP-7 and then
+a PDP-11, and it was small enough that the people who used it were
+the people who changed it. Ritchie designed the C language so that
+Unix itself could be written in something higher-level than the
+machine's own instructions, and still close to the machine. By the
+mid-1970s Unix was spreading to universities, and the University of
+California at Berkeley became a second center of development. That
+line is BSD, the Berkeley Software Distribution.
 
 In 1983 Richard Stallman announced the GNU Project: a Unix-like
-system made of free software. GNU produced the compiler, the debugger,
-the core utilities, and a shell, bash, whose name is a joke about
-the earlier Bourne shell. GNU lacked a kernel that people actually
-ran. In 1991 Linus Torvalds, a student in Helsinki, released the
-first version of the Linux kernel and invited the world to patch it.
-The combination people mean by ``Linux'' in daily speech is the Linux
-kernel plus the GNU tools plus a distribution: Debian, Fedora, Arch,
-Ubuntu, and many others, each with its own packaging and its own
-opinions about configuration.
+system made entirely of free software. GNU produced a compiler, a
+debugger, the core commands, and a shell, \texttt{bash}, whose name,
+``Bourne-again shell'', is a joke about the earlier Bourne shell.
+GNU still lacked a kernel that people actually ran. In 1991 Linus
+Torvalds, a student in Helsinki, released the first version of the
+Linux kernel and invited anyone to improve it. What people call
+``Linux'' in daily speech is the Linux kernel, plus the GNU tools,
+plus a \emph{distribution}: Debian, Fedora, Arch, Ubuntu, and many
+others, each with its own way of packaging software and its own
+opinions about how things should be set up.
+
+For most of this history, a computer that ran a Unix-like system was
+expensive and shared by many people. Here is the author's first one.
+
+<<workbench:first-unix-prompt>>=
+{
+  "title": "my first Unix-like prompt",
+  "body": "My first encounter with anything UNIX-like was NeXTSTEP running on a single, solitary NeXTcube in a back room at the American University Computer Center. This machine included an optical disk drive, DSP hardware, a greyscale display, and software for computer music (Csound) and computer graphics (Display PostScript and RenderMan). This machine was also my first exposure to the internet, using FTP, Gopher, and WAIS.\n\nThe Math and Computer Science departments had a handful of Sun SPARCstation 1 machines running X Windows on black and white monitors, which were also in short supply. You usually needed to wait for an hour to get an hour on these machines. The NeXTcube had cost the university around $9000, and the SPARC 1 machines had probably set the university back $10000, plus more for software licenses."
+}
+@
+
+Compare that with the machine you just typed on. The whole computer
+center had one NeXTcube, and you waited an hour for an hour on the
+Suns. Your computer runs a Unix-like system of its own, in color,
+on the internet, and nobody is waiting behind you for your turn. Even
+an ordinary laptop today is far faster than all of those machines put
+together, and Csound, a C compiler, and a 3D renderer are free
+downloads away.
 
 You do not need this history to type \texttt{ls}. You need it the
 first time two commands disagree. \texttt{bash}, \texttt{tcsh}, and
-\texttt{zsh} are different shells because they were written by
-different people for different tastes, decades apart. \texttt{vi} and
-Emacs are both still here because each became a working environment,
-not just an editor. Git exists because the kernel project outgrew a
-proprietary tool and Torvalds wrote a replacement in a few weeks in
-2005. When a chapter tells you that a tool is awkward, the awkwardness
-usually has a date on it.
+\texttt{zsh} are different shells because different people wrote
+them, for different tastes, years apart. The editors \texttt{vi} and
+Emacs are both still here because each became a whole working
+environment, not only an editor. Git, the tool this book uses to
+keep every version of your files, exists because in 2005 the Linux
+kernel project lost free use of the commercial tool it had been
+using, and Torvalds wrote a replacement in a few weeks. When a
+chapter tells you a tool is awkward, the reason is usually something
+that happened in a particular year.
 
 % ===================================================================
 \section{How software is built now}
 % ===================================================================
 
-A working programmer on Linux moves in a loop:
+A working programmer on Linux goes around a loop:
 
 \begin{enumerate}
 \item Change a file.
-\item Ask a tool whether the change is true. That tool may be a
-      compiler, a test runner, or a program you wrote yesterday.
-\item Record the change in version control, with a message that says
-      why.
-\item Build the program the same way a colleague would build it,
-      from a script, not from memory.
-\item Read the failure. The log is part of the program.
+\item Ask a tool whether the change works. That tool may be a
+      \emph{compiler}, which turns code into a program the machine
+      can run; a test runner, which runs checks you wrote; or a small
+      program you wrote yesterday.
+\item Record the change in \emph{version control}, a program that
+      keeps every saved version of your files, with a message that
+      says why you made it.
+\item Build the program the way someone else on your team would
+      build it: from a script, not from memory.
+\item When something fails, read the \emph{log}, the messages the
+      program wrote about what it was doing. The log is part of the
+      program.
 \end{enumerate}
 
-The loop is older than the current fashion for naming it. This book
-teaches the tools inside the loop in an order that lets you use each
-one before the next one depends on it. A working installation first.
-Files and processes next, because every later tool is a process that
-reads files. Git, so you can undo. Then the applications: text
-processing, because you will spend more time reading output than
-writing code, then documents, typesetting, pictures, and the network.
-The programming starts with shell scripts, so the loop can be
-repeated without heroic typing. C and C++, for programs that have to
-be explicit about memory. Python, for programs that should be clear.
-The web and a tour of other languages. Databases, data analysis,
-notes, web applications, mathematics, and build tools follow,
-because real programs outgrow a single file. Then the habits that
-keep a project alive: editors, debugging, testing, and literate
-programming. Algorithms, desktop toolkits, and projects close the
-programming volume. The next volume goes inside the machine: what
-a C program assumes about the hardware, the gates and the integer
-arithmetic under it, floating point, and the same gates written in
-Verilog. The last volume is a little engineering judgment and the
-choices around school and work.
+The book teaches the tools inside that loop in an order where each
+one is ready before the next depends on it. Volume~I gets you around
+the machine: a working installation, then files and processes,
+because every later tool is a process that reads files, then Git, so
+you can undo. Volume~II is the applications: text, spreadsheets and
+databases, documents and typesetting, talks, pictures, and the
+network. Volume~III is programming. It starts with shell scripts, so
+the loop can run without heroic typing, then C and C++ for programs
+that must be exact about memory, and Python for programs that should
+be clear, and goes on through the web, other languages, data, build
+tools, editors, debugging, testing, algorithms, graphics, and larger
+projects. Volume~IV opens up the machine itself, down to the logic
+gates. Volume~V is about the people: how teams work, school, jobs,
+and companies.
 
-Agentic tools, Cursor, Claude Code, OpenCode, and models you run on
-your own machine, come at the end of the programming volume on
-purpose. They are
-useful only after you can read a diff and reject a wrong one. The
-chapter treats them as fast assistants with no authority.
+Agentic programming tools, such as Cursor, Claude Code, and OpenCode,
+and AI models you run on your own machine, come near the end of the
+programming volume on purpose. An agent writes a change for you, and
+you have to judge it. That takes being able to read a \emph{diff},
+the list of lines a change adds and removes, and to reject a wrong
+one. Chapter~\ref{ch:agents} treats these tools as fast assistants
+with no authority.
 
 % ===================================================================
 \section{How this book is made}
@@ -216,8 +306,8 @@ chapter treats them as fast assistants with no authority.
 
 The source of the book is a set of noweb files in \texttt{noweb/}.
 Noweb is a literate-programming tool in the tradition of Donald
-Knuth's WEB: one file holds the prose and the code. Three programs
-read those files.
+Knuth's WEB: one file holds both the explanation and the code. Three
+kinds of output are made from those files.
 
 \begin{figure}[ht]
 \centering
@@ -238,29 +328,32 @@ read those files.
 \label{fig:pipeline}
 \end{figure}
 
-\texttt{make} weaves the prose into \LaTeX{} and builds this PDF,
-tangles the project files into \texttt{labs/}, and builds a notebook
-per chapter. The PDF has cookbook sidebars and photographs in the
-margin. A quiz beside the text sits in the margin too, with the
-answer upside down, so you can try before you look. The chapter
-quiz at the end stays on the page. In the notebook the same quiz
-is a widget, and the code cells run on your machine.
+\texttt{make} is a program that runs a list of build steps written
+down in a file called \texttt{Makefile}. Here it does three things.
+It \emph{weaves} the prose and code into \LaTeX{}, the typesetting
+language that builds this PDF. It \emph{tangles} the code out into
+runnable files in \texttt{labs/}. And it writes one
+\emph{notebook} per chapter: a file that mixes text with code cells
+you can run, one at a time, in a web browser, using a program called
+Jupyter.
 
 Every chapter ends with a lab. The directory
-\texttt{labs/chNN-name/projects/complete/} holds a finished version.
+\texttt{labs/\allowbreak chNN-name/\allowbreak projects/\allowbreak complete/}
+holds a finished program.
 \texttt{started/} holds the same program with one deliberate gap,
-marked \texttt{TODO}, for you to close. Read the finished version
-only after you have tried. The point of having both is that you can
-diff them.
+marked \texttt{TODO}, for you to fill. Look at the finished version
+only after you have tried. Having both lets you compare them with
+\texttt{diff}, a command that prints the lines where two files
+differ.
 
 \begin{quote}
-Run \texttt{make} from the repository root. Beside each lab, the
-margin shows the Lab window, one sentence about that lab, and a
-link to its notebook. The link opens when
-\texttt{tools/jupyter-lab.sh} is running on this machine.
-Chapter~\ref{ch:python} is where that script is explained. The
-file itself, starting with \notebookhref{ch00-overview}, is also
-on disk.
+Run \texttt{make} from the repository root, the top folder of the
+book's files. Beside each lab, the margin shows a Jupyter Lab note:
+one sentence about the lab and a link to its notebook. The link
+opens only while \texttt{tools/jupyter-lab.sh} is running on this
+machine; Chapter~\ref{ch:python} explains that script. The notebook
+file itself, starting with \notebookhref{ch00-overview}, is on disk
+whether the script is running or not.
 \end{quote}
 
 <<cookbook:build-the-book>>=
@@ -278,99 +371,149 @@ on disk.
 \section{The map}
 % ===================================================================
 
-The printed book is five volumes of chapters and a sixth volume of appendices. Each file on disk carries its chapter's number, so Chapter~\ref{ch:cpp} is \texttt{noweb/ch14-c-cpp.nw} and its notebook is \texttt{notebooks/ch14-c-cpp.ipynb}.
+The chapters are grouped into five volumes, followed by the
+appendices. Each file on disk carries its chapter's number, so
+Chapter~\ref{ch:cpp} is \texttt{noweb/ch14-c-cpp.nw}, and its notebook
+is \texttt{notebooks/ch14-c-cpp.ipynb}.
 
 \subsection{Volume I. Getting around and running things}
 
 \begin{itemize}
-\item Installing Linux and getting started.
-\item Files, directories, shells, processes, daemons, and cron.
-\item Version control with Git.
+\item Chapter~\ref{ch:install}, Installing Linux and getting started.
+\item Chapter~\ref{ch:files}, Files, directories, shells, processes, and daemons: the tree, three shells, jobs and signals, cron, pipes, and redirection.
+\item Chapter~\ref{ch:git}, Version control with Git.
 \end{itemize}
 
 \subsection{Volume II. Applications}
 
 \begin{itemize}
-\item Text processing.
-\item Spreadsheets: where the grid came from, then CSV, ODS, and XLSX among Excel, Gnumeric, and Calligra Sheets.
-\item Word processing with LibreOffice Writer and Calligra Words.
-\item \TeX, \LaTeX, and LyX. The motive is WYSIWYM, and the chapter includes talks made with \LaTeX.
-\item Presentations with Calligra Stage.
-\item Graphics applications: gnuplot, Graphviz, GIMP, Krita, Inkscape, and Blender.
-\item Network applications: ssh, scp, rsync, curl, wget, Lynx, Firefox, mail clients, and a mail server that listens only on this machine.
+\item Chapter~\ref{ch:text}, Text: editors, regular expressions, and \texttt{diff}.
+\item Chapter~\ref{ch:sheets}, Spreadsheets: where the grid came from, then formulas, pivot tables, and CSV, ODS, and XLSX.
+\item Chapter~\ref{ch:db}, Databases: from a sheet to SQL tables, joins, and transactions.
+\item Chapter~\ref{ch:words}, Word processing: styles, reviews, templates, and what is inside ODT and DOCX.
+\item Chapter~\ref{ch:tex}, \TeX, \LaTeX, and LyX: what you see is what you mean.
+\item Chapter~\ref{ch:talks}, Presentations: Impress and Beamer, and rules for a technical talk.
+\item Chapter~\ref{ch:gapps}, Graphics applications: gnuplot, Graphviz, Inkscape, GIMP, Krita, and Blender.
+\item Chapter~\ref{ch:net}, Network applications: addresses, DNS, HTTP, ssh, rsync, browsers, and mail that stays on this machine.
 \end{itemize}
 
 \subsection{Volume III. Programming}
 
 \begin{itemize}
-\item Shell scripting, then ANSI C and C++20, including the way Unix and C grew up as one idea.
-\item Python 3, then Microsoft Excel from Python: COM on Windows, and file-format libraries everywhere.
-\item HTML and JavaScript, and a short tour of other languages.
-\item Databases, then enough data science to question a table.
-\item Notes: one place for the streams of information, a daily diary, priorities, meeting takeaways, and recurring meetings.
-\item Web applications: a wiki and a message board, then React and Next.js, FastAPI, a personal site, and a paper-trading game that reads stock quotes.
-\item Mathematics with Maxima, Sage, SymPy, and Common Lisp.
-\item Build tools, then Emacs, vi, and VS Code or Cursor.
-\item Debugging and profiling, test-driven development, and literate programming with noweb.
-\item Data structures and algorithms.
-\item GUI toolkits, GTK and Qt side by side, then desktops, GNOME and KDE Plasma side by side.
-\item Three small projects: flashcards, a collection of books and CDs, and a search over PDFs you are allowed to keep.
-\item Graphics and games with SDL and OpenGL, then a shooter, a modeler, and a ray tracer.
-\item Agentic programming, and models that run locally, then a tutor that calls the flashcard and PDF-search programs as tools.
+\item Chapter~\ref{ch:shell}, Shell scripting.
+\item Chapter~\ref{ch:scrim}, Project: scrimshell, a toolkit that logs your work.
+\item Chapter~\ref{ch:cpp}, ANSI C and C++20.
+\item Chapter~\ref{ch:python}, Python 3.
+\item Chapter~\ref{ch:office}, Python and Microsoft Excel.
+\item Chapter~\ref{ch:html}, HTML and JavaScript.
+\item Chapter~\ref{ch:langs}, Other programming languages: assembly, Fortran, Common Lisp, Java, and Perl.
+\item Chapter~\ref{ch:data}, Basics of data science.
+\item Chapter~\ref{ch:notes}, Notes: a daily diary, priorities, and meeting takeaways.
+\item Chapter~\ref{ch:webapps}, Web applications: a wiki and a message board, React and Next.js, FastAPI, a personal website, and a stock trading game.
+\item Chapter~\ref{ch:math}, Mathematics: Maxima, Sage, SymPy, and NumPy.
+\item Chapter~\ref{ch:build}, Build tools: make, CMake, Ninja, and Autotools.
+\item Chapter~\ref{ch:ide}, Integrated development environments.
+\item Chapter~\ref{ch:debug}, The art of debugging and profiling.
+\item Chapter~\ref{ch:tdd}, Test-driven development.
+\item Chapter~\ref{ch:noweb}, Literate programming with noweb.
+\item Chapter~\ref{ch:dsa}, Data structures and algorithms.
+\item Chapter~\ref{ch:toolkits}, GUI toolkits: GTK and Qt.
+\item Chapter~\ref{ch:desktops}, Desktops: GNOME and KDE Plasma.
+\item Chapter~\ref{ch:cards}, Project: flashcard application.
+\item Chapter~\ref{ch:collection}, Project: CD and book collection database.
+\item Chapter~\ref{ch:pdfs}, Project: PDF search engine.
+\item Chapter~\ref{ch:graphics}, Graphics (and games) with SDL and OpenGL.
+\item Chapter~\ref{ch:shooter}, Project: a space shooter.
+\item Chapter~\ref{ch:modeler}, Project: a 3D modeler.
+\item Chapter~\ref{ch:trace}, Project: a ray tracer.
+\item Chapter~\ref{ch:ai}, Artificial intelligence: the booms, the winters, and how it works.
+\item Chapter~\ref{ch:agents}, Agentic programming, and local models.
+\item Chapter~\ref{ch:tutor}, Project: Agentic Tutor, which calls the flashcard and PDF-search programs as tools.
 \end{itemize}
 
 \subsection{Volume IV. Inside the machine}
 
 \begin{itemize}
-\item How the machine works: what a C program assumes, the memory hierarchy, a microprocessor's fetch loop, and a GPU's lanes.
-\item Boolean logic and integer arithmetic: gates, De Morgan, signed encodings, adders, a Wallace tree, and fixed point.
-\item Floating-point numbers: why 0.1 + 0.2 is not 0.3, and what to do about it.
-\item Hardware engineering in Verilog: the same adders and a multiplier, simulated with Icarus Verilog and synthesized with Yosys.
+\item Chapter~\ref{ch:arch}, How the machine works: what a C program assumes, the memory hierarchy, and how processors and GPUs run code.
+\item Chapter~\ref{ch:logic}, Boolean logic and integer arithmetic: gates, signed numbers, and adders.
+\item Chapter~\ref{ch:float}, Floating-point numbers: why 0.1 + 0.2 is not 0.3, and what to do about it.
+\item Chapter~\ref{ch:hw}, Hardware engineering in Verilog: the same adders, simulated and synthesized.
 \end{itemize}
 
 \subsection{Volume V. Careers in computing}
 
 \begin{itemize}
-\item Software engineering: design patterns, APIs, concurrency and state, verification and test plans, agile practice and extreme programming, reviews, technical debt, and the tools a team uses to collaborate.
-\item Higher education: computer science, information systems, electrical engineering and computer science, and computer engineering.
-\item The jobs: individual contributor, lead, manager, and contractor.
-\item Companies, startups, venture capital, and equity.
-\item Choosing your own path: school, a major, how to spend an internship, a first job at a large company, and a startup only later.
+\item Chapter~\ref{ch:eng}, Basics of software engineering.
+\item Chapter~\ref{ch:degrees}, Higher education: computer science, information systems, EECS, and computer engineering.
+\item Chapter~\ref{ch:roles}, On the job: individual contributors, leads, managers, and contractors.
+\item Chapter~\ref{ch:firms}, Established corporations, startups, venture capital, and equity compensation.
+\item Chapter~\ref{ch:path}, Choosing your own path.
 \end{itemize}
 
-\subsection{Volume VI. Appendices}
+\subsection{Appendices}
 
 \begin{itemize}
-\item Boot managers, user accounts and groups, and package management.
-\item Containers and Flatpak.
-\item Configuration and settings, and backups.
-\item A comprehensive glossary of every term defined in the chapters, and an index of the headings and the terms.
+\item Appendix~\ref{app:boot}, Boot managers.
+\item Appendix~\ref{app:accounts}, User accounts and groups.
+\item Appendix~\ref{app:packages}, Package management.
+\item Appendix~\ref{app:containers}, Containers and Flatpak.
+\item Appendix~\ref{app:config}, Configuration and settings.
+\item Appendix~\ref{app:backups}, Backups.
+\item Appendix~\ref{app:glossary}, Comprehensive glossary: every term defined in the chapters, in one place.
 \end{itemize}
 
-These are reference chapters. If Linux is not on your machine yet,
-start with Chapter~\ref{ch:install}, not here. Read the appendices
-when a lab tells you a tool is missing, and read the backups appendix
-before you trust a disk.
+The appendices are for looking things up. Read them when a lab tells
+you a tool is missing, and read Appendix~\ref{app:backups} before you
+trust a disk with work you care about.
 
 % ===================================================================
 \section{How to read a chapter}
 % ===================================================================
 
 Each chapter opens with a task. Do the task before you read the
-mechanism. The mechanism will then answer a question you have already
-asked, which is the only reliable way to remember it. After the
-mechanism there is a worked example, longer than the opening task and
-meant to be read with the code, not instead of it. Cookbook boxes are
-short recipes you will want later, when you remember the shape of a
-command and not its flags. They are not a substitute for the chapter.
+explanation. The explanation will then answer a question you have
+already asked, which is the most reliable way to remember it.
 
-The photographs are primary sources of a kind: a person, a machine, a
-place. The caption says who made the picture and under what license.
-The credits file \texttt{images/photos/CREDITS.md} is the full list.
+\maxim{Do the task first; then the explanation answers a question you already have.}
+
+After the explanation comes a worked example, longer than the
+opening task and meant to be read alongside its code. Then the lab,
+then a short chapter quiz. Along the way you will meet several kinds
+of box, each with its own color:
+
+\begin{itemize}
+\item \textbf{Cookbook} boxes (orange) are short recipes, for later,
+      when you remember what a command does but not its options.
+      They do not replace the chapter.
+\item \textbf{Package} boxes (blue) appear where a chapter first uses
+      a program you may not have. Each gives the install command for
+      Debian and Ubuntu, the \texttt{dnf} command for Fedora and
+      RHEL, and links to the program's home page and documentation.
+\item \textbf{Shell} boxes (green) explain one feature of the shell,
+      such as \texttt{sudo} or \texttt{\&\&}, right after the first
+      command that uses it, before Chapter~\ref{ch:shell} teaches
+      scripting properly.
+\item \textbf{From the workbench} boxes (violet), like the one in the
+      history section above, are the author speaking in his own
+      voice about his own work, signed with his initials, WPN.
+      Everything else in the book speaks to you.
+\item \textbf{Quiz} boxes (teal) ask one question. The answer is
+      printed upside down underneath, so you can try before you
+      look.
+\end{itemize}
+
+A line set apart in centered italics, like the one above, is a
+\emph{maxim}: a short line worth remembering. It always follows the
+explanation it sums up, and never replaces it.
+
+The photographs in the margin are sources in their own right: a
+person, a machine, a place. Each caption says who made the picture
+and under what license. The file \texttt{images/photos/CREDITS.md}
+is the full list.
 
 When a chapter says that a tool differs on macOS, it means the
-chapter was written for a Linux userland, GNU coreutils and all.
-The ideas survive the difference. A few flags do not.
+chapter was written for a Linux userland, with the GNU versions of
+the core commands. The ideas carry over. A few options do not.
 
 <<quiz:three-outputs>>=
 {
@@ -393,10 +536,11 @@ The ideas survive the difference. A few flags do not.
 
 \notebooklink{ch00-overview}{Write a short inventory of the machine you are using, then diff it against the finished script.}
 
-Record the machine you are actually using. The complete script writes
-a short inventory. The started script creates the file and then stops,
-with a \texttt{TODO} where the inventory should be. Fill it in without
-looking, then \texttt{diff} the two outputs.
+Record the machine you are actually using. The complete script below
+collects the commands from the opening task, and a few more, and
+writes their answers to one file. The started script creates the file
+and then stops, with a \texttt{TODO} where the inventory should be.
+Fill it in without looking, then \texttt{diff} the two outputs.
 
 The notebook is \notebookhref{ch00-overview}. The lab
 directory is \texttt{labs/ch00-overview/}.
@@ -435,6 +579,38 @@ out=${1:-/tmp/linuxbook-inventory.txt}
 echo "wrote $out"
 @
 
+Three things in it are new. \texttt{out=\$\{1:-/tmp/...\}} sets the
+variable \texttt{out} to the file name you give the script, or, if
+you give none, to \texttt{/tmp/linuxbook-inventory.txt}. The braces
+\texttt{\{ ... \}} group the commands so that one \texttt{>} sends
+all of their output into that file. \texttt{\$\{SHELL:-unknown\}}
+is your login shell, or the word \texttt{unknown} if the
+\texttt{SHELL} variable is not set. The last line of \texttt{df -h /}
+shows the disk your system lives on: its size, how much is used,
+how much is free, and the percentage used.
+
+On the screen, the script prints only \texttt{wrote} and the name
+of the file. The inventory itself goes into the file.
+In the test container, with \texttt{SHELL} set to
+\texttt{/bin/bash}, the file read:
+
+<<text:inventory-output>>=
+user: tester
+uid: 1000
+kernel: Linux 6.12.54-linuxkit aarch64
+hostname: 4bfa2ae6ba6b
+login-shell: /bin/bash
+work: /home/tester
+disk:
+overlay         911G   15G  850G   2% /
+@
+
+The hostname is the random name the container was given; yours is
+the name you chose when you installed Linux. When you have filled in
+the started script, run both scripts from the same directory and
+then the \texttt{diff -u} line in the README. If \texttt{diff}
+prints nothing, the two files are the same, and you are done.
+
 <<project:labs/ch00-overview/projects/complete/inventory.sh>>=
 <<bash:inventory>>
 @
@@ -462,13 +638,28 @@ echo "wrote $out"
   "question": "Which of these is the kernel's job?",
   "choices": [
     "Remembering which directory you last visited in the shell",
-    "Deciding which process runs on the processor, and performing system calls",
+    "Deciding which process runs on the processor, and carrying out system calls",
     "Choosing the colors of the terminal",
     "Storing your Git history"
   ],
   "answer": 1,
-  "hint": "The shell and Git are ordinary programs. They ask the kernel for time and for files.",
-  "context": "The Linux kernel is the descendant of Torvalds's 1991 project. The GNU tools around it are a separate project. A distribution is the package that makes the two into a system you can boot."
+  "hint": "The shell and Git are ordinary programs. They ask the kernel for processor time and for files.",
+  "context": "The Linux kernel is the descendant of Torvalds's 1991 project. The GNU tools around it are a separate project. A distribution is the package that makes the two into a system you can install and start."
+}
+@
+
+<<quiz:ch00-terminal-shell>>=
+{
+  "question": "You close the terminal window. What happens to the shell that was running in it?",
+  "choices": [
+    "Nothing; the shell is part of the kernel and keeps running",
+    "It ends too, because the terminal started it and the window it read from is gone",
+    "It moves to another open terminal",
+    "It keeps running until the computer restarts"
+  ],
+  "answer": 1,
+  "hint": "The terminal is the window. The shell is a separate program that the terminal started.",
+  "context": "Closing a terminal sends the shell a hangup signal, SIGHUP, and the shell exits. The files-and-processes chapter shows how a program can keep running after its terminal is gone."
 }
 @
 
@@ -482,8 +673,8 @@ echo "wrote $out"
     "The file remains only if you called sync"
   ],
   "answer": 1,
-  "hint": "You created /tmp/linuxbook-hello.txt and the shell command that created it has already exited.",
-  "context": "Unix separates the name of a file from the processes that have it open. A file is reclaimed only when no directory entry points at it and no process still has it open."
+  "hint": "You created /tmp/linuxbook-hello.txt, and the command that created it has already exited.",
+  "context": "Unix separates the name of a file from the processes that have it open. A file is removed only when no directory entry points at it and no process still has it open."
 }
 @
 
@@ -498,7 +689,7 @@ echo "wrote $out"
   ],
   "answer": 1,
   "hint": "The compiler, the test runner, and the editor are all programs you start from somewhere.",
-  "context": "The Unix philosophy, as Doug McIlroy practised it, prefers small programs connected by pipes. The languages come after you can stand between those programs and see what they pass."
+  "context": "The Unix philosophy, as Doug McIlroy practiced it, prefers small programs connected by pipes. The languages come after you can stand between those programs and see what they pass."
 }
 @
 
@@ -510,7 +701,7 @@ echo "wrote $out"
 \section{For more information}
 % ===================================================================
 
-The Debian Handbook is free and it is the right second book for the
+The Debian Handbook is free, and it is the right second book for the
 machine this one assumes:
 \url{https://www.debian.org/doc/manuals/debian-handbook/}.
 \emph{The Linux Command Line} by William Shotts is also free, and it
@@ -523,17 +714,29 @@ is a slower walk through the shell than Chapter~\ref{ch:files}:
 \item William Shotts, \emph{The Linux Command Line}. \url{https://linuxcommand.org/tlcl.php}
 \item Rapha\"el Hertzog and Roland Mas, \emph{The Debian Handbook}. \url{https://www.debian.org/doc/manuals/debian-handbook/}
 \item Dennis Ritchie and Ken Thompson, ``The UNIX Time-Sharing System,'' \emph{Communications of the ACM}, 1974.
+\item Dennis Ritchie, ``The Evolution of the Unix Time-sharing System,'' 1979. \url{https://www.bell-labs.com/usr/dmr/www/hist.html}
+\item Richard Stallman, the GNU Project's initial announcement, 27 September 1983. \url{https://www.gnu.org/gnu/initial-announcement.html}
+\item Linus Torvalds, ``What would you like to see most in minix?'', posted to comp.os.minix, 25 August 1991: the first public mention of Linux.
+\item Scott Chacon and Ben Straub, ``A Short History of Git,'' in \emph{Pro Git}. \url{https://git-scm.com/book/en/v2/Getting-Started-A-Short-History-of-Git}
+\item The manual pages \texttt{man 2 open}, \texttt{man 2 read}, \texttt{man 2 write}, and \texttt{man 2 close}, on your own machine: the four system calls.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Byte.} The smallest unit a computer stores: eight bits, enough for one letter of plain English text.
 \paragraph{Debian.} A Linux distribution: a kernel, the GNU tools, and a package database, assembled by the Debian project.
+\paragraph{Directory.} A named container for files and other directories; a desktop calls it a folder. A directory is itself a kind of file.
 \paragraph{Distribution.} A particular packaging of the kernel and the userland. Ubuntu is a distribution built from Debian.
 \paragraph{GNU.} The free Unix-like tools and, in this book's case, the compiler, the shell, and coreutils. The name is a recursive acronym, GNU's Not Unix.
-\paragraph{Kernel.} The program that stays running and mediates access to the machine.
+\paragraph{Kernel.} The program that stays running and controls access to the machine.
 \paragraph{noweb.} The literate-programming tool this book is written in. One file holds the prose and the code.
-\paragraph{Process.} A running program, with its own memory.
+\paragraph{Operating system.} The software that runs the machine for every other program: the kernel, plus the userland that comes with it.
+\paragraph{Pipe.} A connection, written \texttt{|}, that sends one process's output into another's input.
+\paragraph{Process.} A running copy of a program, with its own memory.
+\paragraph{Program.} A file of instructions the computer can carry out.
 \paragraph{Shell.} The program that reads your commands and starts other programs.
+\paragraph{System call.} A request from a program to the kernel, such as \texttt{open}, \texttt{read}, \texttt{write}, or \texttt{close}.
+\paragraph{Terminal.} A window that shows lines of text and passes what you type to the program running inside it, usually a shell.
 \paragraph{Userland.} Everything that is not the kernel: shells, compilers, libraries, and the programs you write.
 
 <<beamer:ch00>>=
@@ -544,6 +747,13 @@ is a slower walk through the shell than Chapter~\ref{ch:files}:
 \begin{frame}
   \titlepage
 \end{frame}
+\begin{frame}{Terminal, shell, program}
+  \begin{itemize}
+    \item The terminal is the window that shows text.
+    \item The shell is the program in it that reads your commands.
+    \item A program is a file of instructions; the shell starts it.
+  \end{itemize}
+\end{frame}
 \begin{frame}{The three objects}
   \begin{itemize}
     \item A file is named bytes. It outlives the program that wrote it.
@@ -553,9 +763,9 @@ is a slower walk through the shell than Chapter~\ref{ch:files}:
 \end{frame}
 \begin{frame}{Two layers}
   \begin{itemize}
-    \item The kernel schedules, allocates, and performs system calls.
-    \item Everything you type is a user process.
-    \item Devices and directories are presented as files.
+    \item The kernel schedules, allocates, and carries out system calls.
+    \item Everything else is userland: the shell, the commands, your programs.
+    \item Devices and directories are presented as files: open, read, write, close.
   \end{itemize}
 \end{frame}
 \begin{frame}{Where the names come from}
@@ -568,7 +778,7 @@ is a slower walk through the shell than Chapter~\ref{ch:files}:
 \begin{frame}{This book}
   \begin{itemize}
     \item Noweb is the source. The PDF, the labs, and the notebooks are generated.
-    \item Each chapter starts with a task, then the mechanism.
+    \item Each chapter starts with a task, then the explanation.
     \item \texttt{projects/complete} is finished. \texttt{projects/started} leaves you a TODO.
   \end{itemize}
 \end{frame}
