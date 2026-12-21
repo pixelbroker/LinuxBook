@@ -95,9 +95,6 @@ Chapters 2 and 4.
   each own a range of chapters (so no two edit the same file):
   technical errors, expansions, stronger labs and quizzes, and the
   author's workbench material.
-- The stock trading game in the web-applications chapter must fetch
-  real quotes from a REST API (keys out of git, caching, a saved
-  response for offline tests), not random prices.
 - The agents chapter: LLM basics, prompt injection, academic integrity,
   age limits on hosted tools, a tutor that calls a local model, and the
   saved-context lab with llama.cpp.
