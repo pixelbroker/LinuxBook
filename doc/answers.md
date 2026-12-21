@@ -5,6 +5,47 @@ in chat or in writing, with the date. Workbench boxes and the
 chapters' personal material come from here and nowhere else. Quote or
 lightly tidy; do not add facts.
 
+## Ch0, Ch1, Ch2 (Part B), 2026-12-20
+
+Ch0.1, first Unix-like prompt, in the author's words: "My first
+encounter with anything UNIX-like was NeXTSTEP running on a single
+solitary NeXTcube in a back room at the American University Computer
+Center. This machine included an optical disk drive, DSP hardware, a
+greyscale display, and software for computer music (Csound) and
+computer graphics (Display PostScript and RenderMan). This machine also
+was my first exposure to the internet (using FTP, Gopher, and WAIS).
+The Math and Computer Science departments had a handful of Sun
+SPARCstation 1 machines running X Windows on black and white monitors,
+which were also in short supply. You usually needed to wait for an hour
+to get an hour on these machines. The NeXTcube had cost the university
+around $9000, and the SPARC 1 machines had probably set the university
+back $10000 plus more for software licenses."
+
+Ch1.1, first Linux install: "I will never forget the day I first saw
+Linux. It was in the Computer Science and Information Systems PC and
+Macintosh lab. One of the system administrators was installing
+Slackware on a disused 80386 or 80486 machine from floppies. I was
+watching the list of software components being installed (X Windows,
+C compiler, Fortran compiler, Common Lisp interpreter...) and tallying
+up the cost of this software in my head if it had come from Sun,
+Digital, or Silicon Graphics. I went and bought a pack of 3.5"
+floppies, downloaded and wrote the Slackware disk images, and ran home
+to install Slackware on my 386. Having suffered through 64K memory
+addressing limitations in DOS, and the slings and arrows of waiting in
+long lines to write graphics code on black and white SPARC machines,
+seeing X Windows come up in glorious 24-bit color on my Tseng Labs
+graphics card and ViewSonic monitor was a dream come true."
+
+Ch1.3, current setup: "Over the years I've run Slackware, Red Hat,
+NeXTSTEP for Intel, SuSE, Debian, and Ubuntu distributions, and macOS.
+Today I run a variety of different operating systems on a variety of
+different machines. My daily driver is a MacBook Pro running Windows
+and Linux via emulation, and a set of desktop machines with beefy
+NVIDIA GPUs dual booting Ubuntu LTS and Windows."
+
+Ch2.1, shells: "For many years I alternated between bash and tcsh, but
+today I mostly use zsh, Oh My Zsh, and bash."
+
 ## Ch9.1 Your rules for a technical talk (2026-12-16)
 
 0) Compose your slides the week before your presentation and run them
