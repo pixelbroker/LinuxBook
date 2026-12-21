@@ -405,7 +405,7 @@ is \texttt{notebooks/ch14-c-cpp.ipynb}.
 \item Chapter~\ref{ch:cpp}, ANSI C and C++20.
 \item Chapter~\ref{ch:python}, Python 3.
 \item Chapter~\ref{ch:office}, Python and Microsoft Excel.
-\item Chapter~\ref{ch:html}, HTML and JavaScript.
+\item Chapter~\ref{ch:html}, HTML, CSS, and JavaScript.
 \item Chapter~\ref{ch:langs}, Other programming languages: assembly, Fortran, Common Lisp, Java, and Perl.
 \item Chapter~\ref{ch:data}, Basics of data science.
 \item Chapter~\ref{ch:notes}, Notes: a daily diary, priorities, and meeting takeaways.

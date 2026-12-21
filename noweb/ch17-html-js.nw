@@ -1,4 +1,4 @@
-@ \chapter{HTML and JavaScript}
+@ \chapter{HTML, CSS, and JavaScript}
 \label{ch:html}
 
 \presentationlink{17}
@@ -7,103 +7,143 @@
 \section{Publish the notes}
 % ===================================================================
 
-A page is a tree of elements, described in HTML, drawn by a browser.
-JavaScript is the language that runs in that browser and changes the
-tree after the page has loaded. You do not need a server to learn the
-mechanism. A file on disk, opened in a browser, is a page. The page
-in this chapter has a head, a body, a control for a query, and a
-canvas. The browser turns the file into a tree called the DOM. The
-sections after the filter walk those pieces one at a time.
-
-The useful fragment is a filter. Given a list of notes and a query,
-keep the notes that contain the query. The browser version and the
-terminal version should be the same function.
-
-<<js:filter-notes>>=
-function filterNotes(notes, query) {
-  const q = query.toLowerCase();
-  return notes.filter((note) => note.toLowerCase().includes(q));
-}
-
-const sample = ["pipes and files", "ANSI C", "a ray tracer"];
-console.log(filterNotes(sample, "a").join(" | "));
-@
-
-\marginphoto{tbl.jpg}{Tim Berners-Lee, who wrote the first web client and server at CERN in 1990.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
-
-Berners-Lee's original proposal was a way for physicists to link
-documents. HTML is the markup that survived. The browser parses tags
-into a document object model, a tree you can walk. JavaScript, which
-arrived later from Netscape and from Brendan Eich's ten-day design,
-is how a page reacts. Treat the page as a document first and as a
-program second. If the notes are readable with JavaScript turned off,
-you have not lost the plot.
+Start with the finished page. From the top of the book's repository,
+after \texttt{make labs}, start a small web server on your own
+machine and open the page it serves.
 
 <<cookbook:open-a-page>>=
 {
   "title": "Open the lab page",
   "steps": [
-    "python3 -m http.server -d labs/ch17-html-js/projects/complete 8000"
+    "cd labs/ch17-html-js/projects/complete",
+    "python3 -m http.server 8000 --bind 127.0.0.1"
   ],
-  "note": "Then visit http://127.0.0.1:8000/ . A local server avoids the browser's restrictions on file URLs, which sometimes refuse to load a script next to the page. Ctrl-C stops the server."
+  "note": "Then visit http://127.0.0.1:8000/ in Firefox. The server prints one line for every file the browser asks for. Ctrl-C stops it."
 }
 @
+
+You see a heading, a search field, a sentence that says
+\texttt{5 of 5 notes}, a blue bar, and five cards, each with a title
+and a few tags. Type \texttt{c} into the field. The card that does
+not mention \texttt{c} vanishes as you type, the sentence changes to
+\texttt{4 of 5 notes}, and the bar shrinks to four fifths of its
+length. Make the window narrow, and the search panel moves above the
+cards instead of beside them. Reload the page, and your \texttt{c} is
+still in the field.
+
+Every one of those behaviors is something you will build, and the
+chapter explains them in turn. Three languages share the work.
+\emph{HTML}, the HyperText Markup Language, says what is on the page:
+a heading, a field, a list. \emph{CSS}, Cascading Style Sheets, says
+how it looks: colors, spacing, and where each box goes.
+\emph{JavaScript} is the programming language that runs inside the
+browser and changes the page while you watch. A \emph{browser} is the
+program that reads all three and draws the result: Firefox, which
+you met in Chapter~\ref{ch:network}, or Chrome, or the one on your
+phone.
+
+% WORKBENCH: the author's first web page (questionnaire Ch17.1) goes here
+
+The useful piece of the page is a filter. Given a list of notes and
+a query, keep the notes that contain the query. Here it is on a list
+of three strings, run in the terminal rather than in a browser.
+
+<<js:filter-notes>>=
+function filterNotes(notes, query) {
+  const q = query.toLowerCase();
+  return notes.filter(
+    (note) => note.toLowerCase().includes(q)
+  );
+}
+
+const sample = ["pipes and files", "ANSI C",
+                "a ray tracer"];
+console.log(filterNotes(sample, "an").join(" | "));
+@
+
+Save it as \texttt{filter.js} and run \texttt{node filter.js}. It
+prints
+
+<<text:filter-notes-out>>=
+pipes and files | ANSI C
+@
+
+\noindent The query \texttt{an} matched \texttt{and} in the first note
+and \texttt{AN} in the second, because both sides were lowered to
+small letters before the comparison. \emph{Node} is JavaScript
+without the browser: the same language, run from the terminal. It is
+how you will test the page's logic without clicking anything.
+
+<<package:node>>=
+{
+  "name": "Node.js",
+  "install": "sudo apt install nodejs",
+  "fedora": "sudo dnf install nodejs",
+  "home": "https://nodejs.org/",
+  "docs": "https://nodejs.org/docs/latest/api/",
+  "tour": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+  "note": "node --version answers if it is installed; this chapter needs version 18 or later. The third link is MDN's free course on HTML, CSS, and JavaScript. The web-applications chapter adds npm, Node's package manager."
+}
+@
+
+\marginphoto{tbl.jpg}{Tim Berners-Lee, who wrote the first web client and server at CERN in 1990.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+
+Tim Berners-Lee proposed the web at CERN, the European physics
+laboratory, in 1989, as a way for physicists to link their documents
+to one another, and he had the first browser and server running by
+the end of 1990. HTML is the markup that survived. CSS was proposed
+by Håkon Wium Lie in 1994, so that pages could say how they look
+without mixing it into the markup. JavaScript arrived in 1995 from
+Netscape, where Brendan Eich wrote the first version in about ten
+days. The order is a good guide to the priorities. Treat the page as
+a document first, a design second, and a program third. If the notes
+are readable with JavaScript turned off, you have not lost the plot.
 
 % ===================================================================
 \section{The DOM}
 % ===================================================================
 
 The file is text. The browser reads the tags and builds a tree of
-nodes. That tree is the document object model, the DOM. You talk to
-it through the object named \texttt{document}. What you see on the
-screen is a painting of the tree. What you change, from JavaScript,
-is the tree, and the browser paints again.
+\emph{nodes}, the pieces of the page. That tree is the \emph{document
+object model}, the \emph{DOM}. You reach it from JavaScript through
+the object named \texttt{document}. What you see on the screen is a
+painting of the tree. What you change, from JavaScript, is the tree,
+and the browser paints again.
 
-An element node is one tag: the list, a list item, the canvas. A
-text node is the words inside an element. The element
-\texttt{html} has two element children, \texttt{head} and
-\texttt{body}. Everything the reader came for hangs under
-\texttt{body}. The file's \texttt{ul} starts empty. After the
-script runs, that \texttt{ul} has one \texttt{li} child per note
-that passed the filter. Those \texttt{li} nodes are not in the
-file. View source still shows the file you wrote. The browser's
-inspector shows the live tree, which is the one
-\texttt{querySelector} walks.
+An \emph{element} is one tag and everything inside it: the list, a
+list item, the canvas. A text node is the words inside an element.
+The element \texttt{html} has two element children, \texttt{head}
+and \texttt{body}. Everything the reader came for hangs under
+\texttt{body}. The lab's file has an empty \texttt{ul}, an unordered
+list. After the script runs, that \texttt{ul} has one \texttt{li},
+list item, per note that passed the filter. Those \texttt{li} nodes
+are not in the file. The browser's View Source (Ctrl-U) shows the
+file you wrote. The browser's inspector, later in this chapter, shows
+the live tree, which is the one your script walks.
 
 <<text:notes-tree>>=
 document
   html
     head
-      meta
-      title
+      meta, title, link, script
     body
-      h1
-      label
-      input
-      ul
-        li
-        li
-      canvas
-      script
+      header
+        h1
+      main
+        section
+          h2, label, input, p, canvas
+        ul
+          li
+          li
+      footer
 @
 
-\texttt{document.querySelector} takes a CSS selector and returns the
-first match. A hash mark and an id, written \texttt{\#notes} in the
-selector, means the element whose \texttt{id} is \texttt{notes}.
-\texttt{createElement} builds a node that is not yet in the tree.
-\texttt{append} hangs it on a parent. \texttt{replaceChildren}
-throws away the current children so the next paint matches the
-query you just ran. The parent of those new items is the
-\texttt{ul}. Their text is a text node, set with
-\texttt{textContent}, which writes characters and does not parse
-tags.
-
-The page is a rendering of data you keep in a JavaScript array.
-The array is the list of notes. The \texttt{ul} is one drawing of
-a query against that array. The canvas, later, is a second drawing
-of the same query: a bar whose width is the count. When the query
-changes, you build the drawing again. You do not go back to the
-pixels and try to recover the notes from them.
+The page is a drawing of data you keep in a JavaScript array. The
+array is the list of notes. The \texttt{ul} is one drawing of a query
+against that array. The canvas is a second drawing of the same query:
+a bar whose length is the count. When the query changes, you build
+the drawings again. You never go back to the drawing and try to
+recover the notes from it.
 
 % ===================================================================
 \section{The head}
@@ -114,475 +154,1395 @@ document. A reader does not see it as a paragraph. The tab, the
 bookmark, and the window title show the \texttt{title}. The
 \texttt{meta} element with \texttt{charset} set to \texttt{utf-8}
 tells the browser how to read the bytes, so a name with an accent
-survives the trip from the file to the screen. A stylesheet, when
-you add one, is a \texttt{link} in the head. None of that is the
-notes.
+survives the trip from the file to the screen. The \texttt{viewport}
+line asks a phone to lay the page out at the phone's own width
+instead of pretending to be a desktop screen and shrinking the
+result. The \texttt{link} loads the stylesheet. The last line loads
+the script.
 
-A script can live in the head. If it runs at the moment the browser
-reads it, the \texttt{body} does not exist yet, and a search for
-\texttt{\#notes} returns nothing. The page goes quiet, and the
-quiet is the bug. This chapter puts \texttt{script} at the end of
-the body, after the list and the canvas, so those elements are
-already nodes when the file runs. The other spelling puts the
-script in the head and marks it \texttt{defer}. A deferred script
-runs after the browser has built the tree, and it keeps the markup
-of the page in one place. Either spelling is a decision about
-order. The lab uses the spelling you can see by reading down the
-file.
+<<html:notes-head>>=
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+@
+
+The order in which things happen matters here. The browser reads
+the file from the top and builds nodes as it goes. An ordinary
+\texttt{script} element runs the moment the browser reaches it, and
+the browser waits for it to finish before reading on. A script in the
+head therefore runs before the body exists. Here is a page that makes
+that mistake, and the script it loads.
+
+<<html:quiet-page>>=
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Quiet</title>
+  <script src="quiet.js"></script>
+</head>
+<body>
+  <h1>Quiet</h1>
+  <ul id="notes"></ul>
+</body>
+</html>
+@
+
+<<jsfrag:quiet-script>>=
+const list = document.querySelector("#notes");
+const item = document.createElement("li");
+item.textContent = "The script ran.";
+list.append(item);
+@
+
+Open \texttt{quiet.html} from the lab server. You see the heading and
+nothing under it. The script looked for the element whose id is
+\texttt{notes}, found nothing because the body had not been read yet,
+and was handed \texttt{null}, JavaScript's word for ``no object''.
+The last line asked \texttt{null} to append an item, which is an
+error, and the script stopped. The page itself shows no error at all.
+
+\maxim{The page goes quiet, and the quiet is the bug.}
+
+There are two fixes, and both are about order. The old one moves the
+\texttt{script} element to the end of the body, after everything it
+looks for. The modern one keeps the script in the head and adds the
+word \texttt{defer}:
+
+<<html:quiet-fixed>>=
+  <script src="quiet.js" defer></script>
+@
+
+A deferred script downloads while the browser reads the rest of the
+page, and runs only once the whole tree is built. Add \texttt{defer},
+reload, and the item appears. \texttt{defer} works only on a script
+loaded from a file with \texttt{src}; on a script written between the
+tags it is ignored. The lab's page uses \texttt{type="module"}, which
+you will meet in the section on modules. A module script is deferred
+without being told.
+
+% ===================================================================
+\section{Developer tools}
+% ===================================================================
+
+Where did the error go? Into the browser's \emph{console}, a log that
+every page has and nobody sees unless they open it. Press F12 in
+Firefox (or Ctrl-Shift-I) to open the developer tools, the same panel
+Chapter~\ref{ch:network} used to watch requests. They are your
+debugger for the web. Four tabs matter now.
+
+\begin{description}
+\item[Console.] Errors, warnings, and anything a script passes to
+\texttt{console.log}. On \texttt{quiet.html} it shows a red line,
+\texttt{Uncaught TypeError: list is null} in Firefox's words, with
+the file name and line number. The bottom of the console is a prompt
+that runs JavaScript in the page: type
+\texttt{document.querySelector("h1").textContent} and press Enter,
+and it answers \texttt{"Quiet"}.
+\item[Inspector.] The live DOM tree, with the CSS rules that apply to
+whichever element you pick. Click the arrow at the top left of the
+panel, then click a card on the lab page, and the inspector jumps to
+that \texttt{li}. You can edit a rule in place and watch the page
+change; nothing is saved to your file. The Layout tab beside the
+rules draws the element's box model, which the CSS section explains.
+\item[Network.] Every file the page asked for, with its status. Reload
+the lab page with this tab open and you see \texttt{index.html},
+\texttt{style.css}, \texttt{app.js}, \texttt{notes.js}, and
+\texttt{notes.json}, each with status 200, which means it arrived.
+A 404 means the server has no such file, so a name in your page is
+wrong. The one exception is \texttt{favicon.ico}: the browser asks
+for a tab icon on its own, the lab has none, and that 404 is
+harmless.
+\item[Storage.] What the page has saved in the browser. The lab saves
+your last query under Local Storage, explained near the end of the
+chapter.
+\end{description}
+
+When a page misbehaves, open the console first. Chrome and Chromium
+have the same tools under the same key, with slightly different
+names: Elements for the Inspector, Application for Storage, and their
+own wording for each error.
 
 % ===================================================================
 \section{The body}
 % ===================================================================
 
-The \texttt{body} is what the browser lays out, top to bottom, in
-the order of the children. A heading, then a label and a field,
-then a list, then a canvas, then the script. The script element is
-in the body so that it runs late. It does not take up space on the
-page. The heading and the list do.
+The \texttt{body} is what the browser lays out. Its elements say
+what each part \emph{is}: \texttt{header} is the top of the page,
+\texttt{main} is the content the page exists for, \texttt{section}
+is a part with its own heading, \texttt{footer} is the bottom. Those
+are \emph{semantic} elements, meaning their names carry meaning. A
+page made only of the generic \texttt{div} element can look the same,
+but a screen reader (a program that reads the page aloud to someone
+who cannot see it) uses the semantic elements to let its user jump
+straight to the main content or from heading to heading.
 
-Identifiers are the contract between the markup and the program.
-The label's \texttt{for} attribute and the input's \texttt{id} are
-the same word, \texttt{q}. Clicking the word Filter focuses the
-field, because the label and the control are tied. The list's id
-is \texttt{notes}. The canvas's id is \texttt{score}. Change an id
-in the markup and forget the script, or the reverse, and the page
-loads, shows the heading, and never fills the list. Say the ids
-out loud when you wire them.
+<<html:notes-body>>=
+<body>
+  <header>
+    <h1>Notes</h1>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>Find a note</h2>
+      <label for="q">Filter</label>
+      <input id="q" type="search"
+             placeholder="a word or a tag">
+      <p id="status" role="status">Loading...</p>
+      <canvas id="score" width="320" height="80">
+        A bar of how many notes matched.
+      </canvas>
+    </section>
+    <ul id="notes"></ul>
+  </main>
+  <footer>
+    <p><a href="form.html">Add a note</a></p>
+  </footer>
+</body>
+@
 
-<<html:page>>=
+The whole file is the doctype, then the head from the previous
+section, then this body.
+
+<<html:notes-page>>=
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Notes</title>
-</head>
-<body>
-  <h1>Notes</h1>
-  <p>
-    <label for="q">Filter</label>
-    <input id="q" type="search" placeholder="a word in the note">
-  </p>
-  <ul id="notes"></ul>
-  <canvas id="score" width="320" height="80">
-    A bar of how many notes matched.
-  </canvas>
-  <script src="filter.js"></script>
-</body>
+<<html:notes-head>>
+<<html:notes-body>>
 </html>
 @
 
-The first line, the doctype, asks the browser for its modern layout
-rules. \texttt{lang} says the page is in English, which is a hint
-to a screen reader and to a dictionary. Then the head, then the
-body, as the tree in the previous section described.
+The doctype asks the browser for its modern layout rules.
+\texttt{lang} says the page is in English, which tells a screen
+reader how to pronounce it.
 
-The script keeps the full list in a variable and redraws the items
-that pass the filter. It does not store the list in the DOM and try
-to remember which rows were hidden. The document is a rendering of
-the data. The data lives in the program. \texttt{render} ends by
-calling \texttt{drawCount}, which paints the canvas. That function
-is the subject of the canvas section. It has to be loaded before
-\texttt{render} runs, which is why the lab's script file defines it
-first.
+An \emph{attribute} is a name and value inside a tag, like
+\texttt{id="q"}. Two attributes do most of the wiring. An
+\texttt{id} names one element so that a script, a stylesheet, or a
+label can find it; no two elements on a page may share one. A
+\texttt{class} names a kind of element, and many elements can share
+it. The ids are the contract between the markup and the program.
+The label's \texttt{for} and the input's \texttt{id} are the same
+word, \texttt{q}, so clicking the word Filter puts the cursor in the
+field, and a screen reader announces the field as ``Filter''. The
+list's id is \texttt{notes}, and the canvas's is \texttt{score}.
+Change an id in the markup and forget the script, or the reverse,
+and you are back to a quiet page.
 
-<<jsfrag:page-script>>=
-const NOTES = [
-  "pipes and files",
-  "ANSI C",
-  "a ray tracer",
-  "version control"
-];
+\texttt{role="status"} marks the sentence under the field as one
+that changes; a screen reader speaks the new text when the script
+updates it. That matters because a canvas is only pixels. The bar is
+invisible to a screen reader, so the same count is also written in
+words.
 
-function filterNotes(notes, query) {
-  const q = query.toLowerCase();
-  return notes.filter((note) => note.toLowerCase().includes(q));
+% ===================================================================
+\section{CSS}
+% ===================================================================
+
+A stylesheet is a list of \emph{rules}. Each rule is a
+\emph{selector}, which picks elements, and a block of
+\emph{declarations}, each a property and a value. This rule makes
+every \texttt{h1} dark blue and a little larger than the text around
+it:
+
+<<css:notes-example>>=
+h1 {
+  color: #1f4e79;
+  font-size: 1.6em;
+}
+@
+
+\texttt{\#1f4e79} is a color written as three pairs of hexadecimal
+digits, for red, green, and blue. \texttt{em} is a length relative to
+the font size, so \texttt{1.6em} is 1.6 times the size of the text
+around it. The lab's \texttt{style.css} is built from the rules in
+this section, in order.
+
+\subsection{Selectors}
+
+\begin{description}
+\item[\texttt{li}] A type selector: every element of that kind.
+\item[\texttt{.tags}] A class selector: every element with
+\texttt{class="tags"}.
+\item[\texttt{\#notes}] An id selector: the one element with
+\texttt{id="notes"}.
+\item[\texttt{\#notes li}] A descendant selector: every \texttt{li}
+anywhere inside \texttt{\#notes}.
+\item[\texttt{header, main}] A list: the rule applies to both.
+\item[\texttt{input:focus-visible}] A \emph{pseudo-class}, a state
+rather than a name: the input while it has keyboard focus.
+\end{description}
+
+When two rules set the same property on the same element, the more
+specific selector wins: an id beats a class, and a class beats a
+type. Between equally specific rules, the later one wins. That
+contest is the ``cascade'' in Cascading Style Sheets. When a rule
+seems to be ignored, pick the element in the inspector: the rule that
+lost is shown with a line through it.
+
+<<css:notes-base>>=
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: sans-serif;
+  line-height: 1.4;
+  color: #222222;
+  background: #f6f6f6;
+}
+header, main, footer {
+  padding: 0 16px;
+}
+h1 {
+  color: #1f4e79;
+  font-size: 1.6em;
+}
+h2 {
+  font-size: 1.1em;
+  margin-top: 0;
+}
+@
+
+The \texttt{*} selector matches every element. What its rule does
+needs the next subsection.
+
+\subsection{The box model}
+
+Every element is laid out as a rectangle with four layers, from the
+inside out: the \emph{content}, the \emph{padding} (space inside the
+border), the \emph{border}, and the \emph{margin} (space outside the
+border that pushes neighbors away). Here is the lab's search panel.
+
+<<css:notes-panel>>=
+.panel {
+  width: 352px;
+  padding: 15px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+  background: white;
+}
+@
+
+How wide is it on the screen? By the browser's old default, called
+\texttt{content-box}, \texttt{width} is the width of the content
+alone, and padding and border are added outside it: 352 + 15 + 15 +
+1 + 1 = 384 pixels. That surprises everyone the first time. With
+\texttt{box-sizing: border-box}, which the first rule of
+\texttt{style.css} sets on every element, \texttt{width} includes
+the padding and border. The panel is 352 pixels wide, and the
+content inside it is 352 - 30 - 2 = 320 pixels, exactly the width of
+the canvas it holds. Pick the panel in the inspector, and its Layout
+tab draws the four layers with these numbers on them.
+
+\subsection{Flexbox}
+
+Without layout rules, block elements such as \texttt{section} and
+\texttt{ul} stack top to bottom. \emph{Flexbox} lays a container's
+children out in a row (or a column) and decides how the spare room
+is shared. The lab puts the panel and the list side by side:
+
+<<css:notes-layout>>=
+main {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.panel {
+  flex: none;
+}
+#notes {
+  flex: 1;
+}
+@
+
+\texttt{display: flex} makes \texttt{main} a flex container, and its
+two children, the panel and the list, sit in a row with a 24-pixel
+gap. \texttt{flex: none} tells the panel to keep its 352 pixels.
+\texttt{flex: 1} tells the list to take all the width that is left,
+so a wider window gives the cards more room and the panel stays put.
+\texttt{align-items: flex-start} keeps each child at its own height
+instead of stretching both to the taller one.
+
+\subsection{Grid}
+
+Flexbox thinks in one direction at a time. \emph{Grid} lays children
+out in rows and columns at once, which suits a set of cards:
+
+<<css:notes-cards>>=
+#notes {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fill, minmax(12em, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#notes li {
+  padding: 12px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+  background: white;
+}
+.tags {
+  display: block;
+  color: #555555;
+  font-size: 0.9em;
+}
+@
+
+The column rule reads: as many columns as fit (\texttt{auto-fill}),
+each at least \texttt{12em} wide and at most one share
+(\texttt{1fr}, one \emph{fraction} of the free space). In a wide
+window that is three or four cards across; in a narrow one, one.
+\texttt{list-style: none} removes the bullets. The list is both a
+flex child of \texttt{main} and a grid container for its own
+children, and the two do not interfere.
+
+\subsection{Responsive design}
+
+A page is \emph{responsive} when it rearranges itself for the size of
+the screen instead of making a phone user scroll sideways. The tool
+is a \emph{media query}: rules that apply only when a condition about
+the screen is true.
+
+<<css:notes-narrow>>=
+@media (max-width: 640px) {
+  main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .panel {
+    width: 100%;
+  }
+}
+canvas {
+  max-width: 100%;
+}
+@
+
+At 640 pixels wide or less, \texttt{main} lays its children out as a
+column instead of a row, so the panel sits above the cards and
+stretches to the full width. The canvas rule keeps the bar from
+poking out of a very narrow panel; the browser scales the drawing
+down to fit. To try it without a phone, press Ctrl-Shift-M in
+Firefox's developer tools for the responsive design mode, and drag
+the width past 640.
+
+<<css:notes-focus>>=
+input {
+  font: inherit;
+  width: 100%;
+  padding: 6px;
+}
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid #1f4e79;
+  outline-offset: 2px;
+}
+#status {
+  color: #555555;
+}
+#status.error {
+  color: #a00000;
+}
+@
+
+The last rules style the field and the status line.
+\texttt{\#status.error}, with no space, means the element whose id is
+\texttt{status} while it also has the class \texttt{error}; the
+script adds that class when something goes wrong. The
+\texttt{outline} is the ring that shows where the keyboard is. The
+browser draws one by default; this makes it thicker and in the
+page's own blue. Never remove it with \texttt{outline: none}. A
+person who cannot use a mouse moves through the page with the Tab
+key, and the ring is the only way they can see where they are.
+
+% ===================================================================
+\section{JavaScript, the language}
+% ===================================================================
+
+Before the page script, a few pieces of the language. Each block
+here runs with \texttt{node} exactly as printed.
+
+\subsection{let and const}
+
+A variable is a name for a value. \texttt{const} makes a name that
+cannot be pointed at a different value later. \texttt{let} makes one
+that can. Use \texttt{const} unless you know the value will change;
+the program then tells you when you reassign something by mistake.
+
+<<js:let-const>>=
+const title = "ANSI C";
+let count = 0;
+count = count + 1;
+console.log(title, count);
+try {
+  title = "Python";
+} catch (error) {
+  console.log(error.name + ": " + error.message);
+}
+@
+
+<<text:let-const-out>>=
+ANSI C 1
+TypeError: Assignment to constant variable.
+@
+
+\texttt{try} runs a block, and if anything in it throws an
+\emph{exception} (an error object that stops the program unless
+something catches it), \texttt{catch} receives it. Here it catches
+the reassignment of \texttt{title}. You will see older code use
+\texttt{var}, which behaves like a looser \texttt{let}; do not write
+it in new code.
+
+\subsection{Functions and arrow functions}
+
+A \emph{function} is a named piece of code that takes values and
+returns one. There are two ways to write one. The arrow form is
+shorter, and when its body is a single expression, that expression is
+what it returns.
+
+<<js:functions>>=
+function shout(text) {
+  return text.toUpperCase() + "!";
 }
 
+const whisper = (text) => text.toLowerCase() + "...";
+
+console.log(shout("hello"));
+console.log(whisper("HELLO"));
+console.log([1, 2, 3].map((n) => n * 10));
+@
+
+<<text:functions-out>>=
+HELLO!
+hello...
+[ 10, 20, 30 ]
+@
+
+The last line is why arrow functions exist. \texttt{map} calls a
+function once per element of an array and collects the answers in a
+new array. Handing a small function to another function is the most
+common thing JavaScript does: the filter at the top of the chapter
+handed one to \texttt{filter}, and the page will hand one to the
+browser to run when you type.
+
+\subsection{Arrays and objects}
+
+An \emph{array} is an ordered list in square brackets, counted from
+0. An \emph{object} is a set of named values in braces; each name is
+a \emph{property}, and a dot reads it. The lab's notes are an array
+of objects, each with a title and an array of tags.
+
+<<js:arrays-objects>>=
+const notes = [
+  { title: "Pipes and files", tags: ["shell"] },
+  { title: "ANSI C", tags: ["c", "compiler"] },
+  { title: "A ray tracer", tags: ["graphics"] },
+];
+
+console.log(notes.length);
+console.log(notes[1].title);
+console.log(notes[1].tags.includes("c"));
+const titles = notes.map((note) => note.title);
+console.log(titles.join(", "));
+
+const text = JSON.stringify(notes[0]);
+console.log(text);
+console.log(JSON.parse(text).tags[0]);
+@
+
+<<text:arrays-objects-out>>=
+3
+ANSI C
+true
+Pipes and files, ANSI C, A ray tracer
+{"title":"Pipes and files","tags":["shell"]}
+shell
+@
+
+\emph{JSON}, JavaScript Object Notation, is that same
+brace-and-bracket spelling written as text, so it can be saved in a
+file or sent over the network. \texttt{JSON.stringify} turns a value
+into JSON text; \texttt{JSON.parse} turns the text back into a value.
+The lab keeps its notes in a file named \texttt{notes.json}:
+
+<<json:notes-data>>=
+[
+  { "title": "Pipes and files", "tags": ["shell"] },
+  { "title": "ANSI C", "tags": ["c", "compiler"] },
+  { "title": "A ray tracer",
+    "tags": ["c++", "graphics"] },
+  { "title": "Version control", "tags": ["git"] },
+  { "title": "A page of notes",
+    "tags": ["html", "css", "javascript"] }
+]
+@
+
+JSON is stricter than JavaScript: every name is in double quotes, and
+a comma after the last element is an error.
+
+% ===================================================================
+\section{Modules}
+% ===================================================================
+
+The filter is the one part of the page that does not need a page. If
+it lives in its own file, the browser and Node can both load it, and
+you can test it in the terminal. A \emph{module} is a JavaScript file
+that says which of its names other files may use, with
+\texttt{export}, and which names it uses from other files, with
+\texttt{import}.
+
+<<jsfrag:notes-module-head>>=
+// notes.js: the page's logic, with no DOM in it,
+// so node can test it.
+
+// Keep the notes whose title contains the query, or
+// that carry a tag containing it. Case does not
+// matter, and spaces around the query are ignored.
+// An empty query keeps every note.
+@
+
+<<jsfrag:notes-filter>>=
+export function filterNotes(notes, query) {
+  const q = query.trim().toLowerCase();
+  return notes.filter(
+    (note) =>
+      note.title.toLowerCase().includes(q) ||
+      note.tags.some((tag) => tag.includes(q))
+  );
+}
+@
+
+\texttt{trim} removes spaces from both ends of the query.
+\texttt{||} means ``or'': a note is kept if its title matches, or if
+\texttt{some} of its tags match. An empty string is contained in
+every string, so an empty query keeps everything without a special
+case. Tags are already in small letters in \texttt{notes.json}, so
+only the title needs lowering. That is why \texttt{c} kept four notes
+at the start of the chapter: \texttt{ANSI C} and \texttt{Version
+control} by their titles, \texttt{A ray tracer} by its title and its
+\texttt{c++} tag, and \texttt{A page of notes} by its \texttt{css}
+tag.
+
+The test file imports the same function and checks it against a few
+made-up notes. It uses \texttt{assert}, a module that comes with
+Node: \texttt{assert.deepEqual(a, b)} throws an exception unless the
+two values have the same contents.
+
+<<jsfrag:notes-test>>=
+// test_notes.js: run with  node test_notes.js
+import assert from "node:assert/strict";
+import { filterNotes } from "./notes.js";
+
+const notes = [
+  { title: "Pipes and files", tags: ["shell"] },
+  { title: "ANSI C", tags: ["c", "compiler"] },
+  { title: "A ray tracer", tags: ["graphics"] },
+];
+
+function titles(query) {
+  return filterNotes(notes, query).map((n) => n.title);
+}
+
+const cases = [
+  ["an empty query keeps every note", "",
+   ["Pipes and files", "ANSI C", "A ray tracer"]],
+  ["case does not matter", "RAY", ["A ray tracer"]],
+  ["a tag matches", "graph", ["A ray tracer"]],
+  ["spaces are ignored", " files ",
+   ["Pipes and files"]],
+  ["no match keeps nothing", "zebra", []],
+];
+
+let failed = 0;
+for (const [name, query, want] of cases) {
+  const got = titles(query);
+  try {
+    assert.deepEqual(got, want);
+    console.log("ok   " + name);
+  } catch (error) {
+    failed += 1;
+    console.log("FAIL " + name);
+    console.log("     wanted " + JSON.stringify(want));
+    console.log("     got    " + JSON.stringify(got));
+  }
+}
+console.log(failed === 0 ? "all passed"
+                         : failed + " failed");
+process.exitCode = failed === 0 ? 0 : 1;
+@
+
+Each case is an array of three things: a name, a query, and the
+titles you want back. \texttt{for (const [name, query, want] of
+cases)} pulls the three apart on each pass. In the complete lab,
+\texttt{node test\_notes.js} prints
+
+<<text:notes-test-out>>=
+ok   an empty query keeps every note
+ok   case does not matter
+ok   a tag matches
+ok   spaces are ignored
+ok   no match keeps nothing
+all passed
+@
+
+\noindent and its exit status is 0. A failure prints \texttt{FAIL},
+what was wanted, and what came back, and the exit status is 1, so a
+script or a \texttt{make} rule can tell.
+
+Node needs to be told that \texttt{.js} files in the lab are
+modules. A one-line \texttt{package.json} beside them does it:
+
+<<json:notes-package>>=
+{ "type": "module" }
+@
+
+The browser needs telling too, which is the \texttt{type="module"} in
+the page's head. A module script is deferred, so it always runs after
+the tree is built.
+
+% ===================================================================
+\section{The page script}
+% ===================================================================
+
+\texttt{app.js} is everything that touches the page. It starts by
+importing the filter and finding the elements it will change.
+
+<<jsfrag:app-find>>=
+import { filterNotes } from "./notes.js";
+
+const field = document.querySelector("#q");
+const list = document.querySelector("#notes");
+const status = document.querySelector("#status");
+const canvas = document.querySelector("#score");
+
+let notes = [];
+@
+
+\texttt{document.querySelector} takes a CSS selector, the same kind
+the stylesheet uses, and returns the first element that matches, or
+\texttt{null}. \texttt{querySelectorAll} returns all of them.
+\texttt{notes} starts as an empty array and is filled when the data
+arrives, which is why it is a \texttt{let}.
+
+\texttt{render} draws one query. It throws away the list's current
+children with \texttt{replaceChildren}, builds one \texttt{li} per
+note that passed with \texttt{createElement}, and hangs each on the
+list with \texttt{append}. Then it writes the count in words and
+draws it on the canvas.
+
+<<jsfrag:app-render>>=
 function render(query) {
-  const list = document.querySelector("#notes");
-  const kept = filterNotes(NOTES, query);
+  const kept = filterNotes(notes, query);
   list.replaceChildren();
   for (const note of kept) {
     const item = document.createElement("li");
-    item.textContent = note;
+    const tags = document.createElement("span");
+    tags.className = "tags";
+    tags.textContent = note.tags.join(", ");
+    item.append(note.title, tags);
     list.append(item);
   }
-  drawCount(kept.length);
+  status.textContent =
+    `${kept.length} of ${notes.length} notes`;
+  drawCount(kept.length, notes.length);
 }
-
-document.querySelector("#q").addEventListener("input", (event) => {
-  render(event.target.value);
-});
-render("");
 @
 
-\texttt{textContent} writes text. It does not parse HTML. Use it.
-The moment you assign to \texttt{innerHTML} with text that came from
-a person, you have built a way for that person to inject markup.
-This chapter's notes are yours. The habit still matters. The
-listener is on the \texttt{input} event, which fires as the reader
-types. \texttt{event.target} is the field. Its \texttt{value} is
-the query.
+The text in backquotes is a \emph{template literal}: a string in
+which \texttt{\$\{...\}} is replaced by the value of the expression
+inside. \texttt{textContent} sets an element's text, and
+\texttt{append} given a string adds it as text. Both write
+characters, never tags. Their cousin \texttt{innerHTML} parses what
+you give it as HTML, and the moment that text came from another
+person, you have let that person put their own markup, and their own
+scripts, into your page. This chapter's notes are yours. The habit
+still matters.
+
+An \emph{event} is something that happens on the page: a click, a
+key, a change to a field. \texttt{addEventListener} hands the browser
+a function to run each time a named event happens on an element. The
+\texttt{input} event fires on every change to the field's text, so
+the list follows your typing.
+
+<<jsfrag:app-listen>>=
+field.addEventListener("input", () => {
+  saveQuery(field.value);
+  render(field.value);
+});
+@
+
+\texttt{field.value} is what is in the field now. \texttt{saveQuery}
+is two sections ahead.
+
+% ===================================================================
+\section{Fetching data}
+% ===================================================================
+
+The notes are in \texttt{notes.json}, a separate file, so the page
+has to ask the server for it. \texttt{fetch} makes that request. A
+request takes time, and the browser does not stop the page to wait.
+\texttt{fetch} returns a \emph{promise} instead, an object that will
+hold the answer once it arrives. Inside a function marked
+\texttt{async}, the word \texttt{await} pauses that function until a
+promise has its answer, while the rest of the page carries on.
+
+<<jsfrag:app-load>>=
+async function loadNotes() {
+  const response = await fetch("notes.json");
+  if (!response.ok) {
+    throw new Error(
+      `notes.json: HTTP ${response.status}`);
+  }
+  return response.json();
+}
+@
+
+Two things can go wrong, and they look different. If the server
+cannot be reached at all, \texttt{fetch} throws. If the server
+answers ``404, no such file'', \texttt{fetch} does not throw: it
+hands back a response whose \texttt{ok} is false. Forgetting that
+second case is the common bug, so \texttt{loadNotes} turns it into an
+exception of its own with \texttt{throw}. \texttt{response.json()}
+reads the body and parses it, which also takes time and also returns
+a promise; an \texttt{async} function can return one directly.
+
+Here is the first kind of failure in the terminal. Nothing listens
+on port 9 of your own machine, so the request fails.
+
+<<js:fetch-error>>=
+async function load(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+    return await response.json();
+  } catch (error) {
+    console.log("could not load: " + error.message);
+    return [];
+  }
+}
+
+async function main() {
+  const url = "http://127.0.0.1:9/x.json";
+  const notes = await load(url);
+  console.log(notes.length + " notes");
+}
+main();
+@
+
+<<text:fetch-error-out>>=
+could not load: fetch failed
+0 notes
+@
+
+The page's \texttt{start} function puts the pieces together. It waits
+for the notes, and if they do not come, it says so on the page
+instead of going quiet.
+
+<<jsfrag:app-start>>=
+async function start() {
+  try {
+    notes = await loadNotes();
+  } catch (error) {
+    status.textContent =
+      "Could not load the notes. " + error.message;
+    status.className = "error";
+    return;
+  }
+  field.value = savedQuery();
+  render(field.value);
+}
+
+start();
+@
+
+Try it: rename \texttt{notes.json} to \texttt{notes.bak} and reload.
+The page says \texttt{Could not load the notes. notes.json: HTTP
+404} in red, and the Network tab shows the 404. Rename the file back
+and reload.
+
+\subsection{Why a server, and not a double-click}
+
+You can open \texttt{index.html} by double-clicking it. The address
+bar then starts \texttt{file://} instead of \texttt{http://}, and
+the page goes quiet again: \texttt{Loading...} forever, no cards, and
+an error in the console about the module being blocked by ``CORS'',
+the browser's rules for which page may read which file. The browser
+decides what a page may load by its \emph{origin}: the scheme, host,
+and port, such as \texttt{http://127.0.0.1:8000}. Two files from the
+same origin may read each other. A page opened from a file gets no
+usable origin, because otherwise any web page you saved to disk could
+read any other file on your disk, so the browser refuses to let it
+load modules or \texttt{fetch} files. A plain script with
+\texttt{src} still loads from a file, which is why older tutorials
+got away without a server. \texttt{python3 -m http.server}, from
+Chapter~\ref{ch:network}, gives the page a real origin. It is not a
+way to publish a site; it is a way to test one on your own machine.
+
+% ===================================================================
+\section{Remembering with localStorage}
+% ===================================================================
+
+Reload the page and your query is still there. \texttt{localStorage}
+is a small store the browser keeps for each origin: pairs of names
+and values, both strings, which survive a reload and a restart of the
+browser. It lives in that browser on that computer only. It is not
+sent to the server, and another browser does not see it.
+
+<<jsfrag:app-storage>>=
+function saveQuery(query) {
+  try {
+    localStorage.setItem("query", query);
+  } catch {
+    // Storage is blocked; the page works without it.
+  }
+}
+
+function savedQuery() {
+  try {
+    return localStorage.getItem("query") ?? "";
+  } catch {
+    return "";
+  }
+}
+@
+
+\texttt{getItem} returns \texttt{null} for a name that was never
+saved, and \texttt{??} means ``or, if the left side is null, this'':
+a first visit starts with an empty query. A browser set to block
+site data throws an exception instead, and the \texttt{try} keeps the
+page working without its memory. To store something that is not a
+string, such as an array, turn it into JSON with
+\texttt{JSON.stringify} on the way in and \texttt{JSON.parse} on the
+way out. You can see and delete the saved query in the developer
+tools' Storage tab, under Local Storage and the page's origin.
+Because the store belongs to an origin, a page served on port 8001
+does not see what the page on port 8000 saved.
+
+% ===================================================================
+\section{Accessibility}
+% ===================================================================
+
+A page is \emph{accessible} when people who use it differently can
+still use it: with a screen reader, with only a keyboard, with large
+text. Most of it is habits you have already seen in this chapter.
+
+\begin{itemize}
+\item Use the semantic element for the job: \texttt{button} for
+something you press, \texttt{a} for a link, a heading element for a
+heading. A \texttt{div} with a click listener looks like a button but
+cannot be reached with Tab or pressed with Enter.
+\item Give every field a \texttt{label} whose \texttt{for} matches the
+field's \texttt{id}. A placeholder is not a label; it vanishes when
+you type.
+\item Give every image an \texttt{alt}, the text that stands in for it
+when it cannot be seen, such as \texttt{<img src="tbl.jpg"
+alt="Tim Berners-Lee at a lectern">}. A purely decorative image gets
+an empty \texttt{alt=""}, so the screen reader skips it.
+\item Keep the focus ring, and never show something only as a
+picture or only as a color. The lab writes the count in words as well
+as drawing it.
+\end{itemize}
+
+Test the lab with the keyboard alone. Press Tab: the ring lands on
+the field. Type a query: the list and the status change. Press Tab
+again: the ring moves to the Add a note link, and Enter follows it.
+If you ever cannot see where the ring is, that is a bug.
 
 % ===================================================================
 \section{Forms}
 % ===================================================================
 
-A form is a group of controls that the browser can submit. Each
-control that should travel with the submission has a \texttt{name}.
-The \texttt{id} is still how a label and a script find the control.
-The name is how the submission labels the value. \texttt{method}
-chooses the shape of that submission. \texttt{get} writes the names
-and values onto the URL. \texttt{post} puts them in the body of a
-request, which wants a program on a server to read the body. This
-chapter has no such program. \texttt{get} is enough, because the
-address bar shows you the result.
+A \emph{form} is a group of controls that the browser can
+\emph{submit}: send to a server as a request. Each control that
+should travel with the submission has a \texttt{name}. The
+\texttt{id} is still how a label and a script find the control; the
+name is how the submission labels the value. \texttt{method} chooses
+the shape of that submission. \texttt{get} writes the names and
+values onto the address. \texttt{post} puts them in the body of the
+request, which needs a program on the server to read it. This
+chapter has no such program, so it uses \texttt{get}, and the address
+bar shows you the result.
 
 <<html:add-form>>=
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
   <title>Add a note</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Add a note</h1>
-  <form action="" method="get">
-    <label for="title">Title</label>
-    <input id="title" name="title" type="text" required>
-    <button type="submit">Save</button>
-  </form>
-  <p>After you save, look at the address bar.</p>
+  <header>
+    <h1>Add a note</h1>
+  </header>
+  <main>
+    <form action="" method="get">
+      <label for="title">Title</label>
+      <input id="title" name="title" type="text"
+             required>
+      <button type="submit">Save</button>
+    </form>
+  </main>
+  <footer>
+    <p>After you save, look at the address bar.</p>
+  </footer>
 </body>
 </html>
 @
 
 \texttt{action} is where the submission goes. An empty action means
 this same page. \texttt{required} tells the browser to refuse an
-empty title. The button's type is \texttt{submit}, so it submits
-the form. A button with type \texttt{button} does not. Open this
-file from the same tiny server as the filter, at \texttt{form.html},
-type a title, and save. The address becomes a URL with
-\texttt{?title=} and the words you typed. That query string is the
-form, serialized. Nothing was stored. You saw the submission, which
-is the whole lesson.
+empty title. The button's type is \texttt{submit}, so it submits the
+form; a button with type \texttt{button} does not. Follow the Add a
+note link, type \texttt{ray tracer}, and save. The address becomes
+\texttt{form.html?title=ray+tracer}, with the space written as
+\texttt{+}. That \emph{query string} is the form, written out as
+text. Nothing was stored. Chapter~\ref{ch:webapps} writes the program
+on the other end that keeps it.
 
 The filter page does not wrap its field in a \texttt{form}. The
 field's job is to fire \texttt{input} so the script can redraw the
-list. A form would also submit when the reader presses Enter, and
-a submission navigates. The list would be thrown away and the page
-would load again. If you later put that field inside a form, listen
-for \texttt{submit} and call \texttt{preventDefault} on the event,
-which keeps the browser from navigating, and then run \texttt{render}
-yourself. Until you want a navigation, leave the filter as a labeled
-control with an \texttt{input} listener.
+list. Inside a form, pressing Enter would submit, a submission loads
+a new page, and the list would be thrown away. If you ever do put the
+field in a form, listen for the form's \texttt{submit} event and
+call \texttt{event.preventDefault()}, which tells the browser to skip
+its usual action and stay on the page.
 
 % ===================================================================
 \section{Canvas}
 % ===================================================================
 
 A \texttt{canvas} is an element in the tree, and a rectangle of
-pixels inside that element. The children you would put between the
-tags are fallback text for a browser that cannot draw. The items
-you care about are not nodes. \texttt{querySelector} can find the
-canvas. It cannot find the bar. To change the picture you draw
-again, usually after clearing.
+pixels inside that element. The text between its tags is shown only
+by a browser that cannot draw. What you draw on it is not made of
+nodes: \texttt{querySelector} can find the canvas, but not the bar.
+To change the picture, you clear it and draw again.
 
-The \texttt{width} and \texttt{height} attributes are the size of
-the pixel buffer, in pixels. They are not CSS. If you stretch the
-element with CSS and leave the buffer at its default, the browser
-scales a small grid and the bar looks soft. Set the attributes.
-The origin is the top left. \texttt{x} grows to the right. \texttt{y}
-grows downward, which is the opposite of a math-class graph. The
-lab's bar starts 28 pixels down so the count can sit above it.
+The \texttt{width} and \texttt{height} attributes are the size of the
+pixel grid. They are not CSS. If CSS stretches the element beyond
+that size, the browser stretches the grid, and the bar looks soft.
+The origin is the top left. \texttt{x} grows to the right, and
+\texttt{y} grows downward, which is the opposite of a math-class
+graph.
 
-\texttt{getContext("2d")} returns the drawing tools for that
-buffer. \texttt{fillRect} paints a filled rectangle.
-\texttt{fillText} paints characters as pixels, not as a text node
-in the list. \texttt{clearRect} erases a rectangle of the buffer
-back to transparent. \texttt{drawCount} clears the whole buffer,
-paints a bar whose width is 36 pixels times the number of notes
-shown, and paints the count. Eight notes fill the 320-pixel width.
-The filter's sample has four.
-
-<<jsfrag:draw-count>>=
-function drawCount(n) {
-  const canvas = document.querySelector("#score");
+<<jsfrag:app-draw>>=
+function drawCount(shown, total) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const full = canvas.width - 16;
+  const bar = total === 0 ? 0 : full * shown / total;
+  ctx.strokeStyle = "#cccccc";
+  ctx.strokeRect(8, 28, full, 36);
   ctx.fillStyle = "#1f4e79";
-  const bar = Math.min(n, 8) * 36;
   ctx.fillRect(8, 28, bar, 36);
   ctx.fillStyle = "#222222";
   ctx.font = "16px sans-serif";
-  ctx.fillText(String(n) + " shown", 8, 18);
+  ctx.fillText(`${shown} of ${total} shown`, 8, 18);
 }
 @
 
-\texttt{render} calls this with \texttt{kept.length}. The array
-decides the count. The list is the words. The canvas is the bar.
-Both drawings are replaced on every keystroke. The same function
-works beside the jQuery version of the list. jQuery finds elements.
-It does not paint this buffer. You would still call
-\texttt{drawCount}.
+\texttt{getContext("2d")} returns the drawing tools for the grid.
+\texttt{clearRect} erases a rectangle back to transparent; here,
+all of it. The bar's full length is the canvas width less 8 pixels
+of margin on each side, 304 pixels. \texttt{strokeRect} draws the
+outline of a full-length bar in light gray, and \texttt{fillRect}
+fills the part that matched: with 4 of 5 notes shown,
+$304 \times 4 / 5 = 243.2$ pixels. \texttt{a ? b : c} means ``if
+\texttt{a}, then \texttt{b}, otherwise \texttt{c}''; it keeps an
+empty list of notes from dividing by zero. \texttt{fillText} paints
+the count with its baseline 18 pixels down, above the bar, which
+starts at 28.
+
+An earlier version of this page sized the bar at 36 pixels per note,
+stopping at eight. Eight notes then filled only 296 of the 320
+pixels, and a ninth note made no difference at all. Scaling by the
+total, as here, means a full bar always means ``all of them''.
+
+Chapter~\ref{ch:graphics} and Chapter~\ref{ch:shooter} draw in a loop,
+many times a second. This canvas draws only when the query changes,
+which is all a chart of a count needs.
 
 % ===================================================================
-\section{The same page, with jQuery}
+\section{Older code: jQuery}
 % ===================================================================
 
-The script above is the browser's own API. It is worth knowing,
-because it is what every library is calling. jQuery is the library
-people reached for, for about a decade, when that API was clumsier
-than it is now. You will meet it in older tutorials and in pages
-you did not write. The idea is a function named \texttt{\$} that
-finds elements and then lets you chain operations on them.
+You will meet a function named \texttt{\$} in older pages and
+tutorials. It is \emph{jQuery}, a library John Resig released in
+2006, when the browser's own DOM functions were clumsy and differed
+from browser to browser. For about a decade most pages loaded it. The
+functions this chapter uses, \texttt{querySelector},
+\texttt{addEventListener}, and \texttt{fetch}, were added to browsers
+in the years after, and new code does not need jQuery. Here is the
+lab's \texttt{render} as a jQuery page would write it, so that you
+can read it when you see it.
 
-The filter is the same filter. The drawing is shorter. The cost is
-a file you have to load before your script runs. Debian packages
-jQuery as \texttt{libjs-jquery}, which installs it under
-\texttt{/usr/share/javascript/jquery/}. A page served from your
-lab directory cannot see that path, so the practical options are
-to copy the file next to the page, or to load it from the jQuery
-CDN while you are learning. Copy it once you care about the page
-working on a bus.
-
-<<jsfrag:jquery-page>>=
-// After <script src="jquery.min.js"></script>
-const NOTES = [
-  "pipes and files",
-  "ANSI C",
-  "a ray tracer",
-  "version control"
-];
-
-function filterNotes(notes, query) {
-  const q = query.toLowerCase();
-  return notes.filter((note) => note.toLowerCase().includes(q));
-}
-
+<<jsfrag:jquery-render>>=
+// Needs <script src="jquery.min.js"> before it.
 function render(query) {
-  const items = filterNotes(NOTES, query).map((note) =>
-    $("<li>").text(note)
+  const kept = filterNotes(notes, query);
+  const items = kept.map((note) =>
+    $("<li>").text(note.title)
   );
   $("#notes").empty().append(items);
+  $("#status").text(
+    `${kept.length} of ${notes.length} notes`);
+  drawCount(kept.length, notes.length);
 }
 
 $("#q").on("input", function () {
   render($(this).val());
 });
-render("");
 @
 
-\texttt{\$("<li>").text(note)} builds an element and sets its text.
-It does not parse the note as HTML. That is the same promise
-\texttt{textContent} made. \texttt{\$("\#notes")} is
-\texttt{document.querySelector("\#notes")} with a shorter name and
-a pile of methods. Use jQuery when you are reading code that uses
-it, or when a plugin you want is written in it. For a new page,
-the version without the library is no longer the hard one.
+\texttt{\$("\#notes")} finds elements the way
+\texttt{querySelectorAll} does and wraps them in an object with many
+methods. \texttt{\$("<li>")}, with a tag in angle brackets, makes a
+new element instead. \texttt{.text(note.title)} sets its text without
+parsing it, the same promise \texttt{textContent} makes. Inside the
+listener, \texttt{this} is the element the event happened on. jQuery
+draws nothing on a canvas, so \texttt{drawCount} is still called by
+hand. An earlier version of this chapter's jQuery page left that call
+out, and its bar never moved. The translations you need most:
 
-<<package:jquery>>=
-{
-  "name": "jQuery",
-  "install": "sudo apt install libjs-jquery",
-  "home": "https://jquery.com/",
-  "docs": "https://api.jquery.com/",
-  "tour": "https://learn.jquery.com/",
-  "note": "The Debian package drops jquery.min.js in /usr/share/javascript/jquery/. Copy it beside your page, or follow the tour and use the snippet from jquery.com while you are online. nodejs, if you want the earlier script to run in the notebook, is sudo apt install nodejs.",
-  "fedora": "sudo dnf install js-jquery"
-}
-@
-
-<<quiz:dom>>=
-{
-  "question": "The filter keeps a JavaScript array of notes and rebuilds the list. Why not hide DOM nodes instead?",
-  "choices": [
-    "The DOM cannot hide nodes",
-    "The array is the source of truth, and the list is a rendering of a query against it",
-    "Browsers forbid querySelector",
-    "HTML lists cannot be changed after load"
-  ],
-  "answer": 1,
-  "hint": "If the data and the pixels disagree, which one will you debug?",
-  "context": "This is the same split as the shell pipeline: data in, a pure filter, text out. The DOM is the output device."
-}
+<<text:jquery-table>>=
+jQuery                Browser
+$("#q")               document.querySelector("#q")
+$("li")               document.querySelectorAll("li")
+$(el).on("input", f)  el.addEventListener("input", f)
+$(el).text(s)         el.textContent = s
+$(el).val()           el.value
+$(el).empty()         el.replaceChildren()
+$.getJSON(url, f)     fetch(url), then response.json()
+$(document).ready(f)  <script defer>, or a module
 @
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch17-html-js}{Keep only the notes that match the query, and watch the canvas bar shrink with the list.}
+\notebooklink{ch17-html-js}{Make the filter keep only the matching notes, pass its tests in node, and watch the page follow.}
 
-The complete page filters as you type, and the bar on the canvas
-shrinks with the list. The started script renders every note and
-leaves \texttt{filterNotes} returning the whole list, so the bar
-stays full. Make a query keep only the matching lines. Confirm in
-a browser, and confirm that the node cell in the notebook prints
-the same selections. Then open \texttt{form.html} on the same
-server, submit a title, and find it in the address bar.
+The lab is the page from the start of the chapter, in two copies.
+The complete copy works. In the started copy, \texttt{filterNotes} in
+\texttt{notes.js} returns every note whatever you type, so the list
+never shrinks and the bar stays full. Write the filter. Run
+\texttt{node test\_notes.js} in the started folder until it prints
+\texttt{all passed}, then serve the started folder and check that the
+browser agrees. Then fix \texttt{quiet.html} with the developer tools
+open, and submit the form.
 
 <<project:labs/ch17-html-js/README.md>>=
-# Lab: a filterable page
+# Lab: a page of notes
 
-    python3 -m http.server -d labs/ch17-html-js/projects/complete 8000
+Run these from the top of the book's repository, after `make labs`.
 
-Finish `filterNotes` in `projects/started/filter.js` so the started
-page matches the complete one. The bar on the canvas counts the
-notes the filter kept. Open the started page on another port if
-you want them side by side.
+## 1. Look at the finished page
 
-The form demo is `form.html` on that same server. Submit a title
-and read the address bar.
+    cd labs/ch17-html-js/projects/complete
+    python3 -m http.server 8000 --bind 127.0.0.1
+
+Visit http://127.0.0.1:8000/ and type `c` in the field: four of
+the five notes stay, and the bar shrinks to four fifths. Press F12
+and look at the Console (no errors), the Network tab (index.html,
+style.css, app.js, notes.js, and notes.json, all 200; a 404 for
+favicon.ico is harmless), and Storage, Local Storage (your query).
+Make the window narrow: the panel moves above the cards. Ctrl-C
+stops the server.
+
+## 2. Write the filter
+
+    cd labs/ch17-html-js/projects/started
+    node test_notes.js
+
+As shipped, four of the five tests fail, because `filterNotes` in
+`notes.js` returns every note. Replace the TODO until the tests
+print `all passed`. Then serve this folder, on port 8001 if the
+complete copy is still running:
+
+    python3 -m http.server 8001 --bind 127.0.0.1
+
+and check the page at http://127.0.0.1:8001/ .
+
+## 3. Fix a quiet page
+
+With the started copy served, open quiet.html. The list is empty.
+Open the console, read the error, and fix the page by adding
+`defer` to its script tag. The complete copy has the fix.
+
+## 4. Submit a form
+
+Follow the "Add a note" link, save a title, and read the address bar.
 
 Notebook: `notebooks/ch17-html-js.ipynb`.
 @
 
 <<project:labs/ch17-html-js/projects/complete/index.html>>=
-<<html:page>>
+<<html:notes-page>>
 @
 
-<<project:labs/ch17-html-js/projects/complete/filter.js>>=
-<<jsfrag:draw-count>>
-<<jsfrag:page-script>>
+<<project:labs/ch17-html-js/projects/complete/style.css>>=
+<<css:notes-base>>
+<<css:notes-panel>>
+<<css:notes-layout>>
+<<css:notes-cards>>
+<<css:notes-narrow>>
+<<css:notes-focus>>
+@
+
+<<project:labs/ch17-html-js/projects/complete/notes.js>>=
+<<jsfrag:notes-module-head>>
+<<jsfrag:notes-filter>>
+@
+
+<<project:labs/ch17-html-js/projects/complete/app.js>>=
+<<jsfrag:app-find>>
+
+<<jsfrag:app-storage>>
+
+<<jsfrag:app-draw>>
+
+<<jsfrag:app-render>>
+
+<<jsfrag:app-load>>
+
+<<jsfrag:app-listen>>
+
+<<jsfrag:app-start>>
+@
+
+<<project:labs/ch17-html-js/projects/complete/notes.json>>=
+<<json:notes-data>>
+@
+
+<<project:labs/ch17-html-js/projects/complete/package.json>>=
+<<json:notes-package>>
+@
+
+<<project:labs/ch17-html-js/projects/complete/test_notes.js>>=
+<<jsfrag:notes-test>>
 @
 
 <<project:labs/ch17-html-js/projects/complete/form.html>>=
 <<html:add-form>>
 @
 
+<<project:labs/ch17-html-js/projects/complete/quiet.html>>=
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Quiet</title>
+  <script src="quiet.js" defer></script>
+</head>
+<body>
+  <h1>Quiet</h1>
+  <ul id="notes"></ul>
+</body>
+</html>
+@
+
+<<project:labs/ch17-html-js/projects/complete/quiet.js>>=
+<<jsfrag:quiet-script>>
+@
+
+<<project:labs/ch17-html-js/projects/started/index.html>>=
+<<html:notes-page>>
+@
+
+<<project:labs/ch17-html-js/projects/started/style.css>>=
+<<css:notes-base>>
+<<css:notes-panel>>
+<<css:notes-layout>>
+<<css:notes-cards>>
+<<css:notes-narrow>>
+<<css:notes-focus>>
+@
+
+<<project:labs/ch17-html-js/projects/started/notes.js>>=
+<<jsfrag:notes-module-head>>
+export function filterNotes(notes, query) {
+  // TODO: return only the notes whose title contains
+  // query, or that have a tag containing it, ignoring
+  // case and spaces around the query. Until then,
+  // every note is kept and the tests fail.
+  return notes;
+}
+@
+
+<<project:labs/ch17-html-js/projects/started/app.js>>=
+<<jsfrag:app-find>>
+
+<<jsfrag:app-storage>>
+
+<<jsfrag:app-draw>>
+
+<<jsfrag:app-render>>
+
+<<jsfrag:app-load>>
+
+<<jsfrag:app-listen>>
+
+<<jsfrag:app-start>>
+@
+
+<<project:labs/ch17-html-js/projects/started/notes.json>>=
+<<json:notes-data>>
+@
+
+<<project:labs/ch17-html-js/projects/started/package.json>>=
+<<json:notes-package>>
+@
+
+<<project:labs/ch17-html-js/projects/started/test_notes.js>>=
+<<jsfrag:notes-test>>
+@
+
 <<project:labs/ch17-html-js/projects/started/form.html>>=
 <<html:add-form>>
 @
 
-<<project:labs/ch17-html-js/projects/started/index.html>>=
-<<html:page>>
+<<project:labs/ch17-html-js/projects/started/quiet.html>>=
+<<html:quiet-page>>
 @
 
-<<project:labs/ch17-html-js/projects/started/filter.js>>=
-<<jsfrag:draw-count>>
-const NOTES = [
-  "pipes and files",
-  "ANSI C",
-  "a ray tracer",
-  "version control"
-];
-
-function filterNotes(notes, query) {
-  /* TODO: return only the notes whose text contains query,
-     ignoring case. */
-  return notes;
-}
-
-function render(query) {
-  const list = document.querySelector("#notes");
-  const kept = filterNotes(NOTES, query);
-  list.replaceChildren();
-  for (const note of kept) {
-    const item = document.createElement("li");
-    item.textContent = note;
-    list.append(item);
-  }
-  drawCount(kept.length);
-}
-
-document.querySelector("#q").addEventListener("input", (event) => {
-  render(event.target.value);
-});
-render("");
+<<project:labs/ch17-html-js/projects/started/quiet.js>>=
+<<jsfrag:quiet-script>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch07-text>>=
+<<quiz:ch17-head>>=
+{
+  "question": "A script in the head, without defer, looks for the notes list, which is in the body. What happens?",
+  "choices": [
+    "The browser waits until the body exists, then runs the script",
+    "The search returns null, the script stops with an error in the console, and the page shows nothing wrong",
+    "The head is painted at the top of the page, including the script",
+    "charset reorders the elements so the list comes first"
+  ],
+  "answer": 1,
+  "hint": "The browser builds nodes as it reads. An ordinary script runs in the middle of that work.",
+  "context": "Add defer, use type=\"module\", or move the script to the end of the body. All three ask for the same order: build the tree, then run the file."
+}
+@
+
+<<quiz:ch17-box>>=
+{
+  "question": "With box-sizing: border-box, an element has width: 200px, padding: 10px, and a 1px border. How wide is it on screen?",
+  "choices": [
+    "200 pixels",
+    "220 pixels",
+    "222 pixels",
+    "178 pixels"
+  ],
+  "answer": 0,
+  "hint": "border-box means width already includes the padding and the border.",
+  "context": "Under the old default, content-box, the same rule gives 200 + 20 + 2 = 222 pixels. Under border-box the content inside is 200 - 20 - 2 = 178 pixels wide."
+}
+@
+
+<<quiz:ch17-fetch>>=
+{
+  "question": "fetch(\"notes.json\") gets a 404 answer from the server. What does fetch do?",
+  "choices": [
+    "It throws an exception",
+    "It returns a response whose ok is false and whose status is 404",
+    "It retries until the file exists",
+    "It returns an empty array"
+  ],
+  "answer": 1,
+  "hint": "fetch throws only when there is no answer at all.",
+  "context": "That is why loadNotes checks response.ok and throws its own error. Without the check, response.json() would fail later with a less helpful message."
+}
+@
+
+<<quiz:ch17-server>>=
+{
+  "question": "The lab page works from python3 -m http.server, but double-clicking index.html shows no notes. Why?",
+  "choices": [
+    "Browsers cannot open files",
+    "A page opened from a file has no usable origin, so the browser will not load its module or let it fetch notes.json",
+    "http.server compiles JavaScript",
+    "Port 8000 is required by the HTML specification"
+  ],
+  "answer": 1,
+  "hint": "Look at the console after the double-click.",
+  "context": "An origin is a scheme, host, and port. The small Python server is not a way to publish a site; it gives the page an origin while you test it."
+}
+@
+
+<<quiz:ch17-text>>=
 {
   "question": "Why does the script set textContent rather than innerHTML?",
   "choices": [
     "textContent is faster for images",
-    "textContent inserts text. innerHTML parses markup, which is dangerous when the text is not yours.",
+    "textContent inserts text. innerHTML parses markup, which is dangerous when the text is not yours",
     "innerHTML cannot change a list",
     "The HTML specification removed innerHTML"
   ],
   "answer": 1,
   "hint": "One property parses. The other does not.",
-  "context": "Cross-site scripting is what happens when a page treats data as code. The defense in this chapter is small because the page is small: do not parse, and do not build a server that echoes form input into HTML without an encoder."
+  "context": "Cross-site scripting is what happens when a page treats someone else's text as markup. Here the defense is small because the page is small: never parse text you did not write."
 }
 @
 
-<<quiz:ch07-file>>=
+<<quiz:ch17-storage>>=
 {
-  "question": "Tim Berners-Lee's 1990 system was mainly for what?",
+  "question": "You save an array with localStorage.setItem(\"tags\", [\"c\", \"git\"]) and read it back. What do you get?",
   "choices": [
-    "Running Unix pipelines in a browser",
-    "Linking documents so a reader could move from one to another",
-    "Replacing the C compiler",
-    "Displaying 3D models"
+    "The array [\"c\", \"git\"]",
+    "The string \"c,git\"",
+    "null",
+    "An error"
   ],
   "answer": 1,
-  "hint": "The web is a document system that grew a programming environment.",
-  "context": "The first browser was also an editor. The read-only web that followed was a historical accident the later platforms have been trying, loudly, to reverse."
+  "hint": "localStorage stores strings, and turns anything else into one.",
+  "context": "Save JSON.stringify(tags) and read it back with JSON.parse to keep the array."
 }
 @
 
-<<quiz:ch07-server>>=
-{
-  "question": "Why does the lab suggest python3 -m http.server instead of double-clicking the HTML file?",
-  "choices": [
-    "Browsers cannot open files",
-    "A page loaded from a file URL is sometimes forbidden from loading a neighboring script",
-    "http.server compiles JavaScript",
-    "Port 8000 is required by the HTML specification"
-  ],
-  "answer": 1,
-  "hint": "The page and the script are two files. The browser's security rules for file URLs differ from its rules for http URLs.",
-  "context": "The tiny Python server is not a deployment. It is a way to give the page an origin, which is the unit browsers use when they decide what a script is allowed to read."
-}
-@
-
-<<quiz:ch07-head>>=
-{
-  "question": "A script in the head runs at the moment the browser reads the tag, and the script searches for the notes list. The list is in the body. What happens?",
-  "choices": [
-    "The browser waits until the body exists, then runs the script",
-    "The search finds nothing, because the body has not been built yet",
-    "The head is painted at the top of the page, including the script",
-    "charset reorders the elements so the list comes first"
-  ],
-  "answer": 1,
-  "hint": "The parser builds nodes as it reads. A script that is not deferred runs in the middle of that work.",
-  "context": "The lab puts the script after the list and the canvas. defer on a script in the head is the other way to ask for the same order: build the tree, then run the file."
-}
-@
-
-<<quiz:ch07-form>>=
+<<quiz:ch17-form>>=
 {
   "question": "You wrap the filter field in a form and press Enter. The list vanishes and the page loads again. Why?",
   "choices": [
     "Enter clears a canvas",
-    "A form submits, and a submission navigates. The filter page listens for input so it can redraw without a navigation",
+    "A form submits, and a submission loads a new page",
     "method get deletes the DOM",
     "A label submits the form when the field changes"
   ],
   "answer": 1,
-  "hint": "Look at form.html. Saving a title changes the address bar. That is a navigation.",
-  "context": "name is what a submission sends. id is what a label and querySelector use. preventDefault on a submit event is how a form can stay on the page and let the script render instead of navigating."
+  "hint": "Look at form.html. Saving a title changes the address bar.",
+  "context": "name is what a submission sends. id is what a label and querySelector use. preventDefault on the submit event keeps the page and lets the script render instead."
 }
 @
 
-<<quiz:ch07-canvas>>=
+<<quiz:ch17-canvas>>=
 {
   "question": "You draw a bar on the canvas and then try to find that bar with querySelector. What is true?",
   "choices": [
     "The bar is an li child of the canvas",
-    "The canvas element is in the DOM. The bar is paint in its pixel buffer, and a later draw replaces it",
+    "The canvas element is in the DOM. The bar is pixels in its grid, and the next draw replaces it",
     "width in CSS and the width attribute are the same grid",
     "fillText inserts a text node the list can filter"
   ],
   "answer": 1,
   "hint": "querySelector walks elements. fillRect does not create one.",
-  "context": "Set the canvas width and height attributes to the pixel buffer you want. The origin is the top left, and y grows downward. drawCount clears the buffer and paints the count from the array, which is the same count as the length of the list."
+  "context": "That is also why the count is written in words in the status line: a screen reader cannot read the bar."
 }
 @
 
@@ -590,67 +1550,94 @@ render("");
 \section{For more information}
 % ===================================================================
 
-MDN's learn web development is the free course that continues this
-chapter:
-\url{https://developer.mozilla.org/en-US/docs/Learn}.
-The DOM, the form element, and the canvas tutorial are the three
-pages that match this chapter:
-\url{https://developer.mozilla.org/en-US/docs/Web/API/Document_Object_Model},
-\url{https://developer.mozilla.org/en-US/docs/Web/HTML/Element/form},
-and
-\url{https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial}.
-The jQuery learning site is the tour in the sidebar. The library is
-thinner than it looks once you know what it is calling.
+MDN Web Docs, from Mozilla, is the reference working web developers
+use, and its free course continues this chapter. Its guides to CSS
+layout, to \texttt{fetch}, and to the canvas match the sections
+here. For accessibility, the W3C's introduction is short and
+practical. Chapter~\ref{ch:webapps} puts a server program behind a
+page like this one.
 
 \subsection{References}
 
 \begin{itemize}
-\item MDN Web Docs, \emph{Learn web development}. \url{https://developer.mozilla.org/en-US/docs/Learn}
-\item MDN, \emph{Canvas API tutorial}. \url{https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial}
-\item jQuery learning center. \url{https://learn.jquery.com/}
+\item MDN, \emph{Learn web development}. \url{https://developer.mozilla.org/en-US/docs/Learn_web_development}
+\item MDN, \emph{Introduction to the DOM}. \url{https://developer.mozilla.org/en-US/docs/Web/API/Document_Object_Model/Introduction}
+\item MDN, \emph{The box model}. \url{https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model}
+\item MDN, \emph{CSS layout} (Flexbox, Grid, and responsive design). \url{https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout}
+\item MDN, \emph{JavaScript modules}. \url{https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules}
+\item MDN, \emph{Using the Fetch API}. \url{https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch}
+\item MDN, \emph{Canvas tutorial}. \url{https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial}
+\item Firefox DevTools user documentation. \url{https://firefox-source-docs.mozilla.org/devtools-user/}
+\item W3C Web Accessibility Initiative, \emph{Introduction to web accessibility}. \url{https://www.w3.org/WAI/fundamentals/accessibility-intro/}
+\item Tim Berners-Lee, \emph{Information Management: A Proposal}, CERN, 1989. \url{https://www.w3.org/History/1989/proposal.html}
+\item Håkon Wium Lie, \emph{Cascading HTML style sheets: a proposal}, 1994. \url{https://www.w3.org/People/howcome/p/cascade.html}
+\item jQuery API documentation, for reading older code. \url{https://api.jquery.com/}
 \item The HTML living standard, for when a tag surprises you. \url{https://html.spec.whatwg.org/}
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Body.} The element that holds what the browser lays out. Its children run top to bottom. The lab's script is the last child so the list and the canvas already exist.
-\paragraph{Canvas.} An element whose interior is a pixel buffer. \texttt{getContext("2d")} draws there. The drawings are not child elements.
-\paragraph{DOM.} The document object model. The tree of element and text nodes a browser builds from an HTML file. JavaScript changes the tree, and the browser paints it. View source shows the file. The inspector shows the tree.
-\paragraph{Form.} A group of controls the browser can submit. \texttt{name} labels a value in the submission. \texttt{method="get"} writes that submission onto the URL.
-\paragraph{Head.} The element for facts about the document: the title, the character encoding, stylesheets, and scripts you have decided should live there.
-\paragraph{HTML.} HyperText Markup Language. The document.
-\paragraph{JavaScript.} The language the browser runs. Also runnable under Node.
-\paragraph{jQuery.} A library that shortens DOM operations. The function is named \texttt{\$}.
+\paragraph{Accessibility.} Whether people who use a page differently, with a screen reader, a keyboard alone, or large text, can still use it.
+\paragraph{Attribute.} A name and value inside an HTML tag, such as \texttt{id="q"}.
+\paragraph{Box model.} The four layers of every laid-out element: content, padding, border, and margin. \texttt{box-sizing: border-box} makes \texttt{width} include the padding and border.
+\paragraph{Canvas.} An element whose interior is a grid of pixels. \texttt{getContext("2d")} draws there. The drawings are not elements.
+\paragraph{CSS.} Cascading Style Sheets. Rules, each a selector and declarations, that say how elements look and where they go.
+\paragraph{Defer.} An attribute on a script loaded with \texttt{src} that makes it run after the whole page has been read. Module scripts are deferred anyway.
+\paragraph{Developer tools.} The browser's built-in debugger, opened with F12: console, inspector, network, and storage.
+\paragraph{DOM.} The document object model. The tree of element and text nodes a browser builds from an HTML file. JavaScript changes the tree, and the browser paints it.
+\paragraph{Event.} Something that happens on a page, such as a click or a change to a field. \texttt{addEventListener} runs a function each time it happens.
+\paragraph{Flexbox.} A CSS layout that places a container's children in a row or a column and shares out the spare room.
+\paragraph{Form.} A group of controls the browser can submit. \texttt{name} labels a value in the submission. \texttt{method="get"} writes that submission onto the address.
+\paragraph{Grid.} A CSS layout that places a container's children in rows and columns at once.
+\paragraph{HTML.} HyperText Markup Language. Says what is on a page.
+\paragraph{JavaScript.} The language the browser runs. Also runs in the terminal under Node.
+\paragraph{jQuery.} An older library that shortened DOM operations, through a function named \texttt{\$}. Common in older code.
+\paragraph{JSON.} JavaScript Object Notation. Arrays and objects written as text, for files and the network.
+\paragraph{localStorage.} A small store of string names and values that a browser keeps for each origin.
+\paragraph{Media query.} A CSS condition about the screen, such as \texttt{max-width: 640px}, under which a set of rules applies.
+\paragraph{Module.} A JavaScript file that shares names with \texttt{export} and uses others' with \texttt{import}.
 \paragraph{Node.} A JavaScript runtime outside the browser. The Debian package is \texttt{nodejs}.
+\paragraph{Origin.} The scheme, host, and port a page came from, such as \texttt{http://127.0.0.1:8000}. The browser decides what a page may read by its origin.
+\paragraph{Promise.} An object that will hold the result of slow work, such as a request, once it is done. \texttt{await} waits for one.
+\paragraph{Selector.} The part of a CSS rule that picks elements, such as \texttt{\#notes li}. \texttt{querySelector} uses the same language.
 
 <<beamer:ch17>>=
 \title{Chapter 17}
-\subtitle{HTML and JavaScript}
+\subtitle{HTML, CSS, and JavaScript}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{A page}
+\begin{frame}{Three languages, one page}
   \begin{itemize}
-    \item HTML is a tree. The browser builds the DOM from it.
+    \item HTML says what is on the page. The browser builds the DOM from it.
+    \item CSS says how it looks and where each box goes.
     \item JavaScript changes the tree after load.
-    \item Keep the notes in an array. Render the array. Do not scrape the pixels back.
+    \item Keep the notes in an array. Render the array.
   \end{itemize}
 \end{frame}
-\begin{frame}{Habit}
+\begin{frame}{The quiet bug}
   \begin{itemize}
-    \item \texttt{textContent} for text. Not \texttt{innerHTML}.
-    \item The same filter should run under node and in the page.
-    \item Serve the lab with \texttt{python3 -m http.server} when file URLs get in the way.
+    \item A script in the head runs before the body exists.
+    \item \texttt{querySelector} returns \texttt{null}; the error is only in the console.
+    \item Fix: \texttt{defer}, or \texttt{type="module"}.
+    \item Open the developer tools (F12) first.
   \end{itemize}
 \end{frame}
-\begin{frame}{Head, body, form, canvas}
+\begin{frame}{CSS}
   \begin{itemize}
-    \item The head describes the document. The body is what gets laid out.
-    \item A script at the end of the body runs after the tree exists.
-    \item A form submits and navigates. The filter listens for \texttt{input}.
-    \item A canvas is pixels. \texttt{querySelector} can find the element, not the bar.
+    \item Selectors: \texttt{li}, \texttt{.tags}, \texttt{\#notes}, \texttt{\#notes li}.
+    \item \texttt{box-sizing: border-box}: width includes padding and border.
+    \item Flexbox for a row; Grid for cards; a media query for a phone.
+  \end{itemize}
+\end{frame}
+\begin{frame}{JavaScript}
+  \begin{itemize}
+    \item \texttt{const} by default, \texttt{let} when it changes.
+    \item A module the browser and node share, so node can test it.
+    \item \texttt{fetch} with \texttt{await}; check \texttt{response.ok}.
+    \item \texttt{textContent}, not \texttt{innerHTML}. Serve with \texttt{python3 -m http.server}.
   \end{itemize}
 \end{frame}
 \end{document}
