@@ -37,13 +37,33 @@ Here is what success looks like at the end of the chapter:
       recoverable, and you have run a script that checks them.
 \end{itemize}
 
-You will read a lot of warnings in this chapter. That is not because
-installing Linux is dangerous in itself. It is because the dangerous
-steps look exactly like the safe ones: a button labeled
-``Continue.'' Experienced people back up first, read every screen,
-and pick the slow, safe option when the machine matters to someone.
-Being careful here is not being a beginner. It is what the people
-who do this for a living do.
+Before the warnings, the good news. Debian, Ubuntu, and Fedora cost
+nothing. Neither do the compilers, editors, databases, and graphics
+tools that come with them, which are everything the rest of this
+book uses. You may read how each one works, change it, and give it
+to a friend. That was not always so.
+
+<<workbench:first-linux>>=
+{
+  "title": "the day I first saw Linux",
+  "body": "I will never forget the day I first saw Linux. It was in the Computer Science and Information Systems PC and Macintosh lab. One of the system administrators was installing Slackware on a disused 80386 or 80486 machine from floppies. I was watching the list of software components being installed (X Windows, C compiler, Fortran compiler, Common Lisp interpreter...) and tallying up the cost of this software in my head if it had come from Sun, Digital, or Silicon Graphics.\n\nI went and bought a pack of 3.5-inch floppies, downloaded and wrote the Slackware disk images, and ran home to install Slackware on my 386. Having suffered through 64K memory addressing limitations in DOS, and the slings and arrows of waiting in long lines to write graphics code on black and white SPARC machines, seeing X Windows come up in glorious 24-bit color on my Tseng Labs graphics card and ViewSonic monitor was a dream come true."
+}
+@
+
+Slackware, first released in 1993, is the oldest Linux distribution
+still maintained. Sun, Digital, and Silicon Graphics sold Unix
+workstations and charged for their software. A 386 was an Intel PC
+processor, and X Windows (today, the X Window System) is the program
+that draws windows on a Unix screen. 24-bit color is about 16.7
+million colors. Every program on that list, and thousands more, is a
+free install away on the system you are about to set up.
+
+You will read a lot of warnings in this chapter. Installing Linux is
+not dangerous in itself; the dangerous steps look exactly like the
+safe ones, a button labeled ``Continue.'' Experienced people back up
+first, read every screen, and pick the slow, safe option when the
+machine matters to someone. That is not being a beginner. It is what
+the people who do this for a living do.
 
 \textbf{If this is the family computer, a school computer, or your only computer, use a virtual machine or a separate disk, and ask whoever owns the computer before you start.} The next section
 explains both. Nothing in this book needs more than that.
@@ -104,8 +124,7 @@ The ranking, safest first, with the reason for each:
 \end{enumerate}
 
 The more an option touches your real disk, the faster it is and the
-more it can break. That trade is the whole table. Read on for what
-each one involves.
+more it can break. That trade is the whole table.
 
 \subsection{A virtual machine}
 
@@ -151,6 +170,12 @@ computers ship with it on. If the hypervisor says it is off, that is
 the setting to look for, and the only firmware setting this option
 needs.
 
+If you already run Linux, the box below installs GNOME Boxes. A box
+like it appears wherever the book first uses a program: one command
+for Debian and Ubuntu, one for Fedora. Both start with
+\texttt{sudo}, which lets you install software; the box after it
+explains how it works and the password it asks for.
+
 <<package:gnome-boxes>>=
 {
   "name": "GNOME Boxes",
@@ -191,10 +216,8 @@ on your real processor; emulation translates every instruction for a
 processor you do not have, which is why it is many times slower.
 QEMU is the usual emulator. You meet it when you want, say, an
 ordinary PC (x86) image on an Apple Silicon Mac: UTM will run it,
-using QEMU, but slowly. Emulation is as safe as a VM, because the
-guest still cannot see your disk. It is the slowest option on the
-list. Prefer the ARM image of the distribution whenever there is
-one.
+using QEMU, but slowly. The guest still cannot see your disk, so it
+is as safe as a VM. Prefer the ARM image whenever there is one.
 
 <<quiz:emulation>>=
 {
@@ -349,13 +372,29 @@ spare computer that is yours: replace its system, and enjoy the
 speed. Dual boot is for later, after you have installed Linux at
 least once and you have a tested backup.
 
+Starting at the top of the table is not a beginner's choice that you
+grow out of. Experienced people use virtual machines, emulation, and
+dual boot too, and choose for each computer what it is for.
+
+<<workbench:my-machines>>=
+{
+  "title": "what I run",
+  "body": "Over the years I've run Slackware, Red Hat, NeXTSTEP for Intel, SuSE, Debian, and Ubuntu distributions, and macOS. Today I run a variety of different operating systems on a variety of different machines. My daily driver is a MacBook Pro running Windows and Linux via emulation, and a set of desktop machines with beefy NVIDIA GPUs dual booting Ubuntu LTS and Windows."
+}
+@
+
+Notice the split. On the laptop he uses every day, Windows and Linux
+run inside a program, where they cannot touch the Mac's disk. The
+desktops, which need the full speed of their graphics cards, dual
+boot. That is the table's trade, made one machine at a time. (LTS is
+Ubuntu's long-term-support release, described below.)
+
 % ===================================================================
 \section{Before you begin}
 % ===================================================================
 
 Four jobs come before any installer. Do them even for a virtual
-machine; they cost an hour, and they are the habits this book is
-trying to build.
+machine: they cost an hour, and they are habits worth having.
 
 \subsection{Back up, and test one restore}
 
@@ -396,7 +435,9 @@ Then check that the file you have is the file they published. A
 Change one byte and the number changes completely. The distribution
 publishes the checksum of each image in a small file, usually called
 \texttt{SHA256SUMS}, next to the image. Download that file into the
-same folder as the image and run \texttt{sha256sum} in check mode:
+same folder as the image. If you already have Linux, open a
+\emph{terminal}, a window where you type commands (the first-hour
+section shows how), and run \texttt{sha256sum} in check mode:
 
 <<bashfrag:verify-image>>=
 cd ~/Downloads
@@ -779,10 +820,11 @@ Which Macs, as of December 2026:
 \begin{itemize}
 \item \textbf{M1 and M2} (all models: MacBook Air, MacBook Pro, Mac
       mini, iMac, Mac Studio, Mac Pro): supported.
-\item \textbf{M3, M3 Pro, and M3 Max}: supported since September
-      2026, with limits. Sleep does not work, the HDMI port on
-      MacBooks is disabled, and 3D graphics are slow. The M3 Ultra
-      Mac Studio is not yet supported.
+\item \textbf{M3, M3 Pro, and M3 Max} (MacBooks and iMacs):
+      supported since September 2026, with limits. Sleep does not
+      work, the HDMI port on MacBooks is disabled, and there is no
+      fast 3D graphics yet. The M3 Ultra Mac Studio is not yet
+      supported.
 \item \textbf{M4 and later}: not supported by the installer.
 \end{itemize}
 
@@ -820,13 +862,12 @@ curl -sL https://ubuntuasahi.org/install | sh
 Ubuntu Asahi supports the M1 and M2 families; check its site for
 newer chips.
 
-A command of the form \texttt{curl https://example.org/x | sh} downloads a script
-and runs it at once, without showing it to you. The next section
-warns you never to do that with a script from a random web page. This
-is the exception, because it is the official install method,
-published on the distribution's own site. If you want to read it
-first, which is a good habit, download it to a file, read it with
-\texttt{less}, and then run the file with \texttt{sh}.
+The next section warns you never to pipe a download into
+\texttt{sh} from a random web page. These are the exception: the
+official install method, from each project's own site. To read the
+script first, which is a good habit, save it to a file, read it with
+\texttt{less} (a viewer; \texttt{q} quits), and then run the file
+with \texttt{sh}.
 
 The installer asks for your macOS password and then a series of
 questions:
@@ -863,19 +904,18 @@ You have a Linux desktop. Here is what to do before anything else.
 \subsection{Open a terminal}
 
 Press the Super key (the one with the Windows logo, or Command on a
-Mac), type \texttt{terminal}, and press Enter. A \emph{terminal} is a
-window where you type commands. The program reading them is the
-\emph{shell}. Chapter~\ref{ch:files} is about both. For now, you need
-one more word: \texttt{sudo} runs one command as the administrator,
-called \emph{root}. It asks for your own password. Nothing appears
-as you type the password; that is normal.
+Mac), type \texttt{terminal}, and press Enter. The program that reads
+what you type in the terminal is the \emph{shell};
+Chapter~\ref{ch:files} is about both. Commands that change the whole
+system start with \texttt{sudo}, as the box in the virtual-machine
+section explained. The password it asks for is the one you chose
+when you created your account.
 
 \subsection{Update everything}
 
 Updating is the most important habit in this book. Almost every
-break-in uses a hole that already had a fix; the computers that were
-broken into had not installed it. Update now, and then at least once
-a week.
+break-in uses a hole that already had a fix, on a computer that had
+not installed it. Update now, and then at least once a week.
 
 On Debian and Ubuntu:
 
@@ -1125,13 +1165,30 @@ trash-list
 trash-restore
 @
 
-You will see advice to make \texttt{rm} an alias for
-\texttt{trash-put}, so that typing \texttt{rm} secretly trashes
-instead. Do not. One day you will type \texttt{rm} on a computer
-without that alias, a server or a friend's laptop or a fresh
-install, expecting a safety net that is not there. Teach your
-fingers to type \texttt{trash-put} on purpose when you might want
-the file back, and \texttt{rm} when you are sure.
+Some people go one step further and make \texttt{rm} itself use the
+trash, with an \emph{alias}: a short name that the shell replaces
+with a longer command before it runs it. The author of this book
+does:
+
+<<workbench:trash-rm>>=
+{
+  "title": "rm, and blam",
+  "body": "I used a package that replaces a fatal `rm` with a trash-can `rm`, and an alias, `blam`, for `/bin/rm -r <path>`."
+}
+@
+
+The \texttt{-r} means \emph{recursive}: delete a folder and
+everything in it. Typing the full path, \texttt{/bin/rm}, skips the
+alias and reaches the real \texttt{rm}, so \texttt{blam} is the
+delete he means on purpose. Chapter~\ref{ch:shell} shows how to make
+aliases.
+
+\textbf{On a machine without that alias, \texttt{rm} really deletes.} A server, a school computer, a friend's laptop, or your own fresh
+install has no trash behind \texttt{rm}, and a habit of typing it
+carelessly goes with you while the alias stays behind. So if you set
+up the alias, still type \texttt{rm} only when you are sure. Typing
+\texttt{trash-put} on purpose, when you might want the file back, is
+a habit that works on every computer that has trash-cli.
 
 \subsection{System snapshots: Timeshift and Snapper}
 
@@ -1372,9 +1429,9 @@ It does nothing on your own desktop.
 \section{Worked example: a safety check}
 % ===================================================================
 
-The packages above help only if they are installed and you are
-using them. The script below checks. It reads; it never changes
-anything. It reports five things: which distribution this is,
+The packages above help only if they are installed. The script
+below checks, and never changes anything. It reports five things:
+which distribution this is,
 whether \texttt{trash-put} is installed, whether a snapshot tool is
 installed, how much space is free, and how long since packages were
 last installed or upgraded.
@@ -1470,12 +1527,9 @@ esac
 }
 @
 
-Read it in order.
-
-\texttt{have} is a small function. \texttt{command -v} prints where a
-command lives, or fails if there is none; the function throws the
-text away and keeps only the answer, yes or no. Every check after it
-reads like a sentence: \texttt{if have trash-put}.
+Read it in order. \texttt{have} keeps only the yes-or-no answer
+from \texttt{command -v}, so every check after it reads like a
+sentence: \texttt{if have trash-put}.
 
 \texttt{/etc/os-release} is a short file every current distribution
 provides, made of lines like \texttt{NAME="Fedora Linux"}. Those
@@ -1692,16 +1746,16 @@ esac
 
 <<quiz:ch01-trash>>=
 {
-  "question": "Why does this chapter say not to make rm an alias for trash-put?",
+  "question": "At home, rm is an alias that moves files to the trash. On a school server you type rm notes.txt. What happens?",
   "choices": [
-    "Because trash-put is slower than rm",
-    "Because the alias breaks the shell",
-    "Because on a machine without the alias, rm really deletes, and your habit will expect a trash can that is not there",
-    "Because trash-put cannot restore files"
+    "notes.txt goes to the server's trash, and trash-restore brings it back",
+    "The shell asks you to confirm first",
+    "notes.txt is deleted for good, because the server has no such alias",
+    "Nothing, because rm needs -r"
   ],
   "answer": 2,
-  "hint": "Think about the next computer you type rm on.",
-  "context": "A safety net you invoke on purpose goes with you. A safety net hidden in one machine's configuration stays behind."
+  "hint": "Where does the alias live: in rm, or in your shell's settings on one computer?",
+  "context": "An alias belongs to one shell on one machine. Everywhere else, rm really deletes. Type rm only when you are sure, and trash-put when you might want the file back."
 }
 @
 
@@ -1734,6 +1788,7 @@ introduced.
 \subsection{References}
 
 \begin{itemize}
+\item Slackware Linux. \url{http://www.slackware.com/}. ``The oldest, active Linux distro, Slackware, turns 25,'' Opensource.com, July 2018 (first release, 17 July 1993). \url{https://opensource.com/article/18/7/stackware-turns-25}
 \item Ubuntu Desktop installation tutorial. \url{https://documentation.ubuntu.com/desktop/en/latest/tutorial/install-ubuntu-desktop/}
 \item Ubuntu, BitLocker during Ubuntu installation. \url{https://documentation.ubuntu.com/desktop/en/latest/reference/bitlocker-during-ubuntu-installation/}
 \item Ubuntu release cycle. \url{https://ubuntu.com/about/release-cycle}
@@ -1759,6 +1814,7 @@ introduced.
 
 \subsection{Glossary}
 
+\paragraph{Alias.} A short name that the shell replaces with a longer command. An alias exists only on the machine where you set it up.
 \paragraph{Backup.} A copy of your files on a different device, which you have tested by restoring from it.
 \paragraph{BitLocker.} Windows disk encryption. Changing partitions or firmware settings can make Windows ask for its recovery key.
 \paragraph{Boot loader.} The small program that starts an operating system. On most Linux systems it is GRUB.
@@ -1778,6 +1834,7 @@ introduced.
 \paragraph{Secure Boot.} A firmware feature that starts only signed boot loaders. Debian, Ubuntu, and Fedora work with it on.
 \paragraph{Snapshot.} A saved picture of a filesystem at one moment, which you can return to. It usually lives on the same disk, so it is not a backup.
 \paragraph{sudo.} The command that runs one command as the administrator, root, after asking for your own password.
+\paragraph{Terminal.} A window where you type commands. The shell is the program that reads them.
 \paragraph{Trash.} A folder where deleted files wait until you empty it. \texttt{rm} skips it; \texttt{trash-put} uses it.
 \paragraph{Virtual machine.} A program that pretends to be a computer, so you can install Linux without changing the disk of the machine you are using.
 
@@ -1792,6 +1849,7 @@ introduced.
 \begin{frame}{The goal}
   \begin{itemize}
     \item A Linux prompt, and nothing you had before is lost.
+    \item The system and its tools cost nothing.
     \item Shared, school, or only computer: a VM or a separate disk.
     \item Ask whoever owns the computer.
   \end{itemize}
@@ -1805,6 +1863,7 @@ introduced.
     \item Dual boot: fast, and one click can erase Windows.
     \item Replace: spare computers only.
   \end{enumerate}
+  Experienced people use VMs and dual boot too, chosen per machine.
 \end{frame}
 \begin{frame}{Before you begin}
   \begin{itemize}
@@ -1836,6 +1895,7 @@ introduced.
     \item trash-cli, Timeshift or Snapper, D\'ej\`a Dup, etckeeper.
     \item unattended-upgrades or dnf-automatic, smartmontools, ncdu.
     \item A snapshot undoes an update. A backup survives a dead disk.
+    \item An \texttt{rm} alias to the trash stays home; elsewhere, \texttt{rm} really deletes.
   \end{itemize}
 \end{frame}
 \end{document}
