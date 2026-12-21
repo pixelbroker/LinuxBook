@@ -3,279 +3,367 @@
 
 \presentationlink{49}
 
-What is written here is the author's opinion about what someone
-who has made it this far in a book like this might want out of
-life. The chapters before this one name the degrees, the jobs,
-and the kinds of company. This one puts them in an order.
+This is the last chapter. It is different from the others: it is the
+author's opinion about what someone who has made it this far might
+want to do next. Chapter~\ref{ch:degrees} described the degrees,
+Chapter~\ref{ch:roles} the jobs, and Chapter~\ref{ch:firms} the kinds
+of company. This chapter puts them in one order, the order the author
+would choose. You do not have to choose it. The goal is that when you
+choose a different one, you know which step you changed, and why.
 
-The author has, at some expense, practiced one philosophy. Pay
-attention to what your mind gravitates to when you are not
-thinking about anything, and see where that leads. The order
-below is where that attention led. A catalog can still talk you
-into a different order. If it does, you should be able to say
-which step you changed, and why.
+The philosophy behind the order is the author's: pay attention to
+what your mind drifts toward when you are not thinking about anything
+in particular, and see where that leads. Some readers of this book
+kept going back to the ray tracer, some to the database, some to the
+logic gates, some to the shell scripts that tidy their files. That
+pull is information about you, and it is worth more than any list of
+fashionable jobs.
+
+Start with a file. The lab for this chapter has a short note with one
+heading for each decision in this chapter and the word TODO under
+each, and a checker that prints the headings you have not filled in
+yet. Run it now, from the top of the repository after
+\texttt{make labs}:
+
+<<cookbook:path-start>>=
+{
+  "title": "start your path note",
+  "steps": [
+    "cd labs/ch49-path/projects/started",
+    "python3 check_path.py"
+  ],
+  "note": "It prints all eleven headings. Open path.md in your editor and fill one in each time you finish a section of this chapter."
+}
+@
+
+It prints every heading, because every one still says TODO:
+
+<<text:path-start-out>>=
+still TODO: Revisit
+still TODO: School
+still TODO: Study
+still TODO: Being noticed
+still TODO: Internship
+still TODO: How to intern
+still TODO: Graduate degree
+still TODO: First job
+still TODO: Track
+still TODO: Startup
+still TODO: Staying or moving
+@
+
+By the end of the chapter it should print \texttt{every heading is
+filled in}, and the note should be in your own words.
+
+% ===================================================================
+\section{What you have already built}
+\label{sec:path-revisit}
+% ===================================================================
+
+Before you choose a direction, look at how far you have come. You
+installed Linux (Chapter~\ref{ch:install}) and learned to move around
+it from a shell (Chapter~\ref{ch:files}). You kept your work in Git
+(Chapter~\ref{ch:git}), wrote scripts (Chapter~\ref{ch:shell}), and
+built a toolkit that logs your own work (Chapter~\ref{ch:scrim}). You
+wrote Python and C++, tested and debugged them, and built games,
+databases, a search engine, a ray tracer, a tutor that talks to a
+local model, and integer arithmetic out of logic gates. That is a
+lot to have built.
+
+Each kind of work has chapters worth reading a second time, now that
+you know the rest of the book:
+
+\begin{itemize}
+\item \textbf{Software, in general.} Python (Chapter~\ref{ch:python}),
+  C and C++ (Chapter~\ref{ch:cpp}), data structures and algorithms
+  (Chapter~\ref{ch:dsa}), test-driven development
+  (Chapter~\ref{ch:tdd}), debugging (Chapter~\ref{ch:debug}), and
+  software engineering (Chapter~\ref{ch:eng}).
+\item \textbf{Systems and operations}, keeping machines and networks
+  running. The shell (Chapter~\ref{ch:files} and
+  Chapter~\ref{ch:shell}), networks (Chapter~\ref{ch:net}), build
+  tools (Chapter~\ref{ch:build}), and the appendices on packages,
+  accounts, backups, and containers.
+\item \textbf{The web.} HTML, CSS, and JavaScript
+  (Chapter~\ref{ch:html}) and web applications
+  (Chapter~\ref{ch:webapps}).
+\item \textbf{Data.} Databases (Chapter~\ref{ch:db}), data science
+  (Chapter~\ref{ch:data}), and mathematics (Chapter~\ref{ch:math}).
+\item \textbf{Graphics and games.} SDL and OpenGL
+  (Chapter~\ref{ch:graphics}), the space shooter
+  (Chapter~\ref{ch:shooter}), the modeler (Chapter~\ref{ch:modeler}),
+  and the ray tracer (Chapter~\ref{ch:trace}).
+\item \textbf{Artificial intelligence.} Its history and how it works
+  (Chapter~\ref{ch:ai}), agents and local models
+  (Chapter~\ref{ch:agents}), and the tutor (Chapter~\ref{ch:tutor}).
+\item \textbf{Hardware and architecture.} How the machine works
+  (Chapter~\ref{ch:arch}), logic and integer arithmetic
+  (Chapter~\ref{ch:logic}), floating point (Chapter~\ref{ch:float}),
+  and Verilog (Chapter~\ref{ch:hw}).
+\item \textbf{Every path.} Notes (Chapter~\ref{ch:notes}),
+  presentations (Chapter~\ref{ch:talks}), and \LaTeX\
+  (Chapter~\ref{ch:tex}). Whatever you do, you will explain it to
+  someone.
+\end{itemize}
+
+Fill in the \textbf{Revisit} heading of your note with the two or
+three chapters you would read again first.
 
 % ===================================================================
 \section{Where to go to school}
 % ===================================================================
 
-Three kinds of school come up when you choose, and the names overlap
-in ordinary speech. This chapter uses them the way
-Chapter~\ref{ch:degrees} uses the degree names: the United States
-versions, as sizes of institution.
+Chapter~\ref{ch:degrees} defined the kinds of school: a community
+college, a four-year college, and a university
+(Section~\ref{sec:degrees-schools}). The path in this chapter ends at
+a bachelor's degree in a computing field, with a second major or a
+minor beside it, and it leaves the door open for a master's and, for
+some readers, a doctorate. That takes a college or a university.
 
-A technical college aims at a trade. The credential is often a
-certificate or an associate degree, and the courses are the job you
-mean to do next year. It is a reasonable place to learn a specific
-skill, and a common place to start if you will transfer later.
-
-A college, as a four-year college, grants a bachelor's degree. The
-campus can be small. The major is the reason you are there. Some
-universities call their internal schools colleges. In this chapter
-the word means the four-year school whose highest degree is the
-bachelor's, or whose graduate programs are few.
-
-A university grants the bachelor's and, on the same campus, the
-master's and the doctorate. The research groups, the advisors, and
-most of the conferences live there.
-
-The path in this chapter ends at a bachelor's in a computing field
-with a second major or a minor beside it, and it leaves the door
-open for a master's and, in two cases, a doctorate. That is a
-college or a university. A technical college can be the first stop
-on the way there. It is a hard place to finish this particular
-path if it is the only school you attend, because the second
-subject and the graduate degrees are not what it is built to
-award.
+A community college can be the first stop on the way there, and for
+many families it is the sensible one, because it costs far less
+(Section~\ref{sec:degrees-cost}). Plan the transfer from the first
+semester, as that chapter describes. A community college is a hard
+place to finish this particular path if it is the only school you
+attend, because the second subject and the graduate degrees are not
+what it is built to award.
 
 % ===================================================================
 \section{What to study}
 % ===================================================================
 
-Study computer science, or electrical engineering and computer
-science. Chapter~\ref{ch:degrees} is the list of courses those names
-usually cover. Computer science is the programs, the theory, and
-the systems. EECS keeps that core and adds the circuits, the
-signals, and a fuller architecture course. Either one is the major.
-Pick EECS if the machines themselves are the part you want. Pick
-computer science if the part you want is the programs and the
-theory. Both of them can lead to the jobs in
-Chapter~\ref{ch:roles}.
+Study computer science, or electrical engineering and computer science
+(EECS). Computer science is the programs, the theory, and the systems.
+EECS keeps that core and adds the circuits, the signals, and a fuller
+architecture course. Pick EECS, or computer engineering, if the
+machines themselves are the part you keep going back to. Pick computer
+science if it is the programs and the theory. Either leads to the jobs
+in Chapter~\ref{ch:roles}.
 
-Add a second major, or a minor, from the humanities, from
-mathematics, or from a ``real science'': physics, chemistry,
+Add a second major, or a minor, from the humanities, from mathematics,
+or from what the author calls a ``real science'': physics, chemistry,
 biology, and the subjects in that family. History, literature,
 philosophy, and a language are the humanities side. The computing
-major is how you learn to build the thing. The second subject is
-the one your mind goes back to when the assignment is finished.
-When that subject is the humanities, it is sustained practice at
-reading carefully and writing about people, which is the paragraph
-Chapter~\ref{ch:eng} asked you to write before you add a feature,
-and the explanation you will owe a teammate. A double major spends
-the electives on purpose. A minor is the smaller form of that
-choice, when you want the second subject and a full second major
-is more than the bachelor's can hold. Finish either one by
-protecting those courses.
+major is how you learn to build the thing. The second subject is the
+one your mind goes back to when the assignment is finished. When that
+subject is the humanities, it is years of practice at reading
+carefully and writing about people, which is the paragraph
+Chapter~\ref{ch:eng} asked you to write before you add a feature, and
+the explanation you will owe a teammate. A \emph{double major} is two
+complete majors in one bachelor's degree; a minor is the smaller form,
+when a full second major will not fit. Either way, protect those
+courses when the schedule gets crowded.
 
-Avoid a program that seems fashionable. The author would avoid a
-degree in artificial intelligence, and would take computer science
-or EECS instead, with a double major or a minor in something like
-neuroscience. The diploma should name the field. The second
-subject should be one you can still study when the name everyone
-is using has moved on.
+Be wary of a program named after whatever is fashionable this year.
+The author would avoid a bachelor's degree in artificial intelligence,
+and would take computer science or EECS instead, with a double major
+or a minor in something like neuroscience. In his view the diploma
+should name the field itself, and the second subject should be one
+you can still study after the fashionable name has moved on.
 
 % ===================================================================
 \section{How to be noticed}
 % ===================================================================
 
-A transcript is a private document. The people who might hire you,
-or take you as a student, meet you in public first.
+Your transcript, the school's record of your grades, is private. The
+people who might hire you, or take you as a student, meet you in
+public first.
 
-Keep a site with your name on it. The personal site in
-Chapter~\ref{ch:webapps} is the shape: a CV, the work you are
-willing to show, and enough about you that a stranger can tell a
-person made it. Have a public GitHub site, and on the CV reference
-the projects you have finished, with links, so a recruiter and
-the person who interviews you can see what you have done. The
-links give that conversation something specific to be about.
-Update the page when the work changes. A stale page is the
-problem the engineering chapter already named.
+Keep a website with your name on it. The personal site in
+Chapter~\ref{ch:webapps} is the shape: a CV (a list of your education,
+work, and projects), the work you are willing to show, and enough
+about you that a stranger can tell a person made it. Keep your
+projects in a public GitHub account, and link the finished ones from
+the CV, so a recruiter and the person who interviews you can see what
+you have done. The links give the interview something specific to be
+about. Update the site when the work changes; a page that still lists
+last year's plans tells a reader you have stopped.
 
-In your classes, make sure each project meets the requirements
-you were assigned. Then, without complicating the evaluation of
-what you were assigned, do more: more performance, more
-parallelism, or more functionality. Or take on other projects, in
-consultation with your teachers and graduate assistants, and aim
-that extra work at a greater mastery. At some point you will be
-at a job fair at school, and recruiters will look at your resume
-and your experience. It is hard to stand out when every project
-you have done has also been done by the thirty students ahead of
-you and the thirty behind you.
+In your classes, make sure each project meets the requirements you
+were assigned. Then, without making the assigned part harder to grade,
+do more: more speed, more parallelism, or more features. Or take on
+other projects with your teachers and teaching assistants, aimed at
+deeper mastery. At some point you will be at a job fair at school, and
+recruiters will read your resume. It is hard to stand out when every
+project on it was also done by the thirty students ahead of you and
+the thirty behind you.
 
-Go to conferences. A conference is a room of people who work on the
-thing you are studying. Attend one in the field of your major.
-Speak to people. A poster, a lightning talk, or a question you
-actually ask is the difference between a badge and a conversation.
-The contacts you will want before a startup begin here.
+Go to conferences. A \emph{conference} is a meeting, usually a few
+days long, of people who work on the subject you are studying, where
+they present their work in talks and on posters. Many offer student
+volunteer programs or reduced student fees. Attend one in the field of
+your major, and speak to people. A poster, a short talk, or a real
+question asked after someone's talk turns a name badge into a
+conversation. The contacts you will want before a startup begin here.
 
-Write. A paper, if you are in a research group and the work can
-carry one. An article, on the site, when you have built something
-and can explain it so a stranger can repeat it. The public record
-is the point. Your name is on a thing a person can find without
-asking your permission to see a transcript.
+Write. A paper, if you are in a research group and the work can carry
+one. An article on your site, when you have built something and can
+explain it so a stranger can repeat it. Your name is then on something
+a person can find without asking to see your transcript.
 
 % ===================================================================
 \section{Where to intern}
 % ===================================================================
 
-Intern at a large company. You want a product that already has
-customers, a review of the kind Chapter~\ref{ch:eng} describes, and
-a lead who has shipped before. A summer there teaches you the scale
-of the work and tells you whether you want that life. It also puts
-a name on your site that other people recognize. Chapter~\ref{ch:firms}
-is the vocabulary for the kind of company this is. The internship
-is the visit, before the first job is the commitment.
+Intern at a large company, on a product that already has customers,
+with code review of the kind Chapter~\ref{ch:eng} describes, and a
+lead who has shipped before. A summer there shows you the scale of the
+work and tells you whether you want that life. It also puts a name on
+your CV that other people recognize. Chapter~\ref{ch:firms} describes
+the kinds of company; Section~\ref{sec:degrees-intern} describes
+internships, co-ops, and research labs. The internship is a visit,
+before the first job is a commitment.
 
 % ===================================================================
 \section{How to intern}
 % ===================================================================
 
 The internship is a visit, and it is also a long interview. The
-people in the building are deciding whether they want you back.
-You are deciding whether you want the life.
+people in the building are deciding whether they want you back. You
+are deciding whether you want the work. Chapter~\ref{ch:roles}
+describes the same summer from your mentor's side
+(Section~\ref{sec:roles-mentor}), where the author, who particularly
+enjoyed mentoring interns, is quoted.
 
-Arrive early. Leave late. You are there before the person who is
-going to need you, and you are still there when the question you
-were asked at four o'clock turns out to have a second part.
+Arrive early. Leave late. Be there before the person who is going to
+need you, and still be there when the question you were asked at four
+o'clock turns out to have a second part.
 
-Be careful with other people's time. A meeting full of engineers
-is an expensive room. Come in knowing what you need, say it, and
-let the room go. A question you can answer by reading the page,
-or by trying the thing, is a question to ask after you have done
-that, and to ask of one person.
+Be careful with other people's time. A meeting full of engineers is
+an expensive room. Come in knowing what you need, say it, and let the
+room go. A question you can answer by reading the page, or by trying
+the thing, is one to ask after you have done that, and to ask of one
+person.
 
-Your mentor is your guide and your point of contact. When you do
-not know who should hear a question, the mentor hears it. When
-the work is blocked, the mentor hears that first. Say so when it
-is blocked. A weekly meeting is a poor place to discover that
-you have been stuck since Monday.
+Your \emph{mentor} is the engineer assigned to guide you and your
+point of contact. When you do not know who should hear a question, the
+mentor hears it. When the work is blocked, the mentor hears that
+first, the day it happens. A weekly meeting is a poor place to
+discover that you have been stuck since Monday.
 
-There are no dumb questions. There are a lot of dumb things you
-can do with incomplete or incorrect information. Ask before you
-write the file, push the change, or tell someone a fact you are
-guessing. The question costs a minute. The action taken on the
-wrong picture costs the afternoon, and sometimes the week.
+Ask before you write the file, push the change, or tell someone a fact
+you are guessing. Nobody expects an intern to know how the company's
+build works, which server is safe to restart, or what a three-letter
+name in a meeting stands for. A question takes your mentor a minute.
+Acting on the wrong picture can cost the afternoon, and sometimes
+other people's week.
 
-Do what you are told, the way you were told to do it. The task is
-often one piece of a plan you have not seen. When the instruction
-looks wrong, say so to your mentor, agree on the change, and then
-do that.
+\maxim{Ask before you act on a guess: the question costs a minute, and the wrong guess can cost a week.}
 
-If you are given a page of your own, on a web server, on a wiki,
-or on a Confluence page, use it in this order. First, what you
-are doing, then what you are going to do. Second, what you have
-done and how you did it. Third, what you learned. A person who
-opens the page on Wednesday should see the work before the essay
-about the work.
+Do what you are asked, the way you were asked to do it. The task is
+often one piece of a plan you have not seen. When an instruction looks
+wrong, say so to your mentor, agree on the change, and then do that.
 
-<<quiz:ch49-page>>=
+If you are given a page of your own, on a web server, a wiki, or a
+Confluence page, write it in this order. First, what you are doing,
+and what you are going to do next. Second, what you have done and how
+you did it. Third, what you learned. A person who opens the page on
+Wednesday should see the work before the essay about the work.
+
+<<quiz:path-page>>=
 {
-  "question": "You were given a page of your own. What do you write on it first?",
+  "question": "You were given a page of your own at your internship. What do you write on it first?",
   "choices": [
     "What you have learned, and nothing about the work",
-    "What you are doing, then what you are going to do, then what you finished and how, and what you learned last",
+    "What you are doing and what you will do next; then what you finished and how; then what you learned",
     "A copy of the code, with the comments removed",
     "Nothing until the last day"
   ],
   "answer": 1,
   "hint": "The page is a record of the work. The essay about what you learned comes after the record.",
-  "context": "The order is the point. What you are doing, and what is next, come first. What you have done, and how, comes second. What you learned comes third. A mentor who opens the page in the middle of the week should be able to see the work."
+  "context": "A mentor who opens the page in the middle of the week should see the work first. The same order works for the status notes of the scrimshell toolkit and for any weekly report."
 }
 @
 
-Write the code for the person who has to understand it when you
-are somewhere else. That person may be you in October, your
-mentor on a Friday, or the next intern. A name that says what the
-function does, and a comment where the reason is hard to see,
-are the same habits as the rest of this book, kept on a codebase
-you do not own.
+Write the code for the person who has to understand it when you are
+somewhere else. That person may be you in October, your mentor on a
+Friday, or the next intern. A name that says what the function does,
+and a comment where the reason is hard to see, are the habits of the
+rest of this book, kept in a codebase you do not own.
 
-Use the bug and feature tracker, and name the ticket in the code
-and in the documents. A change should point at the request that
-caused it. Your mentor can then gather those tickets into an
-account of the summer. That account is how the visit becomes a
-case for another internship, or for a job.
+Use the bug and feature tracker, and name the ticket in your commits
+and documents, so every change points at the request that caused it.
+Your mentor can then gather those tickets into an account of your
+summer, and that account is how the visit becomes an offer of another
+internship, or of a job.
 
-Be useful to the other interns. The person at the next desk is
-having your week. Answering the question, or pointing at the page
-that answered yours, is part of the work. Spend time with them
-when the tickets are closed, too. Eat with them. The summer is
-more honest when the other interns are people you talk to.
+Be useful to the other interns. The person at the next desk is having
+your week. Answering their question, or pointing at the page that
+answered yours, is part of the work. Eat lunch with them. The summer
+is better, and you learn more, when the other interns are people you
+talk to.
 
-Practice intellectual honesty, especially about time. Say what is
-done, how long it took, and how long you expect the next piece to
-take. When an earlier estimate was wrong, let that error change
-the next number you give. An estimate that ignores the last miss
-is a number your mentor cannot plan on.
+Be honest about time. Say what is done, how long it took, and how long
+you expect the next piece to take. When an earlier estimate was wrong,
+let that error change the next number you give: if the last two
+pieces took twice as long as you said, say so, and double the next
+guess. An estimate that ignores the last miss is a number your mentor
+cannot plan on.
 
 % ===================================================================
 \section{A master's, or a PhD}
 % ===================================================================
 
-Take a master's degree. Do it in parallel with the first job, or
-straight after the bachelor's. Either timing is the advice. The
-master's deepens the major you already chose. Doing it beside the
-job means the job does not have to wait, and the courses meet a
-problem you are already paid to have. Doing it immediately means
-you are still in the habit of courses, and the first job starts
-with that extra year behind you. Chapter~\ref{ch:degrees} is the
-size of the degree, often about a year or two, and the bridge
-courses a program expects.
+Take a master's degree, either straight after the bachelor's or
+part-time beside your first job. Both timings work. Straight after,
+you are still in the habit of courses, and the first job starts with
+that extra year behind you. Beside the job, you do not delay the job,
+the courses meet problems you are already being paid to solve, and
+some employers help with the tuition. Section~\ref{sec:degrees-grad}
+describes the degree: about a year or two of courses, and the
+undergraduate courses a program expects you to have.
 
-Take a PhD if you want to do research, or if you want to work in
-computer architecture. A doctorate is research, exams, and a
-dissertation. Chapter~\ref{ch:arch} and the three chapters after it
-are the field the architecture doctorate is about, down at the
-level of the machine. The
-higher-education chapter already said a PhD is not a requirement
-for being hired to write software. This chapter agrees, and names
-the two reasons to do it anyway.
+Take a PhD if you want to do research, or if you want to work on
+computer architecture, the design of the machine itself. A PhD is
+several years of research under an advisor, usually funded by the
+university, as Section~\ref{sec:degrees-grad} explains.
+Chapter~\ref{ch:arch} and the three chapters after it are the field an
+architecture doctorate studies, at much greater depth. A PhD is not
+required to be hired to write software. These are the two reasons the
+author gives for doing one anyway.
 
 % ===================================================================
 \section{The first job}
 % ===================================================================
 
-Take the first job at a large company working at the leading edge
-of its field. Leading edge means the product is where that field is
-going, so the skills are still current when you leave. Large means
-there are people who have shipped, a review, and a product
-customers already use. You are there to learn one job well. You
-are an individual contributor, the role in the next section.
+Take your first job at a large company working at the leading edge of
+its field. \emph{Leading edge} means the product is where that field
+is going, so the skills you learn are still in demand when you leave.
+Large means there are people who have shipped products before, a
+review process, and customers who already use the product. You are
+there to learn one job well, as an individual contributor.
 
-A startup at this moment asks you to invent the product and the job
-together, before you have shipped anything with a team. That
-chapter of your life has a later section. The first job is the
-large company.
+A very early startup asks you to invent the product and your job at
+the same time, before you have shipped anything with a team.
+Chapter~\ref{ch:firms} quotes the author on why that is hard for a
+new graduate, and why a startup in its growing stage is far better.
+If you do join a startup first, pick a growing one. The author's
+order still puts the large company first and the startup later.
 
 % ===================================================================
 \section{The track}
 % ===================================================================
 
-Start as an individual contributor. Own a piece of the program: its
-correctness, its tests, and the explanation, which is the
-definition in Chapter~\ref{ch:roles}. While you own the piece, stay
-on top of the rest of the project. The decisions, the deadlines,
-and the pieces next to yours. Do it with a tool or a written habit
-you maintain: a test plan, a short status you can reread, a small
-program that reads the list of open work. The person who can say
-what the project is actually doing is the person who can take a
-lead role without guessing.
+Start as an \emph{individual contributor}, an engineer who owns a
+piece of the work rather than a team (Chapter~\ref{ch:roles}). Own a
+piece of the program: its correctness, its tests, and its
+explanation. While you own your piece, keep track of the rest of the
+project: the decisions, the deadlines, and the pieces next to yours.
+Do it with a habit or a tool you keep up: a test plan, a short status
+you can reread, the logs from Chapter~\ref{ch:scrim}, or a small
+program that reads the list of open work. The person who can say what
+the project is actually doing is the person who can step into a lead
+role without guessing.
 
-The pivot is from contributor to lead. A lead owns a technical
-decision other people then follow. Management is a different job.
-It owns the schedule and who is blocked. It is not the next rung
-on this ladder, and the roles chapter was plain that doing both is
-doing two jobs.
+The usual next step is from contributor to \emph{lead}, who owns
+technical decisions other people then follow. Management is a
+different job: a manager is responsible for people, their schedules,
+their growth, and who is blocked. It is not the next rung on the same
+ladder, and Chapter~\ref{ch:roles} explains why doing both at once is
+doing two jobs. The author chose, on purpose, to be a lead and not a
+manager. In his account in that chapter, he also says that if he were
+starting today he would be more open to managing, because AI tools
+are changing what each role does, and you need to be flexible.
 
 % ===================================================================
 \section{When to join a startup}
@@ -283,78 +371,83 @@ doing two jobs.
 
 Join a startup after three things are true.
 
-You have contacts. People outside your current team have seen your
-work, because of the site, the conferences, and the things you
-shipped with them.
+You have contacts. People outside your own team have seen your work,
+because of your site, the conferences, and the products you shipped
+with them.
 
 You have shipped a few products. You know what finished feels like,
 including the review, the deadline, and the part that was yours.
 
 You are choosing between moving into management and staying a lead.
-A startup is a place where staying a lead is a real choice, on a
-product that does not exist yet. Chapter~\ref{ch:firms} is how to
-read the offer when that day comes: the fraction, the calendar, and
-the fact that worth is a separate question. Until those three
-things are true, the large company is still the better school.
+At a startup, staying a technical lead on a product that does not
+exist yet is a real choice. Chapter~\ref{ch:firms} shows how to read
+the offer when that day comes: the share of the company, the vesting
+calendar, and the separate question of what that share is worth.
+Until those three things are true, the large company is the better
+school.
 
 % ===================================================================
 \section{Staying, or moving}
 % ===================================================================
 
-Stay through a shipped product, and long enough that you can see
-the whole project. Move when the work has left the leading edge,
-or when the only promotion is into management and you want to
-remain a lead. A year on the calendar is a weak reason by itself.
+Staying pays you in ways a new badge does not. You learn the system.
+The tool you wrote last year still runs, and the next change is
+smaller because of it. People have seen your judgment, so a move to
+lead makes sense to everyone: you already know the whole project. Pay and
+trust build up. A part-time master's is easier when your employer
+already knows your work.
 
-Staying pays you in a way a new badge does not. You learn the
-system. The tool you wrote last year still runs, and the next
-change is smaller because of it. People have seen your judgment,
-so the lead role is a pivot you can explain: you already hold the
-map. Pay and trust accumulate. A master's alongside the job is
-easier when the employer already knows your work.
+Staying has a cost, too. Your skills can narrow until they describe
+one codebase. If the product has left the leading edge, staying is how
+the edge gets away from you. And if the only way up is a management
+job you do not want, the company has stopped offering the next step
+in the job you have.
 
-Staying has a bill, too. The skills can narrow until they describe
-one codebase. A long stay on a product that has left the leading
-edge is how the edge gets away from you. If the only step up is
-management and you want to remain a lead, this building has
-stopped teaching the job you have.
+Moving gives you a new codebase, and colleagues who have shipped
+something different. The site, the articles, and the contacts are
+what let you choose when to move, instead of waiting until you must.
+The cost of moving is what you knew about the old project. The first
+year is spent learning names the previous team already knew. A resume
+that changes every year reads as someone who has not finished a
+product, and one year is often shorter than a product.
 
-Moving pays a different bill and a different return. A new
-codebase, and people who have shipped something else, are how you
-correct a company that left the leading edge. The site, the
-articles, and the contacts are what make that correction a choice
-you can time. You arrive with a name someone can look up.
+So: stay through at least one shipped product, and long enough to see
+the whole project. Move when the work has left the leading edge, or
+when the only promotion is into management and you want to remain a
+lead. A year on the calendar is a weak reason by itself.
 
-The cost of moving is the map. The first year is learning names
-the previous team already knew. The written picture of the project
-was about the old one, so the lead pivot starts over. A resume
-that changes every year reads as a person who has not finished a
-product. One year is often shorter than the product.
+\maxim{Stay through a shipped product; move when the work leaves the leading edge, or when the only step up is a job you do not want.}
 
-Ship, then decide. The large company remains the school until the
-startup conditions above are true. After that, the same test
-decides whether the next year is here or at another company.
+% ===================================================================
+\section{The last page}
+% ===================================================================
+
+Here is a sample note, Mia's, from Chapter~\ref{ch:degrees}. Hers
+is one path, filled in; yours should sound like you.
 
 <<text:mia-path>>=
 # A path
 
+## Revisit
+
+The ray tracer and the modeler.
+Data structures and algorithms.
+
 ## School
 
-A university. A technical college is a fine
-first year if the credits transfer.
+A university. Community college first
+if the credits transfer.
 
 ## Study
 
-EECS, with neuroscience beside it.
-Humanities, mathematics, or a science.
-Leave a fashionable program name alone.
+Computer science, with a mathematics minor.
 
 ## Being noticed
 
 A personal site, and a public GitHub.
 The CV links the finished projects.
-Class work that meets the assignment
-and then goes further.
+Class work that meets the assignment,
+then goes further.
 One conference a year.
 One article that explains a thing I built.
 
@@ -365,14 +458,14 @@ A large company, on a product customers use.
 ## How to intern
 
 Arrive early. Leave late.
-The mentor is the point of contact.
-The page records the work, then what I learned.
+Tell my mentor the day I am blocked.
+The page: the work first, what I learned last.
 Estimates include the error in the last one.
 
 ## Graduate degree
 
 A master's alongside the first job.
-A PhD only for research or architecture.
+A PhD only if I find I want research.
 
 ## First job
 
@@ -381,115 +474,49 @@ as an individual contributor.
 
 ## Track
 
-Own a piece. Keep a written picture of the
-whole project, so a lead role is a pivot.
+Own a piece. Keep notes on the whole
+project, so a lead role is a pivot.
+
+## Startup
+
+After a few shipped products, with contacts,
+and when the other choice is management.
 
 ## Staying or moving
 
 Stay through a shipped product.
 Move if the work leaves the leading edge,
 or if the only promotion is management.
-
-## Startup
-
-After a few shipped products, with contacts,
-and when the other choice is management.
 @
 
-<<py:path-demo>>=
-def unfinished(text):
-    pending = []
-    heading = None
-    for line in text.splitlines():
-        if line.startswith("## "):
-            heading = line[3:].strip()
-        elif heading and "TODO" in line:
-            pending.append(heading)
-    return pending
+When you started this book, a computer was something other people had
+set up for you. Now you can install an operating system, read what it
+is doing, change it, and build things on it that did not exist before.
+That is the part no degree, job, or company can hand you, and you
+already have it.
 
-sample = (
-    "## First job\n"
-    "TODO\n"
-    "## Track\n"
-    "Own a piece.\n"
-)
-print(unfinished(sample))
-@
-
-The sample still owes a first job, so the list contains that
-heading and no other.
+Keep going. Keep your projects in Git and your notes up to date. Pick
+one chapter from your Revisit list and do its exercises again with no
+book open. Help someone else install Linux, and answer their
+questions the way you wished someone had answered yours. The path you
+write in the lab is a draft. Change it whenever you learn something
+that changes it, and keep the old versions; Git will.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch49-path}{Replace each TODO with a sentence of your own until the checker prints an empty list.}
+\notebooklink{ch49-path}{Replace each TODO with a sentence of your own until the checker says every heading is filled in.}
 
-The complete note is one path, filled in. The started note has a
-TODO under every heading. Replace each TODO with a sentence of your
-own. The checker prints the headings that still say TODO. Finish
-when it prints an empty list.
+The complete note is Mia's, above. The started note has a TODO under
+every heading. Replace each TODO with a sentence of your own. The
+checker prints the headings that still say TODO; finish when it says
+every heading is filled in.
 
-<<project:labs/ch49-path/README.md>>=
-# Lab: write the path
-
-    python3 labs/ch49-path/projects/complete/check_path.py
-    python3 labs/ch49-path/projects/started/check_path.py
-
-The complete note prints an empty list.
-The started note prints every heading.
-Fill projects/started/path.md until it prints an empty list.
-
-Notebook: `notebooks/ch49-path.ipynb`.
-@
-
-<<project:labs/ch49-path/projects/complete/path.md>>=
-<<text:mia-path>>
-@
-
-<<project:labs/ch49-path/projects/started/path.md>>=
-# A path
-
-## School
-
-TODO
-
-## Study
-
-TODO
-
-## Being noticed
-
-TODO
-
-## Internship
-
-TODO
-
-## How to intern
-
-TODO
-
-## Graduate degree
-
-TODO
-
-## First job
-
-TODO
-
-## Track
-
-TODO
-
-## Staying or moving
-
-TODO
-
-## Startup
-
-TODO
-@
+The checker reads the note line by line. A line that starts with
+\texttt{\#\# } is a heading, and it remembers the most recent one. A
+line containing TODO adds that heading to the list of unfinished
+ones, which \texttt{check\_path.py} prints one per line.
 
 <<py:path-unfinished>>=
 def unfinished(text):
@@ -503,94 +530,192 @@ def unfinished(text):
     return pending
 @
 
+Try it on a short sample with one heading left to fill:
+
+<<py:path-demo>>=
+sample = (
+    "## First job\n"
+    "TODO\n"
+    "## Track\n"
+    "Own a piece.\n"
+)
+print(unfinished(sample))
+@
+
+It prints \texttt{['First job']}: the sample still owes a first job,
+and nothing else.
+
+<<cookbook:path-finish>>=
+{
+  "title": "check the complete note",
+  "steps": [
+    "python3 labs/ch49-path/projects/complete/check_path.py",
+    "python3 labs/ch49-path/projects/started/check_path.py"
+  ],
+  "note": "The complete note prints every heading is filled in. The started note prints the headings you have not filled in yet."
+}
+@
+
+<<project:labs/ch49-path/README.md>>=
+# Lab: write the path
+
+    python3 labs/ch49-path/projects/complete/check_path.py
+    python3 labs/ch49-path/projects/started/check_path.py
+
+The complete note, Mia's, has every heading filled in.
+The started note prints every heading that still
+says TODO. Fill in projects/started/path.md, in your
+own words, until the checker says every heading is
+filled in.
+
+Notebook: `notebooks/ch49-path.ipynb`.
+@
+
+<<project:labs/ch49-path/projects/complete/path.md>>=
+<<text:mia-path>>
+@
+
+<<project:labs/ch49-path/projects/started/path.md>>=
+# A path
+
+## Revisit
+
+TODO
+
+## School
+
+TODO
+
+## Study
+
+TODO
+
+## Being noticed
+
+TODO
+
+## Internship
+
+TODO
+
+## How to intern
+
+TODO
+
+## Graduate degree
+
+TODO
+
+## First job
+
+TODO
+
+## Track
+
+TODO
+
+## Startup
+
+TODO
+
+## Staying or moving
+
+TODO
+@
+
 <<project:labs/ch49-path/projects/complete/check_path.py>>=
 from pathlib import Path
+
 <<py:path-unfinished>>
+
 text = Path(__file__).with_name("path.md").read_text()
-print(unfinished(text))
+pending = unfinished(text)
+for heading in pending:
+    print("still TODO:", heading)
+if not pending:
+    print("every heading is filled in")
 @
 
 <<project:labs/ch49-path/projects/started/check_path.py>>=
 <<project:labs/ch49-path/projects/complete/check_path.py>>
 @
 
-
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch49-study>>=
+<<quiz:path-study>>=
 {
-  "question": "What does this chapter tell you to study?",
+  "question": "What does the author recommend you study?",
   "choices": [
     "Whatever the elective list happens to leave open",
     "Computer science or EECS, with the humanities, mathematics, or a science beside it",
-    "A degree in artificial intelligence, because that name is current",
+    "A bachelor's in artificial intelligence, because that name is current",
     "A PhD before the first programming course"
   ],
   "answer": 1,
-  "hint": "The degree is computer science or EECS. The second subject is the humanities, mathematics, or a science. A fashionable program name is the one to leave.",
-  "context": "The higher-education chapter lists the courses. This chapter picks computer science or EECS, and spends the electives on the humanities, mathematics, or a science such as neuroscience. A degree in artificial intelligence is the fashionable name the author would leave."
+  "hint": "The major is computer science or EECS. The second subject is one your mind goes back to.",
+  "context": "The higher-education chapter lists the courses. The author picks computer science or EECS, with a second major or a minor such as neuroscience, and would avoid a degree named after a fashionable field."
 }
 @
 
-<<quiz:ch49-first>>=
+<<quiz:path-first>>=
 {
-  "question": "Where does this chapter send you for the first job, and as what?",
+  "question": "Where does the author send you for your first job, and as what?",
   "choices": [
-    "A startup, as the manager",
+    "A very early startup, as the manager",
     "A large company at the leading edge, as an individual contributor",
     "A doctorate, instead of a job",
-    "A contract that ends when the sound effect is replaced"
+    "Any company, as long as the title is impressive"
   ],
   "answer": 1,
-  "hint": "Learn one job, around people who have shipped, on a product customers already use.",
-  "context": "An internship at a large company is the visit. The first job is the same kind of company, at the leading edge of its field. A startup waits until you have contacts, a few shipped products, and a real choice between management and staying a lead."
+  "hint": "Learn one job well, around people who have shipped, on a product customers already use.",
+  "context": "The startup comes later, after contacts, a few shipped products, and a real choice between management and staying a lead. If you do join a startup early, the companies chapter says to pick a growing one."
 }
 @
 
-<<quiz:ch49-phd>>=
+<<quiz:path-phd>>=
 {
-  "question": "When does this chapter tell you to take a PhD?",
+  "question": "When does the author recommend a PhD?",
   "choices": [
     "Whenever a company asks for a bachelor's",
-    "If you want to do research, or to work in computer architecture",
-    "Instead of the master's, in every case",
+    "If you want to do research, or to work on computer architecture",
+    "Instead of a master's, in every case",
     "Before you have chosen a major"
   ],
   "answer": 1,
   "hint": "The master's is the default graduate degree. The PhD has two reasons.",
-  "context": "A master's comes straight after the bachelor's or alongside the first job. A PhD is research, exams, and a dissertation. The architecture chapters are the machine the architecture doctorate is about."
+  "context": "A master's comes straight after the bachelor's or beside the first job. A PhD is years of research, usually funded. It is not required to be hired to write software."
 }
 @
 
-<<quiz:ch49-stay>>=
+<<quiz:path-stay>>=
 {
-  "question": "When does this chapter tell you to leave a company?",
+  "question": "When does the author say to leave a company?",
   "choices": [
     "Every year, so the resume lists more names",
-    "When the work left the leading edge, or the only step up is management",
+    "When the work has left the leading edge, or the only step up is management and you want to remain a lead",
     "After the first bug fix",
     "Before the internship ends"
   ],
   "answer": 1,
   "hint": "Stay through a shipped product. A year on the calendar is a weak reason by itself.",
-  "context": "Staying compounds the tools and the trust. Moving is how you leave a product that is no longer where the field is going, or a ladder whose only next rung is management."
+  "context": "Staying builds tools, knowledge of the system, and trust. Moving is how you leave a product that is no longer where the field is going, or a ladder whose only next rung is a job you do not want."
 }
 @
 
-<<quiz:ch49-honest>>=
+<<quiz:path-honest>>=
 {
-  "question": "An estimate you gave last week was wrong. What do you do with the next one?",
+  "question": "An estimate you gave last week was wrong: the work took twice as long. What do you do with the next estimate?",
   "choices": [
-    "Repeat the same number, so the plan looks stable",
-    "Let the error in the earlier estimate change the number you give",
+    "Repeat the same kind of number, so the plan looks stable",
+    "Let the miss change the number: say what happened, and allow for it in the next guess",
     "Stop estimating, and wait to be asked twice",
     "Ask another intern to pick a number"
   ],
   "answer": 1,
-  "hint": "The next number has to be one your mentor can plan on. The last miss is part of that number.",
-  "context": "Intellectual honesty about time means saying what is done, how long it took, and how long the next piece will take. An estimate that ignores the last miss is the one this chapter tells you not to give."
+  "hint": "The next number has to be one your mentor can plan on.",
+  "context": "Being honest about time means saying what is done, how long it took, and how long the next piece will take, with the last miss built in."
 }
 @
 
@@ -598,29 +723,35 @@ print(unfinished(text))
 \section{For more information}
 % ===================================================================
 
-The three chapters this one is giving an order to are the catalog
-of degrees, the four roles, and the vocabulary of companies. The
-personal site is a project in the web chapter, and the CV on it
-should link a public GitHub. When the second subject is the
-humanities, the paragraph you are protecting is the one in the
-engineering chapter.
+This chapter gives an order to three others: the degrees of
+Chapter~\ref{ch:degrees}, the roles of Chapter~\ref{ch:roles}, and the
+companies of Chapter~\ref{ch:firms}. Read those for the facts behind
+each step. The personal site is a project in
+Chapter~\ref{ch:webapps}. Section~\ref{sec:path-revisit} lists the
+chapters to revisit for each kind of work.
 
 \subsection{References}
 
 \begin{itemize}
-\item Chapter~\ref{ch:degrees}, Chapter~\ref{ch:roles}, and Chapter~\ref{ch:firms}.
-\item Chapter~\ref{ch:eng}, Chapter~\ref{ch:webapps}, and Chapter~\ref{ch:arch}.
+\item Chapter~\ref{ch:degrees}, Chapter~\ref{ch:roles}, and
+  Chapter~\ref{ch:firms}: the degrees, the jobs, and the companies.
+\item Chapter~\ref{ch:eng}, Chapter~\ref{ch:webapps}, and
+  Chapter~\ref{ch:arch}.
+\item The advice in this chapter is the author's opinion; the
+  author's own account of his career as an individual contributor
+  and lead is in Chapter~\ref{ch:roles}, and his account of choosing
+  a company is in Chapter~\ref{ch:firms}.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Double major.} Two majors completed in one bachelor's degree. Here, computer science or EECS, and a major from the humanities, mathematics, or a science.
-\paragraph{Real science.} A subject such as physics, chemistry, or biology, taken beside computer science or EECS. The name is the author's, for a field whose questions outlast a fashionable program.
-\paragraph{Leading edge.} Work on a product that is where its field is going, so the skills are still current later.
-\paragraph{Technical college.} A school aimed at a trade. The credential is often a certificate or an associate degree.
-\paragraph{Stay or move.} Remaining through a shipped product, or leaving when the work has left the leading edge, or when the only promotion is into management.
-\paragraph{Mentor.} The person at an internship who is your guide and your point of contact.
-\paragraph{Intellectual honesty.} Saying what is done, how long it took, and how long the next piece will take, and letting the error in an earlier estimate change the next one.
+\paragraph{Conference.} A meeting of people who work on a subject, where they present their work in talks and posters.
+\paragraph{CV.} A list of your education, work, and projects; in the United States a short one is called a resume.
+\paragraph{Double major.} Two complete majors in one bachelor's degree.
+\paragraph{Leading edge.} Work on a product that is where its field is going, so the skills stay current.
+\paragraph{Mentor.} At an internship, the engineer assigned to guide you and be your point of contact.
+\paragraph{Real science.} The author's name for physics, chemistry, biology, and the subjects in that family, as a second subject beside computing.
+\paragraph{Transcript.} A school's private record of your courses and grades.
 
 <<beamer:ch49>>=
 \title{Choosing your own path}
@@ -632,40 +763,33 @@ engineering chapter.
 \end{frame}
 \begin{frame}{School and study}
   \begin{itemize}
-    \item A technical college, a college, or a university. This path wants the bachelor's.
+    \item A college or a university; community college first if the credits transfer.
     \item Computer science or EECS, with the humanities, mathematics, or a science beside it.
-    \item Leave a fashionable program. A degree in artificial intelligence is one the author would leave.
+    \item Be wary of a program named after this year's fashion.
   \end{itemize}
 \end{frame}
 \begin{frame}{How to intern}
   \begin{itemize}
-    \item Arrive early and leave late. Protect a meeting full of engineers.
-    \item The mentor is the guide and the point of contact. Do the task the way you were told.
-    \item On your page: what you are doing, what is next, what you finished and how, then what you learned.
-    \item Write for the reader who is not in the room. Name the ticket in the code and in the notes.
-    \item Say how long it took, and let that error change the next estimate.
+    \item Arrive early and leave late. Respect a room full of engineers.
+    \item Tell your mentor the day you are blocked. Ask before you act on a guess.
+    \item Your page: what you are doing and what is next, what you finished, then what you learned.
+    \item Name the ticket in the code. Let the last miss change the next estimate.
   \end{itemize}
 \end{frame}
 \begin{frame}{Be seen, then be hired}
   \begin{itemize}
     \item A site, a public GitHub linked from the CV, a conference, a paper or an article.
-    \item Meet the assignment, then go further, so the job-fair resume is your own.
-    \item Intern, and then take the first job, at a large company on the leading edge.
+    \item Meet the assignment, then go further.
+    \item Intern, then take the first job, at a large company on the leading edge.
     \item A master's with the job or right after the bachelor's. A PhD for research or architecture.
   \end{itemize}
 \end{frame}
 \begin{frame}{Contributor, then lead}
   \begin{itemize}
-    \item Start by owning a piece. Keep a tool or a note for the whole project.
-    \item The pivot is to lead. Management is a different job.
+    \item Own a piece. Keep notes on the whole project.
+    \item The step is to lead. Management is a different job.
     \item A startup comes after contacts, shipped products, and a choice to stay a lead.
-  \end{itemize}
-\end{frame}
-\begin{frame}{Staying, or moving}
-  \begin{itemize}
-    \item Stay through a shipped product, until you can see the whole project.
-    \item Move when the work leaves the leading edge, or the only promotion is management.
-    \item A year on the calendar is a weak reason by itself.
+    \item Stay through a shipped product; move when the edge moves.
   \end{itemize}
 \end{frame}
 \end{document}

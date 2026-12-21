@@ -7,120 +7,225 @@
 \section{Four names, and a file of courses}
 % ===================================================================
 
-You can do the projects in this book without a university. A degree
-is a school agreeing to a shape for several years of courses, and
-then putting its name on that shape. In the United States the shapes
-a reader of this book is likely to meet are computer science,
-information systems, electrical engineering and computer science,
-and computer architecture. The last of those is usually printed on
-the bachelor's diploma as computer engineering. Architecture is the
-name of the specialty, and of many master's programs.
+You can do every project in this book without a university. This
+chapter is for the day you start asking what school after high school
+would add, and what it would cost. It describes the United States,
+because that is the system the author knows and the one most
+English-language college websites describe. If you live somewhere
+else, the ideas carry over but the names, the prices, and the aid
+programs do not. Your school counselor and your government's
+student-finance agency are where to look up your own.
 
-Other countries use other titles, often Informatics or a
-three-year first degree plus a shorter master's, and the clusters
-of courses are recognizable under those titles. This chapter uses
-the United States names and the semester system, because those are
-the names most catalogs written in English will show you. A course here is typically three or four
-credits. A bachelor's degree is often about 120 credits and about
-four years, and an engineering bachelor's is often a little longer.
-A master's degree is often about 30 credits and one or two years.
-Those are sizes, not a promise. The catalog for the year you enroll
-is the list that counts.
+A few words first, because every college website assumes you know
+them.
 
-The file in the lab is a composite. It is the courses that show up,
-under some title, in a great many catalogs. Your campus will move
-one from required to elective, rename it, or add a local favorite.
-Run the count before you read the descriptions, so the four names
-are already numbers on your screen. Each number counts every row
-in the composite for that degree and level, required and elective
-together. A real checklist will require the core and then ask you
-to choose a few of the electives, not all of them.
+\begin{itemize}
+\item A \emph{degree} is a school's certificate that you finished a
+  set of courses it designed. A \emph{bachelor's degree} is the
+  usual four-year degree. It is called a BS (bachelor of science) or
+  a BA (bachelor of arts); a BA usually leaves more room for courses
+  outside the subject.
+\item Your \emph{major} is the subject of the degree, such as
+  computer science. A \emph{minor} is a smaller set of courses in a
+  second subject.
+\item A \emph{credit} measures the size of a course. In the United
+  States one semester credit means roughly one hour in class each
+  week, plus about two hours of work outside class, for a semester of
+  about fifteen weeks. A typical course is three or four credits. A
+  bachelor's is usually about 120 credits, which is about four
+  years; engineering degrees often need a few more.
+\item The \emph{catalog} is the school's official list of courses and
+  of what each degree requires. The catalog for the year you enroll
+  is the one that counts.
+\item A \emph{prerequisite} is a course you must pass before the
+  catalog lets you take another. Operating systems, for example,
+  usually requires data structures. The prerequisites set the order
+  of the whole degree.
+\end{itemize}
+
+This chapter compares four degrees that a reader of this book is
+likely to meet: computer science (CS), information systems (IS),
+electrical engineering and computer science (EECS), and computer
+engineering (CompE), which is where computer architecture usually
+lives. The lab has a file of courses for each, at the bachelor's level
+(\emph{undergraduate}) and at the master's level (one or two years
+beyond the bachelor's; Section~\ref{sec:degrees-grad} explains it).
+The file is a composite: the courses that show up, under some title,
+in a great many catalogs. Your campus will rename a few, move one
+from required to elective, or add a local favorite.
+
+Count the rows before you read the descriptions, so the four names
+are already numbers on your screen. Run this from the top of the
+repository after \texttt{make labs}:
 
 <<py:degree-counts>>=
 import csv
 from collections import Counter
 from pathlib import Path
 
-path = Path("labs/ch46-higher-ed/projects/complete/curricula.csv")
+lab = Path("labs/ch46-higher-ed/projects/complete")
+path = lab / "curricula.csv"
 if not path.exists():
-    print("run make labs, and start from the repository root")
+    print("run make labs, from the repository root")
 else:
     with path.open(newline="") as handle:
         rows = list(csv.DictReader(handle))
-    counts = Counter((row["degree"], row["level"]) for row in rows)
-    for degree in ("CS", "IS", "EECS", "Architecture"):
+    counts = Counter(
+        (row["degree"], row["level"]) for row in rows)
+    for degree in ("CS", "IS", "EECS", "CompE"):
         ug = counts[(degree, "undergraduate")]
         ms = counts[(degree, "masters")]
-        print(f"{degree:14} undergraduate {ug:2d}   masters {ms:2d}")
+        print(f"{degree:6} undergraduate {ug:2d}"
+              f"   masters {ms:2d}")
 @
+
+It prints:
+
+<<text:degree-counts-out>>=
+CS     undergraduate 14   masters  6
+IS     undergraduate 12   masters  6
+EECS   undergraduate 17   masters  5
+CompE  undergraduate 14   masters  6
+@
+
+Each number counts every row for that degree and level, required
+and elective together. A real degree requires the core and then asks
+you to choose a few electives, not all of them. The undergraduate
+numbers are bigger because a bachelor's is four years and a master's
+is one or two.
 
 <<cookbook:count-the-courses>>=
 {
-  "title": "Count the composite",
+  "title": "Print the composite",
   "steps": [
     "python3 labs/ch46-higher-ed/projects/complete/plan.py"
   ],
-  "note": "plan.py prints the same file grouped by degree, then by undergraduate and master's, then by required and elective. The numbers are a composite, not the checklist of one campus."
+  "note": "plan.py prints the same file grouped by degree, then undergraduate before master's, then required before elective. The courses are a composite, not the checklist of one campus."
 }
 @
 
-A catalog is a graph of prerequisites wearing a list. Operating
-systems assumes you can program and that you have seen a machine.
-A graduate architecture course assumes digital logic and computer
-organization. The arrows in the catalog are the order. A master's
-program publishes the undergraduate courses it expects you to have
-already. Those are the bridge courses if you arrive from another
-major. A doctorate is a different object again: research, exams, and
-a dissertation. It is one way to spend the years after a bachelor's
-or a master's. It is not a requirement for being hired to write
-software.
+% ===================================================================
+\section{Kinds of school, and ways in}
+\label{sec:degrees-schools}
+% ===================================================================
 
-Some schools offer a bachelor's titled software engineering. Its
-computing core still contains programming, data structures, and
-usually algorithms, and its later courses lean toward requirements,
-testing, and projects, which is the territory of the engineering
-chapter in this book. It is a cousin of computer science. The four
-sections below are the degrees this chapter is responsible for.
+Three kinds of school come up, and the names overlap in ordinary
+speech.
+
+A \emph{community college} is a public two-year school, usually run
+by a county or a state, open to anyone with a high-school diploma or
+its equivalent. It awards \emph{associate degrees}, which take about
+60 credits, and shorter certificates. Some associate degrees train
+you for a job right away, such as network support. Others are built
+to \emph{transfer}: you take the first two years of a bachelor's at
+the community college and then move to a four-year school to finish.
+States and schools publish \emph{articulation agreements}, which say
+which community-college courses a four-year school will count toward
+which degree. A technical college is similar, aimed more at a trade.
+
+A \emph{college}, in this chapter, is a four-year school whose highest
+degree is the bachelor's, or which has only a few graduate programs.
+The classes are often small, and professors teach most of them.
+
+A \emph{university} grants the bachelor's and, on the same campus,
+master's degrees and doctorates. The research groups and their labs
+live there. (Universities call their internal schools colleges, too,
+as in ``the College of Engineering''. Context tells you which is
+meant.)
+
+Starting at a community college is a real way in. Tuition is much
+lower (Section~\ref{sec:degrees-cost} has the numbers), and you can
+live at home. It is also a path on which many students get lost. The
+Community College Research Center at Columbia University reports that
+about 80\% of students entering community college say they want a
+bachelor's degree or higher. Of students who started in fall 2018,
+34\% transferred to a four-year school within six years, and about
+half of those, roughly 17\% of everyone who started, had finished a
+bachelor's within those six years. The students who finish usually
+plan the transfer from the first semester. Find the articulation
+agreement for the school and the major you want, take the courses it
+lists, and talk to the transfer advisors at both schools before you
+register for the second year.
+
+Many high schools also offer \emph{dual enrollment}, which lets you
+take college courses, often at a community college, while you are
+still in high school. The credits can count toward both.
+
+In much of Europe, under the Bologna Process, a three- or four-year
+bachelor's is followed by a one- or two-year master's. Other
+countries use titles such as Informatics for computer science. The
+clusters of courses in this chapter are recognizable under those
+titles, even where the school, the price, and the application are
+different.
+
+% ===================================================================
+\section{What helps in high school}
+\label{sec:degrees-hs}
+% ===================================================================
+
+The courses that make the first year of a computing degree easier
+are these:
+
+\begin{itemize}
+\item Mathematics, as far as your school goes. Every degree in this
+  chapter starts with calculus, so precalculus is the important
+  step, and calculus in high school is a head start.
+\item Physics, especially for EECS and computer engineering, which
+  require a college course in electricity and magnetism.
+\item Computer science. The College Board offers two Advanced
+  Placement (AP) courses: AP Computer Science A, a programming course
+  in Java, and AP Computer Science Principles, a broader introduction.
+  AP courses end in an exam, and many colleges give credit or
+  placement for a good score. Each college publishes its own policy.
+\item Statistics, which you will use in data science, in machine
+  learning, and whenever you measure a program.
+\item Writing. Every job in Chapter~\ref{ch:roles} is partly writing:
+  design notes, reviews, and status.
+\end{itemize}
+
+None of these is a gate. Many high schools offer no calculus and no
+computer science at all. Colleges know that: an application includes
+a profile of your high school, so the people reading it can see what
+was offered. Students start computing degrees every year with
+precalculus in their first semester of college, and community
+colleges teach every math course from algebra up. What you have done
+in this book counts for something here, too. It is evidence that you
+can learn on your own, and that is what the first year will ask of
+you.
 
 % ===================================================================
 \section{Computer science}
 % ===================================================================
 
-A computer science bachelor's, a BA or a BS, spends its required
-courses on the objects programs are made of and on the machines
-they run on. A BA often leaves more room for courses outside the
-major. A BS often fills that room with more mathematics. The
-computing core is the same idea either way.
-
-The first two years are the language the rest of the degree speaks.
+A computer science bachelor's spends its required courses on the
+ideas programs are made of and on the machines they run on. The first
+two years are the language the rest of the degree speaks.
 
 \begin{itemize}
-\item Calculus, often through a second course, sometimes a third.
+\item Calculus, often two semesters, sometimes three.
 \item Discrete mathematics: proofs, sets, relations, graphs, and
-      counting. This is the course that makes the later theory
-      course possible.
+  counting. It is the course that makes the later theory course
+  possible.
 \item An introduction to programming, and then data structures.
-\item Computer organization: the processor, the memory, and the
-      encoding of instructions and numbers. That course is the
-      university version of Chapter~\ref{ch:arch},
-      Chapter~\ref{ch:logic}, and Chapter~\ref{ch:float}, taught
-      with more of the machine and more time.
+\item Computer organization: the processor, the memory, and the way
+  instructions and numbers are encoded. That course is the university
+  version of Chapter~\ref{ch:arch}, Chapter~\ref{ch:logic}, and
+  Chapter~\ref{ch:float}, with more of the machine and more time.
 \end{itemize}
 
 The next required courses assume those.
 
 \begin{itemize}
-\item Algorithms, as its own subject.
+\item Algorithms, as its own subject (Chapter~\ref{ch:dsa} was a
+  first taste).
 \item Operating systems.
-\item Theory of computation: automata, what can be computed, and
-      what is expensive to compute. Some schools park a first visit
-      to this material inside discrete mathematics and require a
-      fuller course later.
+\item Theory of computation: what can be computed at all, and what is
+  expensive to compute.
 \end{itemize}
 
 Around that core, a department requires some of the following and
-offers the rest as electives. The lab file marks a common split.
-Yours will differ.
+offers the rest as electives, courses you choose. The lab file marks
+a common split. Yours will differ.
 
 \begin{itemize}
 \item Compilers.
@@ -132,126 +237,63 @@ Yours will differ.
 \end{itemize}
 
 You will recognize several of those from this book. The book gave
-you a first working encounter. The course is where the same topic
-gets a semester, problem sets, and the proofs or the papers that a
-project chapter skips. Programming languages shift by campus. A
-common pattern now is to start in Python and to meet C when the
-course is about the machine, which is the order this book used.
-
-A master's in computer science usually assumes that undergraduate
-core. If you arrive without it, the department will name the bridge
-courses, often data structures, discrete mathematics, and computer
-organization, sometimes operating systems as well. The degree itself
-is about a year or two of courses beyond that core. Two of them show
-up as requirements in a great many programs, under varying titles.
-
-\begin{itemize}
-\item Graduate algorithms.
-\item A graduate systems course: distributed systems, an advanced
-      operating systems, or networks at that altitude.
-\end{itemize}
-
-The rest is a concentration. Machine learning, computer security,
-compilers, and databases are four electives the lab file includes
-because they are common, not because every master's requires all
-four. Some programs end in a thesis, some in a project or a
-capstone, some in an exam. The thesis is the one that is practice
-for a doctorate. The project is the one that is practice for a job
-that wants a deeper course list than the bachelor's gave you.
+you a first working encounter. The course gives the same topic a
+semester, problem sets, and the proofs or the papers that a project
+chapter skips. A common pattern now is to start programming in Python
+and to meet C when the course is about the machine, which is the order
+this book used.
 
 % ===================================================================
 \section{Information systems, and CS/IS}
 % ===================================================================
 
 Information systems is the degree about computing inside an
-organization. It is often a bachelor of business administration, or
-a BS taught in the business school. The computing courses are real,
-and they are aimed at applications, data, and the life cycle of a
-system someone has to pay for and maintain. The business courses are
-half of the degree, and they are the part a computer science catalog
-does not contain.
-
-A department whose door says CS/IS usually offers both degrees side
-by side. The computer science degree in that department is the
-degree in the previous section. The information systems degree is
-this one. A student who wants the mix majors in one and uses a minor
-or a block of electives for the other. A few schools sell a single
-combined major. Its checklist is a CS core with some courses trimmed
-to make room for the information-systems core and a shorter business
-sequence. Read the page that lists required courses until you know
-which of those three you are holding.
+organization: a business, a hospital, a government office. It is
+often taught in the business school. Its computing courses are real,
+and they are aimed at applications, data, and the life of a system
+someone has to pay for and maintain. The business courses are about
+half the degree, and they are the part a computer science degree does
+not contain.
 
 An information systems bachelor's commonly requires:
 
 \begin{itemize}
-\item Business statistics, and a first course in financial
-      accounting. Finance, marketing, management, and operations
-      sit in the business core beside those two. The lab file keeps
-      the two that almost every IS checklist names, and leaves the
-      rest of the business core as the reason the degree is housed
-      where it is.
-\item Introduction to information systems, which is about the role
-      of systems in a firm, not about writing a compiler.
-\item Programming for applications. One or two courses, often
-      Python, Java, or C\#. The aim is a working program that talks
-      to data, not a theory sequence.
-\item Database systems, which means SQL, schema design, and the
-      queries a business actually runs.
-\item Systems analysis and design: how you find out what the
-      organization needs, and how you specify a system before you
-      build it.
-\item Data communications and networking, taught from the side of
-      deploying and managing networks.
-\item Information security, with policy and practice in the foreground.
-\item IT project management.
+\item Business statistics and financial accounting, beside the rest
+  of the business core (finance, marketing, management).
+\item Introduction to information systems: the role of software in
+  an organization.
+\item Programming for applications, one or two courses, often in
+  Python, Java, or C\#.
+\item Database systems: SQL, designing tables, and the queries a
+  business actually runs, as in Chapter~\ref{ch:db}.
+\item Systems analysis and design: finding out what the organization
+  needs, and writing it down before anyone builds it.
+\item Networking, information security, and IT project management,
+  each taught from the side of running systems rather than building
+  them.
 \end{itemize}
 
-Electives that recur are business intelligence, web applications,
-and enterprise systems. Enterprise systems here means the large
-software a company runs its work on. The phrase ``enterprise
-architecture'' in this degree means the arrangement of those
-systems. It does not mean the processor from
-Chapter~\ref{ch:arch}.
-
-Calculus, compilers, automata, operating-system internals, and
-digital logic are the courses an IS checklist often leaves out, or
-offers once as an elective. A student who wants those courses wants
-them enough to major in computer science, or to take them on
-purpose across the hall.
-
-A master's in information systems, an MSIS or a close title, assumes
-you can already program a little and query a database, or it offers
-a short bridge. The courses move up to the decisions: what the
-organization should build, how the data should be governed, how
-security is managed, and how a project lands inside a real firm.
-
-\begin{itemize}
-\item IT strategy.
-\item Data management and analytics.
-\item Cybersecurity management.
-\item A capstone or practicum, often with an outside organization.
-\end{itemize}
-
-Enterprise systems and a further analytics course are the electives
-in the lab file. A thesis is less common here than in a computer
-science master's. The capstone is the usual ending.
+Calculus, compilers, operating-system internals, and digital logic
+are the courses an IS degree usually leaves out. A department whose
+sign says CS/IS usually offers both degrees side by side, and a few
+schools offer a single combined major. Read the list of required
+courses until you know which one you are looking at.
 
 % ===================================================================
-\section{EECS}
+\section{Electrical engineering, and EECS}
 % ===================================================================
 
-Electrical engineering and computer science is one department that
-teaches the circuit and the program, and then asks you to choose a
-path that leans toward the circuit, toward the program, or stays in
-between. MIT and the University of California, Berkeley, both use
-the name EECS for that department, and each publishes several
-undergraduate paths inside it. Other schools split the same material
-into an electrical engineering degree and a computer science degree
-and let you minor across. The course clusters below are the
-engineering version: the one that keeps the hardware requirements.
+\emph{Electrical engineering} (EE) is the degree about circuits,
+signals, power, and electronics: how electricity is made to carry
+energy and information. \emph{Electrical engineering and computer
+science} (EECS) is one department that teaches both the circuit and
+the program, and then asks you to choose a path that leans toward
+one, the other, or stays in between. MIT and the University of
+California, Berkeley, both use the name EECS. Other schools keep EE
+and CS as separate degrees and let you take courses across.
 
-The mathematics and science are heavier than in a letters-and-science
-computer science degree.
+The mathematics and science are heavier than in a computer science
+degree:
 
 \begin{itemize}
 \item Calculus, and differential equations.
@@ -260,211 +302,542 @@ computer science degree.
 \item Probability.
 \end{itemize}
 
-The computing core is still there.
-
-\begin{itemize}
-\item Introduction to programming, data structures, and algorithms.
-\item Operating systems.
-\end{itemize}
-
-The electrical and digital core is the part that makes the degree
-EECS rather than the computer science degree from the first section.
+The computing core is still there: programming, data structures,
+algorithms, and operating systems. What makes the degree EECS is the
+electrical and digital core:
 
 \begin{itemize}
 \item Circuits.
-\item Signals and systems.
-\item Digital design: logic, state machines, and a hardware
-      description language used in a lab. Chapter~\ref{ch:logic}
-      and Chapter~\ref{ch:hw} are the preview.
-\item Computer architecture, past the first organization course.
-      Pipelines, caches, and the cost of a choice show up here.
-      Chapter~\ref{ch:arch} is the briefing. This course is the
-      semester.
+\item Signals and systems: sound, radio, and images as mathematics.
+\item Digital design: logic, state machines, and a language for
+  describing hardware, used in a lab. Chapter~\ref{ch:logic} and
+  Chapter~\ref{ch:hw} are the preview.
+\item Computer architecture, past the first organization course:
+  pipelines, caches, and the cost of each choice.
+  Chapter~\ref{ch:arch} is the briefing; this course is the semester.
 \end{itemize}
 
-Electives pull the path one way or the other. Compilers and computer
-networks pull toward the software side. Electronics and embedded
-systems pull toward the hardware side. A student who already knows,
-in the second year, that they care about the machine itself is
-often in the architecture courses of the next section, still under
-this department or under computer engineering.
-
-An EECS master's follows the lean you chose. There is no single
-course list that every EECS graduate student takes. A professional
-master's, sometimes called an MEng, is a year of advanced courses
-and a project. A research master's is the same altitude of courses
-plus a thesis, and it is the usual door into that department's
-doctorate. The lab file records one lean, the digital-systems lean,
-so the file has something concrete to print.
-
-\begin{itemize}
-\item Advanced computer architecture.
-\item Graduate algorithms, because the software side of the house
-      still expects it of a student who will touch compilers or
-      systems.
-\end{itemize}
-
-Digital integrated circuits, advanced signal processing, and
-parallel computer architecture are the electives on that sample
-plan. A student whose lean is signals swaps the architecture pair
-for more signal processing and devices. A student whose lean is
-theory and systems swaps them for the graduate systems courses from
-the computer science master's. The catalog names the swap. The
-composite can only show one column.
+Electives pull the path one way or the other. Compilers and networks
+pull toward software. Electronics and embedded systems, the small
+computers inside devices, pull toward hardware.
 
 % ===================================================================
-\section{Computer architecture}
+\section{Computer engineering and computer architecture}
 % ===================================================================
 
-Computer architecture is the study of how a machine is organized so
-that programs run well: the pipeline, the memory hierarchy, the
-cost of an instruction, the way many processors share work. At the
-bachelor's level the diploma usually says computer engineering.
-Architecture is the name you will see on the advanced electives, on
-the master's, and on the research group. If a catalog offers a
-bachelor's with only the words ``computer architecture'' in the
-title, read the required list. You are looking for digital logic
-and a laboratory, not only a single organization course inside a
-computer science degree.
+\emph{Computer architecture} is the study of how a machine is
+organized so that programs run well: the pipeline, the memory
+hierarchy, the cost of an instruction, the way many processors share
+work. At the bachelor's level the diploma usually says \emph{computer
+engineering}. Architecture is the name you will see on advanced
+electives, on master's degrees, and on research groups. If you find a
+bachelor's with ``computer architecture'' in its title, read the
+required list. You are looking for digital logic and a hardware lab,
+not a single organization course inside a computer science degree.
 
-The undergraduate core in the lab file is a computer engineering
-core aimed at that specialty.
+The undergraduate core in the lab file is a computer engineering core
+aimed at that specialty.
 
 \begin{itemize}
 \item Calculus, and the physics of electricity and magnetism.
-\item Programming in C, and data structures. The C is the same
-      language as Chapter~\ref{ch:cpp}. The labs in this degree stay close to
-      the metal, which is why the language is C and not only a
-      managed one.
-\item Digital logic.
-\item Computer organization, then computer architecture.
-\item Embedded systems.
-\item Electronics.
+\item Programming in C, and data structures. The C is the language of
+  Chapter~\ref{ch:cpp}. The labs in this degree work close to the
+  hardware, which is why the language is C.
+\item Digital logic, computer organization, and computer
+  architecture.
+\item Embedded systems and electronics.
 \item A hardware description language, Verilog or VHDL, used to
-      describe a circuit so a tool can simulate it or load it onto
-      a chip you can reconfigure. That chip, in the teaching lab, is
-      often an FPGA. This book does not teach the language. The
-      degree does.
-\item Operating systems, because the machine and the software that
-      manages it are one subject by this point.
+  describe a circuit so a tool can simulate it or load it onto a
+  reprogrammable chip called an FPGA. Chapter~\ref{ch:hw} was a
+  first taste of Verilog; the degree teaches it properly.
+\item Operating systems, because by this point the machine and the
+  software that manages it are one subject.
 \end{itemize}
 
-Compilers, parallel computing, and a first VLSI course are the
-electives. VLSI is the design of the integrated circuit itself.
-Compilers belong here because the back of a compiler is a model of
-the machine. Parallel computing belongs here because modern machines
-are many processors, which is the fact Chapter~\ref{ch:arch}
-introduced when it set the CPU next to the GPU.
+Compilers, parallel computing, and VLSI design, the design of the
+integrated circuit itself, are the electives. Compilers belong here
+because the back end of a compiler is a model of the machine.
+Parallel computing belongs here because modern machines are many
+processors, the fact Chapter~\ref{ch:arch} introduced when it set the
+CPU beside the GPU.
 
-A master's in computer architecture assumes that undergraduate
-preparation: organization, digital logic, C, and enough architecture
-that words like cache and pipeline are already yours. The courses
-are quantitative. You measure, you simulate, and you argue from the
-numbers. Hennessy and Patterson's \emph{Computer Architecture: A
-Quantitative Approach} is the book those courses share even when the
-lectures disagree with it.
+% ===================================================================
+\section{Neighbors: software engineering, data science, and math}
+% ===================================================================
+
+Three more degrees sit close enough that you should know what they
+are.
+
+\emph{Software engineering}, at the schools that offer it as a
+bachelor's, keeps the computing core of computer science
+(programming, data structures, usually algorithms) and spends its
+later courses on requirements, design, testing, and team projects,
+which is the territory of Chapter~\ref{ch:eng}.
+
+\emph{Data science} combines statistics, programming, and the
+handling of real data: cleaning it, storing it, and drawing
+conclusions you can defend. Chapter~\ref{ch:data} was a first look.
+The degree is newer than the others, and programs differ more from
+school to school. Read the required list: a strong one has real
+statistics and real programming, not only the use of tools.
+
+\emph{Mathematics} is the degree for people who like the proofs more
+than the programs. A math major with a few programming courses, or a
+CS minor, is good preparation for graduate school in computer science,
+for cryptography, and for the theory side of machine learning.
+Chapter~\ref{ch:math} showed you some of the mathematics programs
+need.
+
+% ===================================================================
+\section{Internships and co-ops}
+\label{sec:degrees-intern}
+% ===================================================================
+
+An \emph{internship} is a temporary job for students, usually for a
+summer, at a company or a lab. In software, internships are usually
+paid. They are how most students first see what the work in
+Chapter~\ref{ch:roles} looks like, and a good internship often ends
+with an offer to come back.
+
+A \emph{co-op} (cooperative education) program alternates terms of
+study with terms of full-time paid work, arranged through the school.
+Northeastern University and Drexel University in the United States
+and the University of Waterloo in Canada are known for them. A co-op
+degree often takes five years instead of four, and you finish with
+more than a year of work experience.
+
+Research is the third option. Many professors take undergraduates
+into their labs, for credit or pay. If you think you might want a
+doctorate, a semester in a research lab is the best way to find out.
+Chapter~\ref{ch:path} has the author's advice on where to intern and
+how to work once you are there.
+
+% ===================================================================
+\section{Graduate school: a master's or a PhD}
+\label{sec:degrees-grad}
+% ===================================================================
+
+\emph{Graduate school} is study after the bachelor's. It comes in two
+kinds that are very different.
+
+A \emph{master's degree} is one or two years of advanced courses,
+about 30 credits. It usually assumes the undergraduate core of its
+field. If you arrive without part of that core, the program names the
+undergraduate courses you must take first. For computer science these
+are often data structures, discrete mathematics, and computer
+organization. A master's ends in one of three ways: a \emph{thesis}, a
+piece of original research written up at length; a project; or an
+exam. You usually pay for a master's yourself, though some employers
+help pay for one taken part-time beside a job.
+
+In the lab file, a computer science master's requires graduate
+algorithms and a systems course such as distributed systems, then a
+concentration such as machine learning or security. An information
+systems master's moves up to decisions: strategy, data management,
+security management, and a capstone with a real organization. An
+EECS or computer engineering master's follows the lean you chose; the
+file records the digital-systems lean, with advanced computer
+architecture, parallel architecture, and performance modeling.
+
+A \emph{doctorate}, or \emph{PhD}, is research training. You take
+courses for a year or two, pass exams, and then spend several more
+years doing original research with a professor, your
+\emph{advisor}, ending in a long written \emph{dissertation}. In the
+United States it often takes five years or more. In computer science
+and engineering, PhD students at research universities are usually
+\emph{funded}: the university waives tuition and pays a modest
+salary, called a \emph{stipend}, in return for work as a research
+assistant on the advisor's grants or as a teaching assistant. Some
+students win fellowships that pay the stipend directly. As of 2026,
+the National Science Foundation's Graduate Research Fellowship pays
+\$37,000 a year for three years. Ask any program you apply to how its
+students are funded, and for how long.
+
+A PhD is the usual path to research labs and to teaching at a
+university. It is not a requirement for being hired to write
+software. Chapter~\ref{ch:path} has the author's view of when each
+degree is worth it.
+
+% ===================================================================
+\section{Other ways in}
+% ===================================================================
+
+A degree is not the only way to learn this field, and it is honest to
+say both what the other ways give and what they do not.
+
+\emph{Teaching yourself} is how this book works, and it is how many
+good programmers started. Universities publish real course material
+for free. MIT OpenCourseWare has lecture notes, problem sets, and
+exams from thousands of MIT courses. Harvard's CS50, an introduction
+to computer science, is free online. What self-teaching lacks is the
+order, the deadlines, and someone who checks your proofs.
+
+A \emph{bootcamp} is a short, intensive, paid course, often three to
+six months, that trains for one kind of job, usually web development
+or data analysis. Quality varies widely. Most are not accredited, so
+they usually cannot be paid for with federal student aid, and there
+is no standard way they report results. Before you pay, ask how many
+students finished, how many found jobs in the field, and who checked
+those numbers.
+
+A \emph{certification} is an exam run by a company or an industry
+group that shows you know one product or skill: CompTIA's Linux+, the
+Linux Foundation's system administrator exam, or a cloud provider's
+certificates. They count for the most in IT operations and support
+jobs, where they are sometimes required, and for less in hiring
+software developers.
+
+The degree still matters for some doors. The Bureau of Labor
+Statistics lists a bachelor's as the typical entry-level education for
+software developers. Many employers filter on it, graduate schools
+require it, and some countries' work visas ask for it. A degree is
+not the only way to become good at this. It is the way that opens the
+most doors at once.
+
+% ===================================================================
+\section{What it costs, and how aid works}
+\label{sec:degrees-cost}
+% ===================================================================
+
+This section is about the United States, and its figures are for the
+2026--27 school year. Prices change every year, and the laws change
+often; check the sources in the References before you rely on a
+number. It is not financial advice.
+
+Every college publishes a \emph{sticker price}: tuition and fees. The
+College Board's \emph{Trends in College Pricing 2026} reports these
+averages for 2026--27:
+
+\begin{center}
+\begin{tabular}{lr}
+Public two-year college, in-district & \$4,210 \\
+Public four-year, in-state & \$12,290 \\
+Public four-year, out-of-state & \$32,730 \\
+Private nonprofit four-year & \$46,350 \\
+\end{tabular}
+\end{center}
+
+Those cover tuition and fees only. The \emph{cost of attendance} is
+the school's estimate of a whole year: tuition and fees, housing,
+food, books, a computer, travel, and personal costs. At many public
+schools, housing and food cost more than tuition.
+
+Few students pay the sticker price. \emph{Grants} and
+\emph{scholarships} are aid you never repay; they come from the
+federal government, from states, from the colleges themselves, and
+from private groups. The \emph{net price} is the cost of attendance
+minus grants and scholarships. It is what your family actually pays,
+from savings, from earnings, or by borrowing. The College Board
+estimates that in 2026--27 the average first-time, full-time student
+at a public four-year college in their own state paid about \$1,920
+in tuition and fees after grants, and at a private nonprofit college
+about \$17,280. Those are averages over families of every income. The
+sticker price and the net price can be very far apart, and the school
+with the higher sticker is sometimes the cheaper one.
+
+Two tools let you see your own net price before you apply:
 
 \begin{itemize}
-\item Advanced computer architecture.
-\item Parallel computer architecture.
-\item Performance modeling and simulation.
+\item Every college that takes federal student aid must post a
+  \emph{net price calculator} on its website. You enter your
+  family's income and savings, and it estimates your grants and your
+  net price at that school.
+\item College Navigator, from the National Center for Education
+  Statistics, shows each college's average net price by family
+  income, its graduation rate, and much more.
 \end{itemize}
 
-VLSI systems, memory systems, and compilers are the electives in
-the composite. A thesis is common when the degree is housed in a
-research group. A project replaces it in programs built for people
-who are going back to build hardware or the software that has to
-know the hardware's limits. Either ending assumes you can read a
-paper about a machine and reproduce its experiment, which is a
-different skill from finishing the ray tracer, and the ray tracer
-is not wasted: it is a large C++ program whose behavior depends on
-the machine the architecture courses are about.
+\paragraph{The FAFSA.} Almost all aid starts with the \emph{Free
+Application for Federal Student Aid} (FAFSA), filed at
+\url{https://studentaid.gov}. You file it in your last year of high
+school, and again each year of college. It asks for your family's tax
+information from two years earlier and computes a \emph{Student Aid
+Index} (SAI), a number colleges use to decide how much aid you need.
+The 2027--28 FAFSA, for students starting college in fall 2027,
+opened on September 23, 2026. Filing is free; a website that charges
+you to file it is not the government. Some private colleges also ask
+for the CSS Profile, a longer form run by the College Board, for their
+own grants. States and colleges set their own deadlines, often early,
+so file as soon as you can.
+
+\paragraph{Federal grants.} The \emph{Pell Grant} goes to students
+with financial need and is not repaid. For 2026--27 the largest
+award is \$7,395 a year.
+
+\paragraph{Federal loans.} A \emph{loan} is money you repay with
+\emph{interest}, a charge for borrowing figured as a percentage of
+what you still owe. Federal \emph{Direct Loans} to undergraduates
+first paid out between July 1, 2026, and June 30, 2027, have a fixed
+rate of 6.52\% a year, and a fee of 1.057\% is taken out of each loan
+when it is paid. A student whose parents still claim them (a
+\emph{dependent} student) can borrow at most \$5,500 in the first
+year, \$6,500 in the second, and \$7,500 in each year after that, up
+to \$31,000 in all. On a \emph{subsidized} loan, which goes to students
+with need, the government pays the interest while you are in school.
+On an \emph{unsubsidized} loan, interest starts adding up at once.
+Private loans from banks also exist, usually with fewer protections;
+the federal ones come first.
+
+\paragraph{Repaying.} A law passed in July 2025 changed how new
+federal loans are repaid. For loans first paid out on or after July
+1, 2026, the standard plan sets the length of repayment by how much
+you owe when you start: under \$25,000, ten years; under \$50,000,
+fifteen; under \$100,000, twenty; and twenty-five years above that.
+There is also an income-based plan, the Repayment Assistance Plan.
+The same law ended the Grad PLUS loan for new graduate borrowers and
+capped most graduate students' federal loans at \$20,500 a year.
+
+Here is what borrowing costs. A loan's monthly payment is fixed so
+that it pays off the balance, with interest, in the last month. If
+$B$ is the balance, $r$ the yearly rate divided by 12, and $n$ the
+number of months, the payment is
+\[
+  P = \frac{B\,r}{1-(1+r)^{-n}}.
+\]
+The top of the fraction is one month's interest. The bottom grows
+toward 1 as $n$ grows, so a longer loan has a smaller payment, though
+never smaller than the interest alone.
+
+<<py:degrees-payment>>=
+def monthly_payment(balance, rate, years):
+    """Level payment that repays balance in years."""
+    r = rate / 12
+    n = years * 12
+    if r == 0:
+        return balance / n
+    return balance * r / (1 - (1 + r) ** -n)
+@
+
+<<py:degrees-tier>>=
+def tier_years(balance):
+    """Years to repay on the tiered standard plan."""
+    for limit, years in ((25_000, 10), (50_000, 15),
+                         (100_000, 20)):
+        if balance < limit:
+            return years
+    return 25
+@
+
+Borrow the most a dependent student can in four years, \$5,500 plus
+\$6,500 plus \$7,500 plus \$7,500, and the balance is \$27,000. That is
+over \$25,000, so the standard plan gives fifteen years:
+
+<<py:degrees-try-loan>>=
+rate = 0.0652
+for balance, years in ((10_000, None),
+                       (27_000, None),
+                       (27_000, 10)):
+    years = years or tier_years(balance)
+    pay = round(
+        monthly_payment(balance, rate, years), 2)
+    total = pay * years * 12
+    print(f"${balance:,} over {years} years:"
+          f" ${pay:,.2f} a month,"
+          f" ${total:,.0f} in all")
+@
+
+<<text:degrees-try-loan-out>>=
+$10,000 over 10 years: $113.65 a month, $13,638 in all
+$27,000 over 15 years: $235.50 a month, $42,390 in all
+$27,000 over 10 years: $306.85 a month, $36,822 in all
+@
+
+The \$27,000 loan costs \$15,390 in interest over fifteen years. Paying
+an extra \$71.35 a month finishes it in ten years and saves about
+\$5,600; federal loans can be paid early without a penalty. The
+program leaves out two things that make real balances larger: the
+interest that builds up on unsubsidized loans while you are in school,
+and the 1.057\% fee. The loan servicer's own figures will differ a
+little.
+
+Compare that with what the degree is for. The Bureau of Labor
+Statistics reports that the median pay of software developers in May
+2025 was \$135,980 a year. A median means half earned more and half
+less; first jobs usually pay less than the median, and pay varies a
+great deal by city and by employer. Borrowing a modest amount for a
+degree you finish is very different from borrowing a large amount for
+one you do not. The borrowers who struggle most are often the ones
+who left without a degree, with the loan and without the pay it was
+meant to buy.
+
+\maxim{Compare colleges by net price, what you pay after grants, and never by the sticker price.}
 
 % ===================================================================
 \section{Worked example: three plans}
 % ===================================================================
 
-Mia liked the ray tracer, the C++ courses in this book, and the
-pictures. Her plan is the computer science column. The first course
-she does not already have a working version of is data structures as
-a full semester, and then algorithms. Graphics is the elective she
-would spend. A master's is a later decision, after she knows whether
-she wants a year of graduate systems and a project, or a thesis in a
-lab that does rendering.
+Mia liked the ray tracer, the C++ chapters, and the pictures. Her plan
+is the computer science column. The first course she does not already
+have a working version of is data structures as a full semester, and
+then algorithms. Graphics is the elective she would spend. A master's
+is a later decision, after she knows whether she wants a year of
+graduate courses or a research lab that does rendering.
 
-Sam liked the roll sheet, the database chapter, and the question of
-who the software is for. Sam's plan is the information systems
-column, or a computer science major in a CS/IS department with the
-IS courses taken as the minor. The first course to look up in the
-catalog is database systems as the business school teaches it, next
-to systems analysis. The master's, if there is one, is the MSIS
-list: strategy, data, security as management, and a practicum.
+Sam liked the database chapter and the question of who the software
+is for. Sam's plan is the information systems column, or a computer
+science major in a CS/IS department with IS courses as a minor. Sam
+is starting at the community college, with the articulation agreement
+for the state university's IS degree printed out, and the first
+courses to take are the ones it lists: programming, statistics, and
+accounting.
 
-The third friend liked Chapter~\ref{ch:arch} and wants the reason
-an \texttt{int} and a pointer have the sizes they have, down to the
-circuit. That plan is EECS or computer engineering, and the
-architecture column is the one that matches the wish. The first
-course is digital logic, beside the C they have already started.
-The master's is the architecture list, and it is worth planning
-only after the undergraduate labs have confirmed that the circuit
-is the interesting part.
+Ana liked Chapter~\ref{ch:arch} and wants to know why an \texttt{int}
+and a pointer have the sizes they have, down to the circuit. Her plan
+is computer engineering or EECS, and the computer engineering column
+matches it. Her high school has no physics class, so she is taking
+it by dual enrollment at the community college. Her first college
+course will be digital logic, beside the C she has already started.
+A PhD in architecture is a question for her third year, after a
+summer in a research lab.
 
-None of the three is behind. The book has been the overlap. The
-degree is the part the book did not pretend to be: a sequenced set
-of semesters, with prerequisites, grades, and a catalog that can
-say no.
+None of the three is behind. The book covered part of the first year
+for each of them. The degree adds what the book could not: years of
+courses in order, with prerequisites, grades, and teachers who check
+the work.
 
 % ===================================================================
 \section{Lab}
+\label{sec:degrees-lab}
 % ===================================================================
 
-\notebooklink{ch46-higher-ed}{Group the courses by degree, undergraduate before master's, required before elective.}
+\notebooklink{ch46-higher-ed}{Print the composite, then finish the loan payment and compare two schools.}
 
-The complete program reads the composite and prints each degree,
-undergraduate before master's, required before elective. The started
-program prints every course title in file order. Group it the way
-the complete program does.
+The lab has two programs. \texttt{plan.py} prints the composite
+curriculum grouped by degree, undergraduate before master's, required
+before elective. \texttt{cost.py} compares the net price of two
+made-up schools and prints the loan table from
+Section~\ref{sec:degrees-cost}. \texttt{test\_cost.py} checks
+\texttt{cost.py} with fixed inputs.
 
-Then fill in \texttt{my-plan.txt} in the started directory. Name the
-degree, the first course from that degree's list that you would
-take, and one part of this book that already overlaps it. The
-complete directory has Mia's version, as an example of the shape,
-not as the correct answer.
+<<cookbook:degrees-run>>=
+{
+  "title": "run the cost lab",
+  "steps": [
+    "cd labs/ch46-higher-ed/projects/complete",
+    "python3 plan.py",
+    "python3 cost.py",
+    "python3 -m unittest -v"
+  ],
+  "note": "cost.py prints a net-price table and a loan table. The eight tests use fixed inputs and print OK at the end."
+}
+@
+
+The new pieces are the net price and two made-up schools:
+
+<<py:degrees-net>>=
+def net_price(cost, grants):
+    """Cost of attendance minus grants."""
+    return max(cost - grants, 0)
+@
+
+<<py:degrees-schools>>=
+SCHOOLS = (
+    # name, cost of attendance, grants (made up)
+    ("State University", 31_000, 9_000),
+    ("Brook College", 72_000, 52_000),
+)
+@
+
+and a \texttt{main} that prints both tables:
+
+<<pyfrag:degrees-cost-main>>=
+def main():
+    print("Net price for one year (made-up schools)")
+    print(f"{'school':18}{'cost':>8}{'grants':>8}"
+          f"{'net':>8}")
+    for name, cost, grants in SCHOOLS:
+        net = net_price(cost, grants)
+        print(f"{name:18}{cost:>8,}{grants:>8,}"
+              f"{net:>8,}")
+    print()
+    print(f"Repaying at {RATE:.2%}")
+    for balance, years in LOANS:
+        years = years or tier_years(balance)
+        pay = round(
+            monthly_payment(balance, RATE, years), 2)
+        total = pay * years * 12
+        print(f"${balance:,} over {years} years:"
+              f" ${pay:,.2f} a month,"
+              f" ${total:,.0f} in all")
+@
+
+\texttt{python3 cost.py} prints:
+
+<<text:degrees-cost-out>>=
+Net price for one year (made-up schools)
+school                cost  grants     net
+State University    31,000   9,000  22,000
+Brook College       72,000  52,000  20,000
+
+Repaying at 6.52%
+$10,000 over 10 years: $113.65 a month, $13,638 in all
+$27,000 over 15 years: $235.50 a month, $42,390 in all
+$27,000 over 10 years: $306.85 a month, $36,822 in all
+@
+
+Brook College's sticker price is more than twice State University's,
+and its net price is lower. The numbers are made up, but the pattern
+is common at private colleges that give large grants. Only each
+school's net price calculator can tell you whether it holds for you.
+
+\subsection{Your turn}
+
+In the started copy, \texttt{monthly\_payment} divides the balance by
+the number of months and ignores interest, so its loan table says
+\$27,000 over fifteen years costs \$150.00 a month and \$27,000 in all.
+Write the formula from Section~\ref{sec:degrees-cost} until the tests
+pass:
+
+<<cookbook:degrees-started>>=
+{
+  "title": "finish the payment",
+  "steps": [
+    "cd labs/ch46-higher-ed/projects/started",
+    "python3 -m unittest -v",
+    "python3 cost.py"
+  ],
+  "note": "At first three of the eight tests fail, the ones that charge interest. When monthly_payment is right, all eight pass and the loan table matches the chapter."
+}
+@
+
+One test does not trust the formula at all. It pays the loan month by
+month, adding a month's interest and subtracting the payment, and
+checks that the balance reaches zero in the last month. When the
+tests pass, change the inputs: put in your own state university's
+cost of attendance and the grants its net price calculator estimates
+for you.
 
 <<project:labs/ch46-higher-ed/README.md>>=
-# Lab: read a composite curriculum
+# Lab: degrees, and what they cost
 
-    python3 labs/ch46-higher-ed/projects/complete/plan.py
+    cd labs/ch46-higher-ed/projects/complete
+    python3 plan.py          # the composite curricula
+    python3 cost.py          # net price, loan tables
+    python3 -m unittest -v   # tests, fixed inputs
 
-Finish `projects/started/plan.py` so it groups courses the way
-the complete script does: by degree, then undergraduate before
-masters, then required before elective.
+curricula.csv is a composite of common courses, not the
+catalog of a particular university.
 
-Fill in `projects/started/my-plan.txt`. The complete file is one
-example, Mia's, not a required choice.
+cost.py uses US federal Direct Loan figures for 2026-27
+(6.52% fixed for undergraduates; the tiered standard
+repayment plan for loans first paid out on or after
+July 1, 2026). The schools are made up. It leaves out
+interest that builds up during school and the loan fee.
+This is not financial advice.
 
-The CSV is a composite of common courses. It is not the catalog
-of a particular university.
+The started copy's monthly_payment ignores interest.
+Write it (look for TODO) until the tests pass.
 
 Notebook: `notebooks/ch46-higher-ed.ipynb`.
 @
 
-<<py:plan>>=
+<<py:degrees-plan>>=
 import csv
 from pathlib import Path
 
-DEGREES = ("CS", "IS", "EECS", "Architecture")
+DEGREES = ("CS", "IS", "EECS", "CompE")
 LEVELS = ("undergraduate", "masters")
 KINDS = ("required", "elective")
-
-def curricula_path():
-    for path in (
-        Path("curricula.csv"),
-        Path("labs/ch46-higher-ed/projects/complete/curricula.csv"),
-    ):
-        if path.exists():
-            return path
-    return Path("curricula.csv")
 
 def load(path):
     with Path(path).open(newline="") as handle:
@@ -479,32 +852,140 @@ def select(rows, degree, level, kind):
         and row["kind"] == kind
     ]
 
-def main():
-    rows = load(curricula_path())
+def show(rows):
     for degree in DEGREES:
         print(degree)
         for level in LEVELS:
             print(f"  {level}")
             for kind in KINDS:
-                courses = select(rows, degree, level, kind)
+                courses = select(
+                    rows, degree, level, kind)
                 if not courses:
                     continue
                 print(f"    {kind}")
                 for course in courses:
                     print(f"      {course}")
+@
+
+<<project:labs/ch46-higher-ed/projects/complete/plan.py>>=
+<<py:degrees-plan>>
+
+if __name__ == "__main__":
+    show(load(Path(__file__).with_name("curricula.csv")))
+@
+
+<<project:labs/ch46-higher-ed/projects/started/plan.py>>=
+<<project:labs/ch46-higher-ed/projects/complete/plan.py>>
+@
+
+<<project:labs/ch46-higher-ed/projects/complete/cost.py>>=
+"""Net price, and what a federal loan costs to repay.
+
+US federal Direct Loans, 2026-27. Not financial advice.
+"""
+
+RATE = 0.0652   # undergraduate, first paid out 2026-27
+LOANS = ((10_000, None), (27_000, None), (27_000, 10))
+
+<<py:degrees-schools>>
+
+<<py:degrees-net>>
+
+<<py:degrees-tier>>
+
+<<py:degrees-payment>>
+
+<<pyfrag:degrees-cost-main>>
 
 if __name__ == "__main__":
     main()
 @
 
-<<project:labs/ch46-higher-ed/projects/complete/plan.py>>=
-<<py:plan>>
+<<project:labs/ch46-higher-ed/projects/started/cost.py>>=
+"""Net price, and what a federal loan costs to repay.
+
+US federal Direct Loans, 2026-27. Not financial advice.
+"""
+
+RATE = 0.0652   # undergraduate, first paid out 2026-27
+LOANS = ((10_000, None), (27_000, None), (27_000, 10))
+
+<<py:degrees-schools>>
+
+<<py:degrees-net>>
+
+<<py:degrees-tier>>
+
+def monthly_payment(balance, rate, years):
+    """Level payment that repays balance in years."""
+    n = years * 12
+    # TODO: charge interest. With r = rate / 12, the
+    # payment is balance * r / (1 - (1 + r) ** -n),
+    # and balance / n only when r is 0.
+    return balance / n
+
+<<pyfrag:degrees-cost-main>>
+
+if __name__ == "__main__":
+    main()
 @
 
-<<project:labs/ch46-higher-ed/projects/complete/my-plan.txt>>=
-degree: CS
-first course: Data structures
-already in this book: C and C++, the ray tracer, and the architecture chapters
+<<project:labs/ch46-higher-ed/projects/complete/test_cost.py>>=
+"""Run in this folder: python3 -m unittest -v"""
+import unittest
+
+from cost import monthly_payment, net_price, tier_years
+
+class NetPriceTests(unittest.TestCase):
+    def test_grants_subtract(self):
+        self.assertEqual(net_price(31_000, 9_000), 22_000)
+
+    def test_never_below_zero(self):
+        self.assertEqual(net_price(5_000, 7_395), 0)
+
+class TierTests(unittest.TestCase):
+    def test_edges(self):
+        cases = ((24_999, 10), (25_000, 15),
+                 (49_999, 15), (50_000, 20),
+                 (99_999, 20), (100_000, 25))
+        for balance, years in cases:
+            self.assertEqual(tier_years(balance), years)
+
+class PaymentTests(unittest.TestCase):
+    def test_no_interest(self):
+        self.assertEqual(
+            monthly_payment(12_000, 0, 10), 100)
+
+    def test_chapter_numbers(self):
+        pay = monthly_payment(27_000, 0.0652, 15)
+        self.assertAlmostEqual(pay, 235.50, places=2)
+        pay = monthly_payment(10_000, 0.0652, 10)
+        self.assertAlmostEqual(pay, 113.65, places=2)
+
+    def test_more_than_interest(self):
+        balance, rate = 27_000, 0.0652
+        pay = monthly_payment(balance, rate, 25)
+        self.assertGreater(pay, balance * rate / 12)
+
+    def test_pays_off_month_by_month(self):
+        balance, rate, years = 27_000, 0.0652, 15
+        pay = monthly_payment(balance, rate, years)
+        for month in range(years * 12):
+            balance += balance * rate / 12
+            balance -= pay
+        self.assertAlmostEqual(balance, 0, places=6)
+
+    def test_longer_is_smaller(self):
+        short = monthly_payment(27_000, 0.0652, 10)
+        long = monthly_payment(27_000, 0.0652, 15)
+        self.assertLess(long, short)
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch46-higher-ed/projects/started/test_cost.py>>=
+<<project:labs/ch46-higher-ed/projects/complete/test_cost.py>>
 @
 
 <<project:labs/ch46-higher-ed/projects/complete/curricula.csv>>=
@@ -569,125 +1050,108 @@ EECS,masters,required,Graduate algorithms
 EECS,masters,elective,Digital integrated circuits
 EECS,masters,elective,Advanced signal processing
 EECS,masters,elective,Parallel computer architecture
-Architecture,undergraduate,required,Calculus
-Architecture,undergraduate,required,Physics of electricity and magnetism
-Architecture,undergraduate,required,Programming in C
-Architecture,undergraduate,required,Data structures
-Architecture,undergraduate,required,Digital logic
-Architecture,undergraduate,required,Computer organization
-Architecture,undergraduate,required,Computer architecture
-Architecture,undergraduate,required,Embedded systems
-Architecture,undergraduate,required,Electronics
-Architecture,undergraduate,required,Hardware description languages
-Architecture,undergraduate,required,Operating systems
-Architecture,undergraduate,elective,Compilers
-Architecture,undergraduate,elective,Parallel computing
-Architecture,undergraduate,elective,VLSI design
-Architecture,masters,required,Advanced computer architecture
-Architecture,masters,required,Parallel computer architecture
-Architecture,masters,required,Performance modeling and simulation
-Architecture,masters,elective,VLSI systems
-Architecture,masters,elective,Memory systems
-Architecture,masters,elective,Compilers
+CompE,undergraduate,required,Calculus
+CompE,undergraduate,required,Physics of electricity and magnetism
+CompE,undergraduate,required,Programming in C
+CompE,undergraduate,required,Data structures
+CompE,undergraduate,required,Digital logic
+CompE,undergraduate,required,Computer organization
+CompE,undergraduate,required,Computer architecture
+CompE,undergraduate,required,Embedded systems
+CompE,undergraduate,required,Electronics
+CompE,undergraduate,required,Hardware description languages
+CompE,undergraduate,required,Operating systems
+CompE,undergraduate,elective,Compilers
+CompE,undergraduate,elective,Parallel computing
+CompE,undergraduate,elective,VLSI design
+CompE,masters,required,Advanced computer architecture
+CompE,masters,required,Parallel computer architecture
+CompE,masters,required,Performance modeling and simulation
+CompE,masters,elective,VLSI systems
+CompE,masters,elective,Memory systems
+CompE,masters,elective,Compilers
 @
 
 <<project:labs/ch46-higher-ed/projects/started/curricula.csv>>=
 <<project:labs/ch46-higher-ed/projects/complete/curricula.csv>>
 @
 
-<<project:labs/ch46-higher-ed/projects/started/plan.py>>=
-import csv
-from pathlib import Path
-
-def curricula_path():
-    for path in (
-        Path("curricula.csv"),
-        Path("labs/ch46-higher-ed/projects/started/curricula.csv"),
-    ):
-        if path.exists():
-            return path
-    return Path("curricula.csv")
-
-def main():
-    with curricula_path().open(newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    # TODO: group by degree (CS, IS, EECS, Architecture),
-    # then level (undergraduate, then masters),
-    # then kind (required, then elective). Print headings.
-    for row in rows:
-        print(row["course"])
-
-if __name__ == "__main__":
-    main()
-@
-
-<<project:labs/ch46-higher-ed/projects/started/my-plan.txt>>=
-degree: TODO
-first course: TODO
-already in this book: TODO
-@
-
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch28-is>>=
+<<quiz:degrees-net-price>>=
 {
-  "question": "A department is labeled CS/IS and offers two bachelor's degrees. What is the information systems degree spending its time on that the computer science degree is not?",
+  "question": "College A's sticker price is $30,000 a year and it offers you $8,000 in grants. College B's is $68,000 and it offers $48,000. Which costs your family less?",
   "choices": [
-    "A heavier sequence in compilers and automata",
-    "A business core, and computing courses aimed at data, requirements, and systems inside an organization",
-    "Digital logic and a hardware-description-language lab",
-    "A doctorate, which the IS checklist requires before graduation"
+    "College A, because its sticker price is lower",
+    "College B: its net price is $20,000, against $22,000 at College A",
+    "They cost the same, because grants do not count",
+    "You cannot tell until you have borrowed"
   ],
   "answer": 1,
-  "hint": "The door label means both degrees are in the house. The checklists are different.",
-  "context": "A combined major, at the schools that sell one, is a trimmed CS core plus the IS core. It is a third checklist. The way to tell the three apart is to read the required courses, not the sign on the door."
+  "hint": "Net price is the cost of attendance minus grants and scholarships.",
+  "context": "Grants and scholarships are never repaid, so they come straight off the price. A school's net price calculator estimates them for your family before you apply."
 }
 @
 
-<<quiz:ch28-arch>>=
+<<quiz:degrees-transfer>>=
+{
+  "question": "You plan to start at a community college and transfer to a state university for a computer science bachelor's. What should you look up in your first semester?",
+  "choices": [
+    "Nothing; every course transfers automatically",
+    "The articulation agreement for that university and major, and the transfer advisors at both schools",
+    "The university's graduate programs, since transfer students skip the bachelor's",
+    "Only the community college's own associate-degree list"
+  ],
+  "answer": 1,
+  "hint": "An articulation agreement says which courses count toward which degree.",
+  "context": "Most community-college students say they want a bachelor's, and far fewer finish one. Students who plan the transfer from the start, and take the courses the agreement lists, lose the fewest credits."
+}
+@
+
+<<quiz:degrees-phd>>=
+{
+  "question": "How do most computer science PhD students at US research universities pay for the degree?",
+  "choices": [
+    "With the largest private loan they can find",
+    "Tuition is waived and a stipend is paid, for research or teaching work or by a fellowship",
+    "They pay full tuition, as for a master's",
+    "A PhD has no costs, because it has no courses"
+  ],
+  "answer": 1,
+  "hint": "The PhD is research training, and the research is paid work.",
+  "context": "A master's is usually paid for by the student or an employer. A PhD in computing is usually funded. Ask every program how its students are funded, and for how many years."
+}
+@
+
+<<quiz:degrees-is>>=
+{
+  "question": "A department is labeled CS/IS and offers two bachelor's degrees. What does the information systems degree spend its time on that the computer science degree does not?",
+  "choices": [
+    "A heavier sequence in compilers and the theory of computation",
+    "A business core, and computing courses aimed at data, requirements, and systems inside an organization",
+    "Digital logic and a hardware lab",
+    "A doctorate, required before graduation"
+  ],
+  "answer": 1,
+  "hint": "The sign on the door names both degrees. The lists of required courses are different.",
+  "context": "Some schools also offer a combined major, a trimmed CS core plus the IS core. Read the required courses to tell the three apart."
+}
+@
+
+<<quiz:degrees-arch>>=
 {
   "question": "You want to study computer architecture as an undergraduate. What does the diploma usually say?",
   "choices": [
     "Information systems",
-    "Computer engineering, or an EECS path whose required list includes digital logic and architecture",
-    "A master's degree, because no bachelor's may include a processor",
-    "Enterprise architecture, the arrangement of a company's software systems"
+    "Computer engineering, or EECS with a path that includes digital logic and architecture",
+    "Nothing; architecture is only taught to master's students",
+    "Enterprise architecture"
   ],
   "answer": 1,
-  "hint": "Architecture is the specialty. Computer engineering is the usual bachelor's title. The business phrase enterprise architecture is a different subject.",
-  "context": "A single organization course inside a computer science degree is the briefing. The undergraduate path that continues down to circuits and a reconfigurable chip is computer engineering or the hardware side of EECS. The master's titled computer architecture assumes that preparation."
-}
-@
-
-<<quiz:ch28-masters>>=
-{
-  "question": "A computer science master's lists data structures, discrete mathematics, and computer organization as expectations. What are those courses?",
-  "choices": [
-    "The whole master's degree",
-    "The undergraduate core the program assumes. They are bridge courses if you arrive without them",
-    "Electives you may skip because a master's is only research",
-    "The business core from the information systems degree"
-  ],
-  "answer": 1,
-  "hint": "Graduate algorithms assumes you have already taken the undergraduate version of the background it names.",
-  "context": "The master's courses in this chapter, graduate algorithms and a graduate systems course and a concentration, sit on top of that core. An information systems master's publishes a different, usually shorter, list of what it assumes. Read the assumptions before you compare the two degrees."
-}
-@
-
-<<quiz:ch28-eecs>>=
-{
-  "question": "Which courses make an EECS bachelor's more than the computer science bachelor's in the first section?",
-  "choices": [
-    "A second database course and a marketing requirement",
-    "The electrical and digital core: circuits, signals and systems, digital design, and a fuller computer architecture course, plus the heavier mathematics and physics",
-    "A required doctorate",
-    "The replacement of programming by spreadsheets"
-  ],
-  "answer": 1,
-  "hint": "The computing core is still in the degree. The circuit is what was added.",
-  "context": "Inside EECS you then choose a lean. The master's follows that lean. The lab file prints one column, the digital-systems column, and the chapter says so. A signals student and a theory student in the same department will not take that column unchanged."
+  "hint": "Architecture is the specialty. Computer engineering is the usual bachelor's title.",
+  "context": "Enterprise architecture, in an IS degree, means the arrangement of a company's software systems, a different subject. A computer engineering degree goes down to digital logic and a hardware lab."
 }
 @
 
@@ -696,40 +1160,86 @@ already in this book: TODO
 % ===================================================================
 
 The catalog of the department you are considering is the document
-this chapter cannot replace. Read the required list and the
-prerequisite arrows for the year you would enter.
-Chapter~\ref{ch:path} is this book's advice about which of these
-degrees to pursue, and when. For a field-wide
-picture of what an undergraduate computer science program is trying
-to cover, the ACM keeps the current curriculum recommendations,
-including the computer science and information systems reports, at
-\url{https://www.acm.org/education/curricula-recommendations}.
-ABET publishes the criteria an accredited computing or engineering
-program is measured against:
-\url{https://www.abet.org/accreditation/}.
-For the architecture specialty, the shared graduate book is Hennessy
-and Patterson, and the undergraduate companion many labs use is
-Harris and Harris.
+this chapter cannot replace. Read the required courses and the
+prerequisites for the year you would enter. For money, start with
+\url{https://studentaid.gov}, then the net price calculator of each
+college on your list, then College Navigator. Chapter~\ref{ch:path}
+is the author's advice about which of these degrees to pursue, and
+when; Chapter~\ref{ch:roles} and Chapter~\ref{ch:firms} describe the
+jobs and the employers at the other end.
 
 \subsection{References}
 
 \begin{itemize}
-\item Association for Computing Machinery, \emph{Curricula Recommendations}. \url{https://www.acm.org/education/curricula-recommendations}
-\item ABET, accreditation criteria for computing and engineering programs. \url{https://www.abet.org/accreditation/}
-\item John L. Hennessy and David A. Patterson, \emph{Computer Architecture: A Quantitative Approach}.
-\item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}.
+\item College Board, \emph{Trends in College Pricing 2026}, highlights
+  (published tuition and fees, and net tuition and fees, 2026--27).
+  \url{https://research.collegeboard.org/trends/college-pricing/highlights}
+\item Federal Student Aid, ``Interest Rates for Federal Direct Loans
+  First Disbursed Between July 1, 2026 and June 30, 2027''
+  (GENERAL-26-33), June 4, 2026.
+  \url{https://fsapartners.ed.gov/knowledge-center/library/electronic-announcements/2026-06-04/interest-rates-federal-direct-loans-first-disbursed-between-july-1-2026-and-june-30-2027}
+\item Federal Student Aid, ``2026--27 Federal Pell Grant Maximum and
+  Minimum Award Amounts'' (GEN-26-01), January 30, 2026.
+  \url{https://fsapartners.ed.gov/knowledge-center/library/dear-colleague-letters/2026-01-30/2026-27-federal-pell-grant-maximum-and-minimum-award-amounts}
+\item Federal Student Aid, ``Subsidized and Unsubsidized Loans'' (loan
+  limits and fees).
+  \url{https://studentaid.gov/understand-aid/types/loans/subsidized-unsubsidized}
+\item Commonwealth of Massachusetts, ``The New Tiered Standard Plan''
+  (repayment terms for federal loans first disbursed on or after July
+  1, 2026). \url{https://www.mass.gov/info-details/the-new-tiered-standard-plan}
+\item National Conference of State Legislatures, ``New Rules Take
+  Effect for Student Loan Borrowers and Universities'' (the end of
+  Grad PLUS for new borrowers, and the new graduate limits).
+  \url{https://www.ncsl.org/resources/details/New-Rules-Take-Effect-for-Student-Loan-Borrowers-and-Universities}
+\item NASFAA, ``FSA Officially Launches 2027--28 FAFSA''.
+  \url{https://www.nasfaa.org/news-item/39879/FSA_Officially_Launches_2027-28_FAFSA}
+\item Community College Research Center, ``Community College FAQs''
+  (transfer and completion of fall 2018 entrants).
+  \url{https://ccrc.tc.columbia.edu/community-college-faqs.html}
+\item National Center for Education Statistics, College Navigator.
+  \url{https://nces.ed.gov/collegenavigator/}
+\item National Science Foundation, Graduate Research Fellowship
+  Program. \url{https://www.nsf.gov/funding/opportunities/grfp-nsf-graduate-research-fellowship-program}
+\item Computing Research Association, Taulbee Survey (enrollment,
+  degrees, and salaries in computing PhD programs).
+  \url{https://cra.org/resources/taulbee-survey/}
+\item U.S. Bureau of Labor Statistics, \emph{Occupational Outlook
+  Handbook}, ``Software Developers, Quality Assurance Analysts, and
+  Testers''.
+  \url{https://www.bls.gov/ooh/computer-and-information-technology/software-developers.htm}
+\item 34 CFR 600.2, the federal definition of a credit hour.
+  \url{https://www.ecfr.gov/current/title-34/subtitle-B/chapter-VI/part-600/subpart-A/section-600.2}
+\item Association for Computing Machinery, \emph{Curricula
+  Recommendations}.
+  \url{https://www.acm.org/education/curricula-recommendations}
+\item ABET, accreditation criteria for computing and engineering
+  programs. \url{https://www.abet.org/accreditation/}
+\item MIT OpenCourseWare. \url{https://ocw.mit.edu/}
+\item John L. Hennessy and David A. Patterson, \emph{Computer
+  Architecture: A Quantitative Approach}, the shared textbook of
+  graduate architecture courses; David Money Harris and Sarah L.
+  Harris, \emph{Digital Design and Computer Architecture}, an
+  undergraduate companion.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{Bridge course.} An undergraduate course a master's program expects, and will make you take if your bachelor's did not include it.
-\paragraph{Computer architecture.} The organization of a machine so that programs run well: pipelines, caches, instruction cost, and parallel processors. As a bachelor's title, look for computer engineering.
-\paragraph{Computer engineering.} The usual undergraduate degree for a student whose required courses include digital logic, architecture, and a hardware laboratory.
-\paragraph{Computer science.} The degree whose required computing courses are programming, data structures, algorithms, organization, operating systems, and theory, with mathematics in support.
-\paragraph{EECS.} Electrical engineering and computer science. One department, and usually several paths, covering both the circuit and the program.
-\paragraph{Information systems.} The degree about computing in an organization. Databases, requirements, networks, security, and project work, plus a business core. A department called CS/IS usually offers this degree beside computer science.
-\paragraph{Master's degree.} A year or two of courses beyond the bachelor's, sometimes with a thesis or a practicum. About 30 semester credits is a common size in the United States.
-\paragraph{Prerequisite.} A course the catalog requires you to finish before you start another. The arrows are the real order of the degree.
+\paragraph{Articulation agreement.} A published list of which courses at one school, often a community college, count toward which degree at another.
+\paragraph{Associate degree.} A two-year degree, about 60 credits, usually from a community college.
+\paragraph{Bachelor's degree.} The usual four-year degree, about 120 credits in the United States; a BS or a BA.
+\paragraph{Community college.} A public two-year school that awards associate degrees and certificates, and from which many students transfer.
+\paragraph{Computer engineering.} The usual bachelor's for a student whose required courses include digital logic, architecture, and a hardware lab.
+\paragraph{Co-op.} A program that alternates terms of study with terms of paid, full-time work.
+\paragraph{Cost of attendance.} A school's estimate of a year's total cost: tuition, fees, housing, food, books, and other expenses.
+\paragraph{Credit.} A unit of course size. One US semester credit is about an hour in class and two hours of work outside it, each week, for a semester.
+\paragraph{EECS.} Electrical engineering and computer science: one department covering both the circuit and the program.
+\paragraph{FAFSA.} The Free Application for Federal Student Aid, the US form that starts almost all financial aid.
+\paragraph{Information systems.} The degree about computing in an organization, with a business core.
+\paragraph{Master's degree.} One or two years of advanced courses after the bachelor's, about 30 credits.
+\paragraph{Net price.} The cost of attendance minus grants and scholarships: what a family actually pays.
+\paragraph{PhD.} A research doctorate: courses, exams, and years of original research ending in a dissertation.
+\paragraph{Prerequisite.} A course you must pass before you may take another.
+\paragraph{Stipend.} The salary a funded graduate student is paid, usually for research or teaching.
 
 <<beamer:ch46>>=
 \title{Chapter 46}
@@ -744,22 +1254,23 @@ Harris and Harris.
     \item Computer science: programs, algorithms, systems, and theory.
     \item Information systems: computing inside an organization, plus a business core.
     \item EECS: the CS core, plus circuits, signals, and digital design.
-    \item Architecture: usually a computer engineering bachelor's, then a quantitative master's.
+    \item Computer engineering: digital logic down to the chip; the home of architecture.
   \end{itemize}
 \end{frame}
-\begin{frame}{Undergraduate and master's}
+\begin{frame}{Ways in}
   \begin{itemize}
-    \item The bachelor's builds the core. The master's assumes it.
-    \item Missing pieces are bridge courses, and the program names them.
-    \item A thesis practices research. A practicum practices the job.
-    \item The catalog for your year is the list. This chapter is a composite.
+    \item Community college, then transfer: plan it from the first semester.
+    \item Internships, co-ops, and research labs.
+    \item A master's is courses. A PhD is funded research training.
+    \item Self-teaching, bootcamps, and certifications open fewer doors.
   \end{itemize}
 \end{frame}
-\begin{frame}{Read the checklist}
+\begin{frame}{Cost (US, 2026--27)}
   \begin{itemize}
-    \item CS/IS on the door can mean two degrees, or one combined major.
-    \item Enterprise architecture and computer architecture are different subjects.
-    \item This book overlaps the first courses. A degree is the sequenced years.
+    \item Compare net price, not sticker price.
+    \item File the FAFSA; use each college's net price calculator.
+    \item Federal undergraduate loans: 6.52\% fixed, repaid over 10 to 25 years.
+    \item Borrowing for a degree you finish is the safer bet.
   \end{itemize}
 \end{frame}
 \end{document}
