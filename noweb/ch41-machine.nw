@@ -7,15 +7,7 @@
 \section{What a C program assumes}
 % ===================================================================
 
-The C in Chapter~\ref{ch:cpp} is not a list of keywords. It is a claim about a
-machine. There is a processor that executes one instruction sequence.
-There is a memory of bytes, addressed by integers. There is a stack
-of frames that grows and shrinks with calls. There is a heap for
-storage whose lifetime you manage. The compiler's job is to map your
-functions onto that machine. When the mapping surprises you, the
-surprise is usually one of those four claims.
-
-Print the sizes. They are the machine's answer, not the textbook's.
+Start with something to run. Save this as \texttt{sizes.c}:
 
 <<c:sizes>>=
 #include <stdio.h>
@@ -24,61 +16,716 @@ int main(void) {
     int on_stack = 1;
     printf("char %zu\n", sizeof(char));
     printf("int %zu\n", sizeof(int));
+    printf("long %zu\n", sizeof(long));
     printf("pointer %zu\n", sizeof(void *));
-    printf("stack variable lives at %p\n", (void *)&on_stack);
+    printf("on_stack is at %p\n", (void *)&on_stack);
     return 0;
 }
 @
 
-\marginphoto{von-neumann.jpg}{John von Neumann. The machine this chapter describes is the one his 1945 draft made the common plan: one memory, holding both instructions and data.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+\texttt{sizeof} gives the size of a type in bytes, and \texttt{\%p}
+prints a pointer. Build it and run it twice:
 
-A \texttt{char} is one byte, because C says so. An \texttt{int} is
-not required to be four bytes, though it will be on any machine you
-are likely to use for this book. A pointer's size is the width of an
-address: 8 bytes on a 64-bit system, 4 on a 32-bit one. The stack
-address will change from run to run if the kernel randomizes layouts,
-which it does, on purpose, so that a buffer overrun is harder to aim.
+<<text:machine-sizes-run>>=
+$ gcc -std=c17 -Wall -Wextra -o sizes sizes.c
+$ ./sizes
+char 1
+int 4
+long 8
+pointer 8
+on_stack is at 0xfffff331a33c
+$ ./sizes | tail -1
+on_stack is at 0xfffff7e9343c
+@
+
+The four sizes will be the same on any 64-bit Linux machine. The last
+line will not match: it is different on every run, and on an x86-64
+PC it starts with \texttt{0x7ff} instead of \texttt{0xffff}. (These
+runs were on a 64-bit ARM machine.) By the end of this chapter you
+will be able to read every line, including why the last one moves.
+
+The C in Chapter~\ref{ch:cpp} is a set of claims about a machine. There
+is a \emph{processor}, the chip that carries out the program one small
+step at a time. There is a \emph{memory}, a long row of numbered
+boxes that each hold one byte. Each running function gets a block of
+that memory for its local variables, and the block goes away when the
+function returns. The rest of the program's storage, the heap, is
+memory you ask for and give back yourself. The compiler's job is to
+turn your functions into steps for that processor and places in that
+memory. This chapter opens the machine one layer at a time: the bits,
+the numbers made of bits, the memory, the processor's loop, the code
+the compiler writes, the stack, the caches, and the kernel. Then it
+turns to the graphics processor, which is built for a different shape
+of work.
+
+\marginphoto{von-neumann.jpg}{John von Neumann. The machine this chapter describes is the one his 1945 draft made the common plan: one memory, holding both instructions and data.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
 <<cookbook:sizes>>=
 {
   "title": "Ask the compiler what it thinks",
   "steps": [
-    "gcc -std=c11 -Wall -o sizes sizes.c",
+    "gcc -std=c17 -Wall -Wextra -o sizes sizes.c",
     "./sizes",
-    "gcc -E -dM - </dev/null | grep -E 'INT|LONG|PTR'"
+    "gcc -dM -E - </dev/null | grep SIZEOF"
   ],
-  "note": "The predefined macros name the widths the compiler was built with. The program names the widths of the types you actually used. Believe the program when they disagree with your memory."
+  "note": "The last command lists the sizes GCC was built with, one #define per line. On 64-bit Linux they include __SIZEOF_INT__ 4, __SIZEOF_LONG__ 8, and __SIZEOF_POINTER__ 8. The program prints the sizes of the types you actually used. If either disagrees with what you remember, believe the machine."
 }
 @
+
+% ===================================================================
+\section{Bits, bytes, and words}
+% ===================================================================
+
+A \emph{bit} is one place that holds 0 or 1: a wire with or without
+voltage, a tiny charge stored or not. One bit can only answer a yes or
+no question, so the machine groups them. A \emph{byte} is 8 bits, and
+it is the smallest piece of memory that has its own number. A
+\emph{word} is the amount the processor handles in one step. On the
+64-bit processors in today's laptops and phones a word is 64 bits,
+which is 8 bytes. That is why the pointer above is 8 bytes. (Intel's
+own manuals keep an older meaning, from its 16-bit chips of the 1970s,
+in which a ``word'' is 2 bytes. You will see that spelling in the
+disassembly later in this chapter.)
+
+A row of bits is a number written in \emph{binary}, base 2. It works
+like the decimal you already know, but each place is worth twice the
+place to its right instead of ten times. Eight bits have places worth
+128, 64, 32, 16, 8, 4, 2, and 1. To write 200 in binary, take the
+largest place that fits and repeat with what is left: 200 is
+\(128 + 64 + 8\), so the bits under 128, 64, and 8 are 1 and the rest
+are 0:
+
+\begin{center}
+\ttfamily
+\begin{tabular}{cccccccc}
+128 & 64 & 32 & 16 & 8 & 4 & 2 & 1 \\
+\hline
+1 & 1 & 0 & 0 & 1 & 0 & 0 & 0 \\
+\end{tabular}
+\end{center}
+
+Binary is long and easy to misread, so programmers write bytes in
+\emph{hexadecimal}, base 16, usually called \emph{hex}. Hex needs
+sixteen digits, so after 0 to 9 it uses the letters a to f for ten to
+fifteen. One hex digit is exactly four bits, which is what makes hex
+useful: split the byte into two halves of four bits and write each
+half as one digit.
+
+\begin{center}
+\ttfamily\small
+\begin{tabular}{llll}
+0000 = 0 & 0100 = 4 & 1000 = 8 & 1100 = c \\
+0001 = 1 & 0101 = 5 & 1001 = 9 & 1101 = d \\
+0010 = 2 & 0110 = 6 & 1010 = a & 1110 = e \\
+0011 = 3 & 0111 = 7 & 1011 = b & 1111 = f \\
+\end{tabular}
+\end{center}
+
+200 is 1100 1000. The left half, 1100, is c (twelve). The right half,
+1000, is 8. So 200 is \texttt{c8} in hex. Going back, \texttt{c8} is
+\(12 \times 16 + 8 = 200\). C, Python, and the shell all mark a hex
+number with \texttt{0x} in front, so \texttt{0xc8} is 200 and
+\texttt{0xff} is 255, the largest byte. The address that
+\texttt{sizes} printed is a hex number twelve digits long, which is 48
+bits.
+
+The shell converts both ways. \texttt{printf} with \texttt{\%x} writes
+hex and \texttt{\%o} writes octal, base 8, which you met in file
+permissions. \texttt{\$((2\#...))} and \texttt{\$((16\#...))} read a
+number in base 2 or base 16:
+
+<<bash:machine-bases>>=
+printf '%d %x %o\n' 200 200 200
+echo $((2#11001000)) $((16#c8)) $((0xc8))
+@
+
+<<text:machine-bases-out>>=
+200 c8 310
+200 200 200
+@
+
+Python does the same with \texttt{format} and \texttt{int}:
+
+<<py:machine-bases>>=
+n = 200
+print(format(n, "08b"), format(n, "02x"), hex(n))
+print(int("11001000", 2), int("c8", 16))
+@
+
+<<text:machine-bases-py-out>>=
+11001000 c8 0xc8
+200 200
+@
+
+% ===================================================================
+\section{Numbers that fit in a word}
+% ===================================================================
+
+An \emph{unsigned} integer uses every bit for the size of the number.
+With \(n\) bits it runs from 0 to \(2^n - 1\): 0 to 255 in a byte, 0 to
+4,294,967,295 in 32 bits.
+
+A \emph{signed} integer also needs negatives, and every processor you
+are likely to use stores them in \emph{two's complement}. To make
+\(-5\) in one byte, write 5, flip every bit, and add 1:
+
+\begin{center}
+\ttfamily
+\begin{tabular}{ll}
+5 & 0000 0101 \\
+flip every bit & 1111 1010 \\
+add 1 & 1111 1011 \quad (= 0xfb) \\
+\end{tabular}
+\end{center}
+
+To read the pattern back, give the top bit a weight of \(-128\)
+instead of \(+128\) and add up the rest as usual:
+\(-128 + 64 + 32 + 16 + 8 + 2 + 1 = -5\). The top bit is 1 for every
+negative number, so it works as a sign. An \(n\)-bit signed integer
+runs from \(-2^{n-1}\) to \(2^{n-1} - 1\): \(-128\) to 127 in a byte.
+The payoff is that the processor's adder does not care. Adding
+\texttt{0xfb} and \texttt{0x05} as plain unsigned bytes gives 256,
+which does not fit; drop the carry out of the top and the byte is 0,
+which is \(-5 + 5\). Chapter~\ref{ch:logic} builds that adder from
+gates and compares two's complement with the encodings it replaced.
+
+In C, \texttt{limits.h} names the ranges of the built-in types:
+
+<<c:limits>>=
+#include <limits.h>
+#include <stdio.h>
+
+int main(void) {
+    unsigned int big = UINT_MAX;
+    signed char s = -5;
+    printf("INT_MIN  %d\n", INT_MIN);
+    printf("INT_MAX  %d\n", INT_MAX);
+    printf("UINT_MAX %u\n", UINT_MAX);
+    printf("UINT_MAX + 1 is %u\n", big + 1);
+    printf("-5 in one byte is %02x\n",
+           (unsigned char)s);
+    return 0;
+}
+@
+
+<<text:machine-limits-run>>=
+$ gcc -std=c17 -Wall -Wextra -o limits limits.c
+$ ./limits
+INT_MIN  -2147483648
+INT_MAX  2147483647
+UINT_MAX 4294967295
+UINT_MAX + 1 is 0
+-5 in one byte is fb
+@
+
+A 32-bit \texttt{int} holds a little over two billion either way. The
+fourth line is unsigned \emph{overflow}, a result too big for its
+type. For unsigned types the C standard says exactly what happens: the
+result \emph{wraps around}, keeping only the low \(n\) bits, so the
+largest value plus one is 0, like an odometer rolling over. The last
+line is the two's complement pattern from the table above.
+
+Signed overflow is different, and it surprises almost everyone. The C
+standard says a signed result that does not fit is \emph{undefined
+behavior}: the standard makes no promise at all about what the program
+does. The compiler is allowed to assume it never happens, and it uses
+that assumption. Here is a function that asks whether \texttt{x + 1}
+is bigger than \texttt{x}:
+
+<<c:overflow>>=
+#include <stdio.h>
+#include <stdlib.h>
+
+static int bigger(int x) {
+    return x + 1 > x;
+}
+
+int main(int argc, char **argv) {
+    int x = argc > 1 ? atoi(argv[1]) : 0;
+    printf("x + 1 > x: %d\n", bigger(x));
+    printf("x + 1:     %d\n", x + 1);
+    return 0;
+}
+@
+
+<<text:machine-overflow-run>>=
+$ gcc -std=c17 -Wall -Wextra -o overflow overflow.c
+$ ./overflow 5
+x + 1 > x: 1
+x + 1:     6
+$ ./overflow 2147483647
+x + 1 > x: 1
+x + 1:     -2147483648
+$ gcc -std=c17 -fsanitize=undefined -o overflow overflow.c
+$ ./overflow 2147483647
+x + 1 > x: 1
+overflow.c:11:5: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+x + 1:     -2147483648
+@
+
+With the largest \texttt{int}, the program says \texttt{x + 1} is
+bigger than \texttt{x}, and on the next line prints an \texttt{x + 1}
+that is negative. Both lines came from GCC~14 with no optimization
+flags. The compiler reasoned that \texttt{x + 1 > x} is always true
+for numbers that do not overflow, and since overflow is not allowed,
+it replaced the comparison with 1. It gave no warning. The
+\texttt{-fsanitize=undefined} build from Chapter~\ref{ch:cpp} catches
+the overflow while the program runs; notice that it reports line 11
+and not the comparison, which the compiler had already removed. If you
+need arithmetic that wraps, use an unsigned type.
+
+\maxim{Unsigned arithmetic wraps around; signed overflow is a bug the compiler may assume never happens.}
+
+% ===================================================================
+\section{Memory and addresses}
+% ===================================================================
+
+Every byte of memory has a number, its \emph{address}, counting up
+from zero. A pointer in C is an address held in a variable, and
+\texttt{\&on\_stack} in \texttt{sizes.c} asked for the address of the
+first byte of \texttt{on\_stack}. The addresses a program sees are its
+own: the kernel gives each process a private range of addresses and
+maps them onto the real memory chips behind its back, so two programs
+can both use address \texttt{0x1000} without meeting. A pointer is 8
+bytes, room for 64 bits of address, but today's processors use 48 of
+them (some can use 57), which is why the printed addresses have twelve
+hex digits.
+
+A value bigger than one byte takes several neighboring addresses, and
+the machine has to choose an order for its bytes. This program stores
+the 4-byte number \texttt{0x01020304} and then reads it back one byte
+at a time, through an \texttt{unsigned char} pointer, printing each
+byte's address and contents:
+
+<<c:endian>>=
+#include <stdio.h>
+
+int main(void) {
+    unsigned int n = 0x01020304;
+    unsigned char *p = (unsigned char *)&n;
+    size_t i;
+    for (i = 0; i < sizeof n; i++) {
+        printf("%p  %02x\n", (void *)(p + i), p[i]);
+    }
+    return 0;
+}
+@
+
+<<text:machine-endian-run>>=
+$ gcc -std=c17 -Wall -Wextra -o endian endian.c
+$ ./endian
+0xffffcf59001c  04
+0xffffcf59001d  03
+0xffffcf59001e  02
+0xffffcf59001f  01
+@
+
+The addresses count up by one, a byte each. The bytes come out
+backwards: the lowest address holds \texttt{04}, the least significant
+byte. That order is called \emph{little-endian}, and x86-64 and
+64-bit ARM under Linux both use it. The other order,
+\emph{big-endian}, puts the most significant byte first, the way you
+write the number. It is the order of numbers in the headers of network
+packets, which is why network code converts with \texttt{htonl} and
+its cousins. Python will tell you which order your machine uses:
+
+<<py:machine-byteorder>>=
+import sys
+print(sys.byteorder)
+print((0x01020304).to_bytes(4, "little").hex(" "))
+@
+
+<<text:machine-byteorder-out>>=
+little
+04 03 02 01
+@
+
+Byte order matters only when bytes leave the machine or are read in a
+different size than they were written: a file format, a network
+packet, a pointer cast like the one above. Inside one program that
+reads an \texttt{int} as an \texttt{int}, you never see it.
+
+% ===================================================================
+\section{Microprocessor architecture}
+\label{ch:cpu}
+% ===================================================================
+
+A program, once compiled, is a list of \emph{instructions}: small
+orders, each encoded as a few bytes, such as ``add these two
+numbers'' or ``copy this word from memory''. The instructions sit in
+memory like any other bytes. The processor keeps a few dozen
+\emph{registers}, word-sized storage slots inside the chip itself,
+much faster to reach than memory. One of them, the \emph{program
+counter}, holds the address of the next instruction.
+
+The processor runs a loop called the \emph{fetch--decode--execute
+cycle}. \emph{Fetch} reads the instruction at the address in the
+program counter and moves the counter past it. \emph{Decode} works out
+what the bits mean: which operation, and which registers or memory it
+uses. \emph{Execute} does it: arithmetic in the \emph{ALU}, the
+arithmetic and logic unit; a copy between a register and memory; or a
+\emph{jump}, which puts a new address into the program counter so the
+next fetch comes from somewhere else. Jumps are how a loop goes round
+again and how an \texttt{if} skips the code it does not want. Then the
+cycle starts over.
+
+Here is that loop in Python. It is not a model of a real chip. The
+program is a Python list, and instead of registers this machine keeps
+its numbers on a \emph{stack}, a pile where the last value pushed is
+the first one popped. A stack machine is easier to read than one with
+named registers, and the loop is the same either way.
+
+<<py:tiny-cpu>>=
+HALT, PUSH, ADD, SUB, DUP, JZ, JMP = range(7)
+NAMES = ["HALT", "PUSH", "ADD", "SUB",
+         "DUP", "JZ", "JMP"]
+
+def run(program, limit=100, trace=False):
+    stack = []
+    pc = 0
+    steps = 0
+    while pc < len(program) and steps < limit:
+        op = program[pc]                # fetch
+        if not 0 <= op < len(NAMES):    # decode
+            raise ValueError(f"bad opcode {op}")
+        if trace:
+            print(pc, NAMES[op], stack)
+        pc += 1
+        steps += 1
+        if op == HALT:                  # execute
+            break
+        elif op == PUSH:
+            stack.append(program[pc])
+            pc += 1
+        elif op == ADD:
+            b = stack.pop()
+            a = stack.pop()
+            stack.append(a + b)
+        elif op == SUB:
+            b = stack.pop()
+            a = stack.pop()
+            stack.append(a - b)
+        elif op == DUP:
+            stack.append(stack[-1])
+        elif op == JZ:
+            target = program[pc]
+            pc += 1
+            if stack.pop() == 0:
+                pc = target
+        elif op == JMP:
+            pc = program[pc]
+    return stack, steps
+@
+
+Each instruction is a number, its \emph{opcode}. \texttt{PUSH} is
+followed by the value to push, and \texttt{JZ} (jump if zero) and
+\texttt{JMP} (jump) by the address to jump to. \texttt{run} returns
+the stack and the number of instructions it ran. The limit stops a
+program with no \texttt{HALT} from running forever. Push 2, push 3,
+add:
+
+<<py:tiny-cpu-add>>=
+print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
+@
+
+<<text:tiny-cpu-add-out>>=
+([5], 4)
+@
+
+Four instructions ran: two pushes, the add, and the halt. Now a loop.
+This program counts down from 2 to 0. The comments give the address
+of each instruction, which is its index in the list:
+
+<<py:countdown>>=
+COUNTDOWN = [PUSH, 2,    # 0: the counter
+             DUP,        # 2: copy it for the test
+             JZ, 10,     # 3: zero? go to 10
+             PUSH, 1,    # 5
+             SUB,        # 7: counter - 1
+             JMP, 2,     # 8: back to the test
+             HALT]       # 10
+@
+
+<<py:countdown-run>>=
+print(run(COUNTDOWN, trace=True))
+@
+
+<<text:countdown-out>>=
+0 PUSH []
+2 DUP [2]
+3 JZ [2, 2]
+5 PUSH [2]
+7 SUB [2, 1]
+8 JMP [1]
+2 DUP [1]
+3 JZ [1, 1]
+5 PUSH [1]
+7 SUB [1, 1]
+8 JMP [0]
+2 DUP [0]
+3 JZ [0, 0]
+10 HALT [0]
+([0], 14)
+@
+
+Each line is one fetch: the program counter, the instruction found
+there, and the stack before it runs. Read down the first column and
+you can see the jumps: after 8 comes 2, and the last \texttt{JZ} sends
+the counter from 3 to 10. The loop body is five instructions, it runs
+twice, and the setup and the final test add four more, so 14 in all.
+
+A real processor runs the same loop on bytes, with the program counter
+a register and the ALU a circuit instead of Python's \texttt{+}. It
+also overlaps the steps: while one instruction executes, the next is
+being decoded and the one after that fetched, and a fast core keeps
+well over a hundred instructions in flight. That overlap is called a
+\emph{pipeline}. The names of the steps do not change.
+
+% ===================================================================
+\section{What the compiler wrote}
+% ===================================================================
+
+The instructions a real processor runs are its \emph{machine code},
+bytes in memory. \emph{Assembly language} is the same instructions
+written one per line with names a person can read.
+Section~\ref{sec:langs-asm} in Chapter~\ref{ch:langs} read the
+assembly GCC wrote for a loop. Here, look at the bytes too. Save this
+function, with no \texttt{main}, as \texttt{add3.c}:
+
+<<cfrag:add3>>=
+int add3(int a, int b, int c) {
+    return a + b + c;
+}
+@
+
+\texttt{gcc -c} compiles it to an \emph{object file}, machine code not
+yet linked into a program, and \texttt{objdump -d} \emph{disassembles}
+it, printing each instruction's address, bytes, and assembly. On an
+x86-64 PC, with \texttt{-M intel} for the spelling Chapter~\ref{ch:langs}
+used:
+
+<<text:add3-x86>>=
+$ gcc -O2 -c add3.c
+$ objdump -d -M intel add3.o
+...
+0000000000000000 <add3>:
+   0:	01 f7                	add    edi,esi
+   2:	8d 04 17             	lea    eax,[rdi+rdx*1]
+   5:	c3                   	ret
+@
+
+The left column is the address within the function, in hex. The
+middle is the machine code, one byte per pair of hex digits. The right
+is the assembly. On x86-64 Linux the first three integer arguments
+arrive in the registers \texttt{edi}, \texttt{esi}, and \texttt{edx},
+and the result goes back in \texttt{eax}; these are the 32-bit halves
+of the 64-bit registers \texttt{rdi}, \texttt{rsi}, \texttt{rdx}, and
+\texttt{rax}. That agreement about where arguments and results go is
+the \emph{calling convention}. Here \texttt{add edi,esi} does
+\(a = a + b\). \texttt{lea}, ``load effective address'', was meant
+for computing addresses, and the compiler uses it to add \texttt{rdi}
+and \texttt{rdx} into \texttt{eax} in one instruction. \texttt{ret}
+returns to the caller. Three instructions, six bytes, and the
+instructions are 2, 3, and 1 bytes long: x86-64 instructions run from
+1 to 15 bytes, so decoding has to find where each one ends.
+
+On a 64-bit ARM machine, such as a Raspberry Pi~5, the same commands
+without \texttt{-M intel} give:
+
+<<text:add3-arm>>=
+$ gcc -O2 -c add3.c
+$ objdump -d add3.o
+...
+0000000000000000 <add3>:
+   0:	0b010000 	add	w0, w0, w1
+   4:	0b020000 	add	w0, w0, w2
+   8:	d65f03c0 	ret
+@
+
+Here the arguments arrive in \texttt{w0}, \texttt{w1}, and
+\texttt{w2}, the 32-bit halves of \texttt{x0}, \texttt{x1}, and
+\texttt{x2}, and the result goes back in \texttt{w0}. The two
+\texttt{add} instructions each name a destination and two sources.
+Every instruction is exactly 4 bytes, so the addresses go 0, 4, 8, and
+decoding never has to hunt for the next one. \texttt{objdump} prints
+each instruction as one 32-bit number; in memory its bytes are stored
+little-endian, \texttt{00 00 01 0b} for the first. x86-64 has 16
+general-purpose registers and ARM's 64-bit instruction set has 31.
+The same three lines of C became different bytes on each machine,
+which is why a compiled program runs only on the kind of processor it
+was compiled for.
+
+% ===================================================================
+\section{The stack, one frame per call}
+% ===================================================================
+
+The \emph{stack} in a C program is a region of memory where each
+function call gets a block, its \emph{stack frame}, holding the call's
+local variables, its saved registers, and the address to go back to
+when it returns. A call pushes a frame; a return pops it.
+Chapter~\ref{ch:cpp}, in Section~\ref{sec:cpp-heap}, told you never to
+return the address of a local array. Here is the reason, made visible.
+This function calls itself three levels deep and prints where its
+local variable lives each time:
+
+<<c:frames>>=
+#include <stdio.h>
+
+static void depth(int n) {
+    int local = n;
+    printf("depth %d: local at %p\n",
+           n, (void *)&local);
+    if (n < 3) {
+        depth(n + 1);
+    }
+}
+
+int main(void) {
+    depth(1);
+    return 0;
+}
+@
+
+<<text:machine-frames-run>>=
+$ gcc -std=c17 -Wall -Wextra -o frames frames.c
+$ ./frames
+depth 1: local at 0xffffe3f7823c
+depth 2: local at 0xffffe3f7820c
+depth 3: local at 0xffffe3f781dc
+$ ./frames
+depth 1: local at 0xffffd298e93c
+depth 2: local at 0xffffd298e90c
+depth 3: local at 0xffffd298e8dc
+@
+
+Three things to see. First, each call's \texttt{local} is at a
+different address: each call has its own frame, which is what lets a
+function call itself. Second, the addresses go \emph{down}. On Linux,
+on both x86-64 and ARM, the stack starts high and grows toward lower
+addresses. Subtract in hex: \texttt{0x3c} minus \texttt{0x0c} is
+\texttt{0x30}, which is \(3 \times 16 = 48\), so each frame of
+\texttt{depth} is 48 bytes. Third, the second run put the whole stack
+somewhere else.
+
+The frame is something the compiler writes. Without \texttt{-O2}, the
+start and end of \texttt{depth} on x86-64 disassemble to:
+
+<<text:frames-prologue-x86>>=
+   0:	push   rbp
+   1:	mov    rbp,rsp
+   4:	sub    rsp,0x20
+   8:	mov    DWORD PTR [rbp-0x14],edi
+   ...
+  41:	nop
+  42:	leave
+  43:	ret
+@
+
+\texttt{rsp} is the \emph{stack pointer}, the register that holds the
+address of the top of the stack. The \texttt{call} that got here
+pushed the 8-byte return address. \texttt{push rbp} saves the caller's
+frame pointer, 8 more bytes, and \texttt{sub rsp,0x20} moves the stack
+pointer down 32 bytes to make room for locals: \(8 + 8 + 32 = 48\),
+the same 48 the program printed. \texttt{DWORD PTR} means a
+``double word'', 4 bytes in Intel's old sense of ``word'', so the
+fourth line stores the 32-bit argument \texttt{n} into the frame.
+\texttt{leave} undoes the first two lines, and \texttt{ret} pops the
+return address into the program counter. On ARM the opening is one
+instruction, \texttt{stp x29, x30, [sp, \#-48]!}, which moves the
+stack pointer down 48 bytes and saves the frame pointer and the return
+address in one step. (This listing came from \texttt{gcc -c} and
+\texttt{objdump -d -M intel --no-show-raw-insn}, which leaves out the
+bytes.)
+
+After \texttt{ret}, the 48 bytes are still there, but nothing owns
+them, and the next call will write its own frame on top. A pointer to
+a local in that frame still holds the old address. The number no
+longer refers to your variable.
+
+Why did the second run move? On purpose. The kernel places the stack,
+the heap, and the libraries at random addresses each time a program
+starts. This is \emph{address space layout randomization}, ASLR. A
+program that writes past the end of an array can overwrite a return
+address, and an attacker who knows where things are can aim that
+write. Randomizing the layout makes the aim harder. It does not fix
+the overrun; the bounds check does.
 
 % ===================================================================
 \section{A hierarchy of memory}
 % ===================================================================
 
-The address space looks flat. The hardware is not. A register is a
-handful of words inside the processor. A cache is a small fast copy
-of recently used lines of memory. Main memory is large and slower.
-A disk is a file, from the program's point of view, and it is nowhere
-near the speed of a cache. The reason a loop that jumps around an
-array is slower than a loop that walks it in order is this hierarchy.
-The cache fetches a line, a few dozen bytes, not a single int. If
-your next access is in that line, it is cheap. If it is far away, the
-processor waits.
+The address space looks like one flat row of bytes. The hardware
+behind it is not flat. Main memory, the DRAM chips on the board, is
+large and, by the processor's standards, slow. A \emph{cache} is a
+small, fast memory on the processor chip that keeps copies of recently
+used pieces of main memory. Modern chips have several levels: a small
+first-level (L1) cache beside each core, a larger L2, and an L3 shared
+by all the cores.
+
+Here are rough, typical figures for a recent desktop or laptop
+processor. They are not exact for any one chip. The L1, L2, and
+main-memory times are rounded from Peter Norvig's widely copied table
+of ``approximate timing for various operations''; the L3 time and the
+sizes are typical ranges for current x86-64 and ARM chips, so check
+your own.
+
+\begin{center}
+\small
+\begin{tabular}{lll}
+level & typical size & time to fetch \\
+\hline
+register & a few dozen words & within one instruction \\
+L1 cache & 32 to 64 KiB per core & about 1 ns or less \\
+L2 cache & 256 KiB to a few MiB & about 5 to 10 ns \\
+L3 cache & 8 to 64 MiB, shared & tens of ns \\
+main memory & 8 to 64 GiB & about 100 ns \\
+\end{tabular}
+\end{center}
+
+At about 4~billion cycles a second, one cycle is a quarter of a
+nanosecond, so a trip to main memory costs a few hundred cycles, time
+in which the core could have run hundreds of instructions. Your own
+machine's caches are listed by \texttt{lscpu -C}. (Inside a virtual
+machine the size columns can come out blank, as they did on the
+machine this chapter was tested on.) Chapter~\ref{ch:hw} reads the
+rest of your machine the same way: its cores, memory, disks, and
+buses.
+
+The cache does not copy single bytes. It copies a \emph{cache line},
+a block of neighboring bytes, 64 of them on x86-64 and most ARM
+chips. Ask the C library:
+
+<<bash:machine-linesize>>=
+getconf LEVEL1_DCACHE_LINESIZE
+@
+
+<<text:machine-linesize-out>>=
+64
+@
+
+So when the program reads one 4-byte \texttt{int}, the cache brings in
+the 15 \texttt{int}s around it as well. If the next read is one of
+those, it is nearly free. Programs tend to do exactly that: they use
+memory near memory they just used (\emph{spatial locality}), and they
+reuse what they used a moment ago (\emph{temporal locality}). Caches
+work because of locality.
 
 \marginphoto{core-memory.jpg}{Magnetic-core memory. Before caches and DRAM, this was what a machine's working storage looked like.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
 
-The experiment below adds every element, then every 16th element, of
-the same array, the same number of additions. It is not a benchmark
-you should publish. It is a way to see that ``one array, one cost''
-is false. Run it, and treat the times as a hint about the machine
-under you, not as a law.
+This experiment adds up all 16 million \texttt{int}s of a 64~MiB
+array, every one of them exactly once, in different orders. With
+stride 1 it walks the array in order. With stride 4 it visits elements
+0, 4, 8, and so on to the end, then goes back for 1, 5, 9, and so on,
+four passes in all. The additions are the same, and the sum is the
+same; only the order changes.
 
 <<c:stride>>=
+#define _POSIX_C_SOURCE 200809L  /* clock_gettime */
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 
-enum { N = 1 << 22 };
+enum { N = 1 << 24 };  /* 16 Mi ints, 64 MiB */
 
 static double seconds_since(struct timespec start) {
     struct timespec now;
@@ -87,174 +734,190 @@ static double seconds_since(struct timespec start) {
            (now.tv_nsec - start.tv_nsec) / 1e9;
 }
 
-static long touch(int *a, int stride) {
+/* Add every element once, visiting them in
+   stride order: 0, s, 2s, ..., then 1, 1+s, ... */
+static long sum_by(const int *a, int stride) {
     long sum = 0;
-    int i, steps = 0;
-    for (i = 0; i < N && steps < N / 16; i += stride) {
-        sum += a[i];
-        steps++;
+    int start, i;
+    for (start = 0; start < stride; start++) {
+        for (i = start; i < N; i += stride) {
+            sum += a[i];
+        }
     }
     return sum;
 }
 
 int main(void) {
-    int *a = calloc(N, sizeof *a);
-    struct timespec start;
-    int stride;
+    int *a = malloc(N * sizeof *a);
+    struct timespec t;
+    int i, stride;
+    long sum;
     if (a == NULL) {
         return 1;
     }
-    for (stride = 1; stride <= 16; stride *= 16) {
-        clock_gettime(CLOCK_MONOTONIC, &start);
-        printf("stride %2d  sum %ld  %.4fs\n",
-               stride, touch(a, stride), seconds_since(start));
+    for (i = 0; i < N; i++) {
+        a[i] = 1;
+    }
+    for (stride = 1; stride <= 64; stride *= 4) {
+        clock_gettime(CLOCK_MONOTONIC, &t);
+        sum = sum_by(a, stride);
+        printf("stride %2d  sum %ld  %.3f s\n",
+               stride, sum, seconds_since(t));
     }
     free(a);
     return 0;
 }
 @
 
-Both loops do the same number of additions. They do not move the same
-amount of memory through the cache. The dense loop uses each fetched
-line many times. The sparse loop uses one int and throws the rest of
-the line away. That is the entire phenomenon. Chapter~\ref{ch:cpp}'s linear
-search through a word table is fine when the table is small enough to
-stay hot. It is the wrong shape when the table is a database, which
-is why Chapter~\ref{ch:db} exists.
+The first line asks the C library for the POSIX functions; with
+\texttt{-std=c17} alone, \texttt{clock\_gettime} is hidden and the
+program does not compile. The loop that sets every element to 1 is
+there for a reason too: on Linux, memory you have never written to
+can all be the same shared page of zeros, which would stay in the
+cache and spoil the experiment. One run:
 
-<<quiz:byte>>=
+<<text:machine-stride-run>>=
+$ gcc -std=c17 -O2 -Wall -Wextra -o stride stride.c
+$ ./stride
+stride  1  sum 16777216  0.005 s
+stride  4  sum 16777216  0.005 s
+stride 16  sum 16777216  0.013 s
+stride 64  sum 16777216  0.049 s
+@
+
+Every sum is 16,777,216, which is \(2^{24}\). The times are from a
+64-bit ARM laptop running Linux in a virtual machine, and yours will
+differ, sometimes a lot from one run to the next; the trend is what to
+look for. Stride 64 does exactly the same additions as stride 1 and
+takes about ten times as long. Sixteen \texttt{int}s fill a 64-byte
+line, so from stride 16 on, each pass uses one \texttt{int} from every
+line it fetches. The array is far bigger than the caches, so by the
+time the next pass comes back for the neighbors, their line has been
+thrown out to make room and must be fetched from main memory again.
+Stride 4 costs almost nothing extra because the processor notices the
+regular pattern and \emph{prefetches}, fetching lines before they are
+asked for, but the trick runs out as the gaps grow.
+
+\maxim{Walk memory in the order it is laid out, and the cache does most of the work for you.}
+
+This is why a C array of structures is fast to loop over, and why a
+two-dimensional array should be walked along its rows, the order C
+stores it in. Algorithm books count operations. The machine also
+counts cache misses.
+
+% ===================================================================
+\section{Asking the kernel}
+% ===================================================================
+
+Some things a program cannot do by itself: open a file, print to the
+terminal, ask for more memory, start another program. Only the kernel
+may touch the hardware and other processes, so the program asks it. A
+\emph{system call} is that request, as the overview at the start of
+the book said. In detail: the program puts a call number and its arguments in registers and runs a special
+instruction (\texttt{syscall} on x86-64, \texttt{svc} on ARM), and the
+processor switches into the kernel, which does the work and returns.
+\texttt{printf} is not a system call. It is a C library function that
+builds the text in a buffer and then makes one.
+
+\texttt{strace} runs a program and prints each system call it makes,
+with its arguments and the value the kernel returned.
+
+<<package:strace>>=
 {
-  "question": "On the machine this book expects, a pointer is how wide, and why does the C standard refuse to promise it?",
-  "choices": [
-    "Always 4 bytes, because int is 4 bytes",
-    "Usually 8 bytes on a 64-bit system, and the standard refuses because C is older than that system and still runs on others",
-    "Always the size of a cache line",
-    "Zero. Pointers are not data."
-  ],
-  "answer": 1,
-  "hint": "Print sizeof(void *). Then remember that you printed one machine.",
-  "context": "The C abstract machine is a contract between you and every compiler. The concrete machine is what the contract is mapped onto. Bugs start when a program relies on a mapping it did not write down."
+  "name": "strace",
+  "install": "sudo apt install strace",
+  "home": "https://strace.io/",
+  "docs": "https://man7.org/linux/man-pages/man1/strace.1.html",
+  "tour": "https://strace.io/",
+  "note": "strace prints to standard error, so its lines mix with the program's own output. objdump, used earlier in this chapter, is part of binutils, which comes with gcc.",
+  "fedora": "sudo dnf install strace"
 }
 @
+
+<<cfrag:machine-hello>>=
+#include <stdio.h>
+
+int main(void) {
+    printf("hello\n");
+    return 0;
+}
+@
+
+<<text:machine-strace-run>>=
+$ gcc -std=c17 -Wall -Wextra -o hello hello.c
+$ strace -e trace=write ./hello
+hello
+write(1, "hello\n", 6)                  = 6
++++ exited with 0 +++
+@
+
+\texttt{-e trace=write} shows only \texttt{write} calls. File
+descriptor 1 is standard output, the six bytes are
+\texttt{hello} and the newline, and the kernel's answer, 6, says all
+six were written. Leave off the \texttt{-e} option and you see
+everything; \texttt{strace -c ./hello} counts the calls instead. On
+the machine this chapter was tested on it counted 33, nearly all of
+them the loader opening and mapping the C library before
+\texttt{main} even began. Each system call costs far more than a
+function call, because the processor has to change modes and the
+kernel has to check the request. That is why \texttt{printf} collects
+text in a buffer and writes it in one call instead of one call per
+character.
 
 % ===================================================================
 \section{A few complicated cores, and a great many simple ones}
 % ===================================================================
 
-The machine described so far is a CPU. A
-core fetches an instruction, decodes it, executes it, and writes
-the result, and it works hard to do that for one stream of
-instructions. It predicts branches. It reorders work. It keeps a
-tower of caches so that the stride experiment earlier in this
-chapter comes out the way it does. A laptop has a handful of these
-cores. They are good at programs that branch, which is most
-programs, including the shell and the compiler and the ray tracer
-as written.
+The processor described so far is a \emph{CPU}, the central processing
+unit. Its \emph{cores}, each a complete processor running its own
+stream of instructions, work hard to make that one stream fast. A core
+guesses which way each branch will go so it can keep fetching. It runs
+instructions out of order when an earlier one is waiting on memory. It
+keeps the tower of caches that made the stride experiment come out the
+way it did. A laptop has a handful of these cores, from four to a few
+dozen; Chapter~\ref{ch:hw} shows how to count yours. They are good
+at programs that branch, which is most programs, including the shell,
+the compiler, and the ray tracer as written.
 
-A GPU is built for the other shape. The fragment stage of the
-graphics pipeline runs the same small program on millions of pixels
-that do not need to talk to each other much. The hardware is a
-large number of simple arithmetic units, executing the same
-instruction on many values at once. That is why a game can shade a
-screen in a frame, and why a ray tracer written against a GPU goes
-fast: each pixel's ray is the same code with different numbers.
-It is also why a GPU is a poor place to run \texttt{bash}. The
-moment neighboring pixels take different branches, the simple units
-have to wait for each other.
+A \emph{GPU}, a graphics processing unit, is built for the other shape
+of work. The graphics pipeline in Chapter~\ref{ch:graphics} runs the
+same small program, a shader, on millions of pixels that do not need
+to talk to each other much. The hardware is a large number of simple
+arithmetic units, executing the same instruction on many values at
+once. That is why a game can shade a whole screen in a frame, and why
+a ray tracer written for a GPU goes fast: each pixel's ray is the same
+code with different numbers. It is also why a GPU is a poor place to
+run \texttt{bash}. The moment neighboring pixels take different
+branches, the simple units have to wait for each other.
 
-You do not have to write GPU code to use this fact. You have to
-know which machine you are talking about. Section~\ref{ch:cpu} is
-the loop inside one of the complicated cores.
-Section~\ref{ch:gpuarch} is the many simple ones. The stride loop
-is a CPU story about caches. The modeler's triangles are a GPU
-story about identical work. The ray tracer in
-Chapter~\ref{ch:trace} is the GPU story written so you can read
-it, one pixel after another, on the CPU.
+You do not have to write GPU code to use this fact. You have to know
+which machine you are talking about. Section~\ref{ch:cpu} is the loop
+inside one of the complicated cores, and Section~\ref{ch:gpuarch} is
+the many simple ones. The stride loop is a CPU story about caches.
+The modeler's triangles in Chapter~\ref{ch:modeler} are a GPU story
+about identical work. The ray tracer in Chapter~\ref{ch:trace} is the
+GPU story written so you can read it, one pixel after another, on the
+CPU.
 
-% ===================================================================
-\section{Microprocessor architecture}
-\label{ch:cpu}
-% ===================================================================
-
-The sections before this one were the machine as a system: a
-processor, a cache, a memory, a bus. This section is the loop
-inside the processor. Every instruction is three steps, and the
-steps do not become optional because the chip is fast.
-
-Fetch reads the instruction at the program counter. Decode decides
-what the bits mean. Execute does that thing, which might be
-arithmetic in the ALU, a move between registers, or a load from
-memory. Then the program counter points at the next instruction,
-unless the one you just ran was a jump.
-
-The ALU is made of boolean logic and integer arithmetic, which
-Chapter~\ref{ch:logic} builds from single gates. Floating point,
-Chapter~\ref{ch:float}, is a second unit beside it, built on the
-same integer circuits. This section does not open those units. It
-puts them in the loop that uses them.
-
-<<package:machine-python>>=
-{
-  "name": "Python",
-  "install": "sudo apt install python3",
-  "home": "https://www.python.org/",
-  "docs": "https://docs.python.org/3/",
-  "tour": "https://docs.python.org/3/tutorial/",
-  "note": "The processor and the warp in this chapter are a few lines of Python each. Neither is a model of a real chip, and neither calls CUDA or uses a GPU. Each has the same shape as the hardware it stands for.",
-  "fedora": "sudo dnf install python3"
-}
-@
-
-<<py:tiny-cpu>>=
-PUSH, ADD, HALT = 1, 2, 0
-
-def run(program):
-    stack = []
-    pc = 0
-    steps = 0
-    while pc < len(program) and steps < 100:
-        op = program[pc]
-        pc += 1
-        steps += 1
-        if op == HALT:
-            break
-        if op == PUSH:
-            stack.append(program[pc])
-            pc += 1
-        elif op == ADD:
-            b = stack.pop()
-            a = stack.pop()
-            stack.append(a + b)
-    return stack
-
-print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
-@
-
-The program is the list. \texttt{pc} is the program counter. The
-stack is standing in for registers, because a stack machine is
-easier to read than a machine with sixteen named registers, and the
-loop is the same either way. PUSH 2, PUSH 3, ADD leaves 5. HALT
-stops the loop. The step limit is there so a program with no HALT
-cannot spin forever in a notebook cell.
-
-A real microprocessor does this for a stream of bytes, with the
-program counter a register, the next instruction often already
-fetched, and the ALU a circuit rather than a Python \texttt{+}. The
-names of the steps do not change.
+% WORKBENCH: the author designed GPU and graphics hardware at 3dfx and
+% NVIDIA. A box here, in his words, on what it was like to design for
+% the "many simple ones" shape, or a time memory layout or a cache
+% decided a design, would fit. Not yet in doc/answers.md.
 
 % ===================================================================
 \section{GPU architecture}
 \label{ch:gpuarch}
 % ===================================================================
 
-A GPU is a processor built to do one instruction across many data
-lanes at once. The usual word is SIMT, single instruction, multiple
-threads. A warp is the group of lanes that share that instruction.
-Earlier in this chapter you read what happens when neighboring
-pixels take different branches: the simple units wait for each
-other. This section makes that concrete, without pretending the
-Python below is a GPU. It only counts whether a warp would have to
-issue both sides of a branch.
+A GPU issues one instruction to a group of \emph{lanes}, each a simple
+arithmetic unit working on its own thread's values: one pixel, say.
+NVIDIA's name for the model is \emph{SIMT}, single instruction,
+multiple threads, and a \emph{warp} is the group of threads that share
+an instruction, 32 of them on NVIDIA's chips. AMD calls the same group
+a \emph{wavefront}, of 32 or 64. Earlier in this chapter you read what
+happens when neighboring pixels take different branches. This section
+makes that concrete, without pretending the Python below is a GPU. It
+only checks whether a warp would have to issue both sides of a branch.
 
 <<py:warp>>=
 def issues_both(lanes):
@@ -266,97 +929,225 @@ print(issues_both(uniform))
 print(issues_both(split))
 @
 
-A uniform warp has one answer. The hardware issues that path. A
-split warp has both answers, so the hardware issues one path while
-masking off the lanes that did not take it, then issues the other
-path for the lanes that were waiting. The work is the sum of the
-paths, not the work of the busiest lane. That is why a branch that
-depends on the pixel is expensive, and a branch that the whole warp
-agrees on is cheap.
+<<text:warp-out>>=
+False
+True
+@
 
-Memory has the same shape. Global memory is the large store, far
-from the lanes in the way a CPU's main memory is far from a core.
-Shared memory is a scratchpad for the warp's block, close enough
-that neighbors can reuse a value one of them already loaded. The
-modeler's triangles and the ray tracer's pixels are the kind of
-work this hardware is for: the same operation, a different point,
-and a hope that neighbors agree.
+Each list is one warp's answer to an \texttt{if}, one entry per lane,
+shortened to four lanes. A set keeps only distinct values, so it has
+one member when the lanes agree and two when they do not. A uniform
+warp has one answer, and the hardware issues that path. A split warp
+has both answers, so the hardware issues one path while masking off
+the lanes that did not take it, then issues the other path for the
+lanes that were waiting. The time is the sum of the two paths, not the
+longer one. That is why a branch that depends on the pixel is
+expensive, and a branch that the whole warp agrees on is cheap.
+
+Memory has the same shape. \emph{Global memory} is the GPU's large
+store, the memory chips on the graphics card, far from the lanes in
+the way main memory is far from a CPU core. \emph{Shared memory} is a
+small scratchpad on the chip, shared by a \emph{block} of threads that
+run together, close enough that neighbors can reuse a value one of
+them already loaded. The modeler's triangles and the ray tracer's
+pixels are the kind of work this hardware is for: the same operation,
+a different point, and a hope that neighbors agree.
 
 % ===================================================================
 \section{Below the instructions}
 % ===================================================================
 
 The additions in the stride experiment were integer additions, exact
-inside the width of an \texttt{int}. The ADD in the stack machine
-was a Python \texttt{+}. In a real core, both are a circuit, and the
-next three chapters open it. Chapter~\ref{ch:logic} builds that
-integer from boolean operations: an adder made of gates, a
-multiplier made of adders, and a fixed-point number whose binary
-point stays in one place. Chapter~\ref{ch:float} is what happens
-when the point is allowed to move. A floating-point number is not a
-new kind of circuit. It is those integer circuits, plus a field that
-records where the point sits. Chapter~\ref{ch:hw} is the other side
-of the same story: the gates, the clocks, and a Verilog description
-a free tool can simulate, and that an FPGA or an ASIC can
-eventually become.
+inside the width of an \texttt{int}. The ADD in the stack machine was
+a Python \texttt{+}. In a real core, both are a circuit, and the next
+three chapters open it. Chapter~\ref{ch:logic} builds that integer
+from boolean operations: an adder made of gates, a multiplier made of
+adders, and a fixed-point number whose binary point stays in one
+place. Chapter~\ref{ch:float} is what happens when the point is
+allowed to move. A floating-point number is not a new kind of circuit.
+It is those integer circuits, plus a field that records where the
+point sits. Chapter~\ref{ch:hw} is the other side of the same story:
+the gates, the clocks, and a Verilog description a free tool can
+simulate, and that an FPGA or an ASIC can eventually become.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch41-machine}{Add the second stride, finish the ADD instruction, and report whether a warp's lanes disagree.}
+\notebooklink{ch41-machine}{Finish JZ, the conditional jump, so the countdown loop stops and the machine tests pass.}
 
-The lab has three short parts, one for each machine in the chapter.
-Each started file runs as it is and leaves a \texttt{TODO} where
-the point is.
+The started copy of \texttt{machine.py} is the stack machine from
+this chapter with one instruction unfinished. Its \texttt{JZ} reads
+the target address and pops the value, but never jumps. Without a
+jump that can be skipped, a program cannot make a decision, and the
+countdown never ends. Run the tests in the started copy first:
 
-\paragraph{Part 1: two strides.} The complete program is the stride
-experiment. The started program walks the array with stride 1 only.
-Add the second stride, and write one sentence in a comment about
-which one you expect to move more memory per addition, and whether
-your sentence survived contact with the timer.
+<<cookbook:machine-lab>>=
+{
+  "title": "Run the started tests",
+  "steps": [
+    "cd labs/ch41-machine/projects/started",
+    "python3 -m unittest -v"
+  ],
+  "note": "unittest finds test_machine.py and runs each test_ function in it. Each line ends in ok or FAIL. The command fails until every test passes."
+}
+@
 
-\paragraph{Part 2: one add.} The complete stack machine adds the two
-numbers it pushed. The started machine pushes and then, on ADD,
-appends 0. Make ADD pop two values and push their sum. The printed
-stack should be \texttt{[5]}.
+<<text:machine-lab-started>>=
+test_add (test_machine.MachineTest.test_add) ... ok
+test_bad_opcode (test_machine.MachineTest.test_bad_opcode) ... ok
+test_countdown (test_machine.MachineTest.test_countdown) ... FAIL
+test_jz_not_taken (test_machine.MachineTest.test_jz_not_taken) ... ok
+test_jz_taken (test_machine.MachineTest.test_jz_taken) ... FAIL
+test_step_limit (test_machine.MachineTest.test_step_limit) ... ok
+test_sub_order (test_machine.MachineTest.test_sub_order) ... ok
+@
 
-\paragraph{Part 3: a split warp.} The complete check prints False for
-a warp that agrees and True for a warp that does not. The started
-check always returns False. Make it look at whether the lanes
-disagree.
+Below that, \texttt{unittest} prints what each failure got. The
+countdown ran into the step limit of 100 with the counter at
+\(-18\), because nothing ever left the loop. Finish \texttt{JZ}: if the
+popped value is 0, set \texttt{pc} to the target. When it is right,
+the run ends with \texttt{Ran 7 tests} and \texttt{OK}, and
+\texttt{python3 machine.py} prints \texttt{([5], 4)} and then the
+same trace as this chapter.
 
-\paragraph{One more step.} Give the stack machine a SUB instruction,
-opcode 3, that pops \(b\), then \(a\), and pushes \(a - b\).
-The program \texttt{[PUSH, 7, PUSH, 2, SUB, HALT]} should leave
-\texttt{[5]}. The order of the two pops is the whole exercise.
+\paragraph{One more step.} Add a \texttt{MUL} instruction, opcode 7,
+and a test for it. Then write a program that computes \(4!\), which is
+24, with a loop. You will want an instruction that swaps the top two
+values on the stack, so add that as well.
+
+The lab folder also has \texttt{stride.c} and \texttt{warp.py} from
+this chapter, complete in both copies, so you can try the stride
+experiment with other strides or a smaller \texttt{N}. Try an
+\texttt{N} small enough for the whole array to fit in your L2 cache,
+loop over it many times so the times are big enough to read, and see
+whether the gap between the strides shrinks. (That variation was not
+tried for this book; the result is yours to find.)
 
 <<project:labs/ch41-machine/README.md>>=
-# Lab: two strides, one add, a split warp
+# Lab: a jump that can be skipped
 
-Part 1. Time a dense and a sparse walk over the same array.
+The stack machine from the chapter, with JZ unfinished.
 
-    gcc -std=c11 -O2 -Wall -o /tmp/stride \
-        labs/ch41-machine/projects/complete/stride.c
-    /tmp/stride
+    cd labs/ch41-machine/projects/started
+    python3 -m unittest -v      # 2 of 7 tests fail
+    python3 machine.py          # stops only at the limit
 
-Finish `projects/started/stride.c` so it also times stride 16.
-Do not treat the times as more precise than the clock you used.
+Finish JZ in `machine.py`: when the popped value is 0,
+set `pc` to the target. Then all 7 tests pass and the
+countdown stops after 14 instructions.
 
-Part 2. Run the stack machine.
+Also here, complete in both copies:
 
-    python3 labs/ch41-machine/projects/complete/machine.py
-
-Finish ADD in `projects/started/machine.py` so the stack prints [5].
-
-Part 3. Count a split warp.
-
-    python3 labs/ch41-machine/projects/complete/warp.py
-
-Finish `issues_both` in `projects/started/warp.py`.
-A warp whose lanes disagree should print True.
+    gcc -std=c17 -O2 -Wall -Wextra -o stride stride.c
+    ./stride
+    python3 warp.py
 
 Notebook: `notebooks/ch41-machine.ipynb`.
+@
+
+<<project:labs/ch41-machine/projects/complete/machine.py>>=
+<<py:tiny-cpu>>
+
+<<py:countdown>>
+
+if __name__ == "__main__":
+    print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
+    print(run(COUNTDOWN, trace=True))
+@
+
+<<project:labs/ch41-machine/projects/started/machine.py>>=
+HALT, PUSH, ADD, SUB, DUP, JZ, JMP = range(7)
+NAMES = ["HALT", "PUSH", "ADD", "SUB",
+         "DUP", "JZ", "JMP"]
+
+def run(program, limit=100, trace=False):
+    stack = []
+    pc = 0
+    steps = 0
+    while pc < len(program) and steps < limit:
+        op = program[pc]                # fetch
+        if not 0 <= op < len(NAMES):    # decode
+            raise ValueError(f"bad opcode {op}")
+        if trace:
+            print(pc, NAMES[op], stack)
+        pc += 1
+        steps += 1
+        if op == HALT:                  # execute
+            break
+        elif op == PUSH:
+            stack.append(program[pc])
+            pc += 1
+        elif op == ADD:
+            b = stack.pop()
+            a = stack.pop()
+            stack.append(a + b)
+        elif op == SUB:
+            b = stack.pop()
+            a = stack.pop()
+            stack.append(a - b)
+        elif op == DUP:
+            stack.append(stack[-1])
+        elif op == JZ:
+            target = program[pc]
+            pc += 1
+            value = stack.pop()
+            # TODO: if value is 0, set pc to target.
+        elif op == JMP:
+            pc = program[pc]
+    return stack, steps
+
+<<py:countdown>>
+
+if __name__ == "__main__":
+    print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
+    print(run(COUNTDOWN, trace=True))
+@
+
+<<pyfrag:machine-tests>>=
+import unittest
+
+from machine import (ADD, COUNTDOWN, DUP, HALT, JMP,
+                     JZ, PUSH, SUB, run)
+
+class MachineTest(unittest.TestCase):
+    def test_add(self):
+        program = [PUSH, 2, PUSH, 3, ADD, HALT]
+        self.assertEqual(run(program), ([5], 4))
+
+    def test_sub_order(self):
+        program = [PUSH, 7, PUSH, 2, SUB, HALT]
+        self.assertEqual(run(program)[0], [5])
+
+    def test_jz_not_taken(self):
+        # 0: PUSH 1, 2: JZ 6, 4: PUSH 9, 6: HALT
+        program = [PUSH, 1, JZ, 6, PUSH, 9, HALT]
+        self.assertEqual(run(program), ([9], 4))
+
+    def test_jz_taken(self):
+        program = [PUSH, 0, JZ, 6, PUSH, 9, HALT]
+        self.assertEqual(run(program), ([], 3))
+
+    def test_countdown(self):
+        self.assertEqual(run(COUNTDOWN), ([0], 14))
+
+    def test_step_limit(self):
+        self.assertEqual(run([JMP, 0]), ([], 100))
+
+    def test_bad_opcode(self):
+        with self.assertRaises(ValueError):
+            run([PUSH, 1, 42])
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch41-machine/projects/complete/test_machine.py>>=
+<<pyfrag:machine-tests>>
+@
+
+<<project:labs/ch41-machine/projects/started/test_machine.py>>=
+<<pyfrag:machine-tests>>
 @
 
 <<project:labs/ch41-machine/projects/complete/stride.c>>=
@@ -364,70 +1155,7 @@ Notebook: `notebooks/ch41-machine.ipynb`.
 @
 
 <<project:labs/ch41-machine/projects/started/stride.c>>=
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-
-enum { N = 1 << 22 };
-
-static double seconds_since(struct timespec start) {
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return (now.tv_sec - start.tv_sec) +
-           (now.tv_nsec - start.tv_nsec) / 1e9;
-}
-
-static long touch(int *a, int stride) {
-    long sum = 0;
-    int i, steps = 0;
-    for (i = 0; i < N && steps < N / 16; i += stride) {
-        sum += a[i];
-        steps++;
-    }
-    return sum;
-}
-
-int main(void) {
-    int *a = calloc(N, sizeof *a);
-    struct timespec start;
-    if (a == NULL) {
-        return 1;
-    }
-    clock_gettime(CLOCK_MONOTONIC, &start);
-    printf("stride  1  sum %ld  %.4fs\n", touch(a, 1), seconds_since(start));
-    /* TODO: time touch(a, 16) the same way.
-       Which stride moves more memory per addition? */
-    free(a);
-    return 0;
-}
-@
-
-<<project:labs/ch41-machine/projects/complete/machine.py>>=
-<<py:tiny-cpu>>
-@
-
-<<project:labs/ch41-machine/projects/started/machine.py>>=
-PUSH, ADD, HALT = 1, 2, 0
-
-def run(program):
-    stack = []
-    pc = 0
-    steps = 0
-    while pc < len(program) and steps < 100:
-        op = program[pc]
-        pc += 1
-        steps += 1
-        if op == HALT:
-            break
-        if op == PUSH:
-            stack.append(program[pc])
-            pc += 1
-        elif op == ADD:
-            # TODO: pop two values and push their sum.
-            stack.append(0)
-    return stack
-
-print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
+<<c:stride>>
 @
 
 <<project:labs/ch41-machine/projects/complete/warp.py>>=
@@ -435,51 +1163,89 @@ print(run([PUSH, 2, PUSH, 3, ADD, HALT]))
 @
 
 <<project:labs/ch41-machine/projects/started/warp.py>>=
-def issues_both(lanes):
-    # TODO: True when the lanes do not all take the same path.
-    return False
-
-uniform = [True, True, True, True]
-split = [True, True, False, True]
-print(issues_both(uniform))
-print(issues_both(split))
+<<py:warp>>
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch22-stack>>=
+<<quiz:hex-byte-200>>=
+{
+  "question": "What is 200 in hex, and why does each hex digit stand for exactly four bits?",
+  "choices": [
+    "0x200, because hex is decimal with a prefix",
+    "0xc8, because 16 is 2 to the 4th, so one hex digit has exactly as many values as four bits",
+    "0x8c, because the low half is written first",
+    "0x11001000, because hex and binary use the same digits"
+  ],
+  "answer": 1,
+  "hint": "200 is 1100 1000. Write each group of four as one digit.",
+  "context": "1100 is twelve, the digit c, and 1000 is 8. Four bits have 16 patterns and a hex digit has 16 values, so a byte is always two hex digits. That is why addresses and memory dumps are written in hex."
+}
+@
+
+<<quiz:signed-overflow-c>>=
+{
+  "question": "In C, what does INT_MAX + 1 do, and what does UINT_MAX + 1u do?",
+  "choices": [
+    "Both wrap around to the smallest value",
+    "The signed one is undefined behavior; the unsigned one wraps to 0",
+    "Both are compile errors",
+    "Both stop the program with an overflow exception"
+  ],
+  "answer": 1,
+  "hint": "Look at what the overflow program printed for x + 1 > x.",
+  "context": "Unsigned arithmetic is defined to keep the low bits, like an odometer. Signed overflow is undefined, so the compiler may assume it never happens, which is how GCC turned x + 1 > x into 1. -fsanitize=undefined catches it at run time. Use an unsigned type when you want wrapping."
+}
+@
+
+<<quiz:little-endian-order>>=
+{
+  "question": "On x86-64 Linux, the int 0x01020304 is stored at address A. Which byte is at A?",
+  "choices": [
+    "0x01, the most significant byte",
+    "0x04, the least significant byte",
+    "0x10, half of each",
+    "It changes from run to run"
+  ],
+  "answer": 1,
+  "hint": "The endian program printed the bytes in address order.",
+  "context": "x86-64 and 64-bit ARM under Linux are little-endian: the low byte at the low address. Network packets use big-endian order, which is why network code converts with htonl. Byte order shows only when bytes are read in a different size or on a different machine than they were written."
+}
+@
+
+<<quiz:program-counter>>=
+{
+  "question": "What does the program counter hold between instructions?",
+  "choices": [
+    "The sum of every ADD so far",
+    "The address the next instruction will be fetched from",
+    "The contents of memory, all of it",
+    "The number of instructions run so far"
+  ],
+  "answer": 1,
+  "hint": "Fetch reads whatever the counter points at. Then the counter moves.",
+  "context": "Fetch, decode, execute. A jump works by putting a new address into the program counter, which is how JMP sends the countdown from 8 back to 2. The step count is a separate number the Python machine keeps so a loop with no HALT stops."
+}
+@
+
+<<quiz:dangling-frame>>=
 {
   "question": "A local array in C lives where, and what is wrong with returning its address?",
   "choices": [
     "On the heap, and nothing is wrong",
-    "In the call's stack frame, which is reused after the function returns",
+    "In the call's stack frame, which is reused by the next call after the function returns",
     "In a register, which the caller can read forever",
-    "In the text segment, with the instructions"
+    "In the program's machine code, with the instructions"
   ],
   "answer": 1,
-  "hint": "The C and C++ chapter told you not to return pointers to local arrays. This is why.",
-  "context": "The stack is a moving region of the same flat address space. The address remains a number after the frame is gone. The number no longer refers to your array. That is a dangling pointer, and it is undefined behavior, which is the standard's way of saying the mapping has ended."
+  "hint": "The frames program printed a new frame 48 bytes lower for each call.",
+  "context": "A return moves the stack pointer back up. The address remains a number after the frame is gone, but the next call writes its own frame over those bytes. Using it is a dangling pointer and undefined behavior."
 }
 @
 
-<<quiz:ch22-cache>>=
-{
-  "question": "Why can a stride-16 loop be slower per addition than a stride-1 loop over the same array?",
-  "choices": [
-    "Addition is slower for larger indexes",
-    "The cache fetches a line of neighbors. The wide stride uses one int from the line and waits for another line.",
-    "calloc refuses large arrays",
-    "The compiler deletes stride-1 loops"
-  ],
-  "answer": 1,
-  "hint": "The address space is flat. The hardware that implements it is not.",
-  "context": "This is the practical content of the memory hierarchy for a programmer. Algorithms textbooks count operations. Machines also count cache misses. A program that is theoretically fine and practically slow is often walking memory in the wrong order."
-}
-@
-
-<<quiz:ch22-aslr>>=
+<<quiz:aslr-why>>=
 {
   "question": "The address of a stack variable changes between runs. Why do modern kernels do that?",
   "choices": [
@@ -490,37 +1256,52 @@ print(issues_both(split))
   ],
   "answer": 1,
   "hint": "The feature is a defense, not a bug in printf.",
-  "context": "Address space layout randomization is one of several defenses (along with non-executable stacks) that assume programmers will ship bugs. It does not make an overrun safe. It makes one class of overrun harder to aim. The repair is still the bounds check."
+  "context": "Address space layout randomization is one of several defenses, along with stacks that cannot run code, that assume programmers will ship bugs. It does not make an overrun safe. It makes one kind of overrun harder to aim. The repair is still the bounds check."
 }
 @
 
-<<quiz:ch39-loop>>=
+<<quiz:cache-stride>>=
 {
-  "question": "What does the program counter hold between instructions?",
+  "question": "The stride experiment does the same 16 million additions at every stride. Why is stride 64 about ten times slower than stride 1?",
   "choices": [
-    "The sum of every ADD so far",
-    "Where the next instruction will be fetched from",
-    "The contents of memory, all of it",
-    "The bias of a floating-point exponent"
+    "Addition is slower for larger indexes",
+    "Each pass uses one int per 64-byte line, and the line is gone before the next pass needs it",
+    "malloc refuses large arrays",
+    "The compiler deletes stride-1 loops"
   ],
   "answer": 1,
-  "hint": "Fetch reads whatever the counter points at. Then the counter moves.",
-  "context": "Fetch, decode, execute. The ALU does the integer arithmetic that the next chapter builds from gates. The stack in the lab is a stand-in for registers. HALT, or the step limit, is what keeps the loop from running off the end of the list."
+  "hint": "The cache moves whole lines. How much of each line does one pass use?",
+  "context": "This is locality. In order, one fetched line serves 16 ints. Out of order on an array bigger than the caches, the same line is fetched from main memory again and again. A program that is fine on paper and slow in practice is often walking memory in the wrong order."
 }
 @
 
-<<quiz:ch40-warp>>=
+<<quiz:system-call-write>>=
+{
+  "question": "strace shows a C program that calls printf once making write(1, \"hello\\n\", 6). What is going on?",
+  "choices": [
+    "printf is itself a system call",
+    "printf is a library function that formats into a buffer and then asks the kernel to write it to file descriptor 1",
+    "strace added the write",
+    "The terminal reads the program's memory directly"
+  ],
+  "answer": 1,
+  "hint": "Only the kernel can touch the terminal.",
+  "context": "A system call switches the processor into the kernel, which is slow compared with a function call. The C library buffers output so that many printf calls can become one write."
+}
+@
+
+<<quiz:warp-split>>=
 {
   "question": "A warp of lanes reaches a branch, and half the lanes take each side. What does the hardware do?",
   "choices": [
     "It runs only the first lane and copies that answer to the others",
     "It issues one side, then the other, while the lanes that did not take that side wait",
     "It refuses the branch, because GPUs have no branches",
-    "It moves the work back to bash"
+    "It moves the work back to the CPU"
   ],
   "answer": 1,
   "hint": "One instruction is issued for the group. Disagreement means the group pays for both.",
-  "context": "SIMT is one instruction, many lanes. A uniform branch is cheap. A split branch serializes the two paths. Global memory is the far store. Shared memory is the scratchpad neighbors can reuse. The modeler and the ray tracer are the chapters whose pixels have this shape. The Python here only counts the disagreement."
+  "context": "SIMT is one instruction, many lanes. A uniform branch is cheap. A split branch runs the two paths one after the other. Global memory is the far store; shared memory is the scratchpad a block's threads can reuse."
 }
 @
 
@@ -530,42 +1311,64 @@ print(issues_both(split))
 
 John von Neumann's 1945 draft is the short document behind the
 machine this chapter assumed: one memory, holding instructions and
-data, and a processor that walks it. Hennessy and Patterson is the
-book the fetch loop grows up into, with the caches and the memory
-around it. The vendor manuals for a real GPU are a thousand pages
-of the idea in the GPU section. Read them when you are writing the
-kernel. Until then, the memory hierarchy and the two graphics
-projects are enough to know which machine you are talking about.
-Harris and Harris walks from gates to a processor you can read.
-Inside this book, the integer circuits are Chapter~\ref{ch:logic},
-the floating-point format is Chapter~\ref{ch:float}, and
-Chapter~\ref{ch:hw} writes those circuits in Verilog and simulates
-them.
+data, and a processor that walks it. Harris and Harris walk from gates
+to a processor you can read, in both ARM and RISC-V editions. Hennessy
+and Patterson is the book the fetch loop grows up into, with the
+pipelines, the caches, and the memory around it. Bryant and
+O'Hallaron's \emph{Computer Systems: A Programmer's Perspective} is
+this chapter at book length: integers, assembly, the stack, caches,
+and system calls, all on x86-64 Linux. The vendor manuals for a real
+GPU are a thousand pages of the idea in the GPU section; read them
+when you are writing the kernel. Inside this book, the integer
+circuits are Chapter~\ref{ch:logic}, the floating-point format is
+Chapter~\ref{ch:float}, and Chapter~\ref{ch:hw} writes those circuits
+in Verilog and simulates them.
 
 \subsection{References}
 
 \begin{itemize}
 \item John von Neumann, ``First Draft of a Report on the EDVAC,'' 1945.
-\item John L. Hennessy and David A. Patterson, \emph{Computer Architecture: A Quantitative Approach}.
 \item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}.
+\item John L. Hennessy and David A. Patterson, \emph{Computer Architecture: A Quantitative Approach}.
+\item Randal E. Bryant and David R. O'Hallaron, \emph{Computer Systems: A Programmer's Perspective}.
+\item Peter Norvig, ``Teach Yourself Programming in Ten Years,'' \texttt{https://norvig.com/21-days.html}: the table of approximate timings used for the cache figures here. Its numbers are old and rounded; the ratios between them still hold roughly.
+\item The C standard's rules on overflow: ISO/IEC 9899, section 6.5 (signed overflow is undefined) and section 6.2.5 (unsigned arithmetic wraps).
+\item \texttt{man 1 strace}, \texttt{man 1 objdump}, \texttt{man 1 lscpu}, and \texttt{man 2 syscall}, on your own machine.
 \item Chapter~\ref{ch:modeler} and Chapter~\ref{ch:trace}, the two graphics projects whose pixels have the GPU's shape.
 \end{itemize}
 
 \subsection{Glossary}
 
-\paragraph{ALU.} The arithmetic and logic unit. It is the adder and the rest of the integer circuits, used by the execute step.
-\paragraph{Cache.} A small fast memory that holds copies of recently used lines of the main memory.
-\paragraph{Cache line.} The block of neighboring bytes, a few dozen of them, that the cache fetches at once. A loop that uses the whole line is cheap. A loop that uses one int from each line waits.
-\paragraph{CPU.} The central processor. A few complicated cores, good at one stream of instructions that branches.
-\paragraph{GPU.} The graphics processor. Many simple arithmetic units, good at the same instruction on many pixels.
+\paragraph{Address.} The number of a byte in memory. A pointer holds one.
+\paragraph{ALU.} The arithmetic and logic unit: the adder and the rest of the integer circuits, used by the execute step.
+\paragraph{Assembly language.} A processor's instructions written one per line with names a person can read.
+\paragraph{Big-endian, little-endian.} The two orders for the bytes of a multi-byte number: most significant byte first, or least significant byte first. x86-64 and 64-bit ARM Linux are little-endian.
+\paragraph{Binary.} Base 2. Each place is worth twice the place to its right.
+\paragraph{Bit.} One place that holds 0 or 1.
+\paragraph{Byte.} Eight bits; the smallest piece of memory with its own address.
+\paragraph{Cache.} A small fast memory on the processor that holds copies of recently used lines of main memory.
+\paragraph{Cache line.} The block of neighboring bytes, 64 on most current chips, that the cache fetches at once.
+\paragraph{Calling convention.} The agreement about which registers carry a function's arguments and result.
+\paragraph{CPU.} The central processing unit. A few complicated cores, good at one stream of instructions that branches.
+\paragraph{Fetch--decode--execute cycle.} The processor's loop: read the instruction at the program counter, work out what it means, do it.
+\paragraph{GPU.} The graphics processing unit. Many simple arithmetic units, good at the same instruction on many values.
 \paragraph{Global memory.} The large store on a GPU, far from the lanes in the same sense that main memory is far from a CPU core.
-\paragraph{Program counter.} The register that says where the next instruction is. The lab's \texttt{pc} is that idea, held in a Python variable.
-\paragraph{Register.} One of a handful of words of storage inside the processor, the fastest level of the memory hierarchy.
-\paragraph{Shared memory.} A scratchpad visible to the lanes of a block, close enough that one lane's load can be reused by its neighbors.
+\paragraph{Hexadecimal.} Base 16, written with 0--9 and a--f, often with a \texttt{0x} prefix. One hex digit is four bits.
+\paragraph{Instruction.} One order to the processor, such as add or jump, encoded as a few bytes of machine code.
+\paragraph{Locality.} The habit programs have of using memory near, or the same as, what they used a moment ago. Caches depend on it.
+\paragraph{Machine code.} Instructions as the bytes the processor actually reads.
+\paragraph{Program counter.} The register that holds the address of the next instruction.
+\paragraph{Register.} A word-sized storage slot inside the processor, the fastest level of the memory hierarchy.
+\paragraph{Shared memory.} On a GPU, a scratchpad on the chip shared by a block of threads.
 \paragraph{SIMT.} Single instruction, multiple threads. One instruction is issued to a group of lanes.
-\paragraph{Stack machine.} A processor whose operands live on a stack. PUSH and ADD are enough to see the fetch loop. A machine with named registers is the same loop with a different place to put the numbers.
-\paragraph{Von Neumann machine.} A computer with one memory that holds both the instructions and the data, and a processor that fetches from it. The plan in von Neumann's 1945 draft, and the machine C assumes.
-\paragraph{Warp.} The group of lanes that share an instruction. If they disagree on a branch, both paths are issued.
+\paragraph{Stack frame.} The block of stack memory one function call uses for its locals, saved registers, and return address.
+\paragraph{Stack pointer.} The register that holds the address of the top of the stack.
+\paragraph{System call.} A request from a program to the kernel, such as \texttt{write}.
+\paragraph{Two's complement.} The usual way to store signed integers: negate by flipping every bit and adding 1. The top bit has a negative weight.
+\paragraph{Undefined behavior.} Something the C standard makes no promise about, such as signed overflow. The compiler may assume it never happens.
+\paragraph{Von Neumann machine.} A computer with one memory that holds both the instructions and the data, and a processor that fetches from it.
+\paragraph{Warp.} The group of threads, 32 on NVIDIA's chips, that share an instruction. If they disagree on a branch, both paths are issued.
+\paragraph{Word.} The amount of data the processor handles in one step: 8 bytes on a 64-bit processor.
 
 <<beamer:ch41>>=
 \title{How the machine works}
@@ -575,24 +1378,32 @@ them.
 \begin{frame}
   \titlepage
 \end{frame}
-\begin{frame}{The machine C assumes}
+\begin{frame}{Bits, bytes, words}
   \begin{itemize}
-    \item Bytes, addresses, a stack, a heap.
-    \item \texttt{sizeof} is the width on this compiler, not a law of nature.
-    \item A local variable dies with its frame.
+    \item 200 = 1100 1000 = 0xc8. One hex digit is four bits.
+    \item \texttt{int} is 4 bytes, a pointer 8, on 64-bit Linux.
+    \item $-5$ in a byte: flip 0000 0101, add 1: 1111 1011.
   \end{itemize}
 \end{frame}
-\begin{frame}{The machine the hardware is}
+\begin{frame}{Overflow in C}
   \begin{itemize}
-    \item Registers, cache lines, main memory, disk.
-    \item A wide stride wastes the line the cache fetched.
-    \item Layout randomization is a defense. It is not a repair.
+    \item Unsigned wraps: \texttt{UINT\_MAX + 1} is 0.
+    \item Signed overflow is undefined: GCC turns \texttt{x + 1 > x} into 1.
+    \item \texttt{-fsanitize=undefined} catches it at run time.
   \end{itemize}
 \end{frame}
 \begin{frame}{The loop inside the chip}
   \begin{itemize}
-    \item Fetch at the program counter. Decode. Execute in the ALU.
-    \item The lab is a stack machine: PUSH, ADD, HALT. The printed stack is [5].
+    \item Fetch at the program counter. Decode. Execute.
+    \item A jump puts a new address in the program counter.
+    \item \texttt{add3}: 3 instructions on x86-64 (6 bytes) and on ARM (12).
+  \end{itemize}
+\end{frame}
+\begin{frame}{Stack and cache}
+  \begin{itemize}
+    \item Each call gets a frame; the stack grows down.
+    \item The cache moves 64-byte lines. Same additions, stride 64: about ten times slower.
+    \item \texttt{printf} ends in one \texttt{write} system call.
   \end{itemize}
 \end{frame}
 \begin{frame}{Agreement is the fast case}
@@ -600,13 +1411,6 @@ them.
     \item A GPU issues one instruction to a warp of lanes.
     \item Disagreement on a branch means both paths run.
     \item Global memory is far. Shared memory is the scratchpad.
-  \end{itemize}
-\end{frame}
-\begin{frame}{Below the instructions}
-  \begin{itemize}
-    \item Next: gates, an adder, a Wallace tree, then fixed point.
-    \item Then a float: those integer circuits, plus an exponent.
-    \item Then the same gates in Verilog, in a simulator.
   \end{itemize}
 \end{frame}
 \end{document}
