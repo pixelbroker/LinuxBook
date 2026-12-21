@@ -4,11 +4,12 @@
 \presentationlink{42}
 
 % ===================================================================
-\section{Two questions a program keeps asking}
+\section{Questions a circuit can answer}
 % ===================================================================
 
 A program spends its life on two questions. Is this true? And what
-is this number?
+is this number? A third need hides under both: it has to remember
+what happened a moment ago.
 
 Start with something to run. Python will show you the bits of a
 small number, the bits of a negative one, and three gates.
@@ -22,8 +23,9 @@ print(1 & 0, 1 | 0, 1 ^ 1)          # 0 1 0
 The first line is thirteen in four bits. The second is \(-5\)
 squeezed into four bits. It is not 0101 with a minus sign in
 front, and by the end of this chapter you will know why it is
-1011. The last line is AND, OR, and XOR on single bits, the gates
-the adder in this chapter is made of.
+1011. The last line is AND, OR, and XOR on single bits. A
+\emph{gate} is the circuit that does one of those operations, and
+the adder in this chapter is made of them.
 
 The first question is boolean logic. A hit counts when the shot has
 arrived and the shield is down: both facts have to hold, which is
@@ -41,20 +43,96 @@ lets the point move. A floating-point number is this chapter's
 adder and this chapter's multiplier, plus one more integer that
 says where the point sits.
 
+The memory comes last. A loop of two gates can hold a bit, a clock
+tells a row of those bits when to change, and with that you have a
+register, a counter, and a machine that steps from state to state.
+The chapter ends with a program that tests the adder on every
+possible input, which is how hardware engineers check a circuit
+before anyone builds it.
+
+% ===================================================================
+\section{From a voltage to a bit}
+% ===================================================================
+
+Inside a chip, a bit is a voltage on a wire. Voltage is the
+electrical push between two points, measured in volts. The chip
+agrees on two ranges. A low voltage means 0. A high voltage means
+1. In a common 3.3-volt standard, anything below 0.8~volts counts
+as 0 and anything above 2.0~volts counts as 1. The gap between is
+forbidden. A healthy circuit passes through it on the way from one
+value to the other and never stays there. The gap is the reason
+digital circuits are reliable: a little electrical noise moves the
+voltage a little, and 0.3~volts is still 0. The core of a modern
+processor runs on about one volt, with the same idea at a smaller
+scale.
+
+The switch that sets those voltages is a \emph{transistor}. A
+voltage on its control input, also called its gate (an unlucky
+clash of names with the logic gate), lets current through or stops
+it. Chips today use two kinds. An n-type transistor conducts when
+its control input is 1. A p-type transistor conducts when its
+control input is 0. Pairing the two kinds is called CMOS,
+complementary metal-oxide-semiconductor, and nearly every chip is
+built that way.
+
+Here is the NAND gate, NOT AND, the way CMOS builds it. Its output
+wire can be joined to the supply, which makes it 1, or to ground,
+which makes it 0. Two p-type transistors side by side join the
+output to the supply. Either one conducting is enough. Two n-type
+transistors one after the other join the output to ground. Current
+gets through only if both conduct. The design guarantees that
+exactly one of the two paths is open for every input, so the output
+is never left floating and never shorts the supply to ground. The
+function below is those switches, and the assertion checks that
+guarantee.
+
+<<py:logic-cmos>>=
+def cmos_nand(a, b):
+    # Two p-type switches, side by side, join the
+    # output to the supply. Each conducts on a 0.
+    up = (a == 0) or (b == 0)
+    # Two n-type switches, one after the other,
+    # join the output to ground. Each conducts on 1.
+    down = (a == 1) and (b == 1)
+    assert up != down   # exactly one path is open
+    return 1 if up else 0
+
+print("A B  NAND")
+for a in (0, 1):
+    for b in (0, 1):
+        print(f"{a} {b}  {cmos_nand(a, b)}")
+@
+
+It prints:
+
+\begin{verbatim}
+A B  NAND
+0 0  1
+0 1  1
+1 0  1
+1 1  0
+\end{verbatim}
+
+That listing is a \emph{truth table}: one row for every combination
+of inputs, and the output for each. Two inputs that are each 0 or 1
+make four rows, so the table is the whole definition of the gate.
+NAND takes four transistors. AND takes six, because it is a NAND
+followed by a NOT, and a NOT is one p-type and one n-type
+transistor. That is why designers reach for NAND first.
+
 % ===================================================================
 \section{AND, OR, NOT, NAND, and the rest}
 % ===================================================================
 
-A boolean value here is a bit. 0 is false. 1 is true. The operations
-are small enough to write out every case.
+A boolean value here is a bit. 0 is false. 1 is true. Each gate is
+small enough to write out every case.
 
 NOT flips its bit. NOT 0 is 1. NOT 1 is 0.
 
 AND is 1 only when both inputs are 1. OR is 1 when at least one
 input is 1. XOR, exclusive or, is 1 when the inputs differ. NAND is
-NOT AND. NOR is NOT OR. The table is the whole definition. Two
-inputs give four rows, and every row is a case you can check with a
-finger.
+NOT AND. NOR is NOT OR. Here are all six truth tables at once.
+Each row is a case you can check with a finger.
 
 \begin{center}
 \scriptsize\setlength{\tabcolsep}{0.45em}
@@ -70,15 +148,18 @@ A & B & AND & OR & XOR & NAND & NOR \\
 George Boole wrote the algebra of this table down in the middle of
 the nineteenth century. His 1854 book is \emph{An Investigation of
 the Laws of Thought}. Claude Shannon's 1937 master's thesis, printed
-the next year, showed that the same algebra describes relays and
-switches. A closed switch is 1, an open switch is 0, two switches
-in series are AND, and two switches in parallel are OR. The adder
-later in this chapter is that idea, drawn as gates instead of as
-coils.
+the next year, showed that the same algebra describes circuits of
+relays and switches. In today's convention, a closed switch is 1,
+an open switch is 0, two switches in series (one after the other)
+are AND, and two switches in parallel (side by side) are OR. That is
+the CMOS NAND from the last section: its n-type pair is in series,
+and its p-type pair is in parallel. Shannon's paper used the mirror
+image, with 0 for a closed switch, and the algebra works either
+way.
 
-NAND is enough to build the others. A gate that can do that is
-called universal. NOR is universal too. The NAND constructions are
-short:
+NAND is enough to build every other gate. A gate that can do that
+is called \emph{universal}. NOR is universal too. The NAND
+constructions are short:
 
 NOT A is A NAND A, because the table says 0 NAND 0 is 1 and 1 NAND
 1 is 0.
@@ -116,14 +197,88 @@ for a in (0, 1):
 print("NAND builds NOT, AND, and OR:", ok)
 @
 
+It prints \texttt{NAND builds NOT, AND, and OR: True}. The loop
+tried all four rows, so that \texttt{True} is a proof, not a
+sample.
+
+% ===================================================================
+\section{Boolean algebra}
+% ===================================================================
+
+\emph{Boolean algebra} is the set of rules for rewriting an
+expression of ANDs, ORs, and NOTs into another expression with the
+same truth table. Some rules look like school algebra, with AND
+playing times and OR playing plus. A AND 1 is A, the way
+\(a \times 1\) is \(a\). A AND (B OR C) is (A AND B) OR (A AND C),
+the way multiplication spreads over addition. Some rules have no
+school version. A OR (A AND B) is A: if A is 1 the whole thing is
+1, and if A is 0 the AND is 0 too. And OR spreads over AND, which
+plus never does over times.
+
+A rule like that is called an \emph{identity}: it holds for every
+input. With three inputs there are only eight rows, so a program
+can check an identity on all of them. The cell below does that.
+Each \texttt{lambda} is a one-line function with no name; the left
+one computes one side of the rule, the right one the other side.
+The last rule is wrong on purpose.
+
+<<py:logic-laws>>=
+from itertools import product
+
+def NOT(a):
+    return 1 - a
+
+def check(name, left, right):
+    rows = product((0, 1), repeat=3)
+    same = all(left(a, b, c) == right(a, b, c)
+               for a, b, c in rows)
+    print(same, name)
+
+check("A AND 1 = A",
+      lambda a, b, c: a & 1,
+      lambda a, b, c: a)
+check("A OR (NOT A) = 1",
+      lambda a, b, c: a | NOT(a),
+      lambda a, b, c: 1)
+check("A OR (A AND B) = A",
+      lambda a, b, c: a | (a & b),
+      lambda a, b, c: a)
+check("A AND (B OR C) = (A AND B) OR (A AND C)",
+      lambda a, b, c: a & (b | c),
+      lambda a, b, c: (a & b) | (a & c))
+check("A OR (B AND C) = (A OR B) AND (A OR C)",
+      lambda a, b, c: a | (b & c),
+      lambda a, b, c: (a | b) & (a | c))
+check("A OR B = A AND B",
+      lambda a, b, c: a | b,
+      lambda a, b, c: a & b)
+@
+
+\texttt{product((0, 1), repeat=3)} lists the eight rows, from
+\texttt{(0, 0, 0)} to \texttt{(1, 1, 1)}, and \texttt{all} is
+\texttt{True} only if every row agrees. It prints:
+
+\begin{verbatim}
+True A AND 1 = A
+True A OR (NOT A) = 1
+True A OR (A AND B) = A
+True A AND (B OR C) = (A AND B) OR (A AND C)
+True A OR (B AND C) = (A OR B) AND (A OR C)
+False A OR B = A AND B
+\end{verbatim}
+
+The false rule fails on the row A=0, B=1, where OR is 1 and AND is
+0. A designer uses rules like these to shrink a circuit: A OR (A
+AND B) needs no gates at all, because it is the wire A.
+
 % ===================================================================
 \section{De Morgan's theorem}
 % ===================================================================
 
-Augustus De Morgan wrote the two laws in \emph{Formal Logic} in
-1847. They are the reason a long boolean expression can be pushed
-through a NOT and come out the other side in a shape the hardware,
-or a programmer, likes better.
+Two identities get a name of their own. Augustus De Morgan stated
+them in \emph{Formal Logic} in 1847. They let a NOT in front of a
+long expression be pushed inside, and come out in a shape the
+hardware, or a programmer, likes better.
 
 NOT (A AND B) is (NOT A) OR (NOT B).
 
@@ -168,9 +323,62 @@ def demorgan_holds():
 print("De Morgan holds:", demorgan_holds())
 @
 
-A practical form, once the table is familiar: push a NOT inward,
-and swap AND with OR. Push it inward again, and swap them back.
-The bit in front of the parentheses changes the operation inside.
+It prints \texttt{De Morgan holds: True}. A practical form, once
+the table is familiar: push a NOT inward, and swap AND with OR. In
+Python, \texttt{not (alive and armed)} is the same test as
+\texttt{(not alive) or (not armed)}. The NOT in front of the
+parentheses changes the operation inside.
+
+% ===================================================================
+\section{Choosing between two wires}
+% ===================================================================
+
+Every circuit so far has the same property: its output depends only
+on its inputs right now. Change an input, wait a moment for the
+gates to settle, and the output is a function of the new inputs. A
+circuit like that is \emph{combinational}. It has no memory of what
+the inputs were a second ago.
+
+One more combinational circuit earns a name, because every
+processor is full of them. A \emph{multiplexer}, or mux, has two
+data inputs, A and B, and a select input S. When S is 0, the output
+is A. When S is 1, the output is B. It is a railway switch for
+bits, and it is three gates and a NOT:
+
+\[
+\text{out} = (\text{(NOT S) AND A}) \text{ OR } (\text{S AND B}).
+\]
+
+When S is 0, the left AND passes A and the right AND is 0. When S
+is 1, it is the other way around. This cell uses \texttt{NOT} and
+\texttt{product} from the Boolean algebra cell, and prints the
+eight-row truth table.
+
+<<py:logic-mux>>=
+def mux(s, a, b):
+    return (NOT(s) & a) | (s & b)
+
+print("s a b  out")
+for s, a, b in product((0, 1), repeat=3):
+    print(s, a, b, "", mux(s, a, b))
+@
+
+\begin{verbatim}
+s a b  out
+0 0 0  0
+0 0 1  0
+0 1 0  1
+0 1 1  1
+1 0 0  0
+1 0 1  1
+1 1 0  0
+1 1 1  1
+\end{verbatim}
+
+In the top four rows S is 0 and the output copies the A column. In
+the bottom four it copies B. A processor uses muxes to choose which
+register feeds the adder, and whether the result of an instruction
+comes from the adder or from memory.
 
 % ===================================================================
 \section{Unsigned integers}
@@ -202,12 +410,15 @@ binary point shows up, is green. An unsigned word has no sign and
 no point, so 13 is four blue bits: \bmag{1101}.
 
 Addition is the school method, in base 2. Each column sums two bits
-and a carry from the column to the right. The sum bit stays. The
-carry, 0 or 1, moves one column left. 0101 is 5 and 0011 is 3:
+and a \emph{carry} from the column to the right. The sum bit stays.
+The carry, 0 or 1, moves one column left. 0101 is 5 and 0011 is 3.
+The small top row is the carries, each written over the column it
+moves into:
 
 \begin{center}
 \ttfamily
 \begin{tabular}{r@{\,}r@{\,}r@{\,}r@{\,}r}
+{\scriptsize carry} & {\scriptsize 1} & {\scriptsize 1} & {\scriptsize 1} & \\
  & 0 & 1 & 0 & 1 \\
 + & 0 & 0 & 1 & 1 \\
 \hline
@@ -378,9 +589,10 @@ from the column to the right. The sum bit is 1 when an odd number
 of those three bits are 1. The carry out is 1 when at least two of
 them are 1. One way to build it is two half adders and an OR. The
 first half adder adds A and B. The second adds that sum to the
-carry in. The two carry bits are ORed into the carry out. A carry
-happened in the first half adder, or in the second, or in both, and
-both is still a single carry of 1.
+carry in. The two carry bits are ORed into the carry out: a carry
+happened in the first half adder or in the second. It never happens
+in both, because when the first one carries, its sum bit is 0, and
+the second has only the carry in to add to it.
 
 \begin{center}
 \scriptsize\setlength{\tabcolsep}{0.55em}
@@ -396,6 +608,14 @@ A & B & carry in & sum & carry out \\
 1 & 1 & 1 & 1 & 1 \\
 \end{tabular}
 \end{center}
+
+Here is one column of the \(5+3\) from the unsigned section, the
+twos place, as a full adder sees it. A is 0, B is 1, and the carry
+in from the ones place is 1. The first half adder adds 0 and 1: sum
+1, carry 0. The second adds that 1 to the carry in: sum 0, carry
+1. The OR of the two carries is 1. So the twos place of the answer
+is 0 and a carry of 1 goes to the fours place. The table above
+says the same in its row 0, 1, 1: sum 0, carry out 1.
 
 A ripple-carry adder is \(n\) full adders in a row. The carry out of
 one bit is the carry in of the next bit up. The lowest bit's carry
@@ -512,17 +732,18 @@ from the previous section.
 \end{center}
 
 The ones place is 1. The twos place is 0. The fours place is
-\(1+1\), so that bit is 0 and a carry goes left. The carry leaves a
-0 in the eights place, a 1 in the sixteens place, and a new bit in
-the thirty-twos place. The result is 110001, which is
-\(32 + 16 + 1 = 49\). And \(7 \times 7 = 49\).
+\(1+1\), so that bit is 0 and a carry goes left. The eights place
+is \(0+1\) plus that carry: 0, and another carry. The sixteens place
+is \(1+1\) plus the carry, which is 3: a 1, and one more carry. That
+last carry is the 1 in the thirty-twos place. The result is 110001,
+which is \(32 + 16 + 1 = 49\). And \(7 \times 7 = 49\).
 
 A Wallace tree is this idea carried as far as it will go. While any
 column still holds three or more bits, reduce every such column at
 once with full adders, and reduce a leftover pair with a half
-adder. The stages run in parallel across the columns, so the number
-of stages grows like the logarithm of the number of partial-product
-bits, and one ripple-carry addition finishes the two rows that
+adder. The stages run in parallel across the columns. Each stage
+turns every three rows into two, so the number of stages grows like
+the logarithm of the number of rows, and one ripple-carry addition finishes the two rows that
 remain. The small multiply above needed only one reduction stage
 before that final addition. A wider multiply needs more stages. The
 final addition is still the adder you already have.
@@ -670,29 +891,329 @@ The point, in every example here, was a decision made outside the
 bits. Chapter~\ref{ch:float} writes that decision into the word, as
 an exponent, and the adder and the multiplier stay the ones this
 chapter built.
+% ===================================================================
+\section{Logic that remembers}
+% ===================================================================
+
+A combinational circuit forgets. Take its inputs away and its
+answer goes too. A computer also has to hold a score between frames
+and a count between clicks. A circuit whose output depends on what
+happened before, as well as on its inputs now, is
+\emph{sequential}. The trick that gives it memory is a loop: a
+gate's output wired back into the gates that feed it.
+
+\subsection{A latch}
+
+Take two NOR gates. Each one's output is one of the other's inputs.
+The left gate's other input is R, for reset. The right gate's other
+input is S, for set. The outputs are called Q and \(\overline{Q}\),
+pronounced ``Q bar'', and in normal use \(\overline{Q}\) is the
+opposite of Q. That pair is an SR \emph{latch}: a circuit that
+holds one bit for as long as the power is on.
+
+Because the outputs feed back into the inputs, Python cannot
+compute the latch in one pass. The function below does what the
+wires do: it recomputes both gates from the current outputs, and
+keeps going until nothing changes. Then the latch has settled.
+
+<<py:logic-latch>>=
+def nor(a, b):
+    return 1 - (a | b)
+
+def sr_latch(s, r, q, qbar):
+    # Each NOR reads the other's output. Recompute
+    # both until nothing changes.
+    for _ in range(10):
+        new = nor(r, qbar), nor(s, q)
+        if new == (q, qbar):
+            return q, qbar
+        q, qbar = new
+    raise RuntimeError("the latch did not settle")
+
+q, qbar = 0, 1
+print("s r  q")
+for s, r in [(0, 0), (1, 0), (0, 0), (0, 1), (0, 0)]:
+    q, qbar = sr_latch(s, r, q, qbar)
+    print(s, r, "", q)
+@
+
+\begin{verbatim}
+s r  q
+0 0  0
+1 0  1
+0 0  1
+0 1  0
+0 0  0
+\end{verbatim}
+
+Read the third row. S and R are both 0, the same inputs as the
+first row, and Q is 1 instead of 0. The only difference is that S
+was 1 a moment ago. The latch remembered it. The fifth row is the
+same inputs again, with Q back at 0, because R cleared it.
+
+S and R both 1 at once is not allowed. Both outputs go to 0, which
+breaks the promise that \(\overline{Q}\) is the opposite of Q. If
+you then drop both to 0 together, this model never settles and
+raises its error. In real gates, which output wins depends on
+tiny differences in timing, and no one can say in advance.
+
+\subsection{A clock and a flip-flop}
+
+A latch changes the instant its inputs change. A chip with
+millions of them needs them to change together, at moments
+everyone agrees on. That agreement is the \emph{clock}: a signal
+that goes 0, 1, 0, 1 at a steady rate. In a processor it ticks a
+few billion times a second. The moment the clock goes from 0 to 1
+is its \emph{rising edge}.
+
+A D \emph{flip-flop} is a one-bit memory that listens to the clock.
+It has a data input D and an output Q. At each rising edge it
+copies D to Q, and between edges Q holds still, whatever D does.
+Inside, it is two latches in a row, arranged so that only one of
+them is open at a time, which is how it catches the value at the
+edge and no other moment. The flip-flop is the memory almost every
+chip is built from.
+
+The cell models the flip-flop one time step at a time. A
+\emph{waveform} is the record of a signal's value over time, one
+row per signal, read left to right. The cell prints the waveforms
+of the clock, D, and Q.
+
+<<py:logic-dff>>=
+def d_flip_flop(clk, d):
+    q, last = 0, 0
+    out = []
+    for c, bit in zip(clk, d):
+        if last == 0 and c == 1:   # rising edge
+            q = bit
+        last = c
+        out.append(q)
+    return out
+
+def show(name, bits):
+    print(name.ljust(4) + "".join(map(str, bits)))
+
+clk = [0, 1] * 6
+d = [0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1]
+show("clk", clk)
+show("d", d)
+show("q", d_flip_flop(clk, d))
+@
+
+\begin{verbatim}
+clk 010101010101
+d   001110001011
+q   000110000001
+\end{verbatim}
+
+Each column is one time step. The rising edges are where
+\texttt{clk} goes from 0 to 1, in columns 1, 3, 5, 7, 9, and 11,
+counting from 0. Q changes only in those columns. In column 3, D is
+1, so Q becomes 1. In column 5, D is 0, so Q drops. The 1 on D in
+column 8 comes and goes while the clock is low, and Q never sees
+it. That is the point of a clock: between edges, the inputs can
+wobble while the gates settle, and only the value at the edge
+counts.
+
+\subsection{Registers and a counter}
+
+A \emph{register} is a row of flip-flops that share one clock, so
+they hold an \(n\)-bit number and all change at the same edge.
+Feed a register's output through the adder from earlier in this
+chapter, with 1 as the other input, and wire the sum back to the
+register's input. At each rising edge the register loads its old
+value plus one. That is a counter. The cell runs the four-bit
+ripple adder 18 times, one edge each.
+
+<<py:logic-counter>>=
+count = 0
+seen = []
+for edge in range(18):
+    seen.append(count)
+    count, carry = ripple_add(count, 1, 4)
+print(*seen)
+@
+
+\begin{verbatim}
+0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 0 1
+\end{verbatim}
+
+The star in \texttt{print(*seen)} prints the list's items with
+spaces between them. After 15 the counter wraps to 0: four bits
+cannot hold 16, so the carry falls off the top, the unsigned
+overflow from earlier in this chapter. Run the adder cells first;
+this one uses \texttt{ripple\_add}.
+
+\subsection{A finite-state machine}
+
+A register can hold a number, or it can hold a \emph{state}: which
+step of a job the circuit is on. A \emph{finite-state machine} is
+a register that holds the state, plus combinational logic that
+reads the state and the inputs and decides the next state. At each
+clock edge the register loads that decision. ``Finite'' means
+there is a fixed list of states.
+
+A coin-operated turnstile is the classic example. It has two
+states, locked and unlocked, and two inputs, a coin and a push.
+A coin unlocks it. A push on an unlocked turnstile lets one person
+through and locks it again. A push on a locked one does nothing,
+and a second coin is kept. The table of next states is the whole
+design, so the program is that table.
+
+<<py:logic-turnstile>>=
+NEXT = {
+    ("locked", "coin"): "unlocked",
+    ("locked", "push"): "locked",
+    ("unlocked", "coin"): "unlocked",
+    ("unlocked", "push"): "locked",
+}
+
+state = "locked"
+for event in ["push", "coin", "coin", "push", "push"]:
+    state = NEXT[(state, event)]
+    print(event.ljust(5), "->", state)
+@
+
+\begin{verbatim}
+push  -> locked
+coin  -> unlocked
+coin  -> unlocked
+push  -> locked
+push  -> locked
+\end{verbatim}
+
+In hardware the two states are one flip-flop, 0 for locked and 1
+for unlocked, and the table becomes a truth table with two input
+columns and one output column. Work it out and the next state is
+\texttt{coin OR (state AND NOT push)}, if a coin and a push never
+arrive on the same edge. A traffic light, a game's menu screens,
+and the part of a processor that fetches and runs instructions are
+all finite-state machines.
+
+% ===================================================================
+\section{Simulating and testing a circuit}
+% ===================================================================
+
+Every cell in this chapter is a \emph{simulation}: a program that
+computes what a circuit's wires would carry, without building the
+circuit. Chip designers simulate before they build, because a
+mistake found in simulation costs an afternoon and a mistake found
+in silicon can cost months and the price of a new set of masks.
+
+They do not describe their circuits in Python. They write them in a
+\emph{hardware description language}, or HDL, a language whose
+text describes wires, gates, and registers instead of steps to run
+one after another. Verilog and VHDL are the two that most chips
+are written in. A simulator such as Icarus Verilog runs the
+description, and a viewer such as GTKWave draws its waveforms, the
+same rows of 0s and 1s the flip-flop cell printed, as lines that
+step up and down. Chapter~\ref{ch:hw} writes the half adder, the
+full adder, a flip-flop, and a finite-state machine in Verilog.
+
+The circuit under test is called the design. A \emph{testbench} is
+the code around it that drives its inputs and checks its outputs.
+It is a test in the sense of Chapter~\ref{ch:tdd}, aimed at a
+circuit. A four-bit adder has two inputs of 16 values each, so it
+has 256 cases, and a testbench can try every one. The one below
+compares \texttt{ripple\_add} with Python's own \texttt{+}, which
+plays the part of the reference: an answer you already trust.
+
+<<py:logic-testbench>>=
+def adder_testbench(width):
+    top = 1 << width          # 16 values in 4 bits
+    fails = 0
+    for a in range(top):
+        for b in range(top):
+            total = a + b
+            want = (total % top, total // top)
+            got = ripple_add(a, b, width)
+            if got != want:
+                fails += 1
+                if fails <= 3:
+                    print("FAIL", a, "+", b,
+                          "got", got, "want", want)
+    print(top * top - fails, "of", top * top,
+          "cases pass")
+    return fails == 0
+
+adder_ok = adder_testbench(4)
+@
+
+It prints \texttt{256 of 256 cases pass}. The expected pair is the
+sum's low four bits, \texttt{total \% top}, and the carry,
+\texttt{total // top}, which is 1 exactly when the sum is 16 or
+more. If \texttt{ripple\_add} had a broken carry, the first three
+failures would print with the inputs that caused them, which is
+where you would start debugging.
+
+\maxim{When a circuit has few enough inputs to try them all, try them all.}
+
+A 64-bit adder has \(2^{128}\) cases, and no computer will finish
+that list. There, a testbench tries the corners (0, the largest
+value, the carry chain that ripples the whole width) and a great
+many random pairs, and a \emph{test plan} written before the
+testing says which cases matter. The author's work log, the one
+Chapter~\ref{ch:scrim} rebuilds, had a purpose word for each part
+of that job: \texttt{spec}, \texttt{testplan}, \texttt{verif},
+\texttt{debug}, and \texttt{regression}, the run of every old test
+after every change.
+
+% WORKBENCH: Ch44.1 (the author's experience with hardware description
+% languages or hardware teams) is not answered yet. A box on writing
+% testbenches, or on a bug a testbench caught, would go here, from
+% doc/answers.md only.
 
 % ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch42-logic}{Finish ripple add so five plus three, in four bits, is eight with no carry.}
+\notebooklink{ch42-logic}{Finish the ripple-carry adder so the testbench passes all 256 four-bit cases.}
 
-The complete program prints the checks from this chapter. The
-started program has the gates, the encodings, the half and full
-adders, and the Wallace reducer. Finish \texttt{ripple\_add} so
-that \texttt{ripple\_add(5, 3, 4)} returns 8 and a carry of 0.
-Finish \texttt{q\_mul} so that the Q4.4 product of 3.5 and 0.5 is
-the encoding of 1.75. The multiply is the Wallace function already
-in the file, followed by a shift of \texttt{frac} bits.
+The lab is one file, \texttt{arithmetic.py}. The complete copy runs
+this chapter's gates, encodings, adders, Wallace multiplier, and
+fixed-point product, then the adder testbench. From the top of the
+repository:
+
+\begin{verbatim}
+$ cd labs/ch42-logic/projects
+$ python3 complete/arithmetic.py
+\end{verbatim}
+
+Its last line is \texttt{256 of 256 cases pass}, and it exits with
+status 0. The started copy has everything except the body of
+\texttt{ripple\_add}, which returns \texttt{(0, 0)}. Run
+\texttt{python3 started/arithmetic.py} and the testbench fails:
+
+\begin{verbatim}
+FAIL 0 + 1 got (0, 0) want (1, 0)
+FAIL 0 + 2 got (0, 0) want (2, 0)
+FAIL 0 + 3 got (0, 0) want (3, 0)
+1 of 256 cases pass
+\end{verbatim}
+
+The one case that passes is \(0 + 0\), which the stub gets right by
+accident. The program exits with status 1, so \texttt{echo \$?}
+right after it prints 1. Finish \texttt{ripple\_add}: chain
+\texttt{full\_adder} from bit 0 up to bit \texttt{width - 1},
+pass each carry out to the next bit's carry in, and return the sum
+and the last carry. You are done when the started copy prints
+\texttt{256 of 256 cases pass} and \texttt{echo \$?} prints 0.
 
 <<project:labs/ch42-logic/README.md>>=
-# Lab: an adder and a fixed-point product
+# Lab: a four-bit adder and its testbench
 
     python3 labs/ch42-logic/projects/complete/arithmetic.py
+    python3 labs/ch42-logic/projects/started/arithmetic.py
+    echo $?
 
-Finish `ripple_add` and `q_mul` in `projects/started/arithmetic.py`.
-`ripple_add(5, 3, 4)` returns `(8, 0)`.
-`q_mul(to_q(3.5, 4), to_q(0.5, 4), 4)` returns `to_q(1.75, 4)`.
+Finish `ripple_add` in `projects/started/arithmetic.py`.
+Chain `full_adder` from bit 0 to bit `width - 1`, feeding
+each carry out into the next carry in. Return
+`(sum, carry_out)`. `ripple_add(5, 3, 4)` is `(8, 0)`.
+
+The testbench at the end of the file tries all 256 pairs
+of four-bit numbers. Done means `256 of 256 cases pass`
+and exit status 0.
 
 Notebook: `notebooks/ch42-logic.ipynb`.
 @
@@ -706,6 +1227,10 @@ Notebook: `notebooks/ch42-logic.ipynb`.
 <<py:wallace>>
 <<py:qpoint>>
 <<py:fixed>>
+<<py:logic-testbench>>
+
+import sys
+sys.exit(0 if adder_ok else 1)
 @
 
 <<project:labs/ch42-logic/projects/started/arithmetic.py>>=
@@ -715,25 +1240,41 @@ Notebook: `notebooks/ch42-logic.ipynb`.
 <<py:half-full>>
 <<py:wallace>>
 <<py:qpoint>>
+<<py:fixed>>
 
 def ripple_add(a, b, width):
-    # TODO: chain full_adder from bit 0 up through width-1.
-    # Return (sum, carry_out). 5 + 3 in 4 bits is (8, 0).
+    # TODO: chain full_adder from bit 0 up through
+    # width - 1, feeding each carry out into the next
+    # carry in. Return (sum, carry_out).
+    # 5 + 3 in 4 bits is (8, 0).
     return 0, 0
 
-def q_mul(a, b, frac):
-    # TODO: wallace(a, b, width), then shift right by frac.
-    return 0
+<<py:logic-testbench>>
 
-print("TODO 5 + 3:", ripple_add(5, 3, 4))
-print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
+import sys
+sys.exit(0 if adder_ok else 1)
 @
 
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
 
-<<quiz:ch23-demorgan>>=
+<<quiz:logic-truth-table>>=
+{
+  "question": "How many rows does the truth table of a gate with three inputs have?",
+  "choices": [
+    "3",
+    "6",
+    "8",
+    "9"
+  ],
+  "answer": 2,
+  "hint": "Each input is 0 or 1, independently of the others.",
+  "context": "Each input doubles the number of rows: 2 times 2 times 2 is 8. That is why a three-input identity can be checked on every row."
+}
+@
+
+<<quiz:logic-demorgan>>=
 {
   "question": "NOT (A AND B) matches which expression?",
   "choices": [
@@ -748,7 +1289,7 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 }
 @
 
-<<quiz:ch23-twos>>=
+<<quiz:logic-twos>>=
 {
   "question": "Which 4-bit pattern is -5 in two's complement?",
   "choices": [
@@ -763,7 +1304,7 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 }
 @
 
-<<quiz:ch23-adder>>=
+<<quiz:logic-adder>>=
 {
   "question": "What does a full adder take that a half adder does not?",
   "choices": [
@@ -778,12 +1319,12 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 }
 @
 
-<<quiz:ch23-wallace>>=
+<<quiz:logic-wallace>>=
 {
   "question": "How does a Wallace tree combine the partial products?",
   "choices": [
     "It adds one row at a time and waits for that row's carry to finish before the next row",
-    "It reduces every column at once with full adders until two rows remain, then one ordinary addition finishes the product",
+    "It reduces all columns at once until two rows remain, then adds them",
     "It looks the product up in a table of every pair",
     "It shifts the binary point and does not add"
   ],
@@ -793,7 +1334,7 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 }
 @
 
-<<quiz:ch23-fixed>>=
+<<quiz:logic-fixed>>=
 {
   "question": "Two unsigned Q4.4 numbers are multiplied, four bits after the binary point. What happens to the integer product?",
   "choices": [
@@ -808,15 +1349,48 @@ print("TODO 3.5 * 0.5:", q_mul(to_q(3.5, 4), to_q(0.5, 4), 4))
 }
 @
 
+<<quiz:logic-flip-flop>>=
+{
+  "question": "A D flip-flop's input D goes to 1 and back to 0 while the clock stays at 0. What does Q do?",
+  "choices": [
+    "It follows D up and back down",
+    "It goes to 1 and stays there",
+    "Nothing. It changes only at a rising edge of the clock",
+    "It goes to 0, whatever it was before"
+  ],
+  "answer": 2,
+  "hint": "Look at column 8 of the waveform in the flip-flop cell.",
+  "context": "A flip-flop copies D to Q only when the clock goes from 0 to 1. Between edges D can change freely, which gives the gates in front of it time to settle. A latch, by contrast, can change whenever its inputs do."
+}
+@
+
+<<quiz:logic-testbench>>=
+{
+  "question": "Why can the lab's testbench check every case, when a testbench for a 64-bit adder cannot?",
+  "choices": [
+    "Python is too slow for 64 bits",
+    "A four-bit adder has 16 times 16, or 256, input pairs; a 64-bit adder has 2 to the 128th",
+    "A 64-bit adder has no carry",
+    "Testbenches only work on combinational circuits"
+  ],
+  "answer": 1,
+  "hint": "Count the pairs of inputs. Each n-bit input has 2 to the n values.",
+  "context": "For a wide adder, a testbench tries the corner cases and many random pairs instead, and a test plan says which cases matter."
+}
+@
+
 % ===================================================================
 \section{For more information}
 % ===================================================================
 
 Boole's book is the algebra, Shannon's paper is the moment that
-algebra became relays, and Wallace's paper is the multiplier. A
-computer-organization textbook, Hennessy and Patterson's
-\emph{Computer Organization and Design} among them, draws the same
-adder and the same tree at the scale of a whole processor.
+algebra became relays, and Wallace's paper is the multiplier. Harris
+and Harris, \emph{Digital Design and Computer Architecture}, starts
+from the transistor and the gate, as this chapter did, and goes on
+through latches, flip-flops, finite-state machines, Verilog and
+VHDL, all the way to a processor. Hennessy and Patterson's
+\emph{Computer Organization and Design} draws the same adder and
+the same multiplier at the scale of a whole processor.
 Chapter~\ref{ch:float} is the next thing this book does with the
 circuits, and Chapter~\ref{ch:hw} writes them in Verilog.
 
@@ -825,31 +1399,51 @@ circuits, and Chapter~\ref{ch:hw} writes them in Verilog.
 \begin{itemize}
 \item George Boole, \emph{An Investigation of the Laws of Thought}, 1854.
 \item Augustus De Morgan, \emph{Formal Logic}, 1847.
-\item Claude E. Shannon, ``A Symbolic Analysis of Relay and Switching Circuits,'' \emph{Transactions of the AIEE}, vol. 57, 1938. The work is his 1937 master's thesis.
+\item Claude E. Shannon, ``A Symbolic Analysis of Relay and Switching Circuits,'' \emph{Transactions of the AIEE}, vol. 57, 1938. The work is his 1937 master's thesis. Its algebra writes 0 for a closed circuit.
 \item C. S. Wallace, ``A Suggestion for a Fast Multiplier,'' \emph{IEEE Transactions on Electronic Computers}, vol. EC-13, 1964.
+\item JEDEC, JESD8C.01, \emph{Interface Standard for Nominal 3~V/3.3~V Supply Digital Integrated Circuits}, 2007. The 0.8-volt and 2.0-volt input levels.
+\item David Money Harris and Sarah L. Harris, \emph{Digital Design and Computer Architecture}, Morgan Kaufmann.
 \end{itemize}
 
 \subsection{Glossary}
 
 \paragraph{AND.} A boolean operation that is 1 only when both inputs are 1.
+\paragraph{Boolean algebra.} The rules for rewriting an expression of AND, OR, and NOT into another one with the same truth table.
 \paragraph{Carry.} The bit a column of an addition passes to the next column on the left.
+\paragraph{Clock.} A signal that goes 0, 1, 0, 1 at a steady rate. Flip-flops change at its rising edge, the moment it goes from 0 to 1.
+\paragraph{CMOS.} Complementary metal-oxide-semiconductor: building gates from pairs of n-type and p-type transistors, so that exactly one path to the supply or to ground is open.
+\paragraph{Combinational circuit.} A circuit whose output depends only on its inputs at the moment, with no memory.
 \paragraph{De Morgan's theorem.} NOT (A AND B) equals (NOT A) OR (NOT B), and NOT (A OR B) equals (NOT A) AND (NOT B).
+\paragraph{Finite-state machine.} A register holding a state, plus combinational logic that chooses the next state from the state and the inputs.
 \paragraph{Fixed-point number.} An integer together with an agreed place for the binary point. The point does not move. A sum is an integer sum. A product is an integer product followed by a shift that puts the point back.
+\paragraph{Flip-flop.} A one-bit memory that copies its input to its output at a clock's rising edge and holds it until the next one.
 \paragraph{Full adder.} A circuit that adds three bits, two of them the column and one a carry in, and returns a sum bit and a carry out.
+\paragraph{Gate.} A small circuit that computes one boolean operation, such as AND or NAND.
 \paragraph{Half adder.} A circuit that adds two bits and returns a sum bit and a carry bit. It has no carry in. The sum is XOR. The carry is AND.
+\paragraph{Hardware description language (HDL).} A language whose text describes wires, gates, and registers. Verilog and VHDL are the common ones.
+\paragraph{Identity.} A rule of boolean algebra that holds for every input.
+\paragraph{Latch.} A circuit that holds one bit by feeding its gates' outputs back into their inputs. It changes whenever its inputs say to, with no clock edge.
+\paragraph{Multiplexer.} A circuit that copies one of its data inputs to its output, chosen by a select input.
 \paragraph{NAND.} NOT AND. It is 0 only when both inputs are 1. NAND alone can build NOT, AND, and OR.
 \paragraph{NOR.} NOT OR. It is 1 only when both inputs are 0. NOR alone can build the other operations too.
 \paragraph{NOT.} A boolean operation that flips 0 and 1.
 \paragraph{One's complement.} A signed encoding that forms a negative by flipping every bit. It has two zeros, and addition feeds a carry off the top back into the low bit.
 \paragraph{OR.} A boolean operation that is 1 when at least one input is 1.
+\paragraph{Register.} A row of flip-flops that share a clock and hold one number.
+\paragraph{Sequential circuit.} A circuit whose output depends on what happened before as well as on its inputs now. It contains memory.
+\paragraph{Simulation.} A program that computes what a circuit's wires would carry, without building the circuit.
+\paragraph{Testbench.} The code that drives a simulated design's inputs and checks its outputs.
+\paragraph{Transistor.} A switch controlled by a voltage. An n-type conducts when its control input is 1, a p-type when it is 0.
+\paragraph{Truth table.} A table with one row for every combination of a circuit's inputs, and its output for each.
 \paragraph{Two's complement.} A signed encoding that forms a negative by flipping every bit and adding one. It has one zero. Addition is the unsigned addition, and the carry off the top is discarded. The top bit has weight \(-(2^{n-1})\).
 \paragraph{Unsigned integer.} A row of bits whose places are worth \(1, 2, 4, 8\), and so on, with no sign. \(n\) bits hold 0 through \(2^n - 1\).
 \paragraph{Wallace tree.} A multiplier that reduces partial-product columns with full adders, every column at once, until two rows remain, then adds those rows with an ordinary adder.
+\paragraph{Waveform.} The record of a signal's value over time, drawn or printed one row per signal.
 \paragraph{XOR.} Exclusive or. It is 1 when its inputs differ. It is the sum bit of a half adder.
 
 <<beamer:ch42>>=
 \title{Boolean logic and integer arithmetic}
-\subtitle{From one gate to a multiplier}
+\subtitle{From one gate to a multiplier, and a bit of memory}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
 \begin{frame}
@@ -857,8 +1451,9 @@ circuits, and Chapter~\ref{ch:hw} writes them in Verilog.
 \end{frame}
 \begin{frame}{Gates}
   \begin{itemize}
-    \item AND, OR, NOT, XOR, NAND, NOR. The table is the definition.
-    \item NAND alone builds NOT, AND, and OR.
+    \item A bit is a voltage: low is 0, high is 1.
+    \item CMOS builds NAND from four transistors.
+    \item The truth table is the definition. NAND alone builds the rest.
     \item De Morgan: push NOT inward, and swap AND with OR.
   \end{itemize}
 \end{frame}
@@ -881,6 +1476,19 @@ circuits, and Chapter~\ref{ch:hw} writes them in Verilog.
     \item Fixed point is an integer plus an agreed binary point.
     \item A product shifts back by the number of fraction bits.
     \item The next chapter stores the point's position in an exponent.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Memory}
+  \begin{itemize}
+    \item A latch is gates in a loop. It holds a bit.
+    \item A flip-flop changes only at the clock's rising edge.
+    \item Registers, counters, and finite-state machines are flip-flops plus logic.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Test every case}
+  \begin{itemize}
+    \item A testbench drives a design's inputs and checks its outputs.
+    \item A four-bit adder has 256 cases. Try them all.
   \end{itemize}
 \end{frame}
 \end{document}
