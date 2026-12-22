@@ -95,9 +95,9 @@ Chapters 2 and 4.
   2026-12-21). Chapters hold `% WORKBENCH:` comments where an author
   story would fit; fill them from new answers as he gives them.
   Ch49 attributes opinions to the author (a "real science" second
-  subject, avoiding an AI degree, when to do a PhD, when to leave a
-  company) that are not in `doc/answers.md`; they await his
-  confirmation.
+  subject, avoiding an AI degree, when to do a PhD) that are not in
+  `doc/answers.md`; they await his confirmation. When to leave a
+  company is confirmed, with his corollary (2026-12-21).
 - The agents chapter: LLM basics, prompt injection, academic integrity,
   age limits on hosted tools, a tutor that calls a local model, and the
   saved-context lab with llama.cpp.
