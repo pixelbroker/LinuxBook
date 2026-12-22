@@ -418,6 +418,29 @@ lead. A year on the calendar is a weak reason by itself.
 
 \maxim{Stay through a shipped product; move when the work leaves the leading edge, or when the only step up is a job you do not want.}
 
+There is a second side to that rule: the leading edge sometimes
+moves inside the company you are already in. Intel's first products,
+in 1969, were memory chips; its first microprocessor, the 4004, came
+in 1971, and microprocessors became the company. Microsoft's first
+product, in 1975, was a BASIC interpreter for the Altair computer.
+NVIDIA's GPUs were built to draw graphics; in 2006 NVIDIA introduced
+CUDA, which let the same chips run general programs, and that is the
+road that led to the AI accelerators of Chapter~\ref{ch:ai}. In each
+case, staying turned out to be the move, because the company jumped.
+The author puts it this way:
+
+<<workbench:path-jump>>=
+{
+  "title": "when the edge moves",
+  "body": "Many of the most successful companies originally set out to do something very different from what ended up making them enormously successful. Intel originally started out making memory chips before making microprocessors. Microsoft originally made BASIC interpreters. NVIDIA's GPUs originally were graphics processors and not general-purpose parallel processors or AI accelerators.\n\nIf you are lucky you will be at a company that is nimble enough to see when a new leading edge is coming and make that jump, and sometimes you have to be the one to make that jump."
+}
+@
+
+So before you decide the work has left the leading edge, ask whether
+the edge is about to move toward something your company already
+knows how to build, and whether you could be one of the people who
+helps it get there.
+
 % ===================================================================
 \section{The last page}
 % ===================================================================
@@ -737,6 +760,16 @@ chapters to revisit for each kind of work.
   Chapter~\ref{ch:firms}: the degrees, the jobs, and the companies.
 \item Chapter~\ref{ch:eng}, Chapter~\ref{ch:webapps}, and
   Chapter~\ref{ch:arch}.
+\item Intel, ``The Story of the Intel 4004'': Intel's first product,
+  the 3101 memory chip, came less than a year after the company
+  started; the 4004 was finished in early 1971.
+  \url{https://www.intel.com/content/www/us/en/history/museum-story-of-intel-4004.html}
+\item Microsoft, ``Microsoft is born'' (1975): the company began by
+  writing software, a BASIC interpreter, for the Altair 8800.
+  \url{https://news.microsoft.com/announcement/microsoft-is-born/}
+\item NVIDIA, ``About CUDA.'' CUDA was announced in November 2006
+  with the GeForce 8800.
+  \url{https://developer.nvidia.com/about-cuda}
 \item The advice in this chapter is the author's opinion; the
   author's own account of his career as an individual contributor
   and lead is in Chapter~\ref{ch:roles}, and his account of choosing

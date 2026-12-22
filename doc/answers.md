@@ -294,3 +294,20 @@ regular expressions which (if you know what you're doing) can be plain
 text, too. In practice it was 90% plain text." He used a package that
 replaces a fatal `rm` with a trash-can `rm`, and an alias `blam` for
 `/bin/rm -r <path>`.
+
+## Ch49 Choosing your path: a corollary to leaving (2026-12-21)
+
+The author confirmed that you should leave a company when the work
+leaves the leading edge, and added a corollary, in his words: "Many of
+the most successful companies originally set out to do something very
+different from what ended up making them enormously successful. Intel
+originally started out making memory chips before making
+microprocessors. Microsoft originally made BASIC interpreters.
+NVIDIA's GPUs originally were graphics processors and not
+general-purpose parallel processors or AI accelerators. If you are
+lucky you will be at a company that is nimble enough to see when a new
+leading edge is coming and make that jump, and sometimes you have to
+be the one to make that jump."
+
+Still unconfirmed in Ch49: the "real science" second subject, avoiding
+an AI degree, and when to do a PhD.
