@@ -422,6 +422,690 @@ written.
 @
 
 % ===================================================================
+\section{grep, worked examples}
+% ===================================================================
+
+So far \texttt{grep} has kept whole lines of a log. Most of the time
+you want something smaller: every name in your notes, every date on
+a flyer, every link in a page you saved. This section works through
+those, one small file each. Each example runs a pattern, shows what
+it prints, and then shows what it missed or caught by mistake,
+because that is where the real work is.
+
+The files are in \texttt{labs/ch04-text/projects/complete/samples/}
+after \texttt{make labs}. Everyone in them is made up except three
+long-famous people: Ada Lovelace, Charles Babbage, and Grace Hopper.
+The phone numbers use 555-0100 to 555-0199, a block the North
+American numbering plan keeps for fiction, and the web addresses use
+\texttt{example.com}, \texttt{example.org}, \texttt{example.net}, and
+names ending in \texttt{.example}, which RFC~2606 reserves for
+examples. Each script below takes a folder as its argument and
+uses \texttt{samples/} if you give none.
+
+Here are the options this section uses, all of them in GNU
+\texttt{grep} and most of them in every \texttt{grep}:
+
+\begin{itemize}
+\item \texttt{-E} reads the pattern as extended (ERE), as above.
+\item \texttt{-i} ignores case; \texttt{-w} matches whole words only.
+\item \texttt{-n} puts the line number in front of each line.
+\item \texttt{-c} prints how many lines matched, not the lines.
+\item \texttt{-o} prints only the matching text, each match on a line
+of its own, instead of the whole line.
+\item \texttt{-v} inverts: it keeps the lines that do \emph{not} match.
+\item \texttt{-l} prints only the names of the files that match.
+\item \texttt{-r} searches every file in a folder and the folders
+inside it.
+\item \texttt{-H} and \texttt{-h} turn the file name in front of each
+line on and off.
+\item \texttt{-A 2}, \texttt{-B 2}, and \texttt{-C 2} add two lines of
+context after, before, or on both sides of each match.
+\item \texttt{-F} reads the pattern as fixed text, not a regular
+expression; \texttt{-P} reads it as a Perl-style pattern (below).
+\end{itemize}
+
+\texttt{grep} also tells a script what happened through its
+\emph{exit status}, the number every command hands back when it
+ends: 0 if some line matched, 1 if none did, 2 for an error such as
+a missing file.
+
+\subsection{Proper names, by capitalization}
+
+Say you want every person named in a set of notes. A name in English
+is usually two words that start with a capital letter. The author's
+quick pattern for that, written off the top of his head, is
+\texttt{[A-Z][a-z]+\textbackslash s+[A-Z][a-z]+\textbackslash s+}.
+Read it in pieces: a capital, \texttt{[A-Z]}; one or more lowercase
+letters, \texttt{[a-z]+}; one or more \emph{whitespace} characters
+(spaces or tabs), \texttt{\textbackslash s+}; then a second
+capitalized word and more whitespace. Here is the sample:
+
+<<text:txt-names-sample>>=
+Ada Lovelace published a program in 1843.
+She wrote it for an engine by Charles Babbage
+that was never finished. Grace B. Hopper wrote
+one of the first compilers. Maya O'Brien met
+Sam McDonald at the library. The Cat in the Hat
+sits on a shelf next to Ana-Lucía Reyes.
+On Monday Ravi Patel thanked Ada Lovelace.
+@
+
+The script keeps the pattern in a shell variable, \texttt{p}, so it
+is typed once. The double quotes around \texttt{"\$p"} hand it to
+\texttt{grep} unchanged:
+
+<<bash:grep-names-quick>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+p='[A-Z][a-z]+\s+[A-Z][a-z]+\s+'
+echo "== no -E: the + is a plain character =="
+grep -c "$p" names.txt
+echo "== -E -n: the lines that match =="
+grep -nE "$p" names.txt
+echo "== -E -o: only the matches, spaces shown as _ =="
+grep -oE "$p" names.txt | tr ' ' '_'
+@
+
+<<text:txt-grep-names-quick-out>>=
+== no -E: the + is a plain character ==
+0
+== -E -n: the lines that match ==
+1:Ada Lovelace published a program in 1843.
+5:Sam McDonald at the library. The Cat in the Hat
+7:On Monday Ravi Patel thanked Ada Lovelace.
+== -E -o: only the matches, spaces shown as _ ==
+Ada_Lovelace_
+The_Cat_
+On_Monday_
+Ravi_Patel_
+@
+
+Without \texttt{-E}, \texttt{grep} looked for a real plus sign and
+found nothing: the basic-and-extended trap from earlier in the
+chapter, with no error to warn you. With \texttt{-E}, three lines
+match. The \texttt{-n} output shows whole lines, which tells you
+\emph{where} but not \emph{what}. \texttt{-o} shows what: four
+matches, each on its own line, and the \texttt{tr} makes the spaces
+visible. Every match ends in a space, because the last
+\texttt{\textbackslash s+} asked for one.
+
+That last \texttt{\textbackslash s+} is also why the list is short.
+\texttt{grep} reads one line at a time and never sees the line break,
+so \texttt{Charles Babbage}, at the end of line~2, has nothing after
+it, and \texttt{\textbackslash s+} needs at least one space. The
+second \texttt{Ada Lovelace} is followed by a period, not a space.
+Both are missed. Two matches are wrong: \texttt{The Cat} and
+\texttt{On Monday} are capitalized pairs, but they are not people.
+And four real names never had a chance: \texttt{Grace B. Hopper} has
+an initial, \texttt{O'Brien} has an apostrophe, \texttt{McDonald} has
+a capital inside it, and \texttt{Ana-Lucía} has a hyphen and an
+accent.
+
+<<quiz:text-trailing-space>>=
+{
+  "question": "Why does [A-Z][a-z]+\\s+[A-Z][a-z]+\\s+ miss a name at the end of a line?",
+  "choices": [
+    "grep skips the last word of each line",
+    "The final \\s+ needs a space after the name",
+    "[A-Z] matches only the first letter of a line",
+    "-E turns \\s into the letter s"
+  ],
+  "answer": 1,
+  "hint": "grep never sees the newline, and + means at least one.",
+  "context": "End the pattern with a word boundary, \\b, or with nothing at all, and the name at the end of the line is found."
+}
+@
+
+Fix the end first. One choice is to drop the trailing
+\texttt{\textbackslash s+}. A better one ends the pattern with
+\texttt{\textbackslash b}, a \emph{word boundary}. It matches no
+character at all: it matches the place between a letter, digit, or
+underscore and anything else, or the start or end of the line.
+\texttt{\textbackslash<} and \texttt{\textbackslash>} are the
+same idea, the start and the end of a word.
+
+<<bash:grep-names-boundary>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+echo "== the trailing space dropped =="
+grep -oE '[A-Z][a-z]+\s+[A-Z][a-z]+' names.txt
+echo "== ending at a word boundary instead =="
+grep -oE '[A-Z][a-z]+\s+[A-Z][a-z]+\b' names.txt
+@
+
+<<text:txt-grep-names-boundary-out>>=
+== the trailing space dropped ==
+Ada Lovelace
+Charles Babbage
+Sam Mc
+The Cat
+On Monday
+Ravi Patel
+Ada Lovelace
+== ending at a word boundary instead ==
+Ada Lovelace
+Charles Babbage
+The Cat
+On Monday
+Ravi Patel
+Ada Lovelace
+@
+
+Dropping the space found Babbage and the second Lovelace, and it
+also found \texttt{Sam Mc}: \texttt{[a-z]+} stopped at the capital D,
+and nothing said the word had to end there. The word boundary does
+say so. Between \texttt{c} and \texttt{D} there is no boundary, both
+are letters, so \texttt{Sam Mc} is refused.
+
+Two of the pieces you have used are GNU extensions:
+\texttt{\textbackslash s} and \texttt{\textbackslash b} (with
+\texttt{\textbackslash<} and \texttt{\textbackslash>}) work in
+GNU \texttt{grep} and \texttt{sed}, but the POSIX standard, which
+every Unix \texttt{grep} follows, has no word boundary at all, and
+spells whitespace with a \emph{character class}: a name between
+\texttt{[:} and \texttt{:]} for a set of characters, used inside
+the brackets of a pattern. The brackets look doubled because the
+class \texttt{[:upper:]} goes inside an ordinary bracket list, which
+can hold more, as the last line shows:
+
+<<text:posix-classes>>=
+[[:space:]]   whitespace: space, tab, newline
+[[:upper:]]   a capital letter
+[[:lower:]]   a small letter
+[[:alpha:]]   any letter
+[[:digit:]]   a digit, 0 to 9
+[[:alnum:]]   a letter or a digit
+[[:upper:]0-9]  a capital or a digit
+@
+
+The classes matter for a reason beyond the standard. Which characters
+count as letters depends on your \emph{locale}, the setting that tells
+programs your language and how your text is encoded. Run
+\texttt{locale} to see yours; a desktop Linux usually says
+\texttt{en\_US.UTF-8} or \texttt{C.UTF-8}, and \texttt{UTF-8} is the
+encoding that has room for \texttt{í} and every other letter. In a
+UTF-8 locale, the class \texttt{[:lower:]} includes \texttt{í};
+\texttt{[a-z]} never does, because a range means the characters
+between \texttt{a} and \texttt{z} in the order of their codes, and
+\texttt{í} is far past \texttt{z}. (On older systems, some locales
+went further and let \texttt{[a-z]} follow dictionary order, which
+slipped capital letters into it. Current GNU tools compare codes, but
+the class names say what you mean on every system.)
+
+So here is a wider name word, built from classes and kept in the
+variable \texttt{w}: a capital, then any letters, apostrophes, or
+hyphens, ending in a lowercase letter. A hyphen goes last in the
+brackets so it is a plain hyphen, not a range. The name is two such
+words, with an optional initial between them:
+
+<<bash:grep-names-wider>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+w="[[:upper:]][[:alpha:]'-]*[[:lower:]]"
+name="$w( [[:upper:]]\.)? $w"
+echo "== a wider name =="
+grep -oE "$name" names.txt
+echo "== the same, in the C locale =="
+LC_ALL=C grep -oE "$name" names.txt | grep Reyes \
+  || echo "(no Reyes)"
+echo "== counted, after a stop list =="
+grep -oE "$name" names.txt | grep -vE '^(The|On) ' \
+  | sort | uniq -c | sort -rn
+@
+
+<<text:txt-grep-names-wider-out>>=
+== a wider name ==
+Ada Lovelace
+Charles Babbage
+Grace B. Hopper
+Maya O'Brien
+Sam McDonald
+The Cat
+Ana-Lucía Reyes
+On Monday
+Ravi Patel
+Ada Lovelace
+== the same, in the C locale ==
+(no Reyes)
+== counted, after a stop list ==
+      2 Ada Lovelace
+      1 Sam McDonald
+      1 Ravi Patel
+      1 Maya O'Brien
+      1 Grace B. Hopper
+      1 Charles Babbage
+      1 Ana-Lucía Reyes
+@
+
+The variable \texttt{w} is in double quotes because it holds an
+apostrophe; \texttt{name} pastes two copies of it around
+an optional group: a space, a capital, and a real dot,
+\texttt{\textbackslash.}. Every real name is found now. Ending \texttt{w} in a
+lowercase letter does the boundary's job: a word cannot stop at
+\texttt{Mc}.
+
+Setting \texttt{LC\_ALL=C} in front of a command runs that one
+command in the plain C locale, where a letter is one of the 52 in
+\texttt{A} to \texttt{Z} and \texttt{a} to \texttt{z}. There
+\texttt{í} is not a letter, and \texttt{Ana-Lucía Reyes} disappears.
+If a script finds names on your machine and not on a friend's, ask
+which locale each of you has.
+
+\texttt{The Cat} and \texttt{On Monday} are still there, and no
+pattern based on capitals can tell them from \texttt{Ada Lovelace}.
+The last pipeline removes them with a \emph{stop list}, words you
+know are not names: \texttt{grep -vE '\^{}(The|On) '} drops every
+match that begins with \texttt{The} or \texttt{On}. Then
+\texttt{sort | uniq -c | sort -rn} counts, as with the words of the
+essay. A stop list grows with your files, and it will always miss
+something: the pattern cannot see a name broken across two lines, a
+person called \texttt{Grace} alone, or a band called \texttt{The
+Who}.
+
+\maxim{A pattern finds text shaped like a name; only a reader knows whether it is one.}
+
+\subsection{Dates}
+
+Dates come in more shapes than names. This flyer has three:
+\emph{ISO 8601} dates, year first (\texttt{2026-12-22}), the order
+that sorts correctly as text; US dates, month first
+(\texttt{12/22/2026}); and dates written out
+(\texttt{December 22, 2026}). It also has three traps.
+
+<<text:txt-dates-sample>>=
+Robotics club: 2026-12-22, room 105
+Bake sale moved to 12/22/2026, in the gym.
+Field trip: December 22, 2026.
+Science fair 1/9/2027; forms due Jan 4, 2027.
+The form's example date is 9999-99-99.
+Make-up test 2026-02-30, says the flyer.
+Locker code 12/34/5678, do not share.
+@
+
+<<bash:grep-dates>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+echo "== ISO, year first =="
+grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' dates.txt
+echo "== US, month first =="
+grep -oE '[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}' dates.txt
+echo "== written out =="
+m='(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
+grep -oE "$m[a-z]* [0-9]{1,2}, [0-9]{4}" dates.txt
+@
+
+<<text:txt-grep-dates-out>>=
+== ISO, year first ==
+2026-12-22
+9999-99-99
+2026-02-30
+== US, month first ==
+12/22/2026
+1/9/2027
+12/34/5678
+== written out ==
+December 22, 2026
+Jan 4, 2027
+@
+
+\texttt{\{4\}} means exactly four and \texttt{\{1,2\}} means one or
+two, so the US pattern takes \texttt{1/9/2027} as well as
+\texttt{12/22/2026}. The written-out pattern is an
+\emph{alternation}, a list of choices split by \texttt{|}, in
+parentheses so the choice is only the month: \texttt{Jan} or
+\texttt{Feb} and so on, then any more lowercase letters, so
+\texttt{December} counts as \texttt{Dec}. To find all three shapes in
+one pass, join the three patterns with \texttt{|} as well.
+
+The patterns read digits, not dates, so \texttt{9999-99-99} and the
+locker code \texttt{12/34/5678} came along. A tighter ISO pattern
+spells out the months, \texttt{01} to \texttt{12}, and the days,
+\texttt{01} to \texttt{31}:
+
+<<bash:grep-dates-tight>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+mm='(0[1-9]|1[0-2])'
+dd='(0[1-9]|[12][0-9]|3[01])'
+grep -noE "[0-9]{4}-$mm-$dd" dates.txt
+@
+
+<<text:txt-grep-dates-tight-out>>=
+1:2026-12-22
+6:2026-02-30
+@
+
+With \texttt{-n} and \texttt{-o} together, each match gets its line
+number. \texttt{9999-99-99} is gone. February 30th is still there,
+and no reasonable pattern will catch it: the regular expression would
+need to know how long each month is, and when a year is a leap year.
+That is a job for a program. Python, which Chapter~\ref{ch:python}
+teaches and which most Linux desktops already have
+(\texttt{python3 -{}-version} checks), knows the calendar:
+
+<<py:check-dates>>=
+import datetime
+import re
+from pathlib import Path
+
+lab = Path("labs/ch04-text/projects/complete")
+text = (lab / "samples" / "dates.txt").read_text()
+for s in re.findall(r"\d{4}-\d{2}-\d{2}", text):
+    try:
+        datetime.date.fromisoformat(s)
+        print(s, "is a date")
+    except ValueError as err:
+        print(s, "is not:", err)
+@
+
+<<text:txt-check-dates-out>>=
+2026-12-22 is a date
+9999-99-99 is not: month must be in 1..12
+2026-02-30 is not: day is out of range for month
+@
+
+\texttt{re.findall} returns every match of a pattern in a string, the
+way \texttt{grep -o} prints them. (\texttt{\textbackslash d} is
+Python's digit, the same as \texttt{[0-9]}.) Then
+\texttt{fromisoformat} tries to turn each one into a real date and
+raises an error, which the \texttt{except} catches, when it cannot.
+That is the usual split: the regular expression finds things shaped
+like dates, loosely, and the code decides which ones are real.
+
+\maxim{Let the pattern check the shape and let the program check the meaning.}
+
+\subsection{Times}
+
+Times have their own near misses: a room number with a colon in it,
+a score, a typo.
+
+<<text:txt-times-sample>>=
+Bus at 6:40, first bell at 7:30.
+Practice 14:05 to 15:30 in the gym.
+Pickup 2:05 PM; the stopwatch read 14:05:09.
+Room 10:30B is a room, and 99:99 is a typo.
+The score was 3:2 at halftime.
+@
+
+<<bash:grep-times>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+echo "== digits, a colon, two digits =="
+grep -oE '[0-9]{1,2}:[0-9]{2}' times.txt
+echo "== -w: whole words only =="
+grep -owE '[0-9]{1,2}:[0-9]{2}' times.txt
+echo "== real hours, seconds, AM or PM =="
+h='([01]?[0-9]|2[0-3])'
+grep -oE "\b$h:[0-5][0-9](:[0-5][0-9])?( ?[AP]M)?\b" \
+  times.txt
+@
+
+<<text:txt-grep-times-out>>=
+== digits, a colon, two digits ==
+6:40
+7:30
+14:05
+15:30
+2:05
+14:05
+10:30
+99:99
+== -w: whole words only ==
+6:40
+7:30
+14:05
+15:30
+2:05
+14:05
+99:99
+== real hours, seconds, AM or PM ==
+6:40
+7:30
+14:05
+15:30
+2:05 PM
+14:05:09
+@
+
+The first pattern took \texttt{10:30} out of \texttt{10:30B}.
+\texttt{-w} asks for whole words, much like a
+\texttt{\textbackslash b} at each end, and \texttt{10:30B} is one
+word, so it is gone. \texttt{3:2} never matched, since minutes have
+two digits. The last pattern fixes the rest. The hour is
+\texttt{[01]?[0-9]} (0 to 19, with or without a leading digit) or
+\texttt{2[0-3]}, so \texttt{99:99} fails; minutes start with
+\texttt{[0-5]}. Seconds, \texttt{(:[0-5][0-9])?}, and an AM or PM,
+\texttt{( ?[AP]M)?}, are optional groups, so \texttt{14:05:09} and
+\texttt{2:05 PM} come out whole. Notice that \texttt{-w} alone printed
+\texttt{14:05} for \texttt{14:05:09}: the colon is not a letter, so it
+counts as the end of a word.
+
+\subsection{Phone numbers}
+
+A US phone number is ten digits, written at least four ways. In a
+pattern, a literal parenthesis or plus sign needs a backslash,
+because \texttt{( )} group and \texttt{+} repeats.
+
+<<text:txt-phones-sample>>=
+Office: (555) 555-0142
+Cell 555-555-0199 or 555.555.0123
+Text +1 555 555 0100 after school.
+Part 123-456-7890 is not a phone.
+Order 5555550142 shipped.
+@
+
+<<bash:grep-phones>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+p='(\+1[ .-]?)?\(?[0-9]{3}\)?[ .-]?'
+echo "== four styles =="
+grep -oE "$p[0-9]{3}[ .-][0-9]{4}" phones.txt
+echo "== area code and exchange start with 2 to 9 =="
+q='(\+1[ .-]?)?\(?[2-9][0-9]{2}\)?[ .-]?[2-9][0-9]{2}'
+grep -oE "$q[ .-][0-9]{4}" phones.txt
+echo "== the same with -P, counted =="
+grep -oP '\(?[2-9]\d\d\)?[ .-]?[2-9]\d\d[ .-]\d{4}' \
+  phones.txt | wc -l
+@
+
+<<text:txt-grep-phones-out>>=
+== four styles ==
+(555) 555-0142
+555-555-0199
+555.555.0123
++1 555 555 0100
+123-456-7890
+== area code and exchange start with 2 to 9 ==
+(555) 555-0142
+555-555-0199
+555.555.0123
++1 555 555 0100
+== the same with -P, counted ==
+4
+@
+
+Read the first pattern from the left. \texttt{(\textbackslash+1[
+.-]?)?} is an optional country code: a real plus, a 1, and maybe a
+separator. \texttt{\textbackslash(?} is an optional real parenthesis.
+\texttt{[ .-]} is a space, a dot, or a hyphen; the hyphen is last, so
+it is a plain hyphen. The pattern is loose on purpose: it would also
+take \texttt{(555 555-0142}, with one parenthesis, because each
+\texttt{?} is decided alone.
+
+It found all four styles, and also the part number, which is shaped
+exactly like a phone number. The second pattern uses a rule of the
+North American numbering plan: an area code and an exchange (the
+middle three digits) never start with 0 or 1. That removes
+\texttt{123-456-7890}. The order number, ten digits with no
+separators, was never matched, because the pattern needs a separator
+before the last four. Whether it should be is your call; a pattern
+that accepts bare ten-digit runs will also accept many things that
+are not phones.
+
+The last command uses \texttt{-P}, which reads the pattern as a
+\emph{PCRE}, a Perl-compatible regular expression: the dialect of the
+Perl language, which Python and JavaScript also follow closely. It
+has \texttt{\textbackslash d} for a digit and some powers ERE lacks,
+such as looking ahead without matching. It found the same four
+numbers; \texttt{wc -l} counted them, and printed 4. Only GNU \texttt{grep} has \texttt{-P}, and only when it was
+built with the PCRE library, so a script that must run on a Mac or a
+small container should stay with \texttt{-E}.
+
+\subsection{Links and email addresses}
+
+<<text:txt-links-sample>>=
+Club site: https://example.org/robotics
+Slides: http://www.example.com/talks?id=7#top.
+Mail ada@example.com or ravi.patel+club@example.org
+See example.net, or <https://school.example/a_b>.
+Not mail: @ravi. Not a link: http:// alone.
+@
+
+<<bash:grep-links>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete/samples}
+cd "$d" || exit 1
+echo "== https or http, then anything but a space =="
+grep -oE 'https?://[^[:space:]]+' links.txt
+echo "== not ending in punctuation or > =="
+u='https?://[^[:space:]<>"]*[^[:space:]<>".,;:!?)]'
+grep -oE "$u" links.txt
+echo "== email addresses =="
+e='[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
+grep -oE "$e" links.txt
+@
+
+<<text:txt-grep-links-out>>=
+== https or http, then anything but a space ==
+https://example.org/robotics
+http://www.example.com/talks?id=7#top.
+https://school.example/a_b>.
+== not ending in punctuation or > ==
+https://example.org/robotics
+http://www.example.com/talks?id=7#top
+https://school.example/a_b
+== email addresses ==
+ada@example.com
+ravi.patel+club@example.org
+@
+
+\texttt{s?} makes the \texttt{s} optional, so \texttt{https} and
+\texttt{http} both match. \texttt{[\^{}[:space:]]+} is ``one or more
+characters that are not whitespace'': a bracket that starts with
+\texttt{\^{}} matches anything \emph{not} listed. That first try took
+the period at the end of a sentence and the \texttt{>} that closed
+the brackets. The second pattern lets a link contain most things but
+not end in a period, comma, or bracket. The email pattern is a run of
+letters, digits, and \texttt{.\_\%+-}, an \texttt{@}, a domain, a
+dot, and two or more letters. \texttt{@ravi} and the bare
+\texttt{http://} were left alone, and so was \texttt{example.net},
+which has no \texttt{http} in front of it.
+
+Neither pattern is correct, and no short one is. The rules for a web
+address (RFC~3986) and for an email address (RFC~5322) allow things
+that almost nobody types, such as quoted spaces before the
+\texttt{@}, and the regular expressions that follow every rule run to
+hundreds or even thousands of characters. Use a pattern like these to \emph{find}
+candidates. To be sure an address works, a program has to try it:
+open the link, or send the mail.
+
+\subsection{Many files at once}
+
+Everything so far read one file. Give \texttt{grep} several names, or
+a folder with \texttt{-r}, and it prefixes each line with the file
+it came from:
+
+<<bash:grep-many-files>>=
+#!/bin/sh
+d=${1:-labs/ch04-text/projects/complete}
+cd "$d" || exit 1
+echo "== -r -l: files in samples/ with example.org =="
+grep -rl 'example\.org' samples | sort
+echo "== -c: lines with a four-digit run, per file =="
+grep -cE '[0-9]{4}' samples/*.txt
+echo "== -h -o: every example.com/org/net, counted =="
+grep -ohE 'example\.(com|org|net)' samples/*.txt \
+  | sort | uniq -c
+echo "== -i -n -C 1: a line of context each side =="
+grep -i -n -C 1 'hopper' samples/names.txt
+echo "== -F: the text 1.5, not the pattern =="
+printf '%s\n' 'version 1.5' 'room 105' | grep -F '1.5'
+@
+
+<<text:txt-grep-many-files-out>>=
+== -r -l: files in samples/ with example.org ==
+samples/club.txt
+samples/links.txt
+== -c: lines with a four-digit run, per file ==
+samples/club.txt:3
+samples/dates.txt:7
+samples/links.txt:0
+samples/names.txt:1
+samples/phones.txt:5
+samples/times.txt:0
+== -h -o: every example.com/org/net, counted ==
+      2 example.com
+      1 example.net
+      3 example.org
+== -i -n -C 1: a line of context each side ==
+2-She wrote it for an engine by Charles Babbage
+3:that was never finished. Grace B. Hopper wrote
+4-one of the first compilers. Maya O'Brien met
+== -F: the text 1.5, not the pattern ==
+version 1.5
+@
+
+\texttt{-r} visits files in the order the disk lists them, which is
+not alphabetical, so the script sorts its output. \texttt{-c} counts
+\emph{lines}, not matches: a line with two numbers counts once. (To
+count matches, use \texttt{grep -o} and pipe it into \texttt{wc -l}.)
+\texttt{-h} drops the file names, which is what you want before
+\texttt{sort | uniq -c}. In the context output, a colon after the
+line number marks the matching line and a hyphen marks the lines
+around it. \texttt{-F} found \texttt{1.5} and not \texttt{105}; it
+is the cure for the dot that \texttt{shazam}, later in this chapter,
+trips over.
+
+<<quiz:text-grep-o>>=
+{
+  "question": "What does grep -o print?",
+  "choices": [
+    "The lines that do not match",
+    "Only the matched text, one match per line",
+    "The names of the files that match",
+    "The output in a new file"
+  ],
+  "answer": 1,
+  "hint": "o is for only.",
+  "context": "A line with three matches gives three lines of output with -o, and one line without it. -v prints the lines that do not match; -l prints file names."
+}
+@
+
+In Chapter~\ref{ch:files} you met the author's \texttt{ftog} and
+\texttt{ffwg}, which use \texttt{find} to walk the folders and
+\texttt{grep -sHni} or \texttt{grep -sli} on each file.
+\texttt{grep -rni milk .} does about what \texttt{ftog milk} does,
+and \texttt{grep -rli milk .} what \texttt{ffwg milk} does.
+(\texttt{-H} keeps the file name even when there is only one file,
+so every line still says where it came from.) \texttt{grep -r} is
+shorter. \texttt{find} can choose files in ways \texttt{grep} cannot,
+by age or size, but GNU \texttt{grep} has two options that cover the
+usual case: \texttt{-{}-include='*.txt'} searches only the files whose
+names fit a glob, and \texttt{-{}-exclude-dir=.git} skips a folder.
+
+On a terminal, \texttt{grep -{}-color=auto} highlights each match in
+the line. Ubuntu's starting \texttt{.bashrc} turns it on with an
+alias; Debian's has the alias written but commented out, so you add
+the option, or uncomment the line, yourself.
+
+% ===================================================================
 \section{sed, the stream editor}
 % ===================================================================
 
@@ -831,7 +1515,10 @@ There are several programs named \texttt{awk}. Debian and Ubuntu
 install \texttt{mawk}, a small fast one, as \texttt{awk}; Fedora
 installs GNU \texttt{awk}, called \texttt{gawk}. Run
 \texttt{awk -W version} to see which you have; both understand it.
-Every program in this chapter prints the same thing under both.
+Every program in this section prints the same thing under both. The
+search-and-replace section later in the chapter uses two functions
+that only \texttt{gawk} has, and calls \texttt{gawk} by name for
+them.
 \texttt{gawk} has more built in, such as sorting an array and
 clearer error messages, and its manual is the best book on the
 language that you do not have to buy.
@@ -847,6 +1534,504 @@ language that you do not have to buy.
   "note": "sed and an awk come with every install; on Debian and Ubuntu the awk is mawk. Installing gawk adds GNU awk beside it, and on Debian and Ubuntu the awk command then runs gawk. The links are the GNU sed manual, the gawk manual, and its getting-started chapter, which is the right first hour."
 }
 @
+
+% ===================================================================
+\section{Search and replace with back-references}
+% ===================================================================
+
+A search finds text. A replacement changes it, and the most useful
+replacements keep part of what they found. To turn \texttt{12/22/2026}
+into \texttt{2026-12-22}, you do not type a new date; you tell the
+tool to take the three numbers it found and put them back in a
+different order.
+
+Two terms do that. A \emph{capture group} is a part of the pattern in
+parentheses: \texttt{([0-9]\{2\})} matches two digits, and the tool
+remembers which two. A \emph{back-reference} puts the remembered text
+back: \texttt{\textbackslash1} is whatever the first group matched,
+\texttt{\textbackslash2} the second, counting opening parentheses from
+the left. The \texttt{sed} section showed one of each; this section
+uses them for real work, in five tools, on one file.
+
+The same tools can also add a note beside each match and leave the
+match alone: \texttt{Ada Lovelace} becomes
+\texttt{Ada Lovelace [name]}. The author calls that kind of edit
+\emph{back-annotation}, writing what you found back into the text,
+next to the thing found. Here are the club's notes:
+
+<<text:txt-club-sample>>=
+Met 12/22/2026 at 15:30, led by Ada Lovelace.
+Call Ravi Patel: 555.555.0123 or (555) 555-0142.
+Slides: https://example.org/robotics
+Next: 1/9/2027, with Grace Hopper.
+@
+
+The jobs: dates to ISO, phone numbers to one style, names marked,
+and links wrapped in \texttt{<} and \texttt{>}, the way plain-text
+email marks a link.
+
+\subsection{sed}
+
+Two new pieces of \texttt{sed} make the output short. A \texttt{p}
+after the last delimiter of an \texttt{s} command, with \texttt{-n},
+prints only the lines where a replacement happened, so you see the
+changes and nothing else. And one \texttt{sed} can run several
+commands, one per line inside the quotes, each on the output of the
+one before.
+
+<<bash:sed-backrefs>>=
+#!/bin/sh
+d=labs/ch04-text/projects/complete/samples
+f=${1:-$d/club.txt}
+echo "== dates, two digits each =="
+sed -nE 's|([0-9]{2})/([0-9]{2})/([0-9]{4})|\3-\1-\2|gp' \
+  "$f"
+echo "== dates, one-digit parts padded first =="
+sed -nE '
+s|\b([0-9])/([0-9]{1,2}/[0-9]{4})|0\1/\2|g
+s|\b([0-9]{2})/([0-9])/([0-9]{4})|\1/0\2/\3|g
+s|\b([0-9]{2})/([0-9]{2})/([0-9]{4})\b|\3-\1-\2|gp' \
+  "$f"
+echo "== phones, one style =="
+p='\(?([0-9]{3})\)?[ .-]?([0-9]{3})[ .-]([0-9]{4})'
+sed -nE "s/$p/(\1) \2-\3/gp" "$f"
+echo "== names marked, links wrapped =="
+n='[[:upper:]][[:lower:]]+ [[:upper:]][[:lower:]]+'
+sed -E "s/$n/& [name]/g; s|https?://[^ ]+|<&>|g" "$f"
+@
+
+<<text:txt-sed-backrefs-out>>=
+== dates, two digits each ==
+Met 2026-12-22 at 15:30, led by Ada Lovelace.
+== dates, one-digit parts padded first ==
+Met 2026-12-22 at 15:30, led by Ada Lovelace.
+Next: 2027-01-09, with Grace Hopper.
+== phones, one style ==
+Call Ravi Patel: (555) 555-0123 or (555) 555-0142.
+== names marked, links wrapped ==
+Met 12/22/2026 at 15:30, led by Ada Lovelace [name].
+Call Ravi [name] Patel: 555.555.0123 or (555) 555-0142.
+Slides: <https://example.org/robotics>
+Next: 1/9/2027, with Grace Hopper [name].
+@
+
+The first command is the whole idea. Three groups capture month, day,
+and year; the replacement \texttt{\textbackslash3-\textbackslash1-\textbackslash2}
+writes them back year first. It missed \texttt{1/9/2027}, because
+each group asked for exactly two digits.
+
+\texttt{sed} cannot pad a number with a zero by itself; it only moves
+and copies text. So the second command does it in three steps. The
+first adds a \texttt{0} before a one-digit month, but only when the
+rest of a date follows it, so a fraction such as \texttt{1/2} is safe.
+The second pads a one-digit day. By the third line every date has
+two-digit parts, and the reordering from the first command works.
+
+In the phone replacement, \texttt{(\textbackslash1)} is a real pair of
+parentheses around the area code: in the \emph{replacement} side of
+\texttt{s}, parentheses are ordinary characters. Only the pattern side
+groups. The pattern is in double quotes, so the shell pastes
+\texttt{\$p} in; \texttt{\textbackslash1} survives double quotes
+unchanged, because a backslash there is special only before
+\texttt{\$}, a backquote, a double quote, or another backslash.
+
+The last command is back-annotation with \texttt{\&}, the whole
+match: \texttt{\& [name]} puts the name back and adds the label, and
+\texttt{<\&>} wraps the link. Look at line 2: \texttt{Call Ravi
+[name] Patel}. \texttt{Call Ravi} is a capitalized pair, so the
+pattern took it, and \texttt{Patel} was left without a partner. That
+is the name problem from the \texttt{grep} section again, now written
+into your file. Read the output before you save it.
+
+To save it, add \texttt{-i.bak}, as before, and compare:
+
+<<bash:sed-backrefs-in-place>>=
+#!/bin/sh
+set -eu
+dir=$(mktemp -d)
+cp labs/ch04-text/projects/complete/samples/club.txt "$dir"
+cd "$dir"
+sed -i.bak -E 's|https?://[^ ]+|<&>|g' club.txt
+diff -u club.txt.bak club.txt | tail -n +3
+cd /
+rm -rf "$dir"
+@
+
+<<text:txt-sed-backrefs-in-place-out>>=
+@@@ -1,4 +1,4 @@
+ Met 12/22/2026 at 15:30, led by Ada Lovelace.
+ Call Ravi Patel: 555.555.0123 or (555) 555-0142.
+-Slides: https://example.org/robotics
++Slides: <https://example.org/robotics>
+ Next: 1/9/2027, with Grace Hopper.
+@
+
+\texttt{tail -n +3} drops the two header lines of the diff, whose
+times would differ on your machine; the diff section below explains
+the rest. One line out, one line in.
+
+\subsection{awk}
+
+Every \texttt{awk} has \texttt{sub} and \texttt{gsub}, which replace
+the first match or every match in a line, and in their replacement
+\texttt{\&} means the whole match, as in \texttt{sed}. Neither can
+use groups. GNU \texttt{awk} adds two functions that can, and the
+script calls \texttt{gawk} by name for them:
+
+<<bash:awk-backrefs>>=
+#!/bin/sh
+d=labs/ch04-text/projects/complete/samples
+f=${1:-$d/club.txt}
+echo "== any awk: gsub, with & =="
+awk '{ if (gsub(/https?:\/\/[^ ]+/, "<&>")) print }' \
+  "$f"
+echo "== gawk: gensub, with groups =="
+gawk '{ s = gensub(/([0-9]+)\/([0-9]+)\/([0-9]{4})/,
+                   "\\3-\\1-\\2", "g")
+        if (s != $0) print s }' "$f"
+echo "== gawk: match into an array, then printf =="
+gawk '{
+  hit = 0
+  while (match($0, /([0-9]+)\/([0-9]+)\/([0-9]{4})/, d)) {
+    $0 = substr($0, 1, RSTART - 1) \
+         sprintf("%s-%02d-%02d", d[3], d[1], d[2]) \
+         substr($0, RSTART + RLENGTH)
+    hit = 1
+  }
+  if (hit) print
+}' "$f"
+@
+
+<<text:txt-awk-backrefs-out>>=
+== any awk: gsub, with & ==
+Slides: <https://example.org/robotics>
+== gawk: gensub, with groups ==
+Met 2026-12-22 at 15:30, led by Ada Lovelace.
+Next: 2027-1-9, with Grace Hopper.
+== gawk: match into an array, then printf ==
+Met 2026-12-22 at 15:30, led by Ada Lovelace.
+Next: 2027-01-09, with Grace Hopper.
+@
+
+An \texttt{awk} pattern is written between slashes, so a slash inside
+it is written \texttt{\textbackslash/}. \texttt{gsub} returns how many
+replacements it made, so \texttt{if (gsub(\ldots))} prints only the
+changed lines, like \texttt{sed -n} with \texttt{p}.
+
+\texttt{gensub} returns a changed copy instead of changing the line,
+and its replacement is an \texttt{awk} string, where a backslash must
+be doubled: \texttt{"\textbackslash\textbackslash3"} is the two
+characters \texttt{\textbackslash3}. It moved the parts but could not
+pad them: \texttt{2027-1-9}. The third program can, because it does
+the arithmetic itself. \texttt{match} finds the first date and, in
+GNU \texttt{awk}, fills the array \texttt{d} with the groups:
+\texttt{d[1]} is the month, \texttt{d[2]} the day, \texttt{d[3]} the
+year. It also sets \texttt{RSTART}, where the match begins, and
+\texttt{RLENGTH}, how long it is. \texttt{substr} cuts the line
+before and after the match, \texttt{sprintf} formats the date with
+\texttt{\%02d}, a number padded to two digits with zeros, and the
+three pieces are joined back into \texttt{\$0}. The loop repeats until
+no date with slashes is left.
+
+On Debian or Ubuntu without \texttt{gawk}, \texttt{awk} is
+\texttt{mawk}, and the last two programs stop with
+\texttt{function gensub never defined} or a syntax error at the third
+argument of \texttt{match}. The first works in every \texttt{awk}.
+
+\subsection{Python}
+
+Python's \texttt{re} module does all of this in one place, and a
+replacement can be a function, so it can compute: pad, look a word
+up, or change its mind. As in the date check above, the patterns are
+written as raw strings, \texttt{r"..."}, so Python passes every
+backslash to \texttt{re} untouched.
+
+<<py:regex-sub>>=
+import re
+from pathlib import Path
+
+lab = Path("labs/ch04-text/projects/complete")
+text = (lab / "samples" / "club.txt").read_text()
+lines = re.sub(r"(\d\d)/(\d\d)/(\d{4})", r"\3-\1-\2",
+               text).splitlines()
+print(lines[0])
+us = r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b"
+print(re.findall(us, text))
+@
+
+<<text:txt-regex-sub-out>>=
+Met 2026-12-22 at 15:30, led by Ada Lovelace.
+[('12', '22', '2026'), ('1', '9', '2027')]
+@
+
+\texttt{re.sub(pattern, replacement, text)} replaces every match, so
+there is no \texttt{g} to forget, and \texttt{\textbackslash3} in the
+replacement is a back-reference, as in \texttt{sed}. When the pattern
+has groups, \texttt{re.findall} returns the groups of each match
+instead of the whole match, here a list of month, day, and year
+\emph{tuples} (fixed little lists in parentheses).
+
+Here is a short program that does all four jobs and writes an
+annotated copy next to the original. First the definitions:
+
+<<py:annotate-defs>>=
+import re
+
+NAME = re.compile(r"\b[A-Z][a-z]+ [A-Z][a-z]+\b")
+LINK = re.compile(r"https?://\S+")
+DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
+
+
+def iso(m):
+    month, day, year = m.groups()
+    return f"{year}-{int(month):02d}-{int(day):02d}"
+
+
+def annotate(text):
+    text = DATE.sub(iso, text)
+    text = NAME.sub(r"\g<0> [name]", text)
+    return LINK.sub(r"<\g<0>>", text)
+@
+
+\texttt{re.compile} turns a pattern into an object you can use many
+times. When the replacement is a function, here \texttt{iso},
+\texttt{re} calls it once per match with a \emph{match object},
+\texttt{m}, and uses whatever it returns. \texttt{m.groups()} gives
+the three captured strings; \texttt{int} turns each into a number,
+and \texttt{:02d} in the f-string pads it to two digits. Python has
+no \texttt{\&}; the whole match is \texttt{\textbackslash g<0>}, and
+\texttt{\textbackslash g<1>} is another way to write
+\texttt{\textbackslash1}. \texttt{\textbackslash S} is ``not
+whitespace.'' Now run it:
+
+<<py:annotate-run>>=
+from pathlib import Path
+
+lab = Path("labs/ch04-text/projects/complete")
+src = lab / "samples" / "club.txt"
+dst = lab / "club-annotated.txt"
+dst.write_text(annotate(src.read_text()))
+print(dst.read_text(), end="")
+@
+
+<<text:txt-annotate-run-out>>=
+Met 2026-12-22 at 15:30, led by Ada Lovelace [name].
+Call Ravi [name] Patel: 555.555.0123 or (555) 555-0142.
+Slides: <https://example.org/robotics>
+Next: 2027-01-09, with Grace Hopper [name].
+@
+
+The original file is untouched; the program wrote a new one, so there
+is nothing to undo. \texttt{Call Ravi} is marked here too, because
+\texttt{NAME} is the same shape as the \texttt{sed} pattern. Python's
+\texttt{re} has no classes such as \texttt{[:upper:]}, and
+\texttt{[A-Z]} is only the 26 capitals; \texttt{\textbackslash w},
+\texttt{\textbackslash d}, and \texttt{\textbackslash b} are the ones
+that know about other alphabets. The lab's \texttt{annotate.py} is
+this program, run on any file you name.
+
+\subsection{Vim}
+
+The editors can do the same replacements on the file you have open,
+and they can ask before each one. In Vim, from Normal mode (press
+Esc), type:
+
+<<text:vim-substitute>>=
+:%s/\v(\d\d)\/(\d\d)\/(\d{4})/\3-\1-\2/gc
+@
+
+Piece by piece: \texttt{:} starts a command; \texttt{\%} means every
+line of the file; \texttt{s} is substitute, as in \texttt{sed}. The
+pattern begins with \texttt{\textbackslash v}, \emph{very magic},
+which makes \texttt{( ) + ? \{ \}} and \texttt{|} special without a
+backslash, close to ERE. Without it, Vim's default reads them the
+basic way: \texttt{\textbackslash(\textbackslash d\textbackslash d\textbackslash)}.
+\texttt{\textbackslash d} is a digit, and the slashes in the date are
+\texttt{\textbackslash/} because \texttt{/} ends the pattern.
+\texttt{g} replaces every match on a line, and \texttt{c} asks for
+\emph{confirmation}: Vim highlights each match and asks
+\texttt{replace with 2026-12-22 (y/n/a/q/l/\^{}E/\^{}Y)?} Press
+\texttt{y} to replace it, \texttt{n} to skip it, \texttt{a} to
+replace it and all the rest, \texttt{l} to replace it and stop, or
+\texttt{q} to stop. If you regret the whole thing, \texttt{u} undoes
+it in one step. Two more:
+
+<<text:vim-more>>=
+:g/\v\d{3}[ .-]\d{4}/        list the lines that match
+:g/\v\d{3}[ .-]\d{4}/#       with line numbers
+:v/\v\d{3}[ .-]\d{4}/#       lines that do not match
+:%s/\v<\u\l+ \u\l+>/& [name]/g
+@
+
+\texttt{:g} is the \texttt{g/re/p} that \texttt{grep} was named for:
+it runs a command on every matching line, and the default command
+prints it. \texttt{:v} is its opposite, like \texttt{grep -v}. In the
+last line, \texttt{<} and \texttt{>} are the start and end of a word
+(very magic again; in the default mode, \texttt{\textbackslash<} and
+\texttt{\textbackslash>}), \texttt{\textbackslash u} is a capital and
+\texttt{\textbackslash l} a lowercase letter, both from A to Z only,
+and \texttt{\&} is the whole match. One warning: in Vim,
+\texttt{\textbackslash b} is not a word boundary; it matches a
+backspace character.
+
+You can run a substitution without opening the editor. \texttt{-Es}
+starts Vim's silent command-line mode, and each \texttt{-c} runs one
+command. Try it on a copy:
+
+<<bashfrag:vim-batch>>=
+cp labs/ch04-text/projects/complete/samples/club.txt \
+   /tmp/
+vim -Es -c '%s/\v(\d\d)\/(\d\d)\/(\d{4})/\3-\1-\2/g' \
+    -c 'wq' /tmp/club.txt
+head -n 1 /tmp/club.txt
+@
+
+It prints the first line of the notes with the date as
+\texttt{2026-12-22}. Vim's help explains its dialect in full: type
+\texttt{:help pattern} inside Vim, and \texttt{:help :s\_flags} for
+the letters after the last slash.
+
+\subsection{Emacs}
+
+Emacs has the same two commands, one that asks and one that does not.
+Go to the top of the buffer with \texttt{M-<} (the replacement runs
+from the cursor to the end) and type:
+
+<<text:emacs-replace-regexp>>=
+M-x replace-regexp RET
+\([0-9][0-9]\)/\([0-9][0-9]\)/\([0-9]\{4\}\) RET
+\3-\1-\2 RET
+@
+
+Emacs writes groups the basic way, \texttt{\textbackslash(} and
+\texttt{\textbackslash)}, and repeats as \texttt{\textbackslash\{4\textbackslash\}},
+but \texttt{+}, \texttt{*}, and \texttt{?} are special without a
+backslash, and alternation is \texttt{\textbackslash|}. Emacs has no
+\texttt{\textbackslash d}: write \texttt{[0-9]}, or the class
+\texttt{[:digit:]} inside brackets. Word boundaries are \texttt{\textbackslash b},
+\texttt{\textbackslash<}, and \texttt{\textbackslash>}. In the
+replacement, \texttt{\textbackslash1} is a group and
+\texttt{\textbackslash\&} the whole match. Emacs answers
+\texttt{Replaced 1 occurrence}, since only one date has two-digit
+parts.
+
+\texttt{C-M-\%} (Control, Meta, and the percent sign together) is
+\texttt{query-replace-regexp}, the asking version. At each match,
+\texttt{y} or Space replaces, \texttt{n} or Backspace (Emacs calls it DEL) skips,
+\texttt{!} replaces all the rest, \texttt{.} replaces this one and
+stops, and \texttt{q} or Return stops. \texttt{C-g} cancels at any
+point.
+
+One Emacs habit surprises everyone: a search typed in small letters
+ignores case. \texttt{M-x replace-regexp} with \texttt{hopper} and
+\texttt{turing} finds \texttt{Hopper} and writes \texttt{Turing},
+copying the capital it replaced. Put a capital letter, or a class
+such as \texttt{[:upper:]}, into the pattern and that one
+command pays attention to case. The name pattern from the
+\texttt{sed} run, between \texttt{\textbackslash<} and
+\texttt{\textbackslash>}, marks the same three pairs that
+\texttt{sed} marked. Emacs Lisp code, such as
+the batch run below, does not get that courtesy: it follows the
+setting \texttt{case-fold-search}, which is on, so there
+the class \texttt{[:upper:]} matches small letters too, and the same
+pattern marks \texttt{led by} and writes \texttt{[Name]}.
+\texttt{M-x toggle-case-fold-search} (or the menu Options, Default Search
+Options, Ignore Case) turns case folding off for typed commands; in code, set
+\texttt{case-fold-search} to \texttt{nil} first.
+
+Two more commands help you see before you change.
+\texttt{M-x occur} (also \texttt{M-s o}) asks for a regular expression
+and lists every matching line in a new window; press Return on one
+to jump to it. On the club notes, \texttt{[0-9]\textbackslash\{3\textbackslash\}[ .-][0-9]\textbackslash\{4\textbackslash\}}
+gives:
+
+<<text:emacs-occur-out>>=
+2 matches in 1 line for "[0-9]\{3\}[ .-][0-9]\{4\}" in buffer: club.txt
+      2:Call Ravi Patel: 555.555.0123 or (555) 555-0142.
+@
+
+\texttt{M-x re-builder} splits the window and highlights every match
+in your buffer while you type the pattern, which is the fastest way
+to see what a pattern does. It wants the pattern as Emacs Lisp writes
+it: in double quotes, with every backslash doubled, so a group is
+\texttt{"\textbackslash\textbackslash(\ldots\textbackslash\textbackslash)"}.
+That doubling is how all Emacs Lisp code spells a regular expression,
+because inside a Lisp string \texttt{\textbackslash\textbackslash} is
+one backslash. \texttt{C-c C-w} copies the pattern for later and
+\texttt{C-c C-q} quits.
+
+You can see the doubling in a batch run, Emacs with no window, which
+is also how to make the same change to a file from a script:
+
+<<bashfrag:emacs-batch>>=
+cp labs/ch04-text/projects/complete/samples/club.txt \
+   /tmp/
+emacs --batch /tmp/club.txt --eval '(progn
+ (replace-regexp-in-region
+ "\\([0-9][0-9]\\)/\\([0-9][0-9]\\)/\\([0-9]\\{4\\}\\)"
+ "\\3-\\1-\\2" (point-min) (point-max))
+ (save-buffer))'
+head -n 1 /tmp/club.txt
+@
+
+Emacs prints a line or two about loading its start-up files, and
+\texttt{head} prints the same converted first line as the Vim run.
+The Emacs manual's sections \emph{Regexps} and \emph{Regexp Replace}
+are the reference; the For more information section links them.
+
+\subsection{One pattern, six spellings}
+
+Every tool in this section speaks a slightly different dialect. The
+ideas are the same; the punctuation is not:
+
+<<quiz:text-group-dialects>>=
+{
+  "question": "Which of these writes a capture group as \\( \\) rather than ( )?",
+  "choices": [
+    "sed -E",
+    "Emacs",
+    "Python's re",
+    "Vim after \\v"
+  ],
+  "answer": 1,
+  "hint": "Emacs, like grep and sed without -E, uses the basic style for groups.",
+  "context": "Basic sed and grep, Vim's default mode, and Emacs need the backslash for a group. ERE, awk, Python, and Vim's very magic mode do not."
+}
+@
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Tool & Group & Back-ref & Whole & Word edge \\
+\midrule
+\texttt{grep}, \texttt{sed} & \texttt{\textbackslash(a\textbackslash)} & \texttt{\textbackslash1} & \texttt{\&} & \texttt{\textbackslash b \textbackslash< \textbackslash>}\textsuperscript{*} \\
+\texttt{grep -E}, \texttt{sed -E} & \texttt{(a)} & \texttt{\textbackslash1} & \texttt{\&} & \texttt{\textbackslash b \textbackslash< \textbackslash>}\textsuperscript{*} \\
+\texttt{gawk} & \texttt{(a)} & \texttt{"\textbackslash\textbackslash1"}\textsuperscript{\dag} & \texttt{\&} & \texttt{\textbackslash y \textbackslash< \textbackslash>} \\
+\texttt{mawk} & \texttt{(a)} & none & \texttt{\&} & none \\
+Python \texttt{re} & \texttt{(a)} & \texttt{\textbackslash1} & \texttt{\textbackslash g<0>} & \texttt{\textbackslash b} \\
+Vim & \texttt{\textbackslash(a\textbackslash)} & \texttt{\textbackslash1} & \texttt{\&} & \texttt{\textbackslash< \textbackslash>} \\
+Vim, \texttt{\textbackslash v} & \texttt{(a)} & \texttt{\textbackslash1} & \texttt{\&} & \texttt{< >} \\
+Emacs & \texttt{\textbackslash(a\textbackslash)} & \texttt{\textbackslash1} & \texttt{\textbackslash\&} & \texttt{\textbackslash b \textbackslash< \textbackslash>} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textsuperscript{*}A GNU extension. \textsuperscript{\dag}In
+\texttt{gensub} only. ``One or more'' is \texttt{a+} everywhere except
+the basic dialect of \texttt{grep} and \texttt{sed} (\texttt{a\textbackslash+},
+another GNU extension, or \texttt{aa*}) and Vim without
+\texttt{\textbackslash v} (\texttt{a\textbackslash+}). Inside an
+Emacs Lisp string, every backslash in the Emacs row is doubled.
+
+The rule of thumb: in the basic dialect, in Emacs, and in Vim's
+default mode, a plain parenthesis is a parenthesis, and a group needs
+a backslash. In the extended dialect, in \texttt{awk}, in Python, and
+in Vim after \texttt{\textbackslash v}, a plain parenthesis groups,
+and a real parenthesis needs the backslash.
+
+
+\maxim{Capture the parts, put them back in the order you want, and read the result before you save it.}
 
 % ===================================================================
 \section{diff, and the shape of a change}
@@ -1089,8 +2274,19 @@ chapter built: run the word-frequency script on an essay of your
 own, and fix the sample essay's typo with \texttt{sed -i.bak},
 checking the change with \texttt{diff -u}.
 
+The last task is the worked examples on a file of your own kind:
+\texttt{notes.txt}, a club's notes with names, dates, times, a phone
+number, a link, and an email address. Pull each kind out with
+\texttt{grep -oE}. Then finish the started \texttt{iso-dates.sh},
+whose \texttt{sed} command is a TODO, until
+\texttt{check-dates.sh} prints \texttt{ok}; as shipped, it prints
+the three dates it expected and the three it got. Last, run
+\texttt{annotate.py} on the notes. It marks only one of the three
+people, and making it mark the other two, and nothing else, is
+yours.
+
 <<project:labs/ch04-text/README.md>>=
-# Lab: read a log, count an essay, fix a typo
+# Lab: read a log, count an essay, fix a typo, find and replace
 
 Run every command from the top of the book's repository, after
 `make labs`.
@@ -1137,6 +2333,44 @@ Then try a substitution of your own on the copy, and use
 
 Open the log in vi and in Emacs. Change one word, save, and quit.
 Change nothing you cannot explain.
+
+## 5. Find, then replace
+
+The chapter's sample files are in `projects/complete/samples/`.
+The lab's own file is `projects/complete/notes.txt`.
+
+1. Print each kind of thing in the notes with `grep -oE`: the
+   names, the dates, the times, the phone number, the link, and
+   the email address. Write the patterns yourself, then compare
+   with
+
+       sh labs/ch04-text/projects/complete/extract.sh
+
+2. Convert the dates to ISO. Edit
+   `projects/started/iso-dates.sh` and replace the `cat` with a
+   `sed -E` command, until
+
+       sh labs/ch04-text/projects/started/check-dates.sh
+
+   prints `ok`. As shipped it prints a diff: the `-` lines are
+   what it expected, the `+` lines are what it got. The same check
+   on the complete copy prints `ok`. (Or do it in Python, and
+   check with `diff -u`.)
+
+3. Mark the names:
+
+       python3 labs/ch04-text/projects/complete/annotate.py \
+           labs/ch04-text/projects/complete/notes.txt /tmp/notes.out
+       cat /tmp/notes.out
+
+   It marks `Ada Lovelace` and misses `Sam McDonald` and
+   `Maya O'Brien`. Copy `annotate.py`, widen its `NAME` pattern
+   with what the chapter showed, and make sure nothing that is
+   not a name gets marked.
+
+4. Do one of the replacements in Vim with `:%s/.../.../gc` and
+   one in Emacs with `C-M-%`, on a copy, answering `y` or `n` at
+   each match.
 
 Notebook: `notebooks/ch04-text.ipynb`.
 @
@@ -1236,6 +2470,134 @@ sort "$log" \
   | sort -n
 @
 
+<<project:labs/ch04-text/projects/complete/samples/names.txt>>=
+<<text:txt-names-sample>>
+@
+
+<<project:labs/ch04-text/projects/complete/samples/dates.txt>>=
+<<text:txt-dates-sample>>
+@
+
+<<project:labs/ch04-text/projects/complete/samples/times.txt>>=
+<<text:txt-times-sample>>
+@
+
+<<project:labs/ch04-text/projects/complete/samples/phones.txt>>=
+<<text:txt-phones-sample>>
+@
+
+<<project:labs/ch04-text/projects/complete/samples/links.txt>>=
+<<text:txt-links-sample>>
+@
+
+<<project:labs/ch04-text/projects/complete/samples/club.txt>>=
+<<text:txt-club-sample>>
+@
+
+<<project:labs/ch04-text/projects/complete/notes.txt>>=
+Robotics club notes
+Met 9/14/2026 at 3:30 PM in room 105.
+Ada Lovelace chaired; Sam McDonald took notes.
+Demo moved to 10/2/2026, 14:05 sharp.
+Questions: Maya O'Brien, (555) 555-0187.
+Parts list: https://example.org/parts?id=7
+Email ravi.patel@example.com by 12/22/2026.
+@
+
+<<project:labs/ch04-text/projects/complete/notes-iso.txt>>=
+Robotics club notes
+Met 2026-09-14 at 3:30 PM in room 105.
+Ada Lovelace chaired; Sam McDonald took notes.
+Demo moved to 2026-10-02, 14:05 sharp.
+Questions: Maya O'Brien, (555) 555-0187.
+Parts list: https://example.org/parts?id=7
+Email ravi.patel@example.com by 2026-12-22.
+@
+
+<<project:labs/ch04-text/projects/complete/extract.sh>>=
+#!/bin/sh
+# Usage: extract.sh [FILE]: print the names, dates, times,
+# phone numbers, links, and email addresses in FILE.
+f=${1:-labs/ch04-text/projects/complete/notes.txt}
+w="[[:upper:]][[:alpha:]'-]*[[:lower:]]"
+echo "== names =="
+grep -oE "$w( [[:upper:]]\.)? $w" "$f"
+echo "== dates =="
+grep -oE '\b[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}\b' "$f"
+echo "== times =="
+h='([01]?[0-9]|2[0-3])'
+grep -oE "\b$h:[0-5][0-9](:[0-5][0-9])?( ?[AP]M)?\b" "$f"
+echo "== phones =="
+p='(\+1[ .-]?)?\(?[2-9][0-9]{2}\)?[ .-]?[2-9][0-9]{2}'
+grep -oE "$p[ .-][0-9]{4}" "$f"
+echo "== links =="
+grep -oE 'https?://[^[:space:]<>"]*[^[:space:]<>".,;:!?)]' "$f"
+echo "== email =="
+grep -oE '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}' "$f"
+@
+
+<<project:labs/ch04-text/projects/complete/iso-dates.sh>>=
+#!/bin/sh
+# Usage: iso-dates.sh FILE: print FILE with each US date,
+# M/D/YYYY or MM/DD/YYYY, rewritten as YYYY-MM-DD.
+f=${1:?usage: iso-dates.sh FILE}
+sed -E 's|\b([0-9])/([0-9]{1,2}/[0-9]{4})|0\1/\2|g
+        s|\b([0-9]{2})/([0-9])/([0-9]{4})|\1/0\2/\3|g
+        s|\b([0-9]{2})/([0-9]{2})/([0-9]{4})\b|\3-\1-\2|g' "$f"
+@
+
+<<project:labs/ch04-text/projects/started/iso-dates.sh>>=
+#!/bin/sh
+# Usage: iso-dates.sh FILE: print FILE with each US date,
+# M/D/YYYY or MM/DD/YYYY, rewritten as YYYY-MM-DD.
+f=${1:?usage: iso-dates.sh FILE}
+# TODO: replace the cat with a sed -E that captures month,
+# day, and year in groups and writes them back as \3-\1-\2.
+# Pad a one-digit month or day with a 0 first. As shipped,
+# this prints the file unchanged and check-dates.sh fails.
+cat "$f"
+@
+
+<<project:labs/ch04-text/projects/complete/check-dates.sh>>=
+#!/bin/sh
+# Usage: sh check-dates.sh
+# Run the iso-dates.sh beside this script on notes.txt and
+# compare with notes-iso.txt. Prints ok, or the difference.
+here=$(dirname "$0")
+data=$here/../complete
+if sh "$here/iso-dates.sh" "$data/notes.txt" \
+    | diff -u "$data/notes-iso.txt" -; then
+  echo ok
+else
+  echo "not yet: - lines are expected, + lines are yours"
+  exit 1
+fi
+@
+
+<<project:labs/ch04-text/projects/started/check-dates.sh>>=
+<<project:labs/ch04-text/projects/complete/check-dates.sh>>
+@
+
+<<project:labs/ch04-text/projects/complete/annotate.py>>=
+#!/usr/bin/env python3
+"""Usage: annotate.py IN OUT
+
+Copy IN to OUT with US dates as ISO, each name marked
+[name], and each link wrapped in < >.
+"""
+import sys
+from pathlib import Path
+
+<<py:annotate-defs>>
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__.splitlines()[0])
+    src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+    dst.write_text(annotate(src.read_text()))
+@
+
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
@@ -1300,6 +2662,21 @@ sort "$log" \
 }
 @
 
+<<quiz:text-grep-c>>=
+{
+  "question": "A line holds two dates. What do grep -c and grep -o | wc -l count for that line?",
+  "choices": [
+    "1 and 1",
+    "1 and 2",
+    "2 and 2",
+    "2 and 1"
+  ],
+  "answer": 1,
+  "hint": "-c counts matching lines; -o prints each match on a line of its own.",
+  "context": "To count matches, use -o and count its lines. To count lines that have at least one match, use -c."
+}
+@
+
 <<quiz:text-awk-nf>>=
 {
   "question": "In awk, what is $NF?",
@@ -1348,19 +2725,30 @@ place the name WYSIWYM is explained.
 \subsection{References}
 
 \begin{itemize}
-\item \texttt{man grep}, \texttt{man sed}, \texttt{man awk}, \texttt{man tr}, \texttt{man cut}, \texttt{man sort}, \texttt{man uniq}, \texttt{man diff}, \texttt{man patch}, \texttt{man wc}, \texttt{man tail}.
+\item \texttt{man grep}, \texttt{man sed}, \texttt{man awk}, \texttt{man 7 regex}, \texttt{man locale}, \texttt{man tr}, \texttt{man cut}, \texttt{man sort}, \texttt{man uniq}, \texttt{man diff}, \texttt{man patch}, \texttt{man wc}, \texttt{man tail}.
 \item Ken Thompson, ``Regular Expression Search Algorithm,'' \emph{Communications of the ACM} 11(6), 1968.
 \item Brian Kernighan, \emph{UNIX: A History and a Memoir}, 2019: grep written overnight, and the stories of sed and awk.
 \item James W. Hunt and M. Douglas McIlroy, ``An Algorithm for Differential File Comparison,'' Bell Laboratories Computing Science Technical Report 41, 1976.
 \item Eugene W. Myers, ``An O(ND) Difference Algorithm and Its Variations,'' \emph{Algorithmica} 1, 1986, pp.~251--266. GNU diff's source (\texttt{diffseq.h}, from gnulib) cites this paper.
 \item Jon Bentley, Donald Knuth, and M. Douglas McIlroy, ``Programming Pearls: A Literate Program,'' \emph{Communications of the ACM} 29(6), June 1986, pp.~471--483: the word-frequency program and McIlroy's pipeline.
 \item Alfred V. Aho, Brian W. Kernighan, and Peter J. Weinberger, \emph{The AWK Programming Language}, Addison-Wesley, 1988; second edition, 2023.
-\item GNU sed manual, \url{https://www.gnu.org/software/sed/manual/}; gawk manual, \url{https://www.gnu.org/software/gawk/manual/}.
+\item GNU sed manual, \url{https://www.gnu.org/software/sed/manual/}; gawk manual, \url{https://www.gnu.org/software/gawk/manual/}, including its sections on \texttt{gensub}, \texttt{match}, and ranges and locales.
+\item Python \texttt{re} module, \url{https://docs.python.org/3/library/re.html}.
+\item Vim, \texttt{:help pattern}, \texttt{:help /\textbackslash v}, and \texttt{:help :s\_flags}; also at \url{https://vimhelp.org/pattern.txt.html}.
+\item GNU Emacs manual, ``Regexps'' and ``Regexp Replace,'' \url{https://www.gnu.org/software/emacs/manual/html_node/emacs/Regexps.html}.
+\item D. Eastlake and A. Panitz, RFC 2606, ``Reserved Top Level DNS Names,'' 1999: \texttt{example.com}, \texttt{.example}, and the rest. The 555-0100 to 555-0199 numbers for fiction are from the North American Numbering Plan Administrator.
+\item RFC 3986 (the syntax of a web address, a URI) and RFC 5322 (the format of an email message, including addresses).
+\item Jeffrey E. F. Friedl, \emph{Mastering Regular Expressions}, 3rd ed., O'Reilly, 2006: the dialects compared, at length.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Alternation.} A choice inside a pattern: \texttt{cat|dog} matches either word. In parentheses, \texttt{(Jan|Feb)}, the choice covers only that part.
 \paragraph{awk.} A small language for files made of lines and fields: a list of pattern and action pairs, tried on every line.
+\paragraph{Back-annotation.} Writing what a search found back into the text, beside the match, as in \texttt{Ada Lovelace [name]}.
+\paragraph{Back-reference.} A reference to the text a capture group matched: \texttt{\textbackslash1} for the first group, \texttt{\textbackslash2} for the second. Used mostly in the replacement of a search and replace.
+\paragraph{Capture group.} A part of a pattern in parentheses, whose matching text the tool remembers for a back-reference. Written \texttt{(a)} in the extended dialect and \texttt{\textbackslash(a\textbackslash)} in the basic one and in Emacs.
+\paragraph{Character class.} A named set of characters used inside brackets, such as \texttt{[:upper:]} for capital letters or \texttt{[:space:]} for whitespace, written inside the brackets of a pattern. What counts as a letter depends on the locale.
 \paragraph{CSV.} Comma-separated values: a text file of records, one per line, with fields split by commas and usually a header line.
 \paragraph{cut.} A program that keeps chosen fields, or columns of characters, from each line.
 \paragraph{diff.} A program that prints an edit which would turn one file into another.
@@ -1368,16 +2756,21 @@ place the name WYSIWYM is explained.
 \paragraph{Extended regular expression.} The dialect selected by \texttt{grep -E} and \texttt{sed -E}, in which \texttt{+ ? | ( ) \{ \}} are special without a backslash.
 \paragraph{Field.} One piece of a line, between separators such as spaces or commas.
 \paragraph{grep.} A program that prints the lines of a file that match a pattern.
+\paragraph{ISO 8601.} The international date format, year first: \texttt{2026-12-22}. Dates written this way sort correctly as text.
 \paragraph{In-place edit.} Changing a file by writing the result back over it, as \texttt{sed -i} does. Keep a backup or a commit first.
+\paragraph{Locale.} The setting that tells programs your language and how your text is encoded, such as \texttt{en\_US.UTF-8}. It decides, among other things, which characters are letters. \texttt{locale} prints yours; \texttt{LC\_ALL=C} in front of a command overrides it for that command.
 \paragraph{Pager.} A program that shows text one screen at a time. less and more are pagers.
 \paragraph{patch.} A program that applies a diff to a file.
+\paragraph{PCRE.} Perl-compatible regular expressions, the dialect of Perl that Python and JavaScript also follow closely, with \texttt{\textbackslash d} for a digit. \texttt{grep -P} reads it, in GNU \texttt{grep} only.
 \paragraph{Regular expression.} A small language for describing a set of strings. Not the same language as a shell glob.
 \paragraph{sed.} The stream editor: applies editing commands, such as \texttt{s/old/new/}, to each line of its input.
 \paragraph{tail.} A program that prints the end of a file, or follows the file as it grows.
 \paragraph{tr.} A program that translates, squeezes, or deletes characters in its standard input.
 \paragraph{uniq.} A program that collapses adjacent duplicate lines. It does not search the whole file. sort first.
+\paragraph{Very magic.} Vim's \texttt{\textbackslash v} mode, in which \texttt{( ) + ? \{ \}} and \texttt{|} are special without a backslash, as in the extended dialect.
 \paragraph{vi.} A modal editor. Vim is the version you are likely to have. \texttt{vimtutor} is the lesson.
 \paragraph{wc.} Word count. It also counts lines and bytes.
+\paragraph{Word boundary.} The place between a word character (a letter, digit, or underscore) and anything else, or the start or end of a line. \texttt{\textbackslash b} in GNU \texttt{grep}, \texttt{sed}, Python, and Emacs; \texttt{\textbackslash< \textbackslash>} in Vim; \texttt{\textbackslash y} in \texttt{gawk}. It matches no character.
 
 <<beamer:ch04>>=
 \title{Chapter 4}
