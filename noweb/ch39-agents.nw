@@ -341,36 +341,21 @@ the repository: in a file Git ignores, as the web-applications chapter
 does with its API key.
 
 scrimshell writes down what happens at your prompt, which is exactly
-how a secret leaks into a log. Its design (in \texttt{doc/scrimshell.md})
-has two settings for that. \texttt{\textasciitilde/Status/.nolog} lists
-commands whose sessions are never recorded, such as \texttt{ssh} and
-\texttt{passwd}. \texttt{\textasciitilde/Status/.redact} holds regular
+how a secret leaks into a log. Chapter~\ref{ch:scrim} gave it two
+settings for that, in Section~\ref{sec:scrim-redact}.
+\texttt{\textasciitilde/Status/.nolog} lists commands, such as
+\texttt{ssh} and \texttt{passwd}, whose sessions the scribe leaves
+out. \texttt{\textasciitilde/Status/.redact} holds regular
 expressions (Chapter~\ref{ch:text}), one a line, and every match in
 every line written is replaced by \texttt{[REDACTED]}, so the record
-shows that something was removed. A level's folder can hold its own
-\texttt{.redact}, which adds to the ones above it. This chapter's lab
-builds the redaction, in Python, and ships these defaults:
-
-<<text:agents-default-redact>>=
-# scrimshell .redact: one Python regular expression a line.
-# Each match becomes [REDACTED]. Copy to ~/Status/.redact.
-(?i)--password[= ]\S+
-(?i)\b(password|passwd)[=:]\s*\S+
-(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*
-(?i)\b(api[_-]?key|secret|token)[=:]\s*\S+
-\bgh[pousr]_[A-Za-z0-9]{36,}
-\bgithub_pat_[A-Za-z0-9_]{22,}
-\bsk-[A-Za-z0-9_-]{20,}
-\bhf_[A-Za-z0-9]{30,}
-\bAKIA[0-9A-Z]{16}\b
------BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
-@
-
-Each line is one shape of secret: a password after \texttt{--password}
-or \texttt{password=}, a bearer token in an HTTP header, an API key or
-token after a name, the token prefixes that GitHub, OpenAI and
-Anthropic, Hugging Face, and Amazon use, and a private-key block. Here
-is what the patterns do to a few lines of an imaginary session:
+shows that something was removed; a level's folder can hold its own,
+which adds to the ones above it. The patterns are applied by that
+chapter's \texttt{redact.py}, and this chapter's Python programs use
+the same file, so a line an agent writes is held to the same rules as
+yours. The defaults catch passwords on a command line, bearer tokens,
+API keys, the token shapes of GitHub, OpenAI and Anthropic, Hugging
+Face, and Amazon, and private-key blocks. Here is what they do to a
+few lines of an imaginary session:
 
 <<text:agents-redact-run>>=
 $ cp default.redact ~/Status/.redact
@@ -850,8 +835,8 @@ the local model then look like this:
 @
 
 Agents append and never edit. Chapter~\ref{ch:scrim}'s
-\texttt{scrim.sh} takes the name from \texttt{USER}. Teaching it the
-design takes one line in its \texttt{log} function:
+\texttt{scrim.sh} does this with one line in its \texttt{log}
+function:
 
 <<shfrag:scrim.sh with the author variable>>=
   user=${SCRIM_AUTHOR:-${USER:-$(id -un)}}
@@ -861,21 +846,23 @@ This chapter's programs are in Python, because they talk to
 llama-server in JSON, so the lab has the same logging rule in Python,
 \texttt{scrimlog.py}. It finds the deepest level that is set, as
 \texttt{level\_dir} does in \texttt{scrim.sh}, writes the same line,
-and adds the redaction from Section~\ref{sec:agents-safety}:
+and redacts it with \texttt{redact} from Chapter~\ref{ch:scrim}'s
+\texttt{redact.py}, a copy of which is in the lab folder:
 
 <<pyfrag:scrimlog.py>>=
 """scrimlog.py: scrimshell's logging rule from Chapter 13,
-in Python, with two parts of the design that scrim.sh does
-not have yet: SCRIM_AUTHOR, and .redact.
+in Python: the deepest level, the line, SCRIM_AUTHOR, and
+.redact, through Chapter 13's redact.py.
 
   python3 scrimlog.py TAG COMMENT...   append one line
 """
 import getpass
 import os
-import re
 import sys
 from datetime import datetime
 from pathlib import Path
+
+from redact import redact
 
 LEVELS = ("PROJECT", "CONTEXT", "PURPOSE", "TASK")
 
@@ -896,20 +883,6 @@ def levels():
 def author():
     return (os.environ.get("SCRIM_AUTHOR")
             or os.environ.get("USER") or getpass.getuser())
-
-
-def redact(text):
-    """Replace each match of a .redact pattern: ~/Status/.redact,
-    then each level's own, which add to the ones above."""
-    root = Path(os.environ["HOME"]) / "Status"
-    for d in [root] + levels():
-        f = d / ".redact"
-        if not f.exists():
-            continue
-        for pat in f.read_text().splitlines():
-            if pat.strip() and not pat.startswith("#"):
-                text = re.sub(pat, "[REDACTED]", text)
-    return text
 
 
 def log(tag, comment):
@@ -1414,6 +1387,8 @@ def list_all():
     for d in reversed(scrimlog.levels()):
         for f in sorted((d / "agent").glob("*.meta.json")):
             m = json.loads(f.read_text())
+            if m.get("agent") != "llama.cpp":
+                continue    # agentsave's other kinds
             rel = d.relative_to(HOME / "Status")
             print(f"{rel}  {m['name']}  {m['tokens']} tokens"
                   f"  {m['bytes'] / 1e6:.0f} MB  {m['model_file']}"
@@ -1473,7 +1448,7 @@ if __name__ == "__main__":
     "kvlist() { python3 \"$kv/kv.py\" list; }",
     "kvshare() { python3 \"$kv/kv.py\" share \"$@\"; }"
   ],
-  "note": "Put these in ~/.bashrc or ~/.zshrc after the scrimshell lines, with kv set to wherever your copy of the book is. They work at whatever scrimshell level is set, with llama-server running from serve.sh."
+  "note": "Put these in ~/.bashrc or ~/.zshrc after the scrimshell lines, with kv set to wherever your copy of the book is. They work at whatever scrimshell level is set, with llama-server running from serve.sh. scrimshell's own agentsave and agentload call them for you when SCRIM_AGENT is llama and SCRIM_KV is this folder."
 }
 @
 
@@ -1848,18 +1823,11 @@ Notebook: `notebooks/ch39-agents.ipynb`.
 @
 
 <<project:labs/ch39-agents/projects/complete/default.redact>>=
-# scrimshell .redact: one Python regular expression a line.
-# Each match becomes [REDACTED]. Copy to ~/Status/.redact.
-(?i)--password[= ]\S+
-(?i)\b(password|passwd)[=:]\s*\S+
-(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*
-(?i)\b(api[_-]?key|secret|token)[=:]\s*\S+
-\bgh[pousr]_[A-Za-z0-9]{36,}
-\bgithub_pat_[A-Za-z0-9_]{22,}
-\bsk-[A-Za-z0-9_-]{20,}
-\bhf_[A-Za-z0-9]{30,}
-\bAKIA[0-9A-Z]{16}\b
------BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
+<<text:default.redact>>
+@
+
+<<project:labs/ch39-agents/projects/complete/redact.py>>=
+<<pyfrag:redact.py>>
 @
 
 <<project:labs/ch39-agents/projects/complete/injection/README.md>>=
@@ -1922,6 +1890,10 @@ def check_meta(meta, now):
 
 <<project:labs/ch39-agents/projects/started/default.redact>>=
 <<project:labs/ch39-agents/projects/complete/default.redact>>
+@
+
+<<project:labs/ch39-agents/projects/started/redact.py>>=
+<<pyfrag:redact.py>>
 @
 
 <<project:labs/ch39-agents/projects/started/injection/README.md>>=

@@ -80,12 +80,18 @@ The author's work-logging toolkit, reconstructed (the originals stayed
 with a previous employer). `doc/scrimshell.md` is the authoritative
 spec, including the author's approved decisions; read it before
 changing scrimshell code. Chapter 12 teaches shell scripting; Chapter 13,
-"Project: scrimshell", builds the toolkit. Not built yet: the
-agent commands (`agentsave`, `agentload`, `agentlist`, `agentshare`,
-with `kvsave`/`kvload`/`kvlist`/`kvshare` for llama.cpp), `.redact` and
-`.nolog`, the pull/build/regression scripts, and the aliases (`ftog`,
-`ffwg`, `shazam`, `shazamf`, `blam`, `rm` to the trash), which belong in
-Chapters 2 and 4.
+"Project: scrimshell", builds all of it: the levels, logging, scribe,
+snapshot, newscript, report, and plan; `.redact`/`.nolog` (shared
+`redact.py`, which Chapter 39's `scrimlog.py` imports); the tree steps
+`pulltree`/`buildtree`/`testtree`; the agent commands
+(`agentsave`, `agentload`, `agentlist`, `agentshare`, in `agent.py`:
+Claude Code sessions, or llama.cpp through Chapter 39's `kv.py`); and
+an optional aliases block (`SCRIM_ALIASES=1`) that includes Chapter 2's
+`ftog`/`ffwg` and Chapter 4's `shazam`/`shazamf` chunks, with `rm` to
+the trash and `blam`. The choices made for these await the author's
+review ("Choices made while building the agent commands and
+redaction" in the spec). Tests use made-up Claude Code transcripts in
+a fake home, never the real `~/.claude` or the `claude` CLI.
 
 ## Open work
 

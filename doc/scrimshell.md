@@ -139,9 +139,10 @@ first.
 - The report pairs each `BEGINTASK` with the next `ENDTASK` at the
   same level, across days; a chain runs from `OBSERVATION` to the next
   `CONCLUSION`.
-- Not yet built: the pull/build/regression scripts, the agent
-  commands, `.redact`/`.nolog`, and the aliases (`ftog`, `ffwg`,
-  `shazam`, `shazamf`, `blam`), which belong in Chapters 2 and 4.
+- Not yet built: nothing in this spec. Built since: the
+  pull/build/regression scripts, the agent commands,
+  `.redact`/`.nolog`, and the optional aliases block (see "Choices
+  made while building the agent commands and redaction" below).
 - Known sharp edge: `cat`-ing the day's log while the scribe records
   copies its lines into the log again. On a machine with TeX, the
   `context` function hides ConTeXt's `context` command in that shell.
@@ -267,6 +268,84 @@ habit that only holds at home. `blam` is the deliberate delete. In the
 book it is a function rather than an alias, so it can refuse an empty
 argument list before it calls `/bin/rm`. That is its only guard; GNU
 `rm` already refuses `/` by default (`--preserve-root`).
+
+## Choices made while building the agent commands and redaction
+
+Built in Chapter 13 (2026-12-22). These fill gaps the spec left
+open. **Awaiting the author's review**; none of them changes a
+decision above.
+
+- **One redaction rule, in Chapter 13.** `redact.py` (Chapter 13)
+  holds the `.redact` rules: Python regular expressions, one a
+  line, `#` comments, each match replaced by `[REDACTED]`, applied
+  in order from `~/Status/.redact` down through each level that is
+  set. `scrim.sh` calls it for every line it logs, and Chapter 39's
+  `scrimlog.py` imports it, so there is one rule set and one
+  reader. `default.redact` moved to Chapter 13; Chapter 39 refers
+  back and its lab carries a copy.
+- **No Python, no redaction files, no Python needed.** `scrim.sh`
+  starts Python only when some `.redact` file applies. If one
+  applies and `python3` is missing, it refuses to write the line.
+- **No built-in defaults.** Without `~/Status/.redact` and
+  `~/Status/.nolog`, nothing is redacted or paused. The install
+  recipe copies `default.redact` and `default.nolog` (ssh, sudo,
+  passwd, gpg) with `cp -n`.
+- **The scribe is scrubbed after `script` exits**, by `scribeoff`,
+  or by a `HUP`/`TERM` trap when the window closes; `scrim.sh scrub
+  FILE` does it by hand. A secret is on disk while the scribe runs.
+  The scrub rewrites the file in place (not write-and-rename), so a
+  second window's `script` holding the shared day log open keeps
+  writing to the real file; it rereads if the file grew meanwhile.
+- **`.nolog` marks, then cuts.** `script(1)` cannot pause. Before a
+  command line that runs a `.nolog` command, the shell prints
+  `scrim: .nolog: not recording CMD`; before the next prompt,
+  `scrim: .nolog: recording again`. The scrub drops the lines
+  between, keeps log-format lines (another window's `mutter`), and
+  writes a count. Hooks: bash `DEBUG` trap + `PROMPT_COMMAND`, zsh
+  `preexec`/`precmd` via `add-zsh-hook`, tcsh `postcmd`/`precmd`
+  aliases with `\!#:q`; all call `scrim.sh nolog-pre`/`nolog-post`,
+  with a flag file `~/Status/.paused.PID`. Hooks are set only in the
+  scribe's own shell. Only command-position words on the typed line
+  are seen; scripts that run `ssh` inside are not.
+- **Tree steps are `pulltree`, `buildtree`, `testtree REASON`**
+  (`git pull --ff-only`, `make`, `make test`; override with
+  `SCRIM_PULL`, `SCRIM_BUILD`, `SCRIM_TEST`). A reason is required.
+  They log `EXPERIMENT` before and `RESULT` after, not
+  `BEGINTASK`/`ENDTASK`, because the report pairs a `BEGINTASK`
+  with the next `ENDTASK` at the same level and a build inside a
+  task would end that task's clock. Output goes to
+  `<level>/<step>_<date>_<time>_<tree>.out` (redacted), with links
+  `<step>.latest` and `tree_<name>`.
+- **Agent commands are `agent.py`**, run by `scrim.sh`. A save
+  dispatches on `SCRIM_AGENT` (`claude` or `llama`); a load or share
+  on the saved metadata's `agent`. `AGENTSAVE`/`AGENTLOAD` are
+  logged for every agent; for llama.cpp, `kv.py` (found through
+  `SCRIM_KV`) also logs `KVSAVE`/`KVLOAD`, so there are two lines.
+- **Claude Code**, from its documentation: sessions are
+  `~/.claude/projects/<cwd with non-alphanumerics as ->/<ID>.jsonl`
+  (`CLAUDE_CONFIG_DIR` moves it), the format is internal and
+  changes, sessions are deleted after 30 days by default. The
+  session ID is the newest transcript's name in the current
+  directory's folder, or `--session ID`. The transcript copy keeps
+  only records with a `message` whose `role` is user or assistant
+  and whose content is a string or has `text` parts (the Messages
+  API shape; not checked against a real transcript, by rule);
+  `--from FILE` saves a `/export` file instead. `agentload` checks
+  the session still exists and prints `cd DIR && claude --resume
+  ID`; `agentload NAME --run` runs it. `agentshare` bundles meta
+  and the transcript (redacted again), and leaves `NAME.session`
+  out (the ID is useless elsewhere and the file names a local
+  folder). Agent lines: `SCRIM_AUTHOR=agent:claude` through Claude
+  Code's `env` setting in `.claude/settings.local.json` (from its
+  docs; not run).
+- **Aliases block** is off unless `SCRIM_ALIASES=1` (bash, zsh) or
+  `setenv SCRIM_ALIASES 1` (tcsh). It includes Chapter 2's `ftog`/
+  `ffwg` and Chapter 4's `shazam`/`shazamf` chunks by name. `rm`
+  calls `scrim.sh trash` (trash-cli's `trash-put`; refuses and
+  deletes nothing without trash-cli); `blam` calls `scrim.sh blam`
+  (`/bin/rm -r -- PATH...`, refuses an empty list). One
+  implementation in `scrim.sh` serves all three shells, since tcsh
+  has no functions.
 
 ## A story for the book
 

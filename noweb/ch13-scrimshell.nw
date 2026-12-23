@@ -154,6 +154,10 @@ outline. Each line in angle brackets is a piece defined below.
 <<shfrag:scrim.sh: newscript>>
 <<shfrag:scrim.sh: report>>
 <<shfrag:scrim.sh: plan>>
+<<shfrag:scrim.sh: rules>>
+<<shfrag:scrim.sh: tree steps>>
+<<shfrag:scrim.sh: agents>>
+<<shfrag:scrim.sh: blam and trash>>
 <<shfrag:scrim.sh: commands>>
 @
 
@@ -315,7 +319,8 @@ log() {
   now
   mkdir -p "$dir"
   user=${SCRIM_AUTHOR:-${USER:-$(id -un)}}
-  echo "$stamp $user $tag: \"$*\"" >> "$dir/$day.log"
+  text=$(redact_line "$*")
+  echo "$stamp $user $tag: \"$text\"" >> "$dir/$day.log"
 }
 
 @
@@ -329,7 +334,10 @@ lines, \texttt{agent:qwen} for example, so a log always shows which
 lines a person wrote and which an agent did; Chapter~\ref{ch:agents}
 puts it to work. The \texttt{\textbackslash"} inside the double quotes
 is a literal double-quote character, so the comment appears in
-quotes in the log.
+quotes in the log. \texttt{redact\_line} is a guard against secrets,
+such as a password pasted into a comment. It comes in
+Section~\ref{sec:scrim-redact}; until you set it up, it hands the
+comment back unchanged.
 
 \subsection{The commands}
 
@@ -354,6 +362,11 @@ usage: scrim.sh COMMAND [ARGUMENTS]
   scribe  scribef NAME
   snapshot [DIR]   newscript NAME [here]
   report [DAYS]    plan DAYS | plan WEEKSw
+  pulltree buildtree testtree         REASON...
+  agentsave NAME [--session ID] [--from FILE]
+  agentload NAME [--run]    agentlist
+  agentshare NAME [--with-cache]
+  nolog   scrub FILE   blam PATH...   trash PATH...
 EOF
 }
 
@@ -377,6 +390,18 @@ case $cmd in
   newscript) newscript "$@" ;;
   report)    report "$@" ;;
   plan)      plan "$@" ;;
+  scrub)     scrub "${1:-}" ;;
+  nolog)     nolog ;;
+  nolog-pre)  nolog_pre "$@" ;;
+  nolog-post) nolog_post "$@" ;;
+  pulltree|buildtree|testtree)
+             step "${cmd%tree}" "$@" ;;
+  agentsave)  agent save "$@" ;;
+  agentload)  agent load "$@" ;;
+  agentlist)  agent list ;;
+  agentshare) agent share "$@" ;;
+  blam)      blam "$@" ;;
+  trash)     trash "$@" ;;
   help)      usage ;;
   *)         usage >&2; exit 2 ;;
 esac
@@ -786,7 +811,9 @@ it holds any of \texttt{? * ' " \$ \textbackslash} or
 \texttt{!}: double quotes for an apostrophe, single quotes for the
 rest.
 
-Here is the whole bash layer, assembled. \texttt{\$\{SCRIM:-...\}}
+Here is the whole bash layer, assembled. Three of its pieces, the
+later names, \texttt{nolog}, and the aliases, come near the end of
+the chapter. \texttt{\$\{SCRIM:-...\}}
 lets you point \texttt{SCRIM} somewhere else before sourcing the
 file, and otherwise uses the place the install recipe below puts
 it.
@@ -801,6 +828,9 @@ SCRIM=${SCRIM:-$HOME/.scrimshell/scrim.sh}
 <<bashfrag:scrim.bash: load>>
 <<bashfrag:scrim.bash: scribe>>
 <<bashfrag:scrim.bash: short names>>
+<<bashfrag:scrim.bash: later names>>
+<<bashfrag:scrim.bash: nolog>>
+<<bashfrag:scrim.bash: aliases>>
 <<bashfrag:scrim.bash: startup>>
 @
 
@@ -829,13 +859,17 @@ SCRIM=${SCRIM:-$HOME/.scrimshell/scrim.sh}
 # aliases (below) in place, and zsh would read
 # mutter() { as noglob mutter() {. Remove them first.
 unalias begintask endtask mutter observation \
-  theory experiment result conclusion 2>/dev/null
+  theory experiment result conclusion \
+  pulltree buildtree testtree 2>/dev/null
 
 <<bashfrag:scrim.bash: setters>>
 <<bashfrag:scrim.bash: moved and whereami>>
 <<bashfrag:scrim.bash: load>>
 <<bashfrag:scrim.bash: scribe>>
 <<bashfrag:scrim.bash: short names>>
+<<bashfrag:scrim.bash: later names>>
+<<zshfrag:scrim.zsh: nolog>>
+<<bashfrag:scrim.bash: aliases>>
 # zsh refuses a command when a ? or * in it matches
 # no file. noglob hands the comment over untouched.
 alias begintask='noglob begintask'
@@ -846,6 +880,9 @@ alias theory='noglob theory'
 alias experiment='noglob experiment'
 alias result='noglob result'
 alias conclusion='noglob conclusion'
+alias pulltree='noglob pulltree'
+alias buildtree='noglob buildtree'
+alias testtree='noglob testtree'
 
 <<bashfrag:scrim.bash: startup>>
 @
@@ -925,6 +962,9 @@ alias snapshot    '$SCRIM snapshot \!*'
 alias newscript   '$SCRIM newscript \!*'
 alias report      '$SCRIM report \!*'
 alias plan        '$SCRIM plan \!*'
+<<tcshfrag:scrim.tcsh: later names>>
+<<tcshfrag:scrim.tcsh: nolog>>
+<<tcshfrag:scrim.tcsh: aliases>>
 
 # A new terminal: take up the saved levels, and say
 # where you are.
@@ -956,10 +996,11 @@ they are interactive, so their line needs no test.
     "mkdir -p ~/.scrimshell",
     "cp labs/ch13-scrimshell/projects/complete/scrim.* ~/.scrimshell/",
     "cp labs/ch13-scrimshell/projects/complete/report.awk ~/.scrimshell/",
+    "cp labs/ch13-scrimshell/projects/complete/*.py ~/.scrimshell/",
     "chmod +x ~/.scrimshell/scrim.sh",
     "echo '. ~/.scrimshell/scrim.bash' >> ~/.bashrc"
   ],
-  "note": "Run these from the top of the book's repository. chmod +x marks scrim.sh as a program, so the layer can run it by its path. The last line appends one line to your .bashrc; use >>, not >, or you will replace the file. For zsh, append '. ~/.scrimshell/scrim.zsh' to ~/.zshrc instead. For tcsh, add the three lines above to ~/.cshrc. Open a new terminal to start using it."
+  "note": "Run these from the top of the book's repository. chmod +x marks scrim.sh as a program, so the layer can run it by its path. The last line appends one line to your .bashrc; use >>, not >, or you will replace the file. For zsh, append '. ~/.scrimshell/scrim.zsh' to ~/.zshrc instead. For tcsh, add the three lines above to ~/.cshrc. The .py files are redact.py and agent.py, which later sections use; scrimshell runs without Python until you give it a .redact file. Open a new terminal to start using it."
 }
 @
 
@@ -1036,7 +1077,11 @@ scribe() {
   fi
   echo "scrim: recording to $file"
   echo "scrim: type scribeoff to stop"
+  # If the window closes, scrub the file anyway.
+  trap 'scrub "$file"; exit 1' HUP TERM
   SCRIBE=$file script -a -f "$file"
+  trap - HUP TERM
+  scrub "$file"
   echo "scrim: stopped recording to $file"
 }
 
@@ -1134,7 +1179,10 @@ uses to color the prompt and move the cursor, and each typed line
 ends with a carriage return. \texttt{less -R} shows the file with
 those characters doing their jobs, and \texttt{cat -v} shows them as
 visible codes. The \texttt{report} in Section~\ref{sec:scrim-rollup}
-reads only lines in the log format and skips the rest. One thing to
+reads only lines in the log format and skips the rest. When the
+scribe stops, it runs \texttt{scrub} over the file, which removes
+secrets and anything recorded during commands such as \texttt{ssh};
+that is Section~\ref{sec:scrim-redact}. One thing to
 avoid: if you \texttt{cat} the day's log while the scribe is
 recording into it, its old lines are copied in again, and the
 report will count them twice.
@@ -1339,10 +1387,145 @@ $ ~/Status/linuxbook/scripts/fetch-data.sh one "two three"
 fetch-data.sh: given 2 arguments: one two three
 @
 
+\subsection{Pull, build, and test, for a reason}
+
 The author's originals also included scripts that pull, build, or
 run the regression tests on a source tree for a stated reason, and
-leave links to the tree and its results in the current level.
-\texttt{newscript} is where you would start writing your own.
+leave links to the tree and its results in the current level. A
+\emph{source tree} is the folder that holds a program's code, the
+top of a Git repository if it is one. scrimshell's versions are
+three commands that share one function:
+
+\begin{itemize}
+\item \texttt{pulltree REASON} runs \texttt{git pull --ff-only},
+      which brings in new commits only if your branch can simply
+      move forward to them (Chapter~\ref{ch:git}), and stops
+      instead of making a merge.
+\item \texttt{buildtree REASON} runs \texttt{make}
+      (Chapter~\ref{ch:build}).
+\item \texttt{testtree REASON} runs \texttt{make test}, the
+      project's regression tests.
+\end{itemize}
+
+Each runs in the directory you are in, shows the output as usual,
+and saves a copy of it at the current level. The reason is
+required, because it is the part the record cannot work out later:
+\texttt{buildtree} alone would say that you built, and not why. If
+your project builds or tests some other way, set
+\texttt{SCRIM\_BUILD}, \texttt{SCRIM\_TEST}, or
+\texttt{SCRIM\_PULL}, for example
+\texttt{SCRIM\_TEST='python3 -m pytest'}.
+
+<<shfrag:scrim.sh: tree steps>>=
+# pulltree, buildtree, testtree: run one step on the
+# tree you are in, for a reason you give, and keep
+# its output at the current level.
+step() {
+  what=$1
+  shift
+  [ $# -gt 0 ] || die "usage: ${what}tree REASON..."
+  case $what in
+    pull)  run=${SCRIM_PULL:-git pull --ff-only} ;;
+    build) run=${SCRIM_BUILD:-make} ;;
+    test)  run=${SCRIM_TEST:-make test} ;;
+  esac
+  tree=$(pwd)
+  if git rev-parse 2>/dev/null; then
+    tree=$(git rev-parse --show-toplevel)
+  fi
+  name=$(basename "$tree")
+  level_dir
+  now
+  mkdir -p "$dir"
+  out=$dir/${what}_${day}_${hms}_$name.out
+  ln -sfn "$tree" "$dir/tree_$name"
+  log EXPERIMENT "$what $name ($run): $*"
+  start=$(date +%s)
+  st=$(mktemp)
+  {
+    if sh -c "$run" 2>&1; then s=0; else s=$?; fi
+    echo $s > "$st"
+  } | tee "$out"
+  status=$(cat "$st")
+  rm -f "$st"
+  secs=$(( $(date +%s) - start ))
+  scrub "$out"
+  ln -sfn "${out##*/}" "$dir/$what.latest"
+  if [ "$status" -eq 0 ]; then
+    res=ok
+  else
+    res="failed, status $status"
+  fi
+  log RESULT "$what $name $res in ${secs}s: ${out##*/}"
+  return "$status"
+}
+
+@
+
+\texttt{tee FILE} copies what it reads to the terminal and to the
+file, so you watch the build and keep it too. A pipeline's exit
+status is that of its last command, which here is \texttt{tee}, and
+\texttt{tee} nearly always succeeds; so the braces save the
+command's own status in a temporary file, and the function reads it
+back. The \texttt{if} matters. Under \texttt{set -e}, a command that
+fails on its own line stops the script, and the left side of a pipe
+is a small copy of the script, so a failing build would stop it
+before it saved anything. A command tested by \texttt{if} is
+allowed to fail, and in the \texttt{else} branch \texttt{\$?} is
+its status. \texttt{sh -c "\$run"} runs the text in
+\texttt{run} as a small shell script, which is why
+\texttt{SCRIM\_TEST='make -j4 test'} works with its option attached.
+\texttt{date +\%s} is the time in seconds since 1970, so two of them
+subtract to the time the step took. \texttt{scrub} runs the
+\texttt{.redact} patterns of Section~\ref{sec:scrim-redact} over the
+saved output, in case the build printed a secret.
+
+\texttt{ln -s TARGET NAME} makes a \emph{symbolic link}, a small
+file that points at another path (Chapter~\ref{ch:files}).
+\texttt{-f} replaces a link that is already there, and \texttt{-n}
+treats an old link to a directory as the thing to replace, rather
+than as a directory to put the new link in. So the level always has
+\texttt{tree\_NAME}, pointing at the tree, and
+\texttt{build.latest}, pointing at the newest build's output.
+
+The lines in the log are \texttt{EXPERIMENT} and \texttt{RESULT},
+not \texttt{BEGINTASK} and \texttt{ENDTASK}. The report pairs a
+\texttt{BEGINTASK} with the next \texttt{ENDTASK} at the same level,
+so a build inside a task you had begun would end your task's clock
+early. And a build run for a reason is an experiment: if a chain
+from an \texttt{OBSERVATION} is open at this level, the build and
+its result join it, and the report shows what you tried and what
+happened. Here the scoreboard program from the snapshot example
+builds, and then fails its test:
+
+<<text:tree-session>>=
+$ cd ~/src/scoreboard
+$ buildtree "after Sam's fix to the loop"
+cc -Wall -o score score.c
+$ testtree "does the fix pass the old tests?"
+./score 3 4 | grep -qx 7
+make: *** [Makefile:5: test] Error 1
+$ echo $?
+2
+$ tail -n 4 ~/Status/linuxbook/ch11/code/2026-12-22.log
+2026-12-22 23:32:28 -0800 ada EXPERIMENT: "build scoreboard (make): after Sam's fix to the loop"
+2026-12-22 23:32:28 -0800 ada RESULT: "build scoreboard ok in 0s: build_2026-12-22_233228_scoreboard.out"
+2026-12-22 23:32:29 -0800 ada EXPERIMENT: "test scoreboard (make test): does the fix pass the old tests?"
+2026-12-22 23:32:29 -0800 ada RESULT: "test scoreboard failed, status 2 in 0s: test_2026-12-22_233229_scoreboard.out"
+$ ls -1 ~/Status/linuxbook/ch11/code
+2026-12-22.log
+build.latest
+build_2026-12-22_233228_scoreboard.out
+test.latest
+test_2026-12-22_233229_scoreboard.out
+tree_scoreboard
+@
+
+The test failed, \texttt{testtree} said so with \texttt{make}'s
+status, 2, and the log has both halves of each step, with the
+reason. Read the failure in \texttt{test.latest} as often as you
+need to; it will still be there tomorrow, beside the notes you make
+about it.
 
 % ===================================================================
 \section{Rolling up}
@@ -1769,16 +1952,1473 @@ Section~\ref{sec:scrim-scribe}), \texttt{finger ada} prints the
 same text under the heading \texttt{Plan:}.
 
 % ===================================================================
+\section{What may be logged}
+\label{sec:scrim-redact}
+% ===================================================================
+
+A record of everything you do also records things that should never
+be written down. A \emph{secret} is anything that lets someone act
+as you: a password, an \emph{API key} (the password a program uses
+to reach a web service), a token for GitHub, a private key. Paste
+one into a \texttt{mutter}, or let the scribe watch you type it, and
+it is in a file. From there it travels: into backups, into the
+\texttt{.plan} that \texttt{finger} shows to everyone, and to any AI
+agent you let read your logs.
+
+The scrimshell design's rule is that what goes into a log is
+controlled by settings, not by trusting whoever is typing, you or an
+agent. There are two settings. \texttt{.redact} lists the shapes of
+secrets, and every match is replaced before it is written.
+\texttt{.nolog} lists commands that the scribe must leave out
+altogether. Both live in \texttt{\textasciitilde/Status}, and any
+level's folder can hold its own.
+
+\subsection{Patterns for secrets}
+
+A \texttt{.redact} file holds one regular expression a line
+(Chapter~\ref{ch:text}), in Python's dialect. Every match, in every
+line scrimshell writes, becomes \texttt{[REDACTED]}, so the record
+shows that something was removed rather than silently losing it.
+Lines that start with \texttt{\#} are comments. The book ships these
+defaults, which the install recipe at the end of this section copies
+to \texttt{\textasciitilde/Status/.redact}:
+
+<<text:default.redact>>=
+# scrimshell .redact: one Python regular expression a line.
+# Each match becomes [REDACTED]. Copy to ~/Status/.redact.
+(?i)--password[= ]\S+
+(?i)\b(password|passwd)[=:]\s*\S+
+(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*
+(?i)\b(api[_-]?key|secret|token)[=:]\s*\S+
+\bgh[pousr]_[A-Za-z0-9]{36,}
+\bgithub_pat_[A-Za-z0-9_]{22,}
+\bsk-[A-Za-z0-9_-]{20,}
+\bhf_[A-Za-z0-9]{30,}
+\bAKIA[0-9A-Z]{16}\b
+-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
+@
+
+Each line is one shape of secret: a password after
+\texttt{--password} or \texttt{password=}, a bearer token in an HTTP
+header, an API key or token after a name, the token prefixes that
+GitHub, OpenAI and Anthropic, Hugging Face, and Amazon use, and a
+private-key block. \texttt{(?i)} at the start of a pattern ignores
+case. \texttt{\textbackslash S} is any character that is not a
+space, \texttt{\textbackslash b} is the edge of a word,
+\texttt{\{36,\}} means ``36 or more of the one before'', and
+\texttt{[\textbackslash s\textbackslash S]*?} is any characters at
+all, line breaks included, as few as will do, so the last pattern
+takes one key block and stops at its \texttt{END} line.
+
+\texttt{grep} and \texttt{sed} do not all understand those, so the
+redaction is a short Python program, \texttt{redact.py}. The Python
+programs of Chapter~\ref{ch:agents} use the same file for their own
+log lines, so there is one set of rules and one program that reads
+them. \texttt{rule\_dirs} lists where \texttt{.redact} files may be:
+\texttt{\textasciitilde/Status}, then the folder of each level that
+is set, from the project down, stopping at the first that is not, as
+\texttt{level\_dir} does. \texttt{patterns} reads them all, in that
+order; \texttt{re.compile} turns each line into a pattern and stops
+with a clear message if a line is not a valid one.
+
+<<pyfrag:redact.py>>=
+<<pyfrag:redact.py: rules>>
+<<pyfrag:redact.py: patterns>>
+<<pyfrag:redact.py: files>>
+@
+
+<<pyfrag:redact.py: rules>>=
+"""redact.py: scrimshell's .redact rules, for scrim.sh
+and for the Python programs of the agents chapter.
+
+  python3 redact.py line TEXT...   print TEXT, redacted
+  python3 redact.py file FILE      redact FILE in place,
+                                   and cut .nolog parts
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+LEVELS = ("PROJECT", "CONTEXT", "PURPOSE", "TASK")
+
+
+def rule_dirs():
+    """~/Status, then each level that is set, from the
+    project down, as far as the first that is not."""
+    d = Path(os.environ["HOME"]) / "Status"
+    dirs = [d]
+    for var in LEVELS:
+        if not os.environ.get(var):
+            break
+        d = d / os.environ[var]
+        dirs.append(d)
+    return dirs
+
+
+def read_patterns(f):
+    """The patterns in one .redact file."""
+    pats = []
+    for line in f.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            try:
+                pats.append(re.compile(line))
+            except re.error as e:
+                sys.exit(f"redact: {f}: {line!r}: {e}")
+    return pats
+
+@
+
+<<pyfrag:redact.py: patterns>>=
+def patterns():
+    """Every pattern that applies here: ~/Status/.redact,
+    then each level's, which add to the ones above."""
+    pats = []
+    for d in rule_dirs():
+        if (d / ".redact").exists():
+            pats += read_patterns(d / ".redact")
+    return pats
+
+@
+
+\texttt{redact} applies every pattern in turn. \texttt{sub} replaces
+each match, and the next pattern then works on the result.
+
+<<pyfrag:redact.py: files>>=
+def redact(text):
+    """TEXT with every match of every pattern replaced."""
+    for pat in patterns():
+        text = pat.sub("[REDACTED]", text)
+    return text
+
+<<pyfrag:redact.py: scrub>>
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if len(args) >= 2 and args[0] == "line":
+        print(redact(" ".join(args[1:])))
+    elif len(args) == 2 and args[0] == "file":
+        scrub(args[1])
+    else:
+        sys.exit(__doc__)
+@
+
+In \texttt{scrim.sh}, \texttt{rule\_files} prints the path of each
+\texttt{.redact} (or \texttt{.nolog}) file that applies, and
+\texttt{redact\_line} is the call in \texttt{log} that you met near
+the start of the chapter. When no \texttt{.redact} file applies, it
+hands the comment back without starting Python, so scrimshell still
+works on a machine with no Python at all. When one does apply and
+Python is missing, it refuses to write the line: a log that quietly
+kept a secret would be worse than a missing line.
+
+<<shfrag:scrim.sh: rules>>=
+# Print each NAME file (.redact or .nolog) that
+# applies here: ~/Status's, then each level's.
+rule_files() {
+  d=$root
+  [ ! -f "$d/$1" ] || echo "$d/$1"
+  for v in "${PROJECT:-}" "${CONTEXT:-}" \
+           "${PURPOSE:-}" "${TASK:-}"; do
+    [ -n "$v" ] || return 0
+    d=$d/$v
+    [ ! -f "$d/$1" ] || echo "$d/$1"
+  done
+}
+
+# A comment with each .redact match replaced. Python
+# starts only when a .redact file applies.
+redact_line() {
+  if [ -z "$(rule_files .redact)" ]; then
+    printf '%s\n' "$*"
+  elif command -v python3 > /dev/null; then
+    python3 "$here/redact.py" line "$*"
+  else
+    die "python3 is needed for .redact; nothing logged"
+  fi
+}
+
+<<shfrag:scrim.sh: scrub>>
+<<shfrag:scrim.sh: nolog>>
+@
+
+\texttt{[ ! -f FILE ] || echo FILE} reads ``this file is not there,
+or else print its name''. Written that way round, the line succeeds
+either way, which matters under \texttt{set -e}: a function whose
+last test failed would make the script that called it stop. Here
+is the redaction at work, with the defaults installed:
+
+<<text:redact-session>>=
+$ mutter "mysql -u ada --password=hunter2 grades"
+$ mutter "pushed with https://ghp_8fKq2LxV0aZ7mN4pR6tY1wE3uI9oS5dF2gH0@github.com/ada/notes"
+$ mutter "rebuilt the PDF, 541 pages"
+$ tail -n 3 ~/Status/linuxbook/ch11/code/2026-12-22.log
+2026-12-22 23:32:32 -0800 ada MUTTER: "mysql -u ada [REDACTED] grades"
+2026-12-22 23:32:33 -0800 ada MUTTER: "pushed with https://[REDACTED]@github.com/ada/notes"
+2026-12-22 23:32:34 -0800 ada MUTTER: "rebuilt the PDF, 541 pages"
+@
+
+The first comment lost its password and the second its GitHub
+token; the third had nothing to hide and went in untouched. The
+patterns protect the log, not the shell: your shell's own history
+file, \texttt{\textasciitilde/.bash\_history} for bash, still holds
+the line as you typed it, and so does your screen.
+
+\maxim{Redaction hides the secrets it can recognize; for the rest, keep them off the command line.}
+
+\subsection{Rules at each level}
+
+A level's folder can hold its own \texttt{.redact}, which adds to
+the ones above it and applies to everything inside that level. Say
+your school's lab accounts are named \texttt{lab-} and a number, and
+you would rather they stayed out of the logs for one project but not
+for every project. Put the pattern in that project's folder:
+
+<<text:level-redact-session>>=
+$ echo 'lab-[0-9]+' > ~/Status/linuxbook/.redact
+$ mutter "printed the chapter from lab-42"
+$ tail -n 1 ~/Status/linuxbook/ch11/code/2026-12-22.log
+2026-12-22 23:32:35 -0800 ada MUTTER: "printed the chapter from [REDACTED]"
+$ project games
+$ mutter "lab-42 has the good printer"
+$ tail -n 1 ~/Status/games/2026-12-22.log
+2026-12-22 23:32:37 -0800 ada MUTTER: "lab-42 has the good printer"
+@
+
+The account name is redacted inside \texttt{linuxbook} and its
+contexts, and left alone in the project \texttt{games}, which has no
+such rule. A rule can only add: a level cannot switch off a pattern
+from \texttt{\textasciitilde/Status/.redact}.
+
+\subsection{Scrubbing the scribe's file}
+
+The scribe is harder. \texttt{script} copies the raw terminal into
+its file as it happens, and nothing sits between the two that could
+filter it. So the patterns are applied afterwards: \texttt{scribe}
+calls \texttt{scrub} on the typescript as soon as \texttt{script}
+returns, that is, when you type \texttt{scribeoff}. That means a
+secret the scribe saw is on the disk while the scribe is still
+recording. If the window closes instead, the system sends the
+programs in it the \emph{hangup} signal, \texttt{HUP}, and the
+\texttt{trap} in \texttt{scribe} runs the scrub then. If the
+computer loses power, nothing runs at all, and
+\texttt{scrim.sh scrub FILE} does it by hand.
+
+<<shfrag:scrim.sh: scrub>>=
+# Redact a file scrimshell wrote, and cut what the
+# scribe recorded while a .nolog command ran.
+scrub() {
+  [ -f "${1:-}" ] || die "usage: scrub FILE"
+  if [ -z "$(rule_files .redact)" ] &&
+     ! grep -qF "$pause" "$1"; then
+    return 0
+  fi
+  command -v python3 > /dev/null ||
+    die "python3 is missing; $1 is not redacted"
+  python3 "$here/redact.py" file "$1"
+}
+
+@
+
+The scrub in \texttt{redact.py} has one subtle job. In the day's log
+the scribe's file is shared: another window may be appending a
+comment, or running its own scribe into the same file, at the moment
+this one is scrubbed. So it does not write a new file and move it
+into place, as \texttt{plan} does; the other window's \texttt{script}
+would go on writing into the old file, which no longer has a name,
+and everything it recorded from then on would be lost. It rewrites
+the same file instead, and only after checking that the file has not
+grown since it was read. If it has, it reads it again. (A line
+written in the few microseconds between that check and the rewrite
+could still be lost; that is the one gap left.)
+\texttt{surrogateescape} lets bytes that are not valid text, which a
+typescript can hold, pass through unchanged.
+
+<<pyfrag:redact.py: scrub>>=
+<<pyfrag:redact.py: cut>>
+
+def scrub(path):
+    """Redact FILE in place, and cut its .nolog parts."""
+    p = Path(path)
+    for _ in range(10):
+        raw = p.read_bytes()
+        text = raw.decode("utf-8", "surrogateescape")
+        cut, n = cut_nolog(text)
+        clean = redact(cut)
+        if clean == text:
+            return
+        hits = (clean.count("[REDACTED]")
+                - text.count("[REDACTED]"))
+        with open(p, "r+b") as f:
+            if os.fstat(f.fileno()).st_size != len(raw):
+                continue       # it grew; read it again
+            f.write(clean.encode("utf-8",
+                                 "surrogateescape"))
+            f.truncate()
+        print(f"scrim: scrubbed {p.name}: {hits} redacted,"
+              f" {lines(n)} not kept")
+        return
+    sys.exit(f"redact: {p} keeps changing; scrub it later")
+@
+
+<<text:scrub-session>>=
+$ scribeon
+scrim: recording to /home/ada/Status/linuxbook/ch11/code/2026-12-22.log
+scrim: type scribeoff to stop
+Script started, output log file is '/home/ada/Status/linuxbook/ch11/code/2026-12-22.log'.
+scrim: linuxbook/ch11/code
+scrim: last today: 23:32:35 -0800 ada MUTTER: "printed the chapter from [REDACTED]"
+$ echo "token=8f3kqZ2x9vLm"
+token=8f3kqZ2x9vLm
+$ scribeoff
+exit
+Script done.
+scrim: scrubbed 2026-12-22.log: 2 redacted, 0 lines not kept
+scrim: stopped recording to /home/ada/Status/linuxbook/ch11/code/2026-12-22.log
+$ grep -c 8f3kqZ2x9vLm ~/Status/linuxbook/ch11/code/2026-12-22.log
+0
+$ tail -n 6 ~/Status/linuxbook/ch11/code/2026-12-22.log | tr -d '\r'
+$ echo "[REDACTED]
+[REDACTED]
+$ scribeoff
+exit
+
+Script done on 2026-12-22 23:32:44-08:00 [COMMAND_EXIT_CODE="0"]
+@
+
+The \texttt{echo} put the token on the screen, and the scribe
+recorded it, along with the line you typed. After
+\texttt{scribeoff}, both copies in the file are
+\texttt{[REDACTED]}. In the typed line, the closing quote went too:
+the pattern ends in \texttt{\textbackslash S+}, which takes every
+character up to the next space, and a quote is not a space.
+
+\subsection{Commands the scribe leaves out}
+
+Some commands should not be recorded at all, whatever they print:
+\texttt{ssh}, whose session on another computer may show anything;
+\texttt{sudo} and \texttt{passwd}, which ask for passwords;
+\texttt{gpg}, which handles keys. \texttt{.nolog} lists them, one
+command name a line:
+
+<<text:default.nolog>>=
+# scrimshell .nolog: one command a line. The scribe
+# leaves out what these show. Copy to ~/Status/.nolog.
+ssh
+sudo
+passwd
+gpg
+@
+
+Here the honest answer is that \texttt{script} cannot be paused: it
+has no switch for that, and it records every byte that reaches the
+terminal. What scrimshell can do is mark the place. Just before a
+command line that runs a \texttt{.nolog} command, the shell prints
+\texttt{scrim: .nolog: not recording ssh}; before the next prompt it
+prints \texttt{scrim: .nolog: recording again}. \texttt{script}
+records those two lines like any other output, in the right order,
+because they come through the terminal too, and \texttt{scrub} cuts
+everything between them. So what \texttt{ssh} showed is on the disk
+until \texttt{scribeoff}, as with redaction, and never after.
+
+To print the first line at the right moment, the shell must run
+something of yours just before each command. That is a \emph{hook}:
+a function the shell calls at a moment of its own choosing. Each
+shell has a different one, and each hands the words of the command
+line to \texttt{scrim.sh nolog-pre}, so the rule itself is written
+once. The words come with \texttt{\$\$}, the shell's process number,
+which names a \emph{flag file}, \texttt{\textasciitilde/Status/.paused.PID}:
+an empty-looking file whose only job is to exist while that shell's
+scribe is paused, since a child process cannot leave a variable
+behind in the shell.
+
+<<shfrag:scrim.sh: nolog>>=
+# The .nolog commands that apply here, on one line.
+nolog() {
+  rule_files .nolog | while IFS= read -r f; do
+    awk 'NF && $1 !~ /^#/ { print $1 }' "$f"
+  done | tr '\n' ' '
+  echo
+}
+
+pause='scrim: .nolog: not recording'
+
+# Before a command line runs in the scribe: if it
+# runs a .nolog command, say so on the terminal, and
+# make the flag file for shell PID.
+nolog_pre() {
+  flag=$root/.paused.$1
+  shift
+  [ ! -e "$flag" ] || return 0
+  list=" $(nolog) "
+  first=yes
+  for w in "$@"; do
+    if [ $first = yes ]; then
+      case $w in
+        *=*|command|builtin|env|exec|nice|nohup|time)
+          continue ;;
+      esac
+      case $list in
+        *" ${w##*/} "*)
+          echo "${w##*/}" > "$flag"
+          echo "$pause ${w##*/}"
+          return 0 ;;
+      esac
+      first=no
+    fi
+    case $w in
+      ';'|'&&'|'||'|'|'|'&'|'|&'|'('|'{') first=yes ;;
+    esac
+  done
+}
+
+# Before the next prompt: if the scribe was paused,
+# say that it is recording again.
+nolog_post() {
+  flag=$root/.paused.$1
+  [ -e "$flag" ] || return 0
+  rm -f "$flag"
+  echo "scrim: .nolog: recording again"
+}
+
+@
+
+\texttt{nolog\_pre} looks only at words in \emph{command position}:
+the first word of the line, and the first after each \texttt{;},
+\texttt{\&\&}, \texttt{||}, or \texttt{|}, since \texttt{cd notes \&\&
+ssh pi} runs \texttt{ssh} too. It skips settings such as
+\texttt{LANG=C} and the words that only run the next one, such as
+\texttt{env} and \texttt{nice}, and \texttt{\$\{w\#\#*/\}} drops a
+path, so \texttt{/usr/bin/ssh} counts as \texttt{ssh}.
+
+In bash, the hook is the \texttt{DEBUG} trap: \texttt{trap CMD
+DEBUG} runs \texttt{CMD} before every simple command, with the
+command's text in \texttt{BASH\_COMMAND}. \texttt{read -ra} splits
+that text into the array \texttt{w} without expanding any
+\texttt{*} in it. The other half is \texttt{PROMPT\_COMMAND},
+commands bash runs before each prompt. Both are set only in the
+scribe's own shell, the one \texttt{script} started, which has
+\texttt{SCRIBE} set.
+
+<<bashfrag:scrim.bash: nolog>>=
+# .nolog, in the scribe's shell: the DEBUG trap runs
+# before each simple command, PROMPT_COMMAND before
+# each prompt.
+_scrim_nolog_pre() {
+  case $BASH_COMMAND in _scrim_*) return ;; esac
+  local -a w
+  read -ra w <<< "$BASH_COMMAND"
+  "$SCRIM" nolog-pre $$ "${w[@]}"
+}
+_scrim_nolog_post() {
+  [ ! -e "$HOME/Status/.paused.$$" ] ||
+    "$SCRIM" nolog-post $$
+}
+if [ -n "${SCRIBE:-}" ]; then
+  trap _scrim_nolog_pre DEBUG
+  PROMPT_COMMAND="_scrim_nolog_post;${PROMPT_COMMAND:-}"
+fi
+
+@
+
+zsh has hooks by name: \texttt{preexec} functions run before each
+command line, with the line, after any aliases are expanded, in
+\texttt{\$3}, and \texttt{precmd} functions run before each prompt.
+\texttt{add-zsh-hook} adds a function to the list without removing
+anyone else's. \texttt{\$\{(z)3\}} splits the line into words the
+way zsh's own parser would, so \texttt{\&\&} and \texttt{|} come out
+as words of their own.
+
+<<zshfrag:scrim.zsh: nolog>>=
+# .nolog, in the scribe's shell: preexec runs before
+# each command line, precmd before each prompt.
+_scrim_nolog_pre() {
+  "$SCRIM" nolog-pre $$ ${(z)3}
+}
+_scrim_nolog_post() {
+  [[ ! -e $HOME/Status/.paused.$$ ]] ||
+    "$SCRIM" nolog-post $$
+}
+if [[ -n ${SCRIBE:-} ]]; then
+  autoload -Uz add-zsh-hook
+  add-zsh-hook preexec _scrim_nolog_pre
+  add-zsh-hook precmd _scrim_nolog_post
+fi
+
+@
+
+tcsh's hooks are special aliases. \texttt{postcmd} runs just before
+each command line, and \texttt{precmd} before each prompt. Inside
+them, \texttt{\textbackslash!\#} is the command line itself, and the
+\texttt{:q} after it quotes each word, so a \texttt{|} or a
+\texttt{*} in the line arrives as a word instead of being acted on a
+second time.
+
+<<tcshfrag:scrim.tcsh: nolog>>=
+# .nolog, in the scribe's shell: postcmd runs before
+# each command line, precmd before each prompt.
+if ($?SCRIBE) then
+  alias postcmd '$SCRIM nolog-pre $$ \!#:q'
+  alias precmd  '$SCRIM nolog-post $$'
+endif
+@
+
+Last, the cut. \texttt{cut\_nolog} walks the typescript a line at a
+time. After a pause line it drops every line until the line that
+says recording is on again, and writes in their place how many it
+dropped. One kind of line it keeps: a line in the log format, which
+another window's \texttt{mutter} may have appended while this
+window's \texttt{ssh} ran, and which was redacted when it was
+written. If the scribe stopped while still paused, the cut runs to
+the end of the file.
+
+<<pyfrag:redact.py: cut>>=
+PAUSE = re.compile(r"scrim: \.nolog: not recording (\S+)")
+RESUME = "scrim: .nolog: recording again"
+LOGLINE = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d"
+                     r" [-+]\d{4} \S+ [A-Z]+: ")
+
+
+def lines(n):
+    return f"{n} line" if n == 1 else f"{n} lines"
+
+
+def cut_nolog(text):
+    """TEXT without what the scribe recorded between a
+    pause and the next resume, and the count of lines
+    left out. Log lines written meanwhile are kept."""
+    out, paused, n, total = [], None, 0, 0
+    for line in text.splitlines(keepends=True):
+        if paused is None:
+            out.append(line)
+            m = PAUSE.search(line)
+            if m:
+                paused, n = m.group(1), 0
+        elif RESUME in line or LOGLINE.match(line):
+            if RESUME in line:
+                out.append(f"scrim: .nolog: {lines(n)} of"
+                           f" {paused} not kept\n")
+                paused = None
+            out.append(line)
+        else:
+            n += 1
+            total += 1
+    if paused is not None:
+        out.append(f"scrim: .nolog: {lines(n)} of"
+                   f" {paused} not kept\n")
+    return "".join(out), total
+
+@
+
+Here is a scribe session in bash with an \texttt{ssh} in it. The
+\texttt{ssh} here is a stand-in, a two-line script that prints what
+a remote computer might, so you can try this without one:
+
+<<text:nolog-session>>=
+$ scribeon
+scrim: recording to /home/ada/Status/linuxbook/ch11/code/2026-12-22.log
+scrim: type scribeoff to stop
+Script started, output log file is '/home/ada/Status/linuxbook/ch11/code/2026-12-22.log'.
+scrim: linuxbook/ch11/code
+scrim: last today: 23:32:35 -0800 ada MUTTER: "printed the chapter from [REDACTED]"
+$ ssh pi.local
+scrim: .nolog: not recording ssh
+Linux pi 6.12.25-v8+ aarch64
+pi@pi:~ $ cat wifi-password.txt
+scrim: .nolog: recording again
+$ echo back home
+back home
+$ scribeoff
+exit
+Script done.
+scrim: scrubbed 2026-12-22.log: 0 redacted, 2 lines not kept
+scrim: stopped recording to /home/ada/Status/linuxbook/ch11/code/2026-12-22.log
+@
+
+<<text:nolog-log>>=
+Script started on 2026-12-22 23:32:49-08:00 [TTY="/dev/pts/0" COLUMNS="200" LINES="50"]
+scrim: linuxbook/ch11/code
+scrim: last today: 23:32:35 -0800 ada MUTTER: "printed the chapter from [REDACTED]"
+$ ssh pi.local
+scrim: .nolog: not recording ssh
+scrim: .nolog: 2 lines of ssh not kept
+scrim: .nolog: recording again
+$ echo back home
+back home
+$ scribeoff
+exit
+
+Script done on 2026-12-22 23:32:53-08:00 [COMMAND_EXIT_CODE="0"]
+@
+
+The line you typed, \texttt{ssh pi.local}, is kept, and the two
+lines the remote side printed are not. zsh and tcsh print the same
+two lines, and their files are cut the same way. An alias does not
+get past it: with \texttt{alias s=ssh}, \texttt{s pi.local} is
+caught in all three shells, because each hands over the command line
+after its aliases are expanded.
+
+This is a guard, and it has edges you should know:
+
+\begin{itemize}
+\item It sees only the command names on the line you type. A script or
+      a function that runs \texttt{ssh} inside it, or
+      \texttt{bash -c 'ssh pi'}, is not caught. Put the name of
+      such a script in \texttt{.nolog} too.
+\item What you type on the command line itself is kept, so a
+      password given as an option, as in
+      \texttt{sshpass -p ...}, is recorded, and only
+      \texttt{.redact} can catch it.
+\item bash has one \texttt{DEBUG} trap, and tcsh one
+      \texttt{postcmd} and one \texttt{precmd}. If something else
+      in your startup files sets them, such as a fancy prompt,
+      whichever is set last wins, inside the scribe.
+\item Until \texttt{scribeoff}, the whole session is on the disk,
+      as it was recorded.
+\end{itemize}
+
+A level can have its own \texttt{.nolog}, which adds commands to
+the ones above it, as \texttt{.redact} does. To install both
+defaults, from the top of the book's repository:
+
+<<cookbook:install-redact>>=
+{
+  "title": "Install the .redact and .nolog defaults",
+  "steps": [
+    "mkdir -p ~/Status",
+    "cp -n labs/ch13-scrimshell/projects/complete/default.redact ~/Status/.redact",
+    "cp -n labs/ch13-scrimshell/projects/complete/default.nolog ~/Status/.nolog"
+  ],
+  "note": "cp -n never replaces a file you already have, so your own rules are safe. Edit the copies to add patterns and commands. Without these files, scrimshell redacts nothing and records everything."
+}
+@
+
+<<quiz:scrim-nolog>>=
+{
+  "question": "You run ssh while the scribe records. When does what ssh showed leave the typescript?",
+  "choices": [
+    "Never; script cannot be paused",
+    "When you type scribeoff, which scrubs the file",
+    "As soon as ssh starts",
+    "At midnight, when the next day's log begins"
+  ],
+  "answer": 1,
+  "hint": "The shell can only mark the place; something has to cut it out afterwards.",
+  "context": "script records every byte. The hooks print a pause line and a resume line, which script records in order, and scrub cuts what lies between them when the scribe stops. Until then it is on the disk."
+}
+@
+
+% ===================================================================
+\section{Agents in the record}
+\label{sec:scrim-agents}
+% ===================================================================
+
+An \emph{AI agent} is a program built on a language model that does
+more than answer: it reads your files, runs commands, and edits
+code. Chapter~\ref{ch:agents} is about working with one safely.
+When an agent works beside you, it should write into the same log,
+so the day reads as one story, and its lines must never be mistaken
+for yours. \texttt{log} already allows for that: the name in each
+line comes from \texttt{SCRIM\_AUTHOR} when it is set, and an
+agent's commands run with \texttt{SCRIM\_AUTHOR=agent:NAME}.
+
+<<text:agent-lines>>=
+2026-12-16 10:11:40 -0800 ada THEORY: "-O2 reorders the stores"
+2026-12-16 10:12:03 -0800 agent:claude OBSERVATION: "fails only with -O2"
+@
+
+Agents append, and never edit a line that is already there. For
+Claude Code, Anthropic's agent for the terminal, its settings
+documentation describes an \texttt{env} setting: environment
+variables for every command it runs in that session. Put this in
+your project's \texttt{.claude/settings.local.json}, and a
+\texttt{mutter} the agent runs is signed \texttt{agent:claude}:
+
+<<text:claude-env>>=
+{
+  "env": { "SCRIM_AUTHOR": "agent:claude" }
+}
+@
+
+That setting is from Claude Code's documentation; this chapter did
+not run Claude Code to try it.
+
+\subsection{Saving an agent's context}
+
+An agent's \emph{context} is everything its model has read in the
+conversation so far: your requests, its replies, the files it
+opened, and what its commands printed. It is what lets it say
+``as we found an hour ago''. Close the session and, unless the
+context was saved somewhere, it is gone. The design saves it at the
+current level, in an \texttt{agent/} folder at the deepest level
+that is set, in whatever form the agent allows:
+
+<<text:agent-layout>>=
+~/Status/$PROJECT/.../agent/
+    NAME.transcript.md   the conversation as text
+    NAME.meta.json       which agent, when, and sizes
+    NAME.session         a hosted agent: its session ID
+    NAME.kv              llama.cpp: the saved KV cache
+@
+
+Four commands use it. \texttt{agentsave NAME} saves the current
+agent's context here, \texttt{agentload NAME} restores it,
+\texttt{agentlist} lists the saved contexts at this level and every
+level above, and \texttt{agentshare NAME} bundles one, after
+redaction, to give someone else. \texttt{SCRIM\_AGENT} says which
+agent you are working with, and the commands do what that agent
+allows:
+
+\begin{itemize}
+\item \textbf{A hosted agent, such as Claude Code}
+      (\texttt{SCRIM\_AGENT=claude}). The model runs on the
+      company's computers, and its state there cannot be
+      downloaded. What can be saved is the conversation: the
+      session's ID, which \texttt{claude --resume ID} reopens, and
+      a copy of the transcript, redacted.
+\item \textbf{A local model on llama.cpp}
+      (\texttt{SCRIM\_AGENT=llama}). The real thing: the model's
+      KV cache, through \texttt{kvsave} and \texttt{kvload} from
+      Section~\ref{sec:agents-lab}, which save the transcript as
+      well and refuse to load a cache into a different model.
+\end{itemize}
+
+Every save and load is logged, as \texttt{AGENTSAVE} and
+\texttt{AGENTLOAD}, so the record shows when an agent's context was
+frozen and when it came back.
+
+\subsection{Where Claude Code keeps a session}
+
+Claude Code's documentation says where its sessions are: one file
+per session,
+\texttt{\textasciitilde/.claude/projects/PROJECT/ID.jsonl}, where
+\texttt{ID} is the session's ID and \texttt{PROJECT} is the
+directory you ran \texttt{claude} in, with every character that is
+not a letter or a digit turned into \texttt{-}. So a session started
+in \texttt{/home/ada/src/scoreboard} is in the folder
+\texttt{-home-ada-src-scoreboard}. \texttt{CLAUDE\_CONFIG\_DIR}
+moves the whole \texttt{\textasciitilde/.claude} somewhere else. The
+file is \emph{JSON Lines}: each line is one JSON object, text in
+the form \texttt{\{"name": value, ...\}} that most web services
+use, and there is one line per message, tool call, or result.
+
+Three more facts from the same documentation shape the code. The
+records' format is Claude Code's own, and it changes between
+versions, so a program that reads them can break with any release.
+The transcript holds everything that passed through the session,
+including the output of commands, so it can hold secrets. And
+Claude Code deletes sessions after 30 days unless its
+\texttt{cleanupPeriodDays} setting says otherwise; after that,
+\texttt{claude --resume} has nothing to reopen, and the copy
+\texttt{agentsave} made is all that is left.
+
+\subsection{agent.py}
+
+The agent commands are a Python program, \texttt{agent.py}, which
+\texttt{scrim.sh} runs. It begins with the names and folders it
+needs. \texttt{find} looks for a saved context at the deepest level,
+then at each level above, so a context saved for a whole project is
+found from any purpose inside it.
+
+<<pyfrag:agent.py>>=
+<<pyfrag:agent.py: start>>
+<<pyfrag:agent.py: claude>>
+<<pyfrag:agent.py: dispatch>>
+<<pyfrag:agent.py: list and share>>
+<<pyfrag:agent.py: main>>
+@
+
+<<pyfrag:agent.py: start>>=
+"""agent.py: save and restore an AI agent's context at
+the current scrimshell level, in an agent/ folder. It is
+run by scrim.sh: agentsave, agentload, agentlist, and
+agentshare.
+
+  agent.py save NAME [--session ID] [--from FILE]
+  agent.py load NAME
+  agent.py resume NAME
+  agent.py list
+  agent.py share NAME [--with-cache]
+
+SCRIM_AGENT says which agent a save is for: claude, for
+Claude Code, or llama, for llama.cpp through kv.py from
+the agents chapter, in the folder SCRIM_KV.
+"""
+import getpass
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import time
+from datetime import datetime
+from pathlib import Path
+
+from redact import redact, rule_dirs
+
+HOME = Path(os.environ["HOME"])
+
+
+def fail(msg):
+    sys.exit(f"scrim: {msg}")
+
+
+def ok_name(name):
+    if not re.fullmatch(r"[\w-][\w.-]*", name, re.A):
+        fail(f"not a usable name: {name!r}")
+
+
+def author():
+    return (os.environ.get("SCRIM_AUTHOR")
+            or os.environ.get("USER") or getpass.getuser())
+
+
+def here():
+    """The agent/ folder at the deepest level set."""
+    dirs = rule_dirs()
+    if len(dirs) == 1:
+        fail("no project set; type: project NAME")
+    return dirs[-1] / "agent"
+
+
+def find(name):
+    """The agent/ folder holding NAME, here or above."""
+    for d in reversed(rule_dirs()[1:]):
+        if (d / "agent" / f"{name}.meta.json").exists():
+            return d / "agent"
+    fail(f"no saved context {name} here or above")
+
+
+def read_meta(d, name):
+    f = d / f"{name}.meta.json"
+    return json.loads(f.read_text())
+
+@
+
+For Claude Code, \texttt{session\_file} finds the transcript: the
+one for the ID you give with \texttt{--session}, or else the newest
+in this directory's folder, which is the session you have just been
+using here. A file's \texttt{st\_mtime} is the time it was last
+written. Only names that are all letters, digits, and dashes count,
+since Claude Code also keeps set-aside copies in the folder under
+longer names.
+
+\texttt{messages} takes the conversation out of the file, and is
+written for a format it does not control. It keeps a record only if
+it holds a \texttt{message} with a \texttt{role} of \texttt{user}
+or \texttt{assistant} and some text, in the same shape Anthropic's
+API uses for messages: either a string, or a list of parts, of
+which the \texttt{text} parts are the words. Everything else, tool
+calls, their results, and records of kinds it has never seen, is
+skipped. This chapter has not checked that shape against a real
+Claude Code transcript: its tests never read a real
+\texttt{\textasciitilde/.claude}, and use made-up files in a
+throwaway home instead. If a version of Claude Code writes a shape so that
+nothing matches, \texttt{save\_claude} says so and suggests the
+documented way out: Claude Code's \texttt{/export FILE} writes the
+conversation as plain text, and \texttt{agentsave NAME --from FILE}
+saves that instead.
+
+<<pyfrag:agent.py: claude>>=
+# Claude Code keeps each session in one JSON Lines file,
+# ~/.claude/projects/<project>/<session ID>.jsonl, where
+# <project> is the directory claude ran in, with each
+# character but a letter or digit turned into "-".
+ID = re.compile(r"[A-Za-z0-9-]+")
+
+
+def projects():
+    top = os.environ.get("CLAUDE_CONFIG_DIR",
+                         HOME / ".claude")
+    return Path(top) / "projects"
+
+
+def session_file(sid):
+    """The transcript of session SID, or of the newest
+    session started in this directory."""
+    if sid:
+        if not ID.fullmatch(sid):
+            fail(f"not a session ID: {sid!r}")
+        found = sorted(projects().glob(f"*/{sid}.jsonl"))
+        if not found:
+            fail(f"Claude Code has no session {sid}")
+        return found[0]
+    cwd = os.getcwd()
+    folder = projects() / re.sub(r"[^A-Za-z0-9]", "-", cwd)
+    files = [f for f in folder.glob("*.jsonl")
+             if ID.fullmatch(f.stem)]
+    if not files:
+        fail(f"no Claude Code session in {cwd}; cd to where"
+             " you ran claude, or give --session ID")
+    return max(files, key=lambda f: f.stat().st_mtime)
+
+
+def messages(path):
+    """The conversation's text: each record holding a
+    message with a role and some text. The format is
+    Claude Code's own, so skip whatever else it holds."""
+    out = []
+    lines = path.read_text(errors="replace").splitlines()
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        msg = rec.get("message")
+        if not isinstance(msg, dict):
+            continue
+        text = msg.get("content")
+        if isinstance(text, list):
+            text = "\n".join(
+                p.get("text", "") for p in text
+                if isinstance(p, dict)
+                and p.get("type") == "text")
+        if (msg.get("role") in ("user", "assistant")
+                and isinstance(text, str) and text.strip()):
+            out.append({"role": msg["role"], "content": text})
+    return out
+
+
+def to_markdown(name, msgs):
+    """The same transcript format as kv.py's."""
+    out = [f"# Transcript: {name}\n\n"]
+    for m in msgs:
+        out.append(f"<!-- role: {m['role']} -->\n"
+                   f"{m['content']}\n\n")
+    return "".join(out)
+
+
+def save_claude(name, args):
+    opts = dict(zip(args[::2], args[1::2]))
+    if len(args) % 2 or set(opts) - {"--session", "--from"}:
+        fail("usage: agentsave NAME [--session ID]"
+             " [--from FILE]")
+    src = session_file(opts.get("--session"))
+    if "--from" in opts:
+        text = (f"# Transcript: {name}\n\n"
+                + Path(opts["--from"]).read_text())
+        what = f"from {Path(opts['--from']).name}"
+        count = None
+    else:
+        msgs = messages(src)
+        if not msgs:
+            fail(f"no messages in {src.name}; in claude,"
+                 " type /export FILE, then agentsave"
+                 f" {name} --from FILE")
+        text, count = to_markdown(name, msgs), len(msgs)
+        what = f"{count} messages"
+    clean = redact(text)
+    hits = (clean.count("[REDACTED]")
+            - text.count("[REDACTED]"))
+    d = here()
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{name}.transcript.md").write_text(clean)
+    (d / f"{name}.session").write_text(
+        f"tool: claude\nsession: {src.stem}\n"
+        f"directory: {os.getcwd()}\n")
+    meta = {"name": name, "agent": "claude-code",
+            "session": src.stem, "messages": count,
+            "bytes": len(clean.encode()), "redacted": hits,
+            "author": author(),
+            "saved": datetime.now().astimezone().isoformat(
+                timespec="seconds")}
+    (d / f"{name}.meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n")
+    return (f"{name}: claude session {src.stem[:8]},"
+            f" {what}, {hits} redacted")
+
+@
+
+\texttt{dict(zip(args[::2], args[1::2]))} pairs each option with the
+word after it: \texttt{args[::2]} is every second word from the
+first, and \texttt{args[1::2]} every second word from the second.
+The transcript is written in the same Markdown as \texttt{kv.py}'s,
+with a marker line before each message, so both kinds of save read
+alike. The \texttt{.session} file records the session's ID and the
+directory you saved it from, which is where to reopen it.
+
+Now the dispatch. A save goes by \texttt{SCRIM\_AGENT}; a load or a
+share goes by what the saved metadata says the agent was, so you can
+load a llama.cpp context while \texttt{SCRIM\_AGENT} still says
+\texttt{claude}. For llama.cpp, \texttt{kv} runs \texttt{kv.py},
+from the folder named by \texttt{SCRIM\_KV}, and sends what it
+prints to standard error, so it shows on your terminal and is not
+taken for the line \texttt{scrim.sh} should log.
+
+A hosted agent's context cannot be loaded into anything; it can
+only be reopened, by the agent itself. So \texttt{load} for Claude
+Code checks that Claude Code still has the session, and
+\texttt{resume} prints the ID and the directory, for
+\texttt{scrim.sh} to show or to run.
+
+<<pyfrag:agent.py: dispatch>>=
+def kv(*args):
+    """Run kv.py from the agents chapter, with its output
+    on the terminal."""
+    prog = Path(os.environ.get("SCRIM_KV", "")) / "kv.py"
+    if not os.environ.get("SCRIM_KV") or not prog.exists():
+        fail("set SCRIM_KV to the folder with kv.py"
+             " (the agents chapter's lab)")
+    r = subprocess.run([sys.executable, str(prog), *args],
+                       stdout=sys.stderr)
+    if r.returncode:
+        sys.exit(r.returncode)
+
+
+def save(name, args):
+    agent = os.environ.get("SCRIM_AGENT", "")
+    if agent == "claude":
+        return save_claude(name, args)
+    if agent == "llama" and not args:
+        kv("save", name)
+        return f"{name}: llama.cpp, saved by kvsave"
+    if agent == "llama":
+        fail("usage: agentsave NAME")
+    fail("set SCRIM_AGENT to claude or llama")
+
+
+def load(name):
+    d = find(name)
+    meta = read_meta(d, name)
+    if meta.get("agent") == "llama.cpp":
+        kv("load", name)
+        return f"{name}: llama.cpp, restored by kvload"
+    sid = meta["session"]
+    if not list(projects().glob(f"*/{sid}.jsonl")):
+        fail(f"Claude Code no longer has session {sid[:8]}"
+             " (it keeps sessions 30 days unless set"
+             " otherwise); the conversation is in"
+             f" {d / name}.transcript.md")
+    return f"{name}: claude session {sid[:8]}"
+
+
+def resume(name):
+    """For a hosted agent: its session ID and directory."""
+    d = find(name)
+    if read_meta(d, name).get("agent") == "llama.cpp":
+        return
+    lines = (d / f"{name}.session").read_text().splitlines()
+    info = dict(line.split(": ", 1) for line in lines)
+    print(info["session"])
+    print(info["directory"])
+
+@
+
+\texttt{agentlist} prints one line for each saved context, nearest
+level first. \texttt{agentshare} hands a llama.cpp context to
+\texttt{kvshare}, which already knows how to share one. For Claude
+Code it makes a compressed \texttt{tar} archive in the current
+directory with the metadata and the transcript, redacted again with
+today's patterns, since you may have added some since the save. The
+\texttt{.session} file stays behind: the ID is no use to anyone
+without your \texttt{\textasciitilde/.claude}, and the file names a
+folder on your computer. \texttt{tarfile.TarInfo} describes a file
+for the archive, so \texttt{addfile} can add the redacted text
+straight from memory, without writing it to disk first.
+
+<<pyfrag:agent.py: list and share>>=
+def list_all():
+    for d in reversed(rule_dirs()[1:]):
+        for f in sorted((d / "agent").glob("*.meta.json")):
+            m = json.loads(f.read_text())
+            rel = d.relative_to(HOME / "Status")
+            if m.get("agent") == "llama.cpp":
+                what = (f"llama.cpp  {m['tokens']} tokens"
+                        f"  {m['model_file']}")
+            else:
+                n = m.get("messages")
+                what = (f"claude  {m['session'][:8]}  "
+                        + (f"{n} messages" if n else
+                           "exported text"))
+            print(f"{rel}  {m['name']}  {what}"
+                  f"  {m['saved'][:16]}")
+
+
+def share(name, args):
+    d = find(name)
+    if read_meta(d, name).get("agent") == "llama.cpp":
+        kv("share", name, *args)
+        return
+    if args:
+        fail("a Claude Code session has no cache to share")
+    text = (d / f"{name}.transcript.md").read_text()
+    clean = redact(text)
+    hits = (clean.count("[REDACTED]")
+            - text.count("[REDACTED]"))
+    out = Path(f"{name}-share.tar.gz")
+    data = clean.encode()
+    info = tarfile.TarInfo(f"{name}/{name}.transcript.md")
+    info.size, info.mtime = len(data), time.time()
+    with tarfile.open(out, "w:gz") as tar:
+        tar.add(d / f"{name}.meta.json",
+                arcname=f"{name}/{name}.meta.json")
+        tar.addfile(info, io.BytesIO(data))
+    print(f"{out}: meta, and the transcript ({hits} more"
+          " redacted); the session file stays here")
+
+@
+
+<<pyfrag:agent.py: main>>=
+def main(args):
+    cmd, rest = (args[0], args[1:]) if args else ("", [])
+    if cmd in ("save", "load", "resume", "share") and rest:
+        ok_name(rest[0])
+    if cmd == "save" and rest:
+        print(save(rest[0], rest[1:]))
+    elif cmd == "load" and len(rest) == 1:
+        print(load(rest[0]))
+    elif cmd == "resume" and len(rest) == 1:
+        resume(rest[0])
+    elif cmd == "list" and not rest:
+        list_all()
+    elif cmd == "share" and rest:
+        share(rest[0], rest[1:])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
+@
+
+The shell's half is short. \texttt{agent} runs \texttt{agent.py};
+for a save or a load, it logs the one line \texttt{agent.py}
+printed. After a load it asks \texttt{resume} for a hosted session's
+ID and directory, reading the two lines with \texttt{read} from a
+here-document, and prints the command that reopens it. With
+\texttt{--run}, it runs that command instead: \texttt{exec} replaces
+\texttt{scrim.sh} with \texttt{claude}, in the saved directory.
+
+<<shfrag:scrim.sh: agents>>=
+# The agent commands. agent.py does the work; for a
+# save or a load it prints one line, and it is logged.
+agent() {
+  sub=$1
+  shift
+  case $sub in
+    list|share)
+      exec python3 "$here/agent.py" "$sub" "$@" ;;
+  esac
+  [ $# -ge 1 ] || die "usage: agent$sub NAME"
+  level_dir
+  if [ "$sub" = save ]; then
+    msg=$(python3 "$here/agent.py" save "$@")
+  else
+    msg=$(python3 "$here/agent.py" load "$1")
+  fi
+  tag=AGENT$(echo "$sub" | tr a-z A-Z)
+  log "$tag" "$msg"
+  echo "scrim: $tag $msg"
+  [ "$sub" = load ] || return 0
+  res=$(python3 "$here/agent.py" resume "$1")
+  [ -n "$res" ] || return 0
+  { read -r sid; IFS= read -r cwd; } @<<EOF
+$res
+EOF
+  if [ "${2:-}" = --run ]; then
+    cd "$cwd" && exec claude --resume "$sid"
+  fi
+  echo "scrim: reopen it with:"
+  echo "  cd $cwd && claude --resume $sid"
+}
+
+@
+
+The layers give the new commands their short names, along with the
+three tree steps. zsh's layer adds \texttt{noglob} to the tree steps,
+whose reasons are comments like any other:
+
+<<bashfrag:scrim.bash: later names>>=
+# The tree steps and the agent commands.
+pulltree()   { "$SCRIM" pulltree "$@"; }
+buildtree()  { "$SCRIM" buildtree "$@"; }
+testtree()   { "$SCRIM" testtree "$@"; }
+agentsave()  { "$SCRIM" agentsave "$@"; }
+agentload()  { "$SCRIM" agentload "$@"; }
+agentlist()  { "$SCRIM" agentlist; }
+agentshare() { "$SCRIM" agentshare "$@"; }
+
+@
+
+<<tcshfrag:scrim.tcsh: later names>>=
+alias pulltree    'scrim_log pulltree \!*'
+alias buildtree   'scrim_log buildtree \!*'
+alias testtree    'scrim_log testtree \!*'
+alias agentsave   '$SCRIM agentsave \!*'
+alias agentload   '$SCRIM agentload \!*'
+alias agentlist   '$SCRIM agentlist'
+alias agentshare  '$SCRIM agentshare \!*'
+@
+
+\subsection{Trying it with Claude Code}
+
+Here is a run. The session in it is a made-up one: a file written
+for this example, in the place and the shape the documentation
+describes, so that the book never reads a real
+\texttt{\textasciitilde/.claude}. Partway through, the user pasted a
+GitHub token into the conversation.
+
+<<text:agent-claude-session>>=
+$ cd ~/src/scoreboard
+$ export SCRIM_AGENT=claude
+$ agentsave fix-total
+scrim: AGENTSAVE fix-total: claude session 7c0e5a1b, 5 messages, 1 redacted
+$ ls ~/Status/linuxbook/ch11/code/agent
+fix-total.meta.json  fix-total.session  fix-total.transcript.md
+$ grep push ~/Status/linuxbook/ch11/code/agent/fix-total.transcript.md
+Fixed. git push https://[REDACTED]@github.com/ada/scoreboard worked.
+$ agentlist
+linuxbook/ch11/code  fix-total  claude  7c0e5a1b  5 messages  2026-12-22T23:32
+$ agentload fix-total
+scrim: AGENTLOAD fix-total: claude session 7c0e5a1b
+scrim: reopen it with:
+  cd /home/ada/src/scoreboard && claude --resume 7c0e5a1b-3f4d-4e8a-b2c1-9d8e7f6a5b4c
+$ cd ~
+$ agentshare fix-total
+fix-total-share.tar.gz: meta, and the transcript (0 more redacted); the session file stays here
+$ tar tzf fix-total-share.tar.gz
+fix-total/fix-total.meta.json
+fix-total/fix-total.transcript.md
+@
+
+\texttt{agentsave} found the newest session for this directory,
+not the older one beside it, and kept its five messages with text:
+three from the assistant and two from the user. It dropped the rest
+of the file, a tool call, the tool's result, a record of the
+session's settings, and one line that was not JSON at all, and it
+redacted the token on the way in. \texttt{agentload} checked that Claude Code
+still has the session and printed the command that reopens it;
+\texttt{agentload fix-total --run} would have run it. The archive
+from \texttt{agentshare} holds two files, and the \texttt{.session}
+file is not one of them.
+
+\subsection{With a local model}
+
+With llama.cpp the same commands save the model's real state. This
+needs the agents chapter's lab, with llama.cpp built and the model
+downloaded as Section~\ref{sec:agents-local} describes, and
+\texttt{serve.sh} from that lab running in another terminal. Set
+\texttt{SCRIM\_AGENT=llama} and \texttt{SCRIM\_KV} to the lab's
+\texttt{complete} folder, and have a conversation with that folder's
+\texttt{ask.py}. A load goes by the agent the save names, so \texttt{agentload}
+needs \texttt{SCRIM\_KV} for a llama.cpp context even when
+\texttt{SCRIM\_AGENT} says \texttt{claude}; put both settings in
+your startup file. Then:
+
+<<text:agent-llama-session>>=
+$ export SCRIM_AGENT=llama SCRIM_KV=~/LinuxBook/labs/ch39-agents/projects/complete
+$ python3 $SCRIM_KV/ask.py --new "In one sentence, what is a shell?"
+A shell is a command-line interface program that allows users to interact with the operating system.
+[first token 0.17 s; prompt 38 new + 0 cached tokens]
+$ agentsave kv-notes
+2026-12-22 23:33:27 -0800 ada KVSAVE: "kv-notes: 56 tokens, 2 MB, 2 ms"
+scrim: AGENTSAVE kv-notes: llama.cpp, saved by kvsave
+$ agentlist
+linuxbook/ch11/code  fix-total  claude  7c0e5a1b  5 messages  2026-12-22T23:32
+linuxbook/ch11/code  kv-notes  llama.cpp  56 tokens  qwen2.5-1.5b-instruct-q4_k_m.gguf  2026-12-22T23:33
+@
+
+The next morning, the server has been restarted and remembers
+nothing. (For this run it was stopped and started again a few
+seconds later.) \texttt{agentload} puts the cache back, and the next
+question finds the whole conversation already read:
+
+<<text:agent-llama-load>>=
+$ agentload kv-notes
+2026-12-22 23:33:36 -0800 ada KVLOAD: "kv-notes: 56 tokens, 0 ms"
+scrim: AGENTLOAD kv-notes: llama.cpp, restored by kvload
+$ python3 $SCRIM_KV/ask.py "Name one shell that Linux uses."
+One shell that Linux uses is Bash (Bourne Again Shell).
+[first token 0.13 s; prompt 17 new + 56 cached tokens]
+$ tail -n 4 ~/Status/linuxbook/ch11/code/2026-12-22.log
+2026-12-22 23:33:27 -0800 ada KVSAVE: "kv-notes: 56 tokens, 2 MB, 2 ms"
+2026-12-22 23:33:27 -0800 ada AGENTSAVE: "kv-notes: llama.cpp, saved by kvsave"
+2026-12-22 23:33:36 -0800 ada KVLOAD: "kv-notes: 56 tokens, 0 ms"
+2026-12-22 23:33:36 -0800 ada AGENTLOAD: "kv-notes: llama.cpp, restored by kvload"
+@
+
+Look at the bracketed line from \texttt{ask.py}: the server read
+only the 17 tokens of the new question, and found the 56 before it
+in the cache. With a conversation this short, the time saved is
+nothing to notice; Section~\ref{sec:agents-lab} measures a long one.
+There are two lines in the log for each step. \texttt{kv.py} logged
+the cache's numbers as \texttt{KVSAVE} and \texttt{KVLOAD}, and
+\texttt{scrim.sh} logged \texttt{AGENTSAVE} and \texttt{AGENTLOAD},
+so a search for either kind finds it. When the running model is not
+the one that saved the cache, \texttt{kvload} refuses, and so
+\texttt{agentload} does too, and logs nothing. To see that without
+downloading a second model, change the SHA-256 that the metadata
+recorded, so that it names a different file:
+
+<<text:agent-llama-refuse>>=
+$ cd ~/Status/linuxbook/ch11/code/agent
+$ sed -i 's/"model_sha256": "6a1a2e/"model_sha256": "74a4da/' kv-notes.meta.json
+$ agentload kv-notes
+kvload: model_sha256: saved with 74a4dab6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e, running 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+kvload: refusing kv-notes; rebuild it from kv-notes.transcript.md instead
+$ echo $?
+1
+@
+
+<<quiz:scrim-agentload>>=
+{
+  "question": "agentload of a saved Claude Code context prints a claude --resume command. Why does it not load the context itself?",
+  "choices": [
+    "Because loading would be too slow",
+    "The model's state is on the company's computers and cannot be downloaded, so only Claude Code can reopen the session",
+    "Because SCRIM_AGENT is not set",
+    "Because the transcript was redacted"
+  ],
+  "answer": 1,
+  "hint": "Compare what a llama.cpp save holds with what a hosted save holds.",
+  "context": "A local model's KV cache is a file you can save and restore. A hosted agent's state is not yours to download, so the save keeps the session ID, which the agent itself can reopen, and a redacted transcript, which works even after the session is gone."
+}
+@
+
+% ===================================================================
+\section{The author's aliases}
+\label{sec:scrim-aliases}
+% ===================================================================
+
+The author kept a few more short commands beside scrimshell, and you
+have met them all: \texttt{ftog} and \texttt{ffwg} for searching, in
+Chapter~\ref{ch:files}; \texttt{shazam} and \texttt{shazamf} for
+replacing text, in Chapter~\ref{ch:text}; and in
+Chapter~\ref{ch:install}, an \texttt{rm} that moves files to the
+trash, with \texttt{blam} for deleting on purpose. Those chapters
+explain what each does and where its sharp edges are. Here they are
+gathered into the layers as one optional block, off unless you ask
+for it, because two of them change what familiar commands do.
+
+The block includes the bash versions from those chapters by name, so
+there is one copy of each. Two are new here. \texttt{rm} becomes
+\texttt{scrim.sh trash}, which hands the files to trash-cli's
+\texttt{trash-put}, and refuses, deleting nothing, if trash-cli is
+not installed. \texttt{trash-put} accepts \texttt{rm}'s usual
+\texttt{-r}, \texttt{-f}, and \texttt{-i}, so \texttt{rm -r old}
+still works. \texttt{blam} is \texttt{scrim.sh blam}, which runs
+\texttt{/bin/rm -r} on what you name, but refuses an empty list, its
+one guard. A full path such as \texttt{/bin/rm} is never a function
+or an alias, so it reaches the real \texttt{rm}. The
+\texttt{-{}-} before the names means ``no more options'', so
+\texttt{blam -f} deletes a file named \texttt{-f} rather than
+reading it as an option. GNU \texttt{rm} also refuses to delete
+\texttt{/} on its own.
+
+<<shfrag:scrim.sh: blam and trash>>=
+# The author's two deletes. blam really deletes, but
+# never with nothing named; trash is what rm becomes
+# with the aliases on: trash-cli, or nothing at all.
+blam() {
+  if [ $# -eq 0 ]; then
+    echo "blam: name what to delete" >&2
+    exit 2
+  fi
+  exec /bin/rm -r -- "$@"
+}
+
+trash() {
+  if ! command -v trash-put > /dev/null; then
+    echo "rm: trash-cli is not installed, so nothing" \
+         "was deleted. Install it, or use blam." >&2
+    exit 1
+  fi
+  exec trash-put "$@"
+}
+
+@
+
+<<bashfrag:scrim.bash: aliases>>=
+# Optional: the author's aliases, from Chapters 1, 2,
+# and 4. To have them, set SCRIM_ALIASES=1 in your
+# startup file before the line that sources this one.
+if [ "${SCRIM_ALIASES:-}" = 1 ]; then
+  unalias rm 2>/dev/null
+  <<bashfrag:ftog-ffwg>>
+  <<bashfrag:shazam-functions>>
+  # rm moves to the trash; blam deletes for real.
+  function rm { "$SCRIM" trash "$@"; }
+  function blam { "$SCRIM" blam "$@"; }
+fi
+
+@
+
+The \texttt{unalias rm} is there because some systems already alias
+\texttt{rm} to \texttt{rm -i}. \texttt{function rm \{ ... \}} is
+another way to write \texttt{rm() \{ ... \}}, and the one that is
+safe when \texttt{rm} was an alias: in the \texttt{()} form, bash
+and zsh would expand the alias first and read
+\texttt{rm -i() \{}. The same block serves zsh. tcsh has no
+functions, but its aliases can put \texttt{\textbackslash!:1}, the
+first word you typed, in the middle of a command. The word arrives
+with any quotes you typed around it, so \texttt{ftog "TOTAL is"}
+still searches for the two words together:
+
+<<tcshfrag:scrim.tcsh: aliases>>=
+# Optional: the author's aliases, from Chapters 1, 2,
+# and 4. setenv SCRIM_ALIASES 1 before sourcing this.
+if ($?SCRIM_ALIASES) then
+if ("$SCRIM_ALIASES" == 1) then
+  alias ftog 'find . -type f -exec grep -sHni -- \!:1 {} +'
+  alias ffwg 'find . -type f -exec grep -sli -- \!:1 {} +'
+  alias shazam 'sed "s|\!:1|\!:2|g"'
+  alias shazamf 'sed -i.bak "s|\!:1|\!:2|g" \!:3'
+  alias rm '$SCRIM trash \!*'
+  alias blam '$SCRIM blam \!*'
+endif
+endif
+@
+
+To turn the block on in bash, put \texttt{SCRIM\_ALIASES=1} in
+\texttt{\textasciitilde/.bashrc} on a line before
+\texttt{. \textasciitilde/.scrimshell/scrim.bash}, and open a new
+terminal:
+
+<<text:aliases-session>>=
+$ cd ~/src/scoreboard
+$ ftog atoi
+./score.c:7:        total += argv[i] ? atoi(argv[i]) : 1;
+grep: ./score: binary file matches
+$ touch old-notes.txt
+$ rm old-notes.txt
+$ trash-list
+2026-12-22 23:34:12 /home/ada/src/scoreboard/old-notes.txt
+$ blam
+blam: name what to delete
+$ echo $?
+2
+@
+
+\texttt{ftog} found the line, and \texttt{grep} also said that the
+compiled program, \texttt{score}, matches: it holds the name
+\texttt{atoi} too, but is not text, so \texttt{grep} will not print
+the line. \texttt{rm} moved the file to the trash, where
+\texttt{trash-list} shows it and \texttt{trash-restore} would put it
+back, and \texttt{blam} with nothing named refused, with status 2.
+
+Chapter~\ref{ch:install}'s warning still holds, and matters more
+once the habit is in your fingers. \textbf{On a machine without this
+block, \texttt{rm} really deletes.} The alias lives in your startup
+file, on your computer; the habit of typing \texttt{rm} carelessly
+goes everywhere you go. Type \texttt{trash-put} on purpose when you
+might want the file back, and \texttt{rm} only when you are sure.
+
+% ===================================================================
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch13-scrimshell}{Finish the deepest-level rule in scrim.sh, and prove it with the lab's test script.}
+\notebooklink{ch13-scrimshell}{Finish the deepest-level rule in scrim.sh and the per-level .redact rule in redact.py, and prove both with the lab's test scripts.}
 
 The lab has two copies of scrimshell. \texttt{projects/complete} is
 the one in this chapter. \texttt{projects/started} is the same,
-except that \texttt{level\_dir} in \texttt{scrim.sh} stops at the
-project: every line lands in the project's directory, whatever
-context, purpose, and task are set. Your job is to finish it.
+except for two \texttt{TODO}s. The first is in \texttt{level\_dir}
+in \texttt{scrim.sh}, which stops at the project: every line lands
+in the project's directory, whatever context, purpose, and task are
+set. Your job is to finish it.
 
 \texttt{check.sh} tests the rule. It makes a throwaway home
 directory, runs \texttt{scrim.sh mutter} with different levels set,
@@ -1842,9 +3482,76 @@ $ echo $?
 @
 
 Success is six lines that start with \texttt{ok} and an exit status
-of 0. Then install your finished copy with the recipe in
-Section~\ref{sec:scrim-layers}, work with it for a day, and run
-\texttt{report 1}.
+of 0.
+
+The second part of the lab is the rule from
+Section~\ref{sec:scrim-redact} that a level's \texttt{.redact} adds
+to the ones above it. In the started copy, \texttt{patterns} in
+\texttt{redact.py} reads \texttt{\textasciitilde/Status/.redact}
+and stops there, so a project's own patterns are ignored. Finish it.
+\texttt{check\_redact.sh} tests it the same way, in a throwaway
+home: it writes a pattern for \texttt{token=} at the top, one for
+\texttt{lab-} and a number in the project \texttt{p}, logs four
+comments at different levels, and checks what reached the log.
+
+<<shfrag:check-redact.sh>>=
+#!/bin/sh
+# check_redact.sh: test that a level's .redact adds
+# to the ones above it, in a throwaway home.
+# Usage: sh check_redact.sh [path/to/scrim.sh]
+set -eu
+scrim=${1:-$(dirname "$0")/scrim.sh}
+HOME=$(mktemp -d)
+export HOME
+trap 'rm -rf "$HOME"' EXIT
+unset PROJECT CONTEXT PURPOSE TASK
+mkdir -p "$HOME/Status/p"
+echo 'token=\S+' > "$HOME/Status/.redact"
+echo 'lab-[0-9]+' > "$HOME/Status/p/.redact"
+failed=0
+
+# expect WANT TEXT NAME=VALUE...: log TEXT with those
+# levels set; some log must then hold "WANT".
+expect() {
+  want=$1 text=$2
+  shift 2
+  env "$@" sh "$scrim" mutter "$text"
+  if grep -rqF "\"$want\"" "$HOME/Status"; then
+    echo "ok    $want"
+  else
+    echo "FAIL  $want"
+    failed=1
+  fi
+}
+
+expect '[REDACTED] at the top' \
+       'token=abc123 at the top' PROJECT=q
+expect 'lab-42 in another project' \
+       'lab-42 in another project' PROJECT=q
+expect '[REDACTED] in the project' \
+       'lab-42 in the project' PROJECT=p
+expect '[REDACTED] and [REDACTED] below' \
+       'lab-7 and token=x below' PROJECT=p CONTEXT=c
+exit $failed
+@
+
+In the started copy, the two comments logged inside \texttt{p} keep
+their \texttt{lab-} numbers:
+
+<<text:check-redact-output>>=
+$ sh check_redact.sh
+ok    [REDACTED] at the top
+ok    lab-42 in another project
+FAIL  [REDACTED] in the project
+FAIL  [REDACTED] and [REDACTED] below
+$ echo $?
+1
+@
+
+Success is four lines of \texttt{ok}. Then install your finished
+copy with the recipe in Section~\ref{sec:scrim-layers}, and the
+defaults with the one in Section~\ref{sec:scrim-redact}, work with
+it for a day, and run \texttt{report 1}.
 
 <<project:labs/ch13-scrimshell/README.md>>=
 # Lab: scrimshell
@@ -1858,10 +3565,17 @@ prints six lines that start with `ok`. In `projects/started`,
 `scrim.sh` stops at the project level. Finish `level_dir` there
 until `sh check.sh` passes in that directory too.
 
+Then `sh check_redact.sh` prints four lines that start with `ok`
+in `complete`. In `started`, `patterns` in `redact.py` reads only
+`~/Status/.redact`; finish it so that each level's `.redact` adds
+to the ones above it.
+
 Both copies also hold the chapter's other files: the layers
-`scrim.bash`, `scrim.zsh`, and `scrim.tcsh`, `report.awk`, and a
-small `sample` directory to try `snapshot` on. To install
-scrimshell, follow the "Install scrimshell" recipe in the chapter.
+`scrim.bash`, `scrim.zsh`, and `scrim.tcsh`, `report.awk`,
+`redact.py`, `agent.py`, the defaults `default.redact` and
+`default.nolog`, and a small `sample` directory to try `snapshot`
+on. To install scrimshell, follow the "Install scrimshell" recipe
+in the chapter.
 
 Notebook: `notebooks/ch13-scrimshell.ipynb`.
 @
@@ -1894,6 +3608,27 @@ Notebook: `notebooks/ch13-scrimshell.ipynb`.
 Please archive this file, and do not delete the original.
 @
 
+<<project:labs/ch13-scrimshell/projects/complete/redact.py>>=
+<<pyfrag:redact.py>>
+@
+
+<<project:labs/ch13-scrimshell/projects/complete/check_redact.sh>>=
+<<shfrag:check-redact.sh>>
+@
+
+<<project:labs/ch13-scrimshell/projects/complete/agent.py>>=
+<<pyfrag:agent.py>>
+@
+
+<<project:labs/ch13-scrimshell/projects/complete/default.redact>>=
+<<text:default.redact>>
+@
+
+<<project:labs/ch13-scrimshell/projects/complete/default.nolog>>=
+<<text:default.nolog>>
+@
+
+
 <<project:labs/ch13-scrimshell/projects/started/scrim.sh>>=
 <<shfrag:scrim.sh: settings>>
 <<shfrag:scrim.sh: die, now, and name checks>>
@@ -1918,6 +3653,10 @@ level_dir() {
 <<shfrag:scrim.sh: newscript>>
 <<shfrag:scrim.sh: report>>
 <<shfrag:scrim.sh: plan>>
+<<shfrag:scrim.sh: rules>>
+<<shfrag:scrim.sh: tree steps>>
+<<shfrag:scrim.sh: agents>>
+<<shfrag:scrim.sh: blam and trash>>
 <<shfrag:scrim.sh: commands>>
 @
 
@@ -1944,6 +3683,41 @@ level_dir() {
 <<project:labs/ch13-scrimshell/projects/started/sample/note.txt>>=
 Please archive this file, and do not delete the original.
 @
+
+<<project:labs/ch13-scrimshell/projects/started/redact.py>>=
+<<pyfrag:redact.py: rules>>
+def patterns():
+    """Every pattern that applies here: ~/Status/.redact,
+    then each level's, which add to the ones above."""
+    pats = []
+    top = rule_dirs()[0] / ".redact"
+    if top.exists():
+        pats += read_patterns(top)
+    # TODO: that is only ~/Status/.redact. Each level that
+    # is set may have a .redact of its own, which adds to
+    # the ones above it: read those too, from the project
+    # down. rule_dirs() lists the folders, in that order.
+    return pats
+
+<<pyfrag:redact.py: files>>
+@
+
+<<project:labs/ch13-scrimshell/projects/started/check_redact.sh>>=
+<<shfrag:check-redact.sh>>
+@
+
+<<project:labs/ch13-scrimshell/projects/started/agent.py>>=
+<<pyfrag:agent.py>>
+@
+
+<<project:labs/ch13-scrimshell/projects/started/default.redact>>=
+<<text:default.redact>>
+@
+
+<<project:labs/ch13-scrimshell/projects/started/default.nolog>>=
+<<text:default.nolog>>
+@
+
 
 % ===================================================================
 \section{Chapter quiz}
@@ -2041,10 +3815,20 @@ the references at the end of Chapter~\ref{ch:shell} still apply.
 \begin{itemize}
 \item \texttt{man script}, \texttt{man date}, \texttt{man finger}, and \texttt{man awk}.
 \item Alfred Aho, Brian Kernighan, and Peter Weinberger, \emph{The AWK Programming Language}, 1988; second edition 2023.
+\item Claude Code's documentation on sessions, for where transcripts are kept, \texttt{claude --resume}, and \texttt{/export}: \url{https://code.claude.com/docs/en/sessions}; on the \texttt{\textasciitilde/.claude} folder and its 30-day clean-up: \url{https://code.claude.com/docs/en/claude-directory}. Read in December 2026; the transcript's format is Claude Code's own and may change.
+\item The bash manual on \texttt{trap ... DEBUG} and \texttt{PROMPT\_COMMAND}, \texttt{man bash}; zsh's hook functions, \texttt{man zshmisc}; tcsh's special aliases \texttt{postcmd} and \texttt{precmd}, \texttt{man tcsh}.
+\item Python's regular expressions: \url{https://docs.python.org/3/library/re.html}.
+\item trash-cli: \url{https://github.com/andreafrancia/trash-cli}.
 \end{itemize}
 
 \subsection{Glossary}
 
+\paragraph{Context (of an AI agent).} Everything the agent's model has read in the conversation so far.
+\paragraph{Hook.} A function or command a program runs at a moment of its own, such as just before each command line.
+\paragraph{JSON Lines.} A file with one JSON object on each line.
+\paragraph{Redaction.} Replacing a secret in a text with a marker, here \texttt{[REDACTED]}, so the text shows that something was removed.
+\paragraph{Secret.} Anything that lets someone act as you: a password, an API key, a token, a private key.
+\paragraph{Source tree.} The folder that holds a program's code.
 \paragraph{Escape sequence.} Special characters printed to a terminal that it obeys instead of showing, such as the sequence that sets the title bar.
 \paragraph{eval.} The shell command that runs its arguments as a line of shell, in the current shell.
 \paragraph{State file.} A file a program writes so that a later run can pick up where it left off; scrimshell's is \texttt{\textasciitilde/Status/.state}.
@@ -2088,6 +3872,15 @@ the references at the end of Chapter~\ref{ch:shell} still apply.
     \item Chains from \texttt{OBSERVATION} to \texttt{CONCLUSION}, with the time between steps.
     \item Every time is turned into UTC seconds before it is subtracted.
     \item \texttt{plan}: the report, written safely to \texttt{\textasciitilde/.plan}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{What may be logged, and who wrote it}
+  \begin{itemize}
+    \item \texttt{.redact}: Python patterns; every match in every line becomes \texttt{[REDACTED]}.
+    \item \texttt{.nolog}: the scribe marks \texttt{ssh} and the like, and \texttt{scribeoff} cuts them out.
+    \item Each level's rules add to the ones above.
+    \item \texttt{agentsave}, \texttt{agentload}: a Claude Code session ID and transcript, or a llama.cpp KV cache.
+    \item \texttt{pulltree}, \texttt{buildtree}, \texttt{testtree}: a step, a reason, a result.
   \end{itemize}
 \end{frame}
 \begin{frame}{Tools this chapter used}
