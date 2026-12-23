@@ -39,7 +39,10 @@ pour the sheet's CSV into SQLite as it is, and watch the same
 problems show up. Then write the rules down as a schema, and watch
 SQLite refuse the mistakes the spreadsheet accepted. Then ask
 questions in SQL, change the data safely, and make a large table
-fast. At the end, the spreadsheet comes back, not as the place the
+fast. Then comes design: the exact words for tables, keys, and
+relationships, and the normal forms, a step-by-step way to take a
+messy sheet apart into tables that cannot contradict themselves,
+and to put it back together with a join. At the end, the spreadsheet comes back, not as the place the
 data lives, but as a window onto the database.
 
 \subsection{The sqlite3 shell}
@@ -760,6 +763,1355 @@ how \texttt{UNIQUE} checks for a duplicate without a scan.
 @
 
 % ===================================================================
+\section{Tables, keys, and relationships}
+\label{sec:db-keys}
+% ===================================================================
+
+Start with something you should not be allowed to do: delete Rosa
+while her two visits are still in \texttt{session}. Do it inside a
+transaction, so \texttt{ROLLBACK} puts her back, and with foreign
+keys off, as they are whenever you forget the pragma:
+
+<<bash:db-orphans>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/team.db <<'END'
+BEGIN;
+DELETE FROM person WHERE name = 'Rosa';
+SELECT count(*) AS orphans FROM session
+  WHERE person NOT IN (SELECT id FROM person);
+PRAGMA foreign_key_check;
+ROLLBACK;
+PRAGMA foreign_keys = ON;
+DELETE FROM person WHERE name = 'Rosa';
+SELECT count(*) AS people FROM person;
+END
+@
+
+<<text:db-orphans-out>>=
+orphans
+-------
+2
+table    rowid  parent  fkid
+-------  -----  ------  ----
+session  8      person  0
+session  16     person  0
+Runtime error near line 8: FOREIGN KEY constraint failed (19)
+people
+------
+5
+@
+
+With foreign keys off, the delete went through, and two visits were
+left pointing at person 5, who no longer exists. A row like that is
+an \emph{orphan}: its foreign key names nothing. \texttt{PRAGMA
+foreign\_key\_check} finds every orphan, whether or not checking is
+on, and prints the table, the row's id, and the table it should have
+pointed into. After \texttt{ROLLBACK} undid the damage, the pragma
+went on, and the same delete was refused. Rosa is still one of five.
+
+This is the other half of the foreign key rule that the schema
+section showed. A foreign key stops a visit from pointing at a
+person who does not exist when you \emph{add} the visit, and it
+stops you from removing the person later and leaving the visit
+pointing at nothing. Together these are called \emph{referential
+integrity}: every reference refers to something. The pragma has to
+come before \texttt{BEGIN}; inside a transaction it does nothing.
+
+You can also choose what a delete does instead of failing.
+\texttt{REFERENCES person (id) ON DELETE CASCADE} deletes the
+person's visits along with the person, and \texttt{ON DELETE SET
+NULL} empties the column. The default, refusing, is the safe one:
+a cascade that removes a season of visits because someone deleted
+the wrong person is hard to notice, and once committed, hard to undo.
+
+\subsection{The words for what you have built}
+
+The schema section built tables by feel. Database people have exact
+words for each part, from Codd's 1970 paper, and the rest of this
+chapter needs them.
+
+\begin{description}
+\item[Relation, or table.] A set of rows that all have the same
+  columns. \texttt{person} is one. In Codd's model a relation has no
+  order, top to bottom or left to right, and no two rows are exactly
+  the same; SQL lets a table break that second rule unless a key
+  forbids it.
+\item[Tuple, or row.] One fact: one person, one visit.
+\item[Attribute, or column.] One named property that every row has,
+  such as \texttt{grade}.
+\item[Domain.] The set of values a column may hold. In SQLite you
+  declare it with a type and a \texttt{CHECK}:
+  \texttt{grade INTEGER ... CHECK (grade BETWEEN 9 AND 12)} says the
+  domain of \texttt{grade} is the whole numbers 9 to 12.
+\item[NULL.] The marker for ``no value,'' from the NULL section.
+  It is not in any domain, which is why it behaves so strangely.
+\end{description}
+
+\paragraph{Keys.} A \emph{candidate key} is a set of columns that
+no two rows may share, and that has nothing extra in it: take any
+column away, and the rest no longer pick out one row.
+\texttt{person} has three candidate keys, \texttt{id},
+\texttt{login}, and \texttt{name}, and the schema declares all three:
+one as \texttt{PRIMARY KEY}, the other two as \texttt{UNIQUE}. The
+\emph{primary key} is the candidate key you choose as the row's
+official name, the one other tables point at. \texttt{UNIQUE} is how
+you write down the other candidate keys, so the database enforces
+them too.
+
+A \emph{natural key} is one made of real-world facts, such as a
+login or a name. A \emph{surrogate key} is a number the database
+makes up, such as \texttt{id}, that means nothing outside the
+database. Natural keys are readable: a visit that says
+\texttt{person = 'Sam'} needs no join to read. But real-world facts
+change and collide. A second Sam joins, and the team starts writing
+Sam R. and Sam T.; someone changes their name; a login is reused. A surrogate key never has to change,
+because it was never about anything. That is why
+\texttt{person.id} is what \texttt{session} points at, while
+\texttt{login} and \texttt{name} stay \texttt{UNIQUE}. The next
+section uses names as keys, because they make the tables easy to
+read on a page; its third normal form step says what that costs.
+
+A \emph{composite key} is a key made of more than one column. No
+single column of a visit picks it out, since Maya comes on many
+days and many people come on Monday, but the pair \emph{(day,
+person)} does, if the rule is one visit per person per day. You
+write it as a separate line in the table:
+\texttt{PRIMARY KEY (day, person)}. A foreign key that points at a
+composite key is composite too, as \texttt{visit\_task} will show.
+
+\paragraph{Relationships.} A foreign key connects two kinds of
+thing, and there are three shapes the connection can have.
+
+\begin{itemize}
+\item \emph{One-to-many}: one person has many visits; each visit
+  has one person. The foreign key goes on the ``many'' side:
+  \texttt{session.person}. This is by far the most common shape.
+\item \emph{One-to-one}: each person has at most one shop badge, and
+  each badge belongs to one person. It is a one-to-many with a
+  \texttt{UNIQUE} on the foreign key, so no person can appear twice:
+\end{itemize}
+
+<<sqlfrag:db-one-to-one>>=
+CREATE TABLE badge (
+  number INTEGER PRIMARY KEY,
+  person INTEGER NOT NULL UNIQUE
+           REFERENCES person (id)
+) STRICT;
+@
+
+\begin{itemize}
+\item \emph{Many-to-many}: a visit can involve several tasks, and a
+  task, such as \texttt{review}, comes up in many visits. Neither
+  table can hold the other's key in one column, because a column
+  holds one value. The answer is a third table, a \emph{junction
+  table}, with one row per pair and a foreign key to each side. The
+  next section builds one, \texttt{visit\_task}.
+\end{itemize}
+
+The pragma, the keys, and the three shapes are the whole structure.
+What is left is deciding which tables to have, and that is what the
+next section is about.
+
+<<quiz:db-fk-prevents>>=
+{
+  "question": "session.person REFERENCES person (id), and foreign keys are on. What does that prevent?",
+  "choices": [
+    "A visit naming a person who does not exist, and deleting a person who still has visits",
+    "Two visits by the same person",
+    "A person with no visits",
+    "Changing a visit's start time"
+  ],
+  "answer": 0,
+  "hint": "It is about the reference always naming a real row, from both ends.",
+  "context": "Referential integrity: every foreign key names a row that exists. The check runs when the child row is added or changed and when the parent row is deleted or its key changes. With the pragma off, both mistakes go through, and PRAGMA foreign_key_check is how you find the orphans afterward."
+}
+@
+
+% ===================================================================
+\section{Normal forms}
+\label{sec:db-normal}
+% ===================================================================
+
+The team's schema was designed with care, so it never showed you
+what goes wrong without it. Rosa's sheet will. In
+Chapter~\ref{ch:sheets} she started a captain's sheet by copying the
+Roster, and she has kept it her own way since. Each row is one
+visit, with everything she wants to see beside it: the person's
+subteam, the project they worked on, who leads that project, the
+tasks they did, and the hours. Here are ten of the week's visits as
+Rosa recorded them, \texttt{captain.csv} in this chapter's lab:
+
+<<text:db-captain-csv>>=
+day,name,subteam,project,lead,tasks,hours
+2026-12-07,Maya,software,drive,Maya,test,2.00
+2026-12-07,Ana,software,drive,Maya,"review, merge",2.00
+2026-12-08,Dev,software,vision,Dev,code,0.50
+2026-12-08,Sam,software,auto,Sam,"code, test",2.25
+2026-12-08,Rosa,captain,notebook,Rosa,write,2.00
+2026-12-09,Maya,software,arm,Maya,tune,1.50
+2026-12-09,Ana,software,arm,Maya,"review, merge",2.00
+2026-12-10,Dev,software,auto,Sam,code,1.25
+2026-12-10,Sam,software,auto,Sam,test,1.25
+2026-12-11,Sam,software,notebook,Rosa,write,1.50
+@
+
+% WORKBENCH: doc/answers.md has nothing yet on database design. Ask
+% the author for a schema he designed or inherited, a migration that
+% went wrong or right, or when he chose to denormalize, and add a
+% workbench box here only from his recorded answer.
+It is a perfectly good sheet to look at. It is a poor table to keep.
+\emph{Normalization} is the name for reorganizing tables like this
+one, step by step, so that each fact is stored once. Each step has a
+name, a \emph{normal form}, and a rule you can check. Codd defined
+the first three in 1970 and 1971. This section takes Rosa's sheet
+through them, and shows at each step what the step fixed.
+
+First, the sheet as a table. It has one key, even as it is: one
+visit per person per day, so \emph{(day, name)}.
+
+<<sql:db-captain-sheet>>=
+CREATE TABLE captain (
+  day     TEXT NOT NULL,
+  name    TEXT NOT NULL,
+  subteam TEXT NOT NULL,
+  project TEXT NOT NULL,
+  lead    TEXT NOT NULL,
+  tasks   TEXT NOT NULL,
+  hours   REAL NOT NULL,
+  PRIMARY KEY (day, name)
+) STRICT;
+@
+
+That is \texttt{sheet.sql}. \texttt{REAL} is SQLite's type for a
+number with a fractional part. The \texttt{NOT NULL} on the key
+columns is a good habit: in an ordinary table, one without
+\texttt{STRICT}, SQLite lets a primary key column hold
+\texttt{NULL} unless you say otherwise, because of a bug in early
+versions that programs came to depend on.
+\texttt{--skip 1} tells \texttt{.import} to skip the header line,
+because the table already exists:
+
+<<bash:db-captain-load>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+rm -f /tmp/captain.db
+sqlite3 /tmp/captain.db <<'END'
+.read sheet.sql
+.import --csv --skip 1 captain.csv captain
+SELECT count(*) || ' visits, '
+       || sum(hours) || ' hours'
+  FROM captain;
+END
+@
+
+<<text:db-captain-load-out>>=
+10 visits, 16.25 hours
+@
+
+The \texttt{cd} lasts only until the script ends, so the next
+example starts from the top of the repository again.
+
+\subsection{Three anomalies}
+
+An \emph{anomaly} is a change that should be simple and leaves the
+data wrong, or cannot be made at all. Rosa's table has all three
+classic kinds. Each example runs inside \texttt{BEGIN} and
+\texttt{ROLLBACK}, so the table is unchanged afterward.
+
+\paragraph{Update anomaly.} Dev moves to the build subteam, and
+Rosa fixes the row in front of her:
+
+<<bash:db-update-anomaly>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+BEGIN;
+UPDATE captain SET subteam = 'build'
+  WHERE name = 'Dev' AND day = '2026-12-10';
+SELECT DISTINCT name, subteam FROM captain
+  WHERE name = 'Dev';
+ROLLBACK;
+END
+@
+
+<<text:db-update-anomaly-out>>=
+name  subteam
+----  --------
+Dev   software
+Dev   build
+@
+
+Dev's subteam is written on both of his rows, and she changed one.
+Now the table says two different things about one person, and
+nothing in it says which is true. This is Chapter~\ref{ch:sheets}'s
+copy that drifts, inside a single table.
+
+\paragraph{Insertion anomaly.} The team starts a scouting project,
+led by Rosa. Nobody has worked on it yet. Where does that fact go?
+
+<<bash:db-insert-anomaly>>=
+#!/bin/sh
+sqlite3 /tmp/captain.db <<'END'
+INSERT INTO captain (project, lead)
+  VALUES ('scouting', 'Rosa');
+END
+@
+
+<<text:db-insert-anomaly-out>>=
+Runtime error near line 1: NOT NULL constraint failed: captain.day (19)
+@
+
+Every row is a visit, so a project can only be recorded as part of
+a visit. To get scouting in, Rosa would have to make up a visit,
+which is the Total row's mistake again: a row that is not what the
+other rows are.
+
+\paragraph{Deletion anomaly.} Dev's Tuesday turns out to have been
+entered by mistake, and Rosa deletes it:
+
+<<bash:db-delete-anomaly>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+BEGIN;
+DELETE FROM captain
+  WHERE name = 'Dev' AND day = '2026-12-08';
+SELECT count(*) AS "rows about vision"
+  FROM captain WHERE project = 'vision';
+ROLLBACK;
+END
+@
+
+<<text:db-delete-anomaly-out>>=
+rows about vision
+-----------------
+0
+@
+
+That was the only visit to the vision project, so it was also the
+only place the table said that Dev leads vision. Deleting a visit
+deleted a fact about a project. All three anomalies have one cause:
+the table stores facts about different things, people, projects,
+and visits, in the same row.
+
+<<quiz:db-anomaly>>=
+{
+  "question": "In Rosa's table, Sam's last notebook visit is deleted, and now nothing records that Rosa leads the notebook project. What kind of anomaly is that?",
+  "choices": [
+    "A deletion anomaly",
+    "An update anomaly",
+    "An insertion anomaly",
+    "A foreign key violation"
+  ],
+  "answer": 0,
+  "hint": "Removing one fact took another fact with it.",
+  "context": "Update anomaly: one fact is stored in several rows, and changing one copy makes them disagree. Insertion anomaly: a fact cannot be stored until an unrelated fact exists. Deletion anomaly: removing one fact removes another. Each is a sign that a table holds facts about more than one kind of thing."
+}
+@
+
+\subsection{First normal form}
+
+A table is in \emph{first normal form}, 1NF, when every cell holds
+one value. The value is \emph{atomic}: the database treats it as
+one thing, not as a list to be taken apart. A table also must not
+fake a list with repeated columns, such as \texttt{task1},
+\texttt{task2}, \texttt{task3}; that is called a \emph{repeating
+group}, and it has the same problem plus a limit on how many tasks
+a visit may have.
+
+\texttt{tasks} breaks the rule. \texttt{review, merge} is a list
+stored as text, and SQL cannot see inside it:
+
+<<bash:db-like>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+SELECT count(*) AS visits FROM captain
+  WHERE tasks = 'review';
+SELECT count(*) AS visits FROM captain
+  WHERE tasks LIKE '%review%';
+END
+@
+
+<<text:db-like-out>>=
+visits
+------
+0
+visits
+------
+2
+@
+
+\texttt{=} finds no review, because no cell is exactly
+\texttt{review}. \texttt{LIKE} compares with a pattern in which
+\texttt{\%} matches any run of characters, so it finds both of Ana's
+visits; it would also match a task called \texttt{preview}. And
+\texttt{GROUP BY tasks} would count \texttt{review, merge} as one
+task, so there is no clean way to ask how many visits included each
+task.
+
+The fix starts by taking the lists apart. \texttt{split.sql} makes a
+\emph{view}, a saved query that you can then use as if it were a
+table, with one row for each task in each cell:
+
+<<sqlfrag:split.sql>>=
+CREATE VIEW split AS
+WITH RECURSIVE part(day, name, task, rest) AS (
+  SELECT day, name, NULL, tasks || ', '
+    FROM captain
+  UNION ALL
+  SELECT day, name,
+         substr(rest, 1, instr(rest, ', ') - 1),
+         substr(rest, instr(rest, ', ') + 2)
+    FROM part
+    WHERE rest <> ''
+)
+SELECT day, name, task FROM part
+  WHERE task IS NOT NULL;
+@
+
+This is the \texttt{WITH RECURSIVE} of the index section, counting
+through a list instead of through numbers. The first
+\texttt{SELECT} starts each visit with no task yet and the whole
+cell, plus a comma at the end, as the \texttt{rest} to work on. The
+second runs again and again on the rows it just made: it cuts off
+the text before the first \texttt{,~} as a task and keeps what is
+after it as the new \texttt{rest}. \texttt{instr} finds where one
+text occurs inside another, and \texttt{substr} cuts out a piece.
+When \texttt{rest} is empty, the visit makes no more rows. So
+\texttt{review, merge} becomes the task \texttt{review}, then the
+task \texttt{merge}, then stops.
+
+<<bash:db-split>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+sqlite3 -header -column /tmp/captain.db <<'END'
+.read split.sql
+SELECT * FROM split
+  WHERE name IN ('Ana', 'Sam')
+  ORDER BY day, name, task;
+SELECT sum(hours) AS hours
+  FROM split JOIN captain USING (day, name);
+END
+@
+
+<<text:db-split-out>>=
+day         name  task
+----------  ----  ------
+2026-12-07  Ana   merge
+2026-12-07  Ana   review
+2026-12-08  Sam   code
+2026-12-08  Sam   test
+2026-12-09  Ana   merge
+2026-12-09  Ana   review
+2026-12-10  Sam   test
+2026-12-11  Sam   write
+@
+
+\texttt{JOIN ... USING (day, name)} is a join on columns that have
+the same names in both tables. The second query is a warning. It
+puts each task on its own row with the visit's hours, the way you
+might split the cells in a spreadsheet, and adds up the hours:
+
+<<text:db-split-sum-out>>=
+hours
+-----
+22.5
+@
+
+Rosa's sheet says 16.25. Ana's two-hour visits now count twice, and
+Sam's \texttt{code, test} visit counts twice. The hours belong to
+the visit, not to each task, so they cannot sit on a row that is
+one task. The tasks go in a table of their own, with one row per
+visit and task, and the visit keeps its hours:
+
+<<bash:db-1nf>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+CREATE TABLE nf1_visit (
+  day     TEXT NOT NULL,
+  name    TEXT NOT NULL,
+  subteam TEXT NOT NULL,
+  project TEXT NOT NULL,
+  lead    TEXT NOT NULL,
+  hours   REAL NOT NULL,
+  PRIMARY KEY (day, name)
+) STRICT;
+CREATE TABLE nf1_task (
+  day     TEXT NOT NULL,
+  name    TEXT NOT NULL,
+  task    TEXT NOT NULL,
+  PRIMARY KEY (day, name, task)
+) STRICT;
+INSERT INTO nf1_visit
+  SELECT day, name, subteam, project, lead, hours
+    FROM captain;
+INSERT INTO nf1_task SELECT * FROM split;
+SELECT task, count(*) AS visits
+  FROM nf1_task
+  GROUP BY task
+  ORDER BY visits DESC, task;
+SELECT sum(hours) AS hours FROM nf1_visit;
+END
+@
+
+<<text:db-1nf-out>>=
+task    visits
+------  ------
+code    3
+test    3
+merge   2
+review  2
+write   2
+tune    1
+hours
+-----
+16.25
+@
+
+The tables are named after the step, \texttt{nf1\_}, because they
+are a stage on the way; the last step replaces them. Every cell now
+holds one value, \texttt{GROUP BY task} counts each task, and the
+total is still 16.25. The key of \texttt{nf1\_task} is all three of
+its columns, because a visit may have several tasks and a task may
+come up in several visits.
+
+\subsection{Functional dependencies}
+
+The next two forms need one idea. Column $A$ \emph{functionally
+determines} column $B$, written $A \rightarrow B$, when knowing $A$
+tells you $B$: any two rows that agree on $A$ must agree on $B$.
+That rule is a \emph{functional dependency}. $A$ can be several
+columns together. In Rosa's data:
+
+\begin{itemize}
+\item \emph{(day, name)} $\rightarrow$ \texttt{project},
+  \texttt{hours}, and everything else in \texttt{nf1\_visit}: that
+  is what it means to be the key.
+\item \texttt{name} $\rightarrow$ \texttt{subteam}: a person is on
+  one subteam.
+\item \texttt{project} $\rightarrow$ \texttt{lead}: a project has
+  one lead.
+\end{itemize}
+
+But \texttt{name} does not determine \texttt{project}: Maya worked
+on \texttt{drive} and then \texttt{arm}. A dependency is a rule
+about what the data \emph{means}, so it comes from asking people,
+not from the rows; ten rows can obey a rule by accident. What you
+can do with rows is catch a rule being broken. If $A \rightarrow B$,
+no value of $A$ appears with two different values of $B$:
+
+<<bash:db-fd>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+SELECT 'name -> subteam' AS rule, count(*) AS broken
+  FROM (SELECT name FROM nf1_visit GROUP BY name
+        HAVING count(DISTINCT subteam) > 1)
+UNION ALL
+SELECT 'project -> lead', count(*)
+  FROM (SELECT project FROM nf1_visit GROUP BY project
+        HAVING count(DISTINCT lead) > 1)
+UNION ALL
+SELECT 'name -> project', count(*)
+  FROM (SELECT name FROM nf1_visit GROUP BY name
+        HAVING count(DISTINCT project) > 1);
+END
+@
+
+<<text:db-fd-out>>=
+rule             broken
+---------------  ------
+name -> subteam  0
+project -> lead  0
+name -> project  4
+@
+
+\texttt{HAVING} is a \texttt{WHERE} for groups: it keeps the groups
+for which its condition is true, after \texttt{GROUP BY} has made
+them. \texttt{count(DISTINCT subteam)} counts the different
+subteams in a group. The first two rules hold. The third is broken
+by four people, everyone but Rosa, so it is not a rule.
+
+\subsection{Second normal form}
+
+A table is in \emph{second normal form}, 2NF, when it is in 1NF and
+no column outside the key depends on only \emph{part} of a
+composite key. A dependency like that is a \emph{partial
+dependency}. (To be exact, ``the key'' here means every candidate
+key, and ``outside the key'' means not part of any of them.) A
+table whose key is one column cannot have a partial dependency, so
+it is in 2NF as soon as it is in 1NF.
+
+\texttt{nf1\_visit} has the key \emph{(day, name)}, and
+\texttt{subteam} depends on \texttt{name} alone. That is the update
+anomaly's cause: the subteam is a fact about a person, stored on
+every visit. Second normal form moves it to a table whose key is
+the part it depends on. That is \texttt{nf2.sql}:
+
+<<sql:db-nf2>>=
+CREATE TABLE person (
+  name    TEXT NOT NULL PRIMARY KEY,
+  subteam TEXT NOT NULL
+) STRICT;
+@
+
+The visits keep everything else, and point at the person:
+
+<<bash:db-2nf>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+sqlite3 -header -column /tmp/captain.db <<'END'
+PRAGMA foreign_keys = ON;
+.read nf2.sql
+CREATE TABLE nf2_visit (
+  day     TEXT NOT NULL,
+  name    TEXT NOT NULL REFERENCES person (name),
+  project TEXT NOT NULL,
+  lead    TEXT NOT NULL,
+  hours   REAL NOT NULL,
+  PRIMARY KEY (day, name)
+) STRICT;
+INSERT INTO person
+  SELECT DISTINCT name, subteam FROM nf1_visit;
+INSERT INTO nf2_visit
+  SELECT day, name, project, lead, hours
+    FROM nf1_visit;
+BEGIN;
+UPDATE person SET subteam = 'build'
+  WHERE name = 'Dev';
+SELECT changes() AS changed;
+SELECT nf2_visit.day, name, person.subteam
+  FROM nf2_visit JOIN person USING (name)
+  WHERE name = 'Dev';
+ROLLBACK;
+END
+@
+
+<<text:db-2nf-out>>=
+changed
+-------
+1
+day         name  subteam
+----------  ----  -------
+2026-12-08  Dev   build
+2026-12-10  Dev   build
+@
+
+\texttt{SELECT DISTINCT} returns each different row once, so each
+person goes into \texttt{person} once. \texttt{changes()} is the
+number of rows the last statement changed. Dev's move changed one
+row, and both of his visits see it, because they no longer hold a
+copy; they hold his name, and the join looks the subteam up. The
+update anomaly is gone. (\texttt{nf1\_task} is already in 2NF:
+every column is part of its key, so no column is outside it.)
+
+\subsection{Third normal form}
+
+A table is in \emph{third normal form}, 3NF, when it is in 2NF and
+no column outside the key depends on another column outside the
+key. A chain like \emph{(day, name)} $\rightarrow$ \texttt{project}
+$\rightarrow$ \texttt{lead} is a \emph{transitive dependency}: the
+lead depends on the key only by way of the project.
+\texttt{nf2\_visit} has it, and it is the cause of the other two
+anomalies. The lead is a fact about a project, so it can only be
+stored where there is a visit, and it disappears with the last one.
+
+William Kent put the first three forms into one sentence: a column
+outside the key ``must provide a fact about the key, the whole key,
+and nothing but the key.'' 1NF gives each fact its own cell, 2NF
+is ``the whole key,'' and 3NF is ``nothing but the key.''
+
+Third normal form moves the lead to a table of projects. The same
+step finishes the design: the visits point at a project, and the
+tasks get a table of their own, \texttt{task}, so that a misspelled
+task is refused the way a misspelled person is. The tasks of each
+visit go in the junction table \texttt{visit\_task}. This is
+\texttt{nf3.sql}:
+
+<<sql:db-nf3>>=
+CREATE TABLE project (
+  name TEXT NOT NULL PRIMARY KEY,
+  lead TEXT NOT NULL REFERENCES person (name)
+) STRICT;
+
+CREATE TABLE visit (
+  day     TEXT NOT NULL CHECK (date(day) IS day),
+  person  TEXT NOT NULL REFERENCES person (name),
+  project TEXT NOT NULL REFERENCES project (name),
+  hours   REAL NOT NULL CHECK (hours > 0),
+  PRIMARY KEY (day, person)
+) STRICT;
+
+CREATE TABLE task (
+  name TEXT NOT NULL PRIMARY KEY
+) STRICT;
+
+CREATE TABLE visit_task (
+  day    TEXT NOT NULL,
+  person TEXT NOT NULL,
+  task   TEXT NOT NULL REFERENCES task (name),
+  PRIMARY KEY (day, person, task),
+  FOREIGN KEY (day, person)
+    REFERENCES visit (day, person)
+) STRICT;
+@
+
+The last line of \texttt{visit\_task} is a composite foreign key:
+the pair \emph{(day, person)} must be the key of a visit that
+exists. A project's lead is a person, so \texttt{lead} is a foreign
+key into \texttt{person} too. Fill the tables from the 2NF ones,
+then try the other two anomalies again:
+
+<<bash:db-3nf>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+sqlite3 -header -column /tmp/captain.db <<'END'
+PRAGMA foreign_keys = ON;
+.read nf3.sql
+INSERT INTO project
+  SELECT DISTINCT project, lead FROM nf2_visit;
+INSERT INTO visit
+  SELECT day, name, project, hours FROM nf2_visit;
+INSERT INTO task
+  SELECT DISTINCT task FROM nf1_task;
+INSERT INTO visit_task SELECT * FROM nf1_task;
+INSERT INTO project VALUES ('scouting', 'Rosa');
+BEGIN;
+DELETE FROM visit_task
+  WHERE person = 'Dev' AND day = '2026-12-08';
+DELETE FROM visit
+  WHERE person = 'Dev' AND day = '2026-12-08';
+SELECT name, lead FROM project
+  WHERE name IN ('vision', 'scouting');
+ROLLBACK;
+END
+@
+
+<<text:db-3nf-out>>=
+name      lead
+--------  ----
+scouting  Rosa
+vision    Dev
+@
+
+Scouting went in with no visits, and stays; the insertion anomaly
+is gone. Dev's Tuesday visit was deleted, and the project table
+still knows who leads vision; the deletion anomaly is gone. Notice
+the order of the two deletes. The visit's tasks had to go first:
+with foreign keys on, SQLite would refuse to delete a visit that
+\texttt{visit\_task} still points at.
+
+These tables use names as keys so that you can read them on the
+page. A real design would give \texttt{person} a surrogate
+\texttt{id}, as the team's schema does, and the other tables would
+hold that number. A name used as a key is a fact copied into many
+rows, which is the very thing normalization removes: if Dev starts
+going by Devon, every visit, every task row, and every project he
+leads has to change with him. Writing \texttt{REFERENCES person
+(name) ON UPDATE CASCADE} would make SQLite do that for you; with a
+surrogate key, nothing has to change at all.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize\sffamily,
+    ent/.style={draw, align=left, inner sep=3pt},
+    lab/.style={font=\tiny\sffamily}]
+  \node[ent] (person) at (0,0)
+    {\textbf{person}\\\underline{name}\\subteam};
+  \node[ent] (visit) at (3.5,0)
+    {\textbf{visit}\\\underline{day}\\\underline{\emph{person}}\\
+     \emph{project}\\hours};
+  \node[ent] (project) at (7,0)
+    {\textbf{project}\\\underline{name}\\\emph{lead}};
+  \node[ent] (vt) at (3.5,-2.6)
+    {\textbf{visit\_task}\\\underline{\emph{day}}\\
+     \underline{\emph{person}}\\\underline{\emph{task}}};
+  \node[ent] (task) at (7,-2.6)
+    {\textbf{task}\\\underline{name}};
+  \draw (person) -- node[lab, above, pos=0.15] {1}
+    node[lab, above, pos=0.85] {n} (visit);
+  \draw (project) -- node[lab, above, pos=0.15] {1}
+    node[lab, above, pos=0.85] {n} (visit);
+  \draw (visit) -- node[lab, right, pos=0.2] {1}
+    node[lab, right, pos=0.8] {n} (vt);
+  \draw (task) -- node[lab, above, pos=0.15] {1}
+    node[lab, above, pos=0.85] {n} (vt);
+  \draw (person.north) to[bend left=25]
+    node[lab, above, pos=0.08] {1}
+    node[lab, above] {leads}
+    node[lab, above, pos=0.92] {n} (project.north);
+\end{tikzpicture}
+\caption{The captain's data in third normal form. Each box is a
+table; underlined columns are the primary key, and italic columns
+are foreign keys. A line joins two tables that a foreign key
+connects, marked 1 at the table pointed at and n at the table that
+points: one person has n visits.}
+\label{fig:db-erd}
+\end{figure}
+
+Figure~\ref{fig:db-erd} is the finished design as an
+\emph{entity-relationship diagram}: a picture with one box per
+table and one line per relationship. It is the usual way to show a
+database's design to someone, on a whiteboard or in a project's
+documentation. Read the lines as sentences: a person has many
+visits; a project has many visits; a person leads many projects; a
+visit has many task rows; a task appears in many task rows. The
+junction table is what turns the last two into the many-to-many
+relationship between visits and tasks.
+
+\maxim{Store each fact once, in the table whose key the fact is about.}
+
+<<quiz:db-which-nf>>=
+{
+  "question": "signup (student, club, room) has the key (student, club), and every club meets in one room. Which normal form does it break, and why?",
+  "choices": [
+    "Second: room depends on club, which is only part of the key",
+    "First: room is not atomic",
+    "Third: room depends on student",
+    "None; every table with a key is normalized"
+  ],
+  "answer": 0,
+  "hint": "Look for a column that a piece of the key determines on its own.",
+  "context": "club -> room is a partial dependency on the composite key (student, club). Move it to club (club, room), and keep signup (student, club). If the key were one column and a non-key column determined another, that would be a transitive dependency and a 3NF problem instead."
+}
+@
+
+\subsection{Boyce--Codd normal form}
+
+Third normal form has a gap, and it only shows when a table has two
+candidate keys that overlap. The team has adult mentors. Each mentor
+helps with exactly one project, a project can have several mentors,
+and a student has at most one mentor for each project. A table of
+who mentors whom:
+
+<<bash:db-bcnf-3nf>>=
+#!/bin/sh
+sqlite3 -header -column <<'END'
+CREATE TABLE mentoring (
+  student TEXT NOT NULL,
+  project TEXT NOT NULL,
+  mentor  TEXT NOT NULL,
+  PRIMARY KEY (student, project),
+  UNIQUE (student, mentor)
+) STRICT;
+INSERT INTO mentoring VALUES
+  ('Maya', 'drive', 'Ortiz'),
+  ('Ana',  'drive', 'Ortiz'),
+  ('Sam',  'drive', 'Reyes'),
+  ('Sam',  'auto',  'Kim'),
+  ('Dev',  'auto',  'Kim');
+UPDATE mentoring SET project = 'arm'
+  WHERE student = 'Maya';
+SELECT mentor, count(DISTINCT project) AS projects
+  FROM mentoring
+  GROUP BY mentor
+  HAVING count(DISTINCT project) > 1;
+END
+@
+
+<<text:db-bcnf-3nf-out>>=
+mentor  projects
+------  --------
+Ortiz   2
+@
+
+\texttt{sqlite3} with no file name uses a database in memory, which
+disappears when it quits. The rules give two dependencies:
+\emph{(student, project)} $\rightarrow$ \texttt{mentor}, and
+\texttt{mentor} $\rightarrow$ \texttt{project}. So the table has
+two candidate keys, \emph{(student, project)} and \emph{(student,
+mentor)}, and every column is part of one of them. Nothing is
+outside a key, so nothing can break 2NF or 3NF, and the table is in
+third normal form. Yet ``Ortiz helps with drive'' is stored once per
+student he mentors, and one careless update made the table say he
+helps with two projects.
+
+\emph{Boyce--Codd normal form}, BCNF, named for Raymond Boyce and
+Codd, who described it in 1974, closes the gap with a stricter
+rule: in every functional dependency $A \rightarrow B$ (other than
+one where $B$ is part of $A$), $A$ must be a candidate key, or
+contain one. \texttt{mentor} $\rightarrow$ \texttt{project} breaks
+it, because a mentor is not a key of \texttt{mentoring}. The fix is
+the usual one: the fact about mentors goes in a table about
+mentors.
+
+<<bash:db-bcnf-split>>=
+#!/bin/sh
+sqlite3 -header -column <<'END'
+CREATE TABLE mentor (
+  name    TEXT NOT NULL PRIMARY KEY,
+  project TEXT NOT NULL
+) STRICT;
+CREATE TABLE coached (
+  student TEXT NOT NULL,
+  mentor  TEXT NOT NULL REFERENCES mentor (name),
+  PRIMARY KEY (student, mentor)
+) STRICT;
+INSERT INTO mentor VALUES
+  ('Ortiz', 'drive'), ('Reyes', 'drive'),
+  ('Kim', 'auto');
+INSERT INTO coached VALUES
+  ('Maya', 'Ortiz'), ('Ana', 'Ortiz'),
+  ('Sam', 'Reyes'), ('Sam', 'Kim'), ('Dev', 'Kim'),
+  ('Maya', 'Reyes');
+SELECT student, project, count(*) AS mentors
+  FROM coached
+  JOIN mentor ON mentor.name = coached.mentor
+  GROUP BY student, project
+  HAVING count(*) > 1;
+END
+@
+
+<<text:db-bcnf-split-out>>=
+student  project  mentors
+-------  -------  -------
+Maya     drive    2
+@
+
+Now each mentor's project is stored once. But look at the last
+\texttt{INSERT}: Maya got a second drive mentor, Reyes, and nothing
+refused it. The rule ``one mentor per student per project'' was the
+old table's primary key. It spans two tables now, and no key or
+\texttt{UNIQUE} in either one can say it; the query that found Maya
+is the only check left. This is a known trade-off. Any table can
+be split into 3NF tables whose keys still enforce every one of its
+dependencies; BCNF cannot always promise that. Most designers go to BCNF when it costs nothing,
+which is nearly always, and when it does cost a rule, they choose
+which problem they would rather guard against with a query or a
+trigger. Rosa's finished tables are in BCNF already: in each one,
+the only dependencies come from its key.
+
+\subsection{Fourth and fifth}
+
+There are more normal forms, and you will meet their names. Fourth
+normal form, defined by Ronald Fagin in 1977, is about a table that
+holds two independent lists about the same thing: if each person
+had a list of tasks they can do and a list of languages they speak,
+a table of \emph{(person, task, language)} would have to pair every
+task with every language, and adding one language would mean
+adding a row for each task. The fix is two tables, one per list.
+Fifth normal form deals with a table that can be split without
+loss into three smaller tables, though not into any two. Both are rare in practice if
+you have followed the first three, and William Kent's short paper
+in the References explains all five with examples.
+
+% ===================================================================
+\section{Putting the sheet back together}
+\label{sec:db-rebuild}
+% ===================================================================
+
+Rosa liked her sheet because every row had everything on it. The
+normalized tables still have everything; a join puts it side by
+side again. Two joins in one query look up a visit's person and its
+project:
+
+<<bash:db-rebuild>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+SELECT visit.day, visit.person, person.subteam,
+       visit.project, project.lead, visit.hours
+  FROM visit
+  JOIN person  ON person.name = visit.person
+  JOIN project ON project.name = visit.project
+  WHERE visit.day = '2026-12-08'
+  ORDER BY visit.person;
+END
+@
+
+<<text:db-rebuild-out>>=
+day         person  subteam   project   lead  hours
+----------  ------  --------  --------  ----  -----
+2026-12-08  Dev     software  vision    Dev   0.5
+2026-12-08  Rosa    captain   notebook  Rosa  2.0
+2026-12-08  Sam     software  auto      Sam   2.25
+@
+
+A plain \texttt{JOIN}, also called an \emph{inner join}, keeps only
+rows that found a partner. That matters when you ask about
+projects, because scouting has no visits. A \texttt{LEFT JOIN}
+keeps every row of the table on its left, and where there is no
+partner, fills the right side's columns with \texttt{NULL}:
+
+<<bash:db-left-join>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+SELECT project.name AS project,
+       sum(visit.hours) AS hours
+  FROM project
+  JOIN visit ON visit.project = project.name
+  GROUP BY project.name
+  ORDER BY project.name;
+SELECT project.name AS project,
+       count(visit.day) AS visits,
+       coalesce(sum(visit.hours), 0) AS hours
+  FROM project
+  LEFT JOIN visit ON visit.project = project.name
+  GROUP BY project.name
+  ORDER BY project.name;
+END
+@
+
+<<text:db-left-join-out>>=
+project   hours
+--------  -----
+arm       3.5
+auto      4.75
+drive     4.0
+notebook  3.5
+vision    0.5
+project   visits  hours
+--------  ------  -----
+arm       2       3.5
+auto      3       4.75
+drive     2       4.0
+notebook  2       3.5
+scouting  0       0
+vision    1       0.5
+@
+
+The inner join has no scouting row. The left join does: its one
+row has \texttt{NULL} for every visit column, so
+\texttt{count(visit.day)} counts nothing, 0, and
+\texttt{sum(visit.hours)} is \texttt{NULL}, which
+\texttt{coalesce} replaces with 0. (\texttt{coalesce} returns the
+first of its arguments that is not \texttt{NULL}.) When a report
+must list every project, every person, or every day, including the
+ones with nothing to show, it is a left join.
+
+To get Rosa's whole row back, save the joins as a view.
+\texttt{report.sql}:
+
+<<sqlfrag:report.sql>>=
+CREATE VIEW report AS
+SELECT visit.day,
+       visit.person AS name,
+       person.subteam,
+       visit.project,
+       project.lead,
+       (SELECT group_concat(task, ', ' ORDER BY task)
+          FROM visit_task AS t
+          WHERE t.day = visit.day
+            AND t.person = visit.person) AS tasks,
+       visit.hours
+  FROM visit
+  JOIN person  ON person.name = visit.person
+  JOIN project ON project.name = visit.project;
+@
+
+The \texttt{tasks} column is a \emph{subquery}, a query inside the
+query, run once for each visit: it finds that visit's rows in
+\texttt{visit\_task} (\texttt{AS t} gives the table a short name)
+and joins their tasks into one text with \texttt{group\_concat}.
+The \texttt{ORDER BY} inside it puts them in alphabetical order; it
+needs SQLite 3.44, from 2023, or newer. A view stores no data. Each
+time you select from it, SQLite runs the query, so the report can
+never disagree with the tables.
+
+<<bash:db-view>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+sqlite3 -header -column /tmp/captain.db <<'END'
+.read report.sql
+SELECT day, name, project, lead, tasks, hours
+  FROM report
+  WHERE name IN ('Ana', 'Sam')
+  ORDER BY day;
+END
+@
+
+<<text:db-view-out>>=
+day         name  project   lead  tasks          hours
+----------  ----  --------  ----  -------------  -----
+2026-12-07  Ana   drive     Maya  merge, review  2.0
+2026-12-08  Sam   auto      Sam   code, test     2.25
+2026-12-09  Ana   arm       Maya  merge, review  2.0
+2026-12-10  Sam   auto      Sam   test           1.25
+2026-12-11  Sam   notebook  Rosa  write          1.5
+@
+
+That is Rosa's sheet, from tables that cannot drift. In the
+chapter's last section, Calc reads a table through ODBC; it can
+read this view the same way, so Rosa keeps the sheet she likes to
+look at, and the sheet is no longer where the data lives.
+
+\subsection{Why nothing was lost}
+
+Splitting a table is only safe if joining the pieces gives back
+exactly the rows you started with: no fewer, and no extra. A split
+that does is called a \emph{lossless join} decomposition. Every
+split in the normal forms section was lossless for one reason: the column the
+pieces share is a key of one of them. \texttt{visit} and
+\texttt{person} share \texttt{name}, the key of \texttt{person}, so
+each visit matches exactly one person, and the join gives one row
+per visit.
+
+Here is a split that breaks the rule. Cut \texttt{visit} into
+\emph{(day, person)} and \emph{(day, project)}, which share only
+\texttt{day}, a key of neither, and join them again:
+
+<<bash:db-lossy>>=
+#!/bin/sh
+sqlite3 -header -column /tmp/captain.db <<'END'
+SELECT count(*) AS "rows" FROM
+  (SELECT day, person FROM visit)
+  JOIN (SELECT day, project FROM visit)
+  USING (day);
+SELECT day, person, project FROM
+  (SELECT day, person FROM visit)
+  JOIN (SELECT day, project FROM visit)
+  USING (day)
+  WHERE person = 'Dev' AND day = '2026-12-08'
+  ORDER BY project;
+END
+@
+
+<<text:db-lossy-out>>=
+rows
+----
+22
+@
+
+<<text:db-lossy-dev-out>>=
+day         person  project
+----------  ------  --------
+2026-12-08  Dev     auto
+2026-12-08  Dev     notebook
+2026-12-08  Dev     vision
+@
+
+Ten visits came back as twenty-two rows. On Tuesday, three people
+came and three projects were worked on, so the join pairs every
+person with every project, and nothing says Dev worked on vision
+rather than auto. The extra rows are the loss: the information that
+tied each person to a project is gone. Normalizing never does that,
+because each step moves a dependency $A \rightarrow B$ into a table
+whose key is $A$.
+
+% ===================================================================
+\section{Denormalizing on purpose}
+\label{sec:db-denormal}
+% ===================================================================
+
+Normalized tables are the right place to keep data. They are not
+always the fastest place to read it. Every report above runs joins,
+and a web page that shows the same totals to ten thousand visitors
+an hour runs them ten thousand times. So people sometimes keep a
+copy of a fact on purpose. That is \emph{denormalization}, and it
+is a choice made after normalizing, not instead of it.
+
+You have already seen three kinds:
+
+\begin{itemize}
+\item \emph{A report table.} The Calc pivot table in the
+  chapter's last section is a copy of a query's answer, laid out for reading. It
+  is refreshed from the database, and nobody types into it.
+\item \emph{A stored total.} Chapter~\ref{ch:webapps}'s trading
+  game keeps the cash and each stock's shares in their own tables,
+  though both could be worked out by adding up the \texttt{trade}
+  table. Reading one row is faster and simpler than adding up every
+  trade on every page.
+\item \emph{A cache.} The same chapter saves a quote from a web
+  service so that the next request does not have to ask again.
+\end{itemize}
+
+The cost is the one this chapter started with: two copies can
+disagree. A deliberate copy therefore comes with a rule for keeping
+it right. The trading game changes the cash, the shares, and the
+trade row in one transaction, so all three change or none do. A
+report table is rebuilt from the real tables on a schedule, and
+says when it was built. A cache says how long its answer stays
+true. If a copy has no such rule, it is not denormalization; it is
+Rosa's sheet again.
+
+\maxim{A copy you keep on purpose needs a rule that keeps it right.}
+
+% ===================================================================
+\section{Migrating real data}
+\label{sec:db-migrate}
+% ===================================================================
+
+The steps above were for understanding. When you change the design
+of a database that already has data in it, you write one script
+that moves the data from the old tables into the new ones, a
+\emph{migration}, and you run it in one transaction, with checks
+that refuse to commit if anything does not add up. Here is
+\texttt{migrate.sql}, which goes from Rosa's \texttt{captain}
+table straight to the finished tables:
+
+<<sqlfrag:migrate.sql>>=
+-- migrate.sql: move the captain table into the
+-- normalized tables, and check that nothing changed.
+INSERT INTO person (name, subteam)
+  SELECT DISTINCT name, subteam FROM captain;
+INSERT INTO project (name, lead)
+  SELECT DISTINCT project, lead FROM captain;
+INSERT INTO visit (day, person, project, hours)
+  SELECT day, name, project, hours FROM captain;
+INSERT INTO task (name)
+  SELECT DISTINCT task FROM split;
+INSERT INTO visit_task (day, person, task)
+  SELECT day, name, task FROM split;
+
+CREATE TEMP TABLE must_match (
+  what TEXT, before, after,
+  CHECK (before IS after)
+);
+INSERT INTO must_match VALUES
+  ('visits', (SELECT count(*) FROM captain),
+             (SELECT count(*) FROM visit)),
+  ('hours',  (SELECT sum(hours) FROM captain),
+             (SELECT sum(hours) FROM visit)),
+  ('tasks',  (SELECT count(*) FROM split),
+             (SELECT count(*) FROM visit_task)),
+  ('tasks lost', 0, (SELECT count(*) FROM (
+       SELECT day, name, task FROM split
+       EXCEPT
+       SELECT day, person, task FROM visit_task))),
+  ('rows lost', 0, (SELECT count(*) FROM (
+       SELECT day, name, subteam, project, lead, hours
+         FROM captain
+       EXCEPT
+       SELECT day, name, subteam, project, lead, hours
+         FROM report))),
+  ('rows added', 0, (SELECT count(*) FROM (
+       SELECT day, name, subteam, project, lead, hours
+         FROM report
+       EXCEPT
+       SELECT day, name, subteam, project, lead, hours
+         FROM captain)));
+@
+
+The first half is five \texttt{INSERT ... SELECT} statements, in an
+order the foreign keys allow: people before the projects they lead
+and the visits they make, tasks before the rows that use them.
+\texttt{DISTINCT} is what turns the three copies of ``Sam is on
+software'' into one row.
+
+The second half is the check. \texttt{must\_match} is a
+\texttt{TEMP} table, one that disappears when the connection
+closes, with a \texttt{CHECK} that each row's \texttt{before} is
+the same as its \texttt{after}. Each row it gets is one comparison:
+the number of visits, the total hours, the number of task pairs,
+and then three \texttt{EXCEPT} queries. \texttt{A EXCEPT B} returns
+the rows of \texttt{A} that are not in \texttt{B}, so the old table
+\texttt{EXCEPT} the rebuilt report is every row the migration lost,
+and the other way round is every row it made up. All three must be
+empty. If any comparison fails, the \texttt{CHECK} fails, and
+\texttt{-bail} stops the script before it reaches
+\texttt{COMMIT}. (The comparison of whole rows leaves out the tasks
+column, because the view lists the tasks in alphabetical order and
+Rosa typed \texttt{review, merge}; the tasks are checked as pairs
+instead.)
+
+Run it on a fresh database. Everything from \texttt{BEGIN} to
+\texttt{COMMIT}, the new tables included, is one transaction:
+
+<<bash:db-migrate>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+rm -f /tmp/normal.db
+sqlite3 -bail -header -column /tmp/normal.db <<'END'
+PRAGMA foreign_keys = ON;
+.read sheet.sql
+.import --csv --skip 1 captain.csv captain
+.read split.sql
+BEGIN;
+.read nf2.sql
+.read nf3.sql
+.read report.sql
+.read migrate.sql
+SELECT * FROM must_match;
+COMMIT;
+END
+@
+
+<<text:db-migrate-out>>=
+what        before  after
+----------  ------  -----
+visits      10      10
+hours       16.25   16.25
+tasks       13      13
+tasks lost  0       0
+rows lost   0       0
+rows added  0       0
+@
+
+Ten visits, 16.25 hours, and thirteen task pairs before and after,
+and nothing lost or added. Now run the same migration on data with
+an update anomaly in it, Dev on two subteams:
+
+<<bash:db-migrate-drift>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+rm -f /tmp/drift.db
+sqlite3 -bail /tmp/drift.db <<'END'
+PRAGMA foreign_keys = ON;
+.read sheet.sql
+.import --csv --skip 1 captain.csv captain
+UPDATE captain SET subteam = 'build'
+  WHERE name = 'Dev' AND day = '2026-12-10';
+.read split.sql
+BEGIN;
+.read nf2.sql
+.read nf3.sql
+.read report.sql
+.read migrate.sql
+COMMIT;
+END
+echo "sqlite3 exit status: $?"
+sqlite3 /tmp/drift.db '.tables'
+@
+
+<<text:db-migrate-drift-out>>=
+Runtime error near line 3: UNIQUE constraint failed: person.name (19)
+sqlite3 exit status: 1
+captain  split
+@
+
+\texttt{SELECT DISTINCT name, subteam} found two different rows
+for Dev, and the second could not go into \texttt{person}, whose
+key is the name. The line number is counted in
+\texttt{migrate.sql}. \texttt{-bail} stopped, the transaction never
+reached \texttt{COMMIT}, and SQLite rolled it back when the
+connection closed. In SQLite even \texttt{CREATE TABLE} is part of
+a transaction, so \texttt{.tables} shows only the two things made
+before \texttt{BEGIN}: no half-made tables, and no half-moved data.
+
+That is the most useful thing a migration does. It finds the
+anomalies already in your data, because the new keys refuse them.
+Before a real migration, run the dependency check from the
+functional dependencies subsection, the \texttt{GROUP BY ... HAVING count(DISTINCT ...) > 1}
+queries, on the old table, and decide with the people who own the
+data which copy is right. Then fix the old table and migrate.
+
+<<quiz:db-migrate>>=
+{
+  "question": "A migration runs inside BEGIN with sqlite3 -bail. Its third INSERT fails a UNIQUE constraint. What is in the database afterward?",
+  "choices": [
+    "Only what existed before BEGIN; the new tables and rows were rolled back",
+    "The first two INSERTs' rows, but not the third's",
+    "Everything except the one duplicate row",
+    "The new tables, empty"
+  ],
+  "answer": 0,
+  "hint": "-bail stops before COMMIT, and an uncommitted transaction does not survive the connection.",
+  "context": "In SQLite, CREATE TABLE is transactional too. A migration is all or nothing, which is why it goes in one transaction, with checks that fail before COMMIT if counts or totals differ."
+}
+@
+
+<<quiz:db-pragma-delete>>=
+{
+  "question": "With foreign keys off, you delete a person who still has visits. What happens?",
+  "choices": [
+    "The delete succeeds, and the visits are left pointing at nobody",
+    "SQLite refuses the delete",
+    "SQLite deletes the visits too",
+    "SQLite turns foreign keys on for you"
+  ],
+  "answer": 0,
+  "hint": "The REFERENCES clause is in the schema, but nobody is checking it.",
+  "context": "SQLite checks foreign keys only after PRAGMA foreign_keys = ON on that connection, before any BEGIN. PRAGMA foreign_key_check finds the orphans afterward. Turn the pragma on first thing, every time."
+}
+@
+
+% ===================================================================
 \section{Other database systems}
 % ===================================================================
 
@@ -1424,6 +2776,89 @@ before you touch \texttt{pivot.sql}: what does it say, and how does
 column and fix the Total row until it agrees again. Then make the SQL pivot answer a different question: the
 number of each \texttt{tag} per person, one column per tag.
 
+\subsection{Second lab: normalize a roster}
+
+The school's game club keeps its members in a sheet, and the sheet
+has every problem Rosa's had. It is made up, like all of this
+chapter's data. \texttt{roster.csv}:
+
+<<text:db-roster-csv>>=
+member,grade,homeroom,teacher,games
+Lena,10,204,Ms. Park,"chess, go"
+Omar,9,113,Mr. Ruiz,chess
+Priya,11,204,Ms. Park,"go, mahjong"
+Kai,10,113,Mr. Ruiz,"checkers, chess, go"
+Bea,9,310,Ms. Ito,backgammon
+Theo,11,310,Ms. Ito,"backgammon, chess"
+@
+
+Each member has one grade and one homeroom; each homeroom has one
+teacher; and the last cell is the games the member plays. Before
+you open the lab, write down the dependencies, find the column that
+breaks 1NF and the chain that breaks 3NF, and sketch the tables.
+Then compare with \texttt{club.sql} in \texttt{projects/started}.
+It builds three of the four tables, \texttt{homeroom},
+\texttt{member}, and \texttt{game}, and moves the data into them.
+It also makes \texttt{plays}, a view that splits the games the way
+\texttt{split.sql} split the tasks. The fourth table, the junction
+table between members and games, is yours: its \texttt{CREATE
+TABLE}, with a composite primary key and a foreign key to each
+side, and the \texttt{INSERT ... SELECT} that fills it from
+\texttt{plays}.
+
+\texttt{test\_club.py} builds the database in memory, from
+\texttt{roster.csv} and \texttt{club.sql}, and checks it with
+Python's \texttt{unittest}, which Chapter~\ref{ch:python} explains.
+The tests ask questions the roster could not answer well, such as
+who plays chess, and check that a misspelled game is refused and
+that every member's games come back:
+
+<<bash:db-club-started>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/started
+python3 -m unittest test_club 2>&1 |
+  grep -E '^(ERROR|FAIL|Ran|OK)'
+@
+
+<<text:db-club-started-out>>=
+ERROR: test_games_per_member (test_club.Club.test_games_per_member)
+ERROR: test_unknown_game_refused (test_club.Club.test_unknown_game_refused)
+ERROR: test_who_plays_chess (test_club.Club.test_who_plays_chess)
+Ran 7 tests in 0.006s
+FAILED (errors=3)
+@
+
+Four tests pass already, and three stop with an error, each one
+\texttt{sqlite3.OperationalError: no such table: member\_game}.
+Your times will differ.
+
+\begin{enumerate}
+\item Name the dependencies of the roster, and say which normal
+  form each table in \texttt{club.sql} is in.
+\item Add the junction table and its migration at the
+  \texttt{TODO} in \texttt{projects/started/club.sql}, until the
+  tests pass. In \texttt{projects/complete}, the same command
+  prints:
+\end{enumerate}
+
+<<bash:db-club-complete>>=
+#!/bin/sh
+cd labs/ch06-databases/projects/complete
+python3 -m unittest test_club 2>&1 |
+  grep -E '^(ERROR|FAIL|Ran|OK)'
+@
+
+<<text:db-club-complete-out>>=
+Ran 7 tests in 0.005s
+OK
+@
+
+\paragraph{Your turn.} Add a column to the roster for the day of the
+week each member can come, and decide where it belongs. Then write
+a view that rebuilds the roster from your four tables, and an
+\texttt{EXCEPT} check, as in \texttt{migrate.sql}, that it matches
+\texttt{roster.csv} row for row.
+
 <<project:labs/ch06-databases/README.md>>=
 # Lab: the spreadsheet comes back as a viewer
 
@@ -1449,8 +2884,28 @@ Database, Connect to an existing database, ODBC; then in Calc,
 Insert, Pivot Table, Data source registered in LibreOffice,
 robotics, Table, line: login in rows, day in columns, Count of tag.
 
-Packages: sqlite3; unixodbc, libsqliteodbc, libreoffice-base
-(Debian); unixODBC, sqliteodbc, libreoffice-base (Fedora).
+## Normal forms
+
+captain.csv is Rosa's flat sheet. sheet.sql, split.sql, nf2.sql,
+nf3.sql, report.sql, and migrate.sql are the chapter's steps from
+it to third normal form; the chapter runs them from the top of the
+repository, against /tmp/captain.db and /tmp/normal.db.
+
+## Second lab: the game club's roster
+
+roster.csv is the club's flat roster. club.sql takes it to third
+normal form, and test_club.py checks the result:
+
+    cd labs/ch06-databases/projects/started
+    python3 -m unittest -v test_club
+
+The started club.sql has no junction table between members and
+games. Add it, and the INSERT that fills it, at the TODO, until
+the tests pass.
+
+Packages: sqlite3 (3.44 or newer for report.sql); unixodbc,
+libsqliteodbc, libreoffice-base (Debian); unixODBC, sqliteodbc,
+libreoffice-base (Fedora).
 
 Notebook: `notebooks/ch06-databases.ipynb`.
 @
@@ -1600,6 +3055,352 @@ Date,Name,Subteam,Task,Start,End,Hours,Share
 Total,,,,,,29.50,100.0%
 @
 
+<<project:labs/ch06-databases/projects/complete/captain.csv>>=
+<<text:db-captain-csv>>
+@
+
+<<project:labs/ch06-databases/projects/complete/sheet.sql>>=
+<<sql:db-captain-sheet>>
+@
+
+<<project:labs/ch06-databases/projects/complete/split.sql>>=
+<<sqlfrag:split.sql>>
+@
+
+<<project:labs/ch06-databases/projects/complete/nf2.sql>>=
+<<sql:db-nf2>>
+@
+
+<<project:labs/ch06-databases/projects/complete/nf3.sql>>=
+<<sql:db-nf3>>
+@
+
+<<project:labs/ch06-databases/projects/complete/report.sql>>=
+<<sqlfrag:report.sql>>
+@
+
+<<project:labs/ch06-databases/projects/complete/migrate.sql>>=
+<<sqlfrag:migrate.sql>>
+@
+
+<<project:labs/ch06-databases/projects/complete/roster.csv>>=
+<<text:db-roster-csv>>
+@
+
+<<project:labs/ch06-databases/projects/complete/test_club.py>>=
+"""Tests for club.sql: python3 -m unittest -v test_club"""
+
+import csv
+import sqlite3
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def roster():
+    """The rows of roster.csv, as dictionaries."""
+    with open(HERE / "roster.csv", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def build():
+    """A database in memory: roster.csv, then club.sql."""
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE roster (member, grade,"
+                " homeroom, teacher, games)")
+    con.executemany(
+        "INSERT INTO roster VALUES (:member, :grade,"
+        " :homeroom, :teacher, :games)", roster())
+    con.executescript((HERE / "club.sql").read_text())
+    return con
+
+
+class Club(unittest.TestCase):
+    def setUp(self):
+        self.con = build()
+
+    def tearDown(self):
+        self.con.close()
+
+    def one(self, sql, *args):
+        return self.con.execute(sql, args).fetchone()[0]
+
+    def test_teacher_stored_once(self):
+        self.assertEqual(self.one(
+            "SELECT count(*) FROM homeroom"
+            " WHERE teacher = 'Ms. Park'"), 1)
+
+    def test_every_member_once(self):
+        self.assertEqual(self.one(
+            "SELECT count(*) FROM member"), len(roster()))
+
+    def test_games_per_member(self):
+        for row in roster():
+            want = set(row["games"].split(", "))
+            got = {g for (g,) in self.con.execute(
+                "SELECT game FROM member_game"
+                " WHERE member = ?", (row["member"],))}
+            self.assertEqual(got, want, row["member"])
+
+    def test_who_plays_chess(self):
+        got = [m for (m,) in self.con.execute(
+            "SELECT member FROM member_game"
+            " WHERE game = 'chess' ORDER BY member")]
+        self.assertEqual(got, ["Kai", "Lena", "Omar", "Theo"])
+
+    def test_unknown_game_refused(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.con.execute(
+                "INSERT INTO member_game"
+                " VALUES ('Lena', 'chesss')")
+
+    def test_roster_rebuilds(self):
+        for row in roster():
+            got = self.con.execute(
+                "SELECT m.grade, m.homeroom, h.teacher"
+                " FROM member AS m JOIN homeroom AS h"
+                "   ON h.room = m.homeroom"
+                " WHERE m.name = ?", (row["member"],)).fetchone()
+            self.assertEqual(
+                got, (int(row["grade"]), row["homeroom"],
+                      row["teacher"]))
+
+    def test_foreign_keys_hold(self):
+        self.assertEqual(self.con.execute(
+            "PRAGMA foreign_key_check").fetchall(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch06-databases/projects/started/captain.csv>>=
+<<text:db-captain-csv>>
+@
+
+<<project:labs/ch06-databases/projects/started/sheet.sql>>=
+<<sql:db-captain-sheet>>
+@
+
+<<project:labs/ch06-databases/projects/started/split.sql>>=
+<<sqlfrag:split.sql>>
+@
+
+<<project:labs/ch06-databases/projects/started/nf2.sql>>=
+<<sql:db-nf2>>
+@
+
+<<project:labs/ch06-databases/projects/started/nf3.sql>>=
+<<sql:db-nf3>>
+@
+
+<<project:labs/ch06-databases/projects/started/report.sql>>=
+<<sqlfrag:report.sql>>
+@
+
+<<project:labs/ch06-databases/projects/started/migrate.sql>>=
+<<sqlfrag:migrate.sql>>
+@
+
+<<project:labs/ch06-databases/projects/started/roster.csv>>=
+<<text:db-roster-csv>>
+@
+
+<<project:labs/ch06-databases/projects/started/test_club.py>>=
+"""Tests for club.sql: python3 -m unittest -v test_club"""
+
+import csv
+import sqlite3
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def roster():
+    """The rows of roster.csv, as dictionaries."""
+    with open(HERE / "roster.csv", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def build():
+    """A database in memory: roster.csv, then club.sql."""
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE roster (member, grade,"
+                " homeroom, teacher, games)")
+    con.executemany(
+        "INSERT INTO roster VALUES (:member, :grade,"
+        " :homeroom, :teacher, :games)", roster())
+    con.executescript((HERE / "club.sql").read_text())
+    return con
+
+
+class Club(unittest.TestCase):
+    def setUp(self):
+        self.con = build()
+
+    def tearDown(self):
+        self.con.close()
+
+    def one(self, sql, *args):
+        return self.con.execute(sql, args).fetchone()[0]
+
+    def test_teacher_stored_once(self):
+        self.assertEqual(self.one(
+            "SELECT count(*) FROM homeroom"
+            " WHERE teacher = 'Ms. Park'"), 1)
+
+    def test_every_member_once(self):
+        self.assertEqual(self.one(
+            "SELECT count(*) FROM member"), len(roster()))
+
+    def test_games_per_member(self):
+        for row in roster():
+            want = set(row["games"].split(", "))
+            got = {g for (g,) in self.con.execute(
+                "SELECT game FROM member_game"
+                " WHERE member = ?", (row["member"],))}
+            self.assertEqual(got, want, row["member"])
+
+    def test_who_plays_chess(self):
+        got = [m for (m,) in self.con.execute(
+            "SELECT member FROM member_game"
+            " WHERE game = 'chess' ORDER BY member")]
+        self.assertEqual(got, ["Kai", "Lena", "Omar", "Theo"])
+
+    def test_unknown_game_refused(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.con.execute(
+                "INSERT INTO member_game"
+                " VALUES ('Lena', 'chesss')")
+
+    def test_roster_rebuilds(self):
+        for row in roster():
+            got = self.con.execute(
+                "SELECT m.grade, m.homeroom, h.teacher"
+                " FROM member AS m JOIN homeroom AS h"
+                "   ON h.room = m.homeroom"
+                " WHERE m.name = ?", (row["member"],)).fetchone()
+            self.assertEqual(
+                got, (int(row["grade"]), row["homeroom"],
+                      row["teacher"]))
+
+    def test_foreign_keys_hold(self):
+        self.assertEqual(self.con.execute(
+            "PRAGMA foreign_key_check").fetchall(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+@
+
+<<project:labs/ch06-databases/projects/complete/club.sql>>=
+-- club.sql: the game club's roster, from one flat
+-- table to third normal form.
+--   in:  roster (member, grade, homeroom, teacher, games)
+--   out: homeroom, member, game, member_game
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE homeroom (
+  room    TEXT NOT NULL PRIMARY KEY,
+  teacher TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE member (
+  name     TEXT NOT NULL PRIMARY KEY,
+  grade    INTEGER NOT NULL
+             CHECK (grade BETWEEN 9 AND 12),
+  homeroom TEXT NOT NULL REFERENCES homeroom (room)
+) STRICT;
+
+CREATE TABLE game (
+  name TEXT NOT NULL PRIMARY KEY
+) STRICT;
+
+-- Each cell of roster.games, one game per row.
+CREATE TEMP VIEW plays AS
+WITH RECURSIVE part(member, game, rest) AS (
+  SELECT member, NULL, games || ', ' FROM roster
+  UNION ALL
+  SELECT member,
+         substr(rest, 1, instr(rest, ', ') - 1),
+         substr(rest, instr(rest, ', ') + 2)
+    FROM part
+    WHERE rest <> ''
+)
+SELECT member, game FROM part
+  WHERE game IS NOT NULL;
+
+INSERT INTO homeroom (room, teacher)
+  SELECT DISTINCT homeroom, teacher FROM roster;
+INSERT INTO member (name, grade, homeroom)
+  SELECT member, grade, homeroom FROM roster;
+INSERT INTO game (name)
+  SELECT DISTINCT game FROM plays;
+
+-- The junction table: one row for each member and
+-- each game that member plays.
+CREATE TABLE member_game (
+  member TEXT NOT NULL REFERENCES member (name),
+  game   TEXT NOT NULL REFERENCES game (name),
+  PRIMARY KEY (member, game)
+) STRICT;
+
+INSERT INTO member_game (member, game)
+  SELECT member, game FROM plays;
+@
+
+<<project:labs/ch06-databases/projects/started/club.sql>>=
+-- club.sql: the game club's roster, from one flat
+-- table to third normal form. (Started copy.)
+--   in:  roster (member, grade, homeroom, teacher, games)
+--   out: homeroom, member, game, member_game
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE homeroom (
+  room    TEXT NOT NULL PRIMARY KEY,
+  teacher TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE member (
+  name     TEXT NOT NULL PRIMARY KEY,
+  grade    INTEGER NOT NULL
+             CHECK (grade BETWEEN 9 AND 12),
+  homeroom TEXT NOT NULL REFERENCES homeroom (room)
+) STRICT;
+
+CREATE TABLE game (
+  name TEXT NOT NULL PRIMARY KEY
+) STRICT;
+
+-- Each cell of roster.games, one game per row.
+CREATE TEMP VIEW plays AS
+WITH RECURSIVE part(member, game, rest) AS (
+  SELECT member, NULL, games || ', ' FROM roster
+  UNION ALL
+  SELECT member,
+         substr(rest, 1, instr(rest, ', ') - 1),
+         substr(rest, instr(rest, ', ') + 2)
+    FROM part
+    WHERE rest <> ''
+)
+SELECT member, game FROM part
+  WHERE game IS NOT NULL;
+
+INSERT INTO homeroom (room, teacher)
+  SELECT DISTINCT homeroom, teacher FROM roster;
+INSERT INTO member (name, grade, homeroom)
+  SELECT member, grade, homeroom FROM roster;
+INSERT INTO game (name)
+  SELECT DISTINCT game FROM plays;
+
+-- TODO: the junction table, member_game, with one row
+-- for each member and each game that member plays: a
+-- foreign key to member, a foreign key to game, and the
+-- pair as its primary key. Then fill it from plays.
+@
+
 % ===================================================================
 \section{Chapter quiz}
 % ===================================================================
@@ -1664,6 +3465,36 @@ Total,,,,,,29.50,100.0%
 }
 @
 
+<<quiz:db-3nf>>=
+{
+  "question": "member (name, grade, homeroom, teacher) has the key name, and each homeroom has one teacher. Which normal form does it break?",
+  "choices": [
+    "Third: teacher depends on homeroom, which is not the key",
+    "Second: teacher depends on part of the key",
+    "First: teacher is not atomic",
+    "None: the key is one column, so the table is normalized"
+  ],
+  "answer": 0,
+  "hint": "A one-column key cannot be split into parts.",
+  "context": "name -> homeroom -> teacher is a transitive dependency. Move homeroom -> teacher into homeroom (room, teacher). A one-column key makes 2NF automatic, but not 3NF."
+}
+@
+
+<<quiz:db-lossless>>=
+{
+  "question": "You split visit (day, person, project, hours) into (day, person) and (day, project). Joining them on day gives 22 rows for 10 visits. Why?",
+  "choices": [
+    "day is a key of neither piece, so the join pairs every person with every project on the same day",
+    "The join dropped the NULLs",
+    "SQLite counts each row twice in a join",
+    "The hours were left out"
+  ],
+  "answer": 0,
+  "hint": "What do the two pieces have in common, and does it name one row?",
+  "context": "A split is lossless when the shared columns are a key of one piece. Splitting person (name, subteam) away from visit is lossless because name is person's key. The extra rows of a lossy join are information lost: nothing says which project went with which person."
+}
+@
+
 <<quiz:db-couch>>=
 {
   "question": "How is a document database such as CouchDB different from SQLite?",
@@ -1687,7 +3518,9 @@ SQLite's own documentation is unusually readable. Start with the
 page on the \texttt{sqlite3} command, linked from the sidebar, then
 \emph{SQL As Understood By SQLite}, which has a diagram for every
 statement. The PostgreSQL tutorial is the right next step on the day
-one file is no longer enough. Chapter~\ref{ch:python} talks to
+one file is no longer enough. For design, William Kent's six-page
+guide to the normal forms, in the References, explains all five
+with small examples, and it is free to read. Chapter~\ref{ch:python} talks to
 SQLite from a Python program, and shows why a query is never built
 by pasting text together. Chapter~\ref{ch:collection} is a larger
 SQLite program, and Chapter~\ref{ch:webapps} puts one behind a web
@@ -1707,27 +3540,65 @@ page.
 \item MariaDB, \emph{AUTO\_INCREMENT}. \url{https://mariadb.com/docs/server/reference/data-types/auto_increment}
 \item PostgreSQL, \emph{Identity Columns}. \url{https://www.postgresql.org/docs/current/ddl-identity-columns.html}
 \item Apache CouchDB, \emph{Installation on Unix-like systems}. \url{https://docs.couchdb.org/en/stable/install/unix.html}
-\item E. F. Codd, ``A Relational Model of Data for Large Shared Data Banks,'' \emph{Communications of the ACM} 13(6), 1970.
+\item E. F. Codd, ``A Relational Model of Data for Large Shared Data Banks,'' \emph{Communications of the ACM} 13(6):377--387, June 1970. First normal form, as ``normalization.''
+\item E. F. Codd, ``Further Normalization of the Data Base Relational Model,'' IBM Research Report RJ909, August 1971; in R. Rustin, ed., \emph{Data Base Systems}, Courant Computer Science Symposia 6, Prentice-Hall, 1972. Second and third normal forms.
+\item E. F. Codd, ``Recent Investigations in Relational Data Base Systems,'' \emph{Proceedings of the IFIP Congress 1974}, North-Holland, 1974. Boyce--Codd normal form.
+\item Ronald Fagin, ``Multivalued Dependencies and a New Normal Form for Relational Databases,'' \emph{ACM Transactions on Database Systems} 2:262--278, September 1977. Fourth normal form.
+\item William Kent, ``A Simple Guide to Five Normal Forms in Relational Database Theory,'' \emph{Communications of the ACM} 26(2):120--125, February 1983. The source of ``the key, the whole key, and nothing but the key.'' \url{https://www.bkent.net/Doc/simple5.htm}
+\item SQLite, \emph{PRAGMA Statements} (\texttt{foreign\_keys}, \texttt{foreign\_key\_check}). \url{https://www.sqlite.org/pragma.html}
+\item SQLite, \emph{Built-in Aggregate Functions} (\texttt{group\_concat} and its \texttt{ORDER BY}, added in 3.44.0). \url{https://www.sqlite.org/lang_aggfunc.html}
+\item SQLite, \emph{The WITH Clause} (recursive common table expressions). \url{https://www.sqlite.org/lang_with.html}
 \end{itemize}
 
 \subsection{Glossary}
 
 \paragraph{Aggregate function.} A function such as \texttt{count}, \texttt{sum}, or \texttt{avg} that computes one value from many rows, one per group with \texttt{GROUP BY}.
+\paragraph{Anomaly.} A change that should be simple but leaves the data contradicting itself (an update anomaly), cannot be made without an unrelated fact (an insertion anomaly), or removes an unrelated fact (a deletion anomaly).
+\paragraph{Atomic value.} A value the database treats as one thing, not as a list to take apart. First normal form requires every cell to hold one.
+\paragraph{Attribute (database).} Codd's word for a column: one named property that every row of a table has.
+\paragraph{Boyce--Codd normal form (BCNF).} A table in which every functional dependency that is not trivial starts from a candidate key, or from columns containing one. Stricter than third normal form only when candidate keys overlap.
+\paragraph{Candidate key.} A set of columns no two rows may share, with no column in it that could be left out. A table may have several; one is chosen as the primary key and the others are declared \texttt{UNIQUE}.
+\paragraph{Composite key.} A key made of more than one column, such as \emph{(day, person)}.
 \paragraph{Data source.} A name for one database and the driver that reaches it, as ODBC or LibreOffice knows it.
 \paragraph{Database.} A program, or a file it manages, that stores data and enforces the rules declared about it.
+\paragraph{Denormalization.} Keeping a copy of a fact on purpose, for speed or simplicity, after normalizing, together with a rule that keeps the copy right.
 \paragraph{Document database.} A database that stores records as JSON documents of varying shape instead of rows in tables. CouchDB is one.
+\paragraph{Domain.} The set of values a column may hold, declared in SQLite with a type and a \texttt{CHECK}.
+\paragraph{Entity-relationship diagram.} A picture of a database's design: one box per table and one line per relationship between tables.
+\paragraph{First normal form (1NF).} A table in which every cell holds one atomic value, with no lists in a cell and no repeated columns standing for a list.
 \paragraph{Foreign key.} A column holding another table's key. With \texttt{PRAGMA foreign\_keys = ON}, SQLite refuses a value that names no row.
+\paragraph{Fourth normal form (4NF).} A form that forbids one table holding two independent lists about the same thing; defined by Fagin in 1977.
+\paragraph{Functional dependency.} A rule $A \rightarrow B$: any two rows that agree on column or columns $A$ agree on $B$.
 \paragraph{GROUP BY.} The part of a query that collapses rows sharing a value into one row per value, for aggregate functions to summarize.
 \paragraph{Index.} A sorted structure beside a table that lets the database find rows by a column without reading every row.
+\paragraph{Inner join.} A join that keeps only rows that found a partner in the other table; plain \texttt{JOIN}.
 \paragraph{Join.} A query that pairs rows of one table with rows of another wherever a condition holds.
+\paragraph{Junction table.} A table with a foreign key to each of two tables and one row per pair, which turns a many-to-many relationship into two one-to-many ones.
+\paragraph{LEFT JOIN.} A join that keeps every row of the table on its left, filling the other table's columns with \texttt{NULL} where no row matches.
+\paragraph{Lossless join.} A split of a table into pieces that a join puts back exactly, with no rows missing and none added. It is guaranteed when the shared columns are a key of one piece.
 \paragraph{MariaDB.} A relational database server, the continuation of MySQL, shipped by Debian and Fedora where older instructions say MySQL.
+\paragraph{Migration (database).} A script that moves existing data from an old design into a new one, run as one transaction and checked before it commits.
+\paragraph{Natural key.} A key made of real-world facts, such as a login or a name.
+\paragraph{Normal form.} One of a series of rules, 1NF, 2NF, 3NF, BCNF, and beyond, each of which a table can be checked against.
+\paragraph{Normalization.} Reorganizing tables, step by step through the normal forms, so that each fact is stored once.
 \paragraph{NULL.} A missing value. It is not zero and not an empty string. A comparison with it is unknown, not true or false; \texttt{IS} compares it.
 \paragraph{ODBC.} Open Database Connectivity, a standard way for programs to reach databases through drivers. unixODBC provides it on Linux.
+\paragraph{Orphan.} A row whose foreign key names a row that does not exist.
+\paragraph{Partial dependency.} A column outside the key that depends on only part of a composite key.
 \paragraph{PostgreSQL.} A relational database server, strict about types and close to the SQL standard.
-\paragraph{Primary key.} A column whose value names exactly one row of its table.
+\paragraph{Primary key.} The candidate key chosen as each row's official name, the one other tables point at.
+\paragraph{Referential integrity.} The guarantee that every foreign key names a row that exists, checked when rows are added, changed, or deleted.
+\paragraph{Relation.} Codd's word for a table: a set of rows that all have the same columns.
+\paragraph{Relationship.} The connection a foreign key makes between two tables: one-to-one, one-to-many, or, through a junction table, many-to-many.
+\paragraph{Second normal form (2NF).} A table in first normal form in which no column outside the key depends on only part of a composite key.
 \paragraph{SQL.} Structured Query Language, the language of relational databases.
 \paragraph{SQLite.} A relational database stored in one file, with no server.
+\paragraph{Surrogate key.} A key the database makes up, such as an automatic \texttt{id}, that means nothing outside the database and so never has to change.
+\paragraph{Third normal form (3NF).} A table in second normal form in which no column outside the key depends on another column outside the key.
 \paragraph{Transaction.} A group of changes that take effect together at \texttt{COMMIT} or not at all after \texttt{ROLLBACK}.
+\paragraph{Transitive dependency.} A column that depends on the key only by way of another column outside the key, as in \emph{(day, person)} $\rightarrow$ project $\rightarrow$ lead.
+\paragraph{Tuple (database).} Codd's word for a row: one fact in a relation.
+\paragraph{View (SQL).} A saved query that can be used as if it were a table. It stores no data; it runs its query each time.
 
 <<beamer:ch06>>=
 \title{Databases}
@@ -1763,6 +3634,27 @@ page.
     \item \texttt{NULL = NULL} is unknown. \texttt{IS} compares NULLs.
     \item \texttt{BEGIN} \dots\ \texttt{COMMIT} or \texttt{ROLLBACK}: all or nothing.
     \item An index turns \texttt{SCAN} into \texttt{SEARCH}.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Keys and relationships}
+  \begin{itemize}
+    \item Candidate keys: \texttt{PRIMARY KEY} for one, \texttt{UNIQUE} for the rest.
+    \item Natural or surrogate; composite keys such as \texttt{(day, person)}.
+    \item One-to-many, one-to-one (\texttt{UNIQUE} foreign key), many-to-many (junction table).
+  \end{itemize}
+\end{frame}
+\begin{frame}{Normal forms}
+  \begin{itemize}
+    \item Anomalies: update, insertion, deletion.
+    \item 1NF one value per cell; 2NF the whole key; 3NF nothing but the key.
+    \item BCNF: every dependency starts from a key. 4NF and 5NF exist.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Back together, and moved}
+  \begin{itemize}
+    \item \texttt{JOIN}, \texttt{LEFT JOIN}, and a \texttt{VIEW} rebuild the sheet.
+    \item Lossless: split on a key of one piece.
+    \item A migration: one transaction, \texttt{INSERT ... SELECT DISTINCT}, checks before \texttt{COMMIT}.
   \end{itemize}
 \end{frame}
 \begin{frame}{Other systems}

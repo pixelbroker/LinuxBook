@@ -389,7 +389,7 @@ is \texttt{notebooks/ch14-c-cpp.ipynb}.
 \begin{itemize}
 \item Chapter~\ref{ch:text}, Text: editors, regular expressions, and \texttt{diff}.
 \item Chapter~\ref{ch:sheets}, Spreadsheets: where the grid came from, then formulas, pivot tables, and CSV, ODS, and XLSX.
-\item Chapter~\ref{ch:db}, Databases: from a sheet to SQL tables, joins, and transactions.
+\item Chapter~\ref{ch:db}, Databases: from a sheet to SQL tables, keys and normal forms, joins, and transactions.
 \item Chapter~\ref{ch:words}, Word processing: styles, reviews, templates, and what is inside ODT and DOCX.
 \item Chapter~\ref{ch:tex}, \TeX, \LaTeX, and LyX: what you see is what you mean.
 \item Chapter~\ref{ch:talks}, Presentations: Impress and Beamer, and rules for a technical talk.
