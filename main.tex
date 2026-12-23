@@ -6,6 +6,8 @@
 ]{kaobook}
 
 \usepackage{amsmath,amssymb}
+% Margin notes that would run off the bottom of a page move to the next one.
+\usepackage{marginfix}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage{noweb}
@@ -72,15 +74,46 @@
 }
 \makeatother
 
+% Quizzes are numbered within the chapter (Quiz 4.3). The answers are
+% collected at the end of the chapter, so the reader does not see one
+% beside its question. quizall gives hyperref a name that never
+% repeats, since chapter and appendix numbers can.
+\newcounter{quiz}[chapter]
+\newcounter{quizall}
+\renewcommand{\thequiz}{\thechapter.\arabic{quiz}}
+\renewcommand{\theHquiz}{\arabic{quizall}}
+\newcommand{\quizstep}[1]{%
+  \stepcounter{quizall}\refstepcounter{quiz}\label{#1}%
+}
+\newcommand{\quiztitle}[1]{%
+  Quiz \thequiz\hfill
+  {\normalfont\footnotesize answer p.~\pageref{#1-answer}}%
+}
 % A quiz beside the prose. The chapter quiz stays in the text.
-\newcommand{\marginquiz}[1]{%
+\newcommand{\marginquiz}[2]{%
+  \quizstep{#1}%
   \marginpar{%
     \raggedright
     \footnotesize
     \sffamily
-    \textcolor{teal!60!black}{\textbf{Quiz}}\par\smallskip
-    #1%
+    \textcolor{teal!60!black}{\textbf{Quiz \thequiz}}\par\smallskip
+    #2\par\smallskip
+    {\scriptsize\textcolor{gray}{Answer on page~\pageref{#1-answer}.}}%
   }%
+}
+% The end-of-chapter answer key: one entry per quiz.
+\newenvironment{quizanswers}{%
+  \section*{Quiz answers}%
+  \small\sffamily
+  \begin{description}%
+    \setlength{\itemsep}{0.4\baselineskip}%
+}{%
+  \end{description}%
+}
+\newcommand{\quizanswer}[3]{%
+  \item[\phantomsection\label{#1-answer}Quiz~\ref{#1}]
+    \textbf{#2}\ifx\relax#3\relax\else\par{\footnotesize #3}\fi
+    {\footnotesize\textcolor{gray}{\ (question on page~\pageref{#1})}}%
 }
 
 \newtcolorbox{quizsidebar}[1][]{%

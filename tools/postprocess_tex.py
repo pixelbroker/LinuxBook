@@ -77,30 +77,66 @@ def _quiz_parts(quiz: dict) -> tuple[str, str, str, str]:
     return q, "\n".join(rows), letter, answer
 
 
-def quiz_to_latex(quiz: dict, *, margin: bool) -> str:
+# A margin note cannot break across pages, so a quiz taller than this
+# many estimated margin lines goes in the text column instead.
+MARGIN_QUIZ_LINES = 16
+MARGIN_CHARS_PER_LINE = 30
+
+
+def _margin_lines(quiz: dict) -> int:
+    """Roughly how many lines a quiz fills in the margin."""
+    pieces = [str(quiz.get("question", ""))]
+    pieces += [str(c) for c in quiz.get("choices", [])]
+    lines = 2  # the title and the line pointing to the answer
+    for piece in pieces:
+        lines += max(1, -(-len(piece) // MARGIN_CHARS_PER_LINE))
+    return lines
+
+
+def quiz_label(name: str) -> str:
+    """The LaTeX label of a quiz chunk; chunk names are unique book-wide."""
+    return name.replace("_", "-")
+
+
+def quiz_to_latex(quiz: dict, *, margin: bool, name: str = "") -> str:
     q, rows, letter, answer = _quiz_parts(quiz)
+    label = quiz_label(name) if name else ""
+    if margin and _margin_lines(quiz) > MARGIN_QUIZ_LINES:
+        margin = False
     if margin:
         choices = rows.replace("\n", "\\par\n")
         return (
-            "\\marginquiz{%\n"
+            "\\marginquiz{" + label + "}{%\n"
             f"{q}\\par\\smallskip\n"
-            f"{choices}\\par\\smallskip\n"
-            "\\rotatebox{180}{\\parbox{\\linewidth}{\\raggedright"
-            "\\tiny\\sffamily\\textcolor{gray}{"
-            f"({letter})~{answer}"
-            "}}}\n"
+            f"{choices}%\n"
             "}\n"
         )
     return (
-        "\\begin{quizsidebar}\n"
+        "\\quizstep{" + label + "}%\n"
+        "\\begin{quizsidebar}[title={\\quiztitle{" + label + "}}]\n"
         f"{q}\n\n"
         "\\smallskip\n"
-        "\\footnotesize " + rows.replace("\n", " \\\\\n") + "\n\n"
-        "\\medskip\n"
-        "\\rotatebox{180}{\\tiny\\sffamily\\textcolor{gray}{"
-        f"({letter})~{answer}"
-        "}}\n"
+        "\\footnotesize " + rows.replace("\n", " \\\\\n") + "\n"
         "\\end{quizsidebar}\n"
+    )
+
+
+def quiz_answer_key(answers: list[tuple[str, dict]]) -> str:
+    """The chapter's quiz answers, collected at its end."""
+    if not answers:
+        return ""
+    items = []
+    for name, quiz in answers:
+        _, _, letter, answer = _quiz_parts(quiz)
+        context = _tex_escape(str(quiz.get("context", "")))
+        label = quiz_label(name)
+        item = (
+            "\\quizanswer{" + label + "}{(" + letter + ")~" + answer + "}"
+            "{" + context + "}"
+        )
+        items.append(item)
+    return (
+        "\n\\begin{quizanswers}\n" + "\n".join(items) + "\n\\end{quizanswers}\n"
     )
 
 
@@ -121,7 +157,12 @@ def cookbook_to_latex(recipe: dict) -> str:
     note = _tex_escape(recipe.get("note", ""))
     body = []
     for step in steps:
-        body.append(_breakable_tt(str(step)) + "\\par")
+        # A hanging indent marks a command's wrapped part as a continuation.
+        body.append(
+            "{\\hangindent=1.5em\\hangafter=1 "
+            + _breakable_tt(str(step))
+            + "\\par}"
+        )
     if note:
         body.append("\\smallskip\\footnotesize " + note)
     return (
@@ -313,6 +354,7 @@ def process(
     i = 0
     in_code = False
     in_end_quiz = False
+    answers: list[tuple[str, dict]] = []
     while i < len(lines):
         line = lines[i]
         if r"\nwbegincode" in line:
@@ -345,8 +387,11 @@ def process(
                     i += 1
                 if name.startswith("quiz:") and name in quizzes:
                     out.append(
-                        quiz_to_latex(quizzes[name], margin=not in_end_quiz)
+                        quiz_to_latex(
+                            quizzes[name], margin=not in_end_quiz, name=name
+                        )
                     )
+                    answers.append((name, quizzes[name]))
                 elif name.startswith("cookbook:") and name in cookbooks:
                     out.append(cookbook_to_latex(cookbooks[name]))
                 elif name.startswith("package:") and name in packages:
@@ -361,6 +406,7 @@ def process(
         else:
             out.append(line)
         i += 1
+    out.append(quiz_answer_key(answers))
     return "\n".join(out)
 
 

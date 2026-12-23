@@ -101,5 +101,3 @@ Chapters 2 and 4.
 - The agents chapter: LLM basics, prompt injection, academic integrity,
   age limits on hosted tools, a tutor that calls a local model, and the
   saved-context lab with llama.cpp.
-- Margin quizzes that run off the page, answers printed right under
-  margin quizzes, and cookbook commands that break mid-line.
