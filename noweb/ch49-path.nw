@@ -132,7 +132,10 @@ what it is built to award.
 \section{What to study}
 % ===================================================================
 
-Study computer science, or electrical engineering and computer science
+Study a core science or engineering subject. The author's list is
+physics, biology, electrical engineering, mechanical engineering, and
+computer science. For the work in this book, the usual choices are
+computer science, or electrical engineering and computer science
 (EECS). Computer science is the programs, the theory, and the systems.
 EECS keeps that core and adds the circuits, the signals, and a fuller
 architecture course. Pick EECS, or computer engineering, if the
@@ -140,9 +143,9 @@ machines themselves are the part you keep going back to. Pick computer
 science if it is the programs and the theory. Either leads to the jobs
 in Chapter~\ref{ch:roles}.
 
-Add a second major, or a minor, from the humanities, from mathematics,
-or from what the author calls a ``real science'': physics, chemistry,
-biology, and the subjects in that family. History, literature,
+Consider a second major, or a minor, from the humanities, from
+mathematics, or from another science: physics, chemistry, biology,
+and the subjects in that family. History, literature,
 philosophy, and a language are the humanities side. The computing
 major is how you learn to build the thing. The second subject is the
 one your mind goes back to when the assignment is finished. When that
@@ -155,11 +158,27 @@ when a full second major will not fit. Either way, protect those
 courses when the schedule gets crowded.
 
 Be wary of a program named after whatever is fashionable this year.
-The author would avoid a bachelor's degree in artificial intelligence,
-and would take computer science or EECS instead, with a double major
-or a minor in something like neuroscience. In his view the diploma
-should name the field itself, and the second subject should be one
-you can still study after the fashionable name has moved on.
+A university designs a program for the jobs it can see today, and a
+degree takes four years; the jobs can change faster than that. The
+author's own degree is the example. He chose a program built for a
+market that was thriving when he started, and it was shrinking by
+the time he finished:
+
+<<workbench:path-audio>>=
+{
+  "title": "the synthesizer job that went away",
+  "body": "When I went to college, I was particularly interested in music and synthesizers. The American University Department of Physics offered an interesting interdisciplinary program in Audio Technology which combined Acoustics, Electronics, Analog and Digital Sound Synthesis, Recording Studio Technology and Techniques, and TV Studio Technology and Techniques. I had taken the program with a dream of getting a job designing synthesizers for companies like New England Digital or Fairlight who sold workstations for five or six figure price tags.\n\nHalfway through the program the price of memory collapsed and by the time I graduated companies like Roland and Korg had eaten the lunch of companies like Fairlight and New England Digital with synthesizers that cost three or four digit price tags. My roommate had shown me that he could copy music off of compact discs with ease (not a good sign of things to come for the music industry), and machines like the NeXTstation were demonstrating the beginnings of what would come to be called software synthesis. By the time I graduated I decided to focus on computer graphics hardware, which was getting hot.\n\nOver time the cost of recording and sound synthesis hardware continued to shrink and the market for professional recording studios and engineers is microscopic. While I feel that I got a lot out of my education, I might have been better served studying physics or electrical engineering. As it stands I still have a love of music, synthesizers, and recording; it just isn't something I could make money from.\n\nUniversities are very good at reading the tea leaves of the current market and designing programs to appeal to specific job tracks, but as I discovered, what was a lucrative and interesting profession and marketplace in the early 1980s became endangered by the middle of the 1990s. Technology moves very fast, which is why I feel like an undergraduate degree in a core STEM major (physics, biology, electrical engineering, mechanical engineering, computer science) is better than a degree in something targeting a sexy-at-this-moment career track (video games, data science, AI)."
+}
+@
+
+Notice what carried him through. The physics and electronics in that
+program were still true when the synthesizer market changed, and they
+are what let him move to graphics hardware. A core subject is the
+part of a degree that keeps working after the job it was aimed at
+has moved. You can still take a course in games, data science, or
+AI; the author's advice is about the name on the degree, not about
+avoiding the subject. A course you take for a field you love is a
+fine thing to do. Chapter~\ref{ch:degrees} describes the majors.
 
 % ===================================================================
 \section{How to be noticed}
@@ -672,13 +691,13 @@ if not pending:
   "question": "What does the author recommend you study?",
   "choices": [
     "Whatever the elective list happens to leave open",
-    "Computer science or EECS, with the humanities, mathematics, or a science beside it",
-    "A bachelor's in artificial intelligence, because that name is current",
+    "A core science or engineering major, such as computer science, physics, or electrical engineering",
+    "A degree named after this year's hot career track, such as games or AI",
     "A PhD before the first programming course"
   ],
   "answer": 1,
-  "hint": "The major is computer science or EECS. The second subject is one your mind goes back to.",
-  "context": "The higher-education chapter lists the courses. The author picks computer science or EECS, with a second major or a minor such as neuroscience, and would avoid a degree named after a fashionable field."
+  "hint": "The author studied for a job that disappeared before he graduated.",
+  "context": "The author's own audio-technology degree aimed at a synthesizer market that shrank while he studied. His list of core majors is physics, biology, electrical engineering, mechanical engineering, and computer science; he would avoid a degree named after a career track that is fashionable at the moment, such as video games, data science, or AI."
 }
 @
 
@@ -783,7 +802,7 @@ chapters to revisit for each kind of work.
 \paragraph{Double major.} Two complete majors in one bachelor's degree.
 \paragraph{Leading edge.} Work on a product that is where its field is going, so the skills stay current.
 \paragraph{Mentor.} At an internship, the engineer assigned to guide you and be your point of contact.
-\paragraph{Real science.} The author's name for physics, chemistry, biology, and the subjects in that family, as a second subject beside computing.
+\paragraph{Core STEM major.} A degree in a basic science or engineering subject, such as physics, biology, electrical or mechanical engineering, or computer science, rather than one named after a particular career track.
 \paragraph{Transcript.} A school's private record of your courses and grades.
 
 <<beamer:ch49>>=

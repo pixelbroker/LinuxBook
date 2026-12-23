@@ -311,3 +311,46 @@ be the one to make that jump."
 
 Still unconfirmed in Ch49: the "real science" second subject, avoiding
 an AI degree, and when to do a PhD.
+
+## Ch49 Choosing your path: what to study (2026-12-22)
+
+In the author's words (spelling tidied; "I decided" supplies a missing
+word):
+
+"When I went to college, I was particularly interested in music and
+synthesizers. The American University Department of Physics offered
+an interesting interdisciplinary program in Audio Technology which
+combined Acoustics, Electronics, Analog and Digital Sound Synthesis,
+Recording Studio Technology and Techniques, and TV Studio Technology
+and Techniques. I had taken the program with a dream of getting a job
+designing synthesizers for companies like New England Digital or
+Fairlight who sold workstations for five or six figure price tags.
+Halfway through the program the price of memory collapsed and by the
+time I graduated companies like Roland and Korg had eaten the lunch of
+companies like Fairlight and New England Digital with synthesizers
+that cost three or four digit price tags. My roommate had shown me
+that he could copy music off of compact discs with ease (not a good
+sign of things to come for the music industry), and machines like the
+NeXTstation were demonstrating the beginnings of what would come to be
+called software synthesis. By the time I graduated I decided to focus
+on computer graphics hardware, which was getting hot. Over time the
+cost of recording and sound synthesis hardware continued to shrink and
+the market for professional recording studios and engineers is
+microscopic. While I feel that I got a lot out of my education, I
+might have been better served studying physics or electrical
+engineering. As it stands I still have a love of music, synthesizers,
+and recording; it just isn't something I could make money from.
+Universities are very good at reading the tea leaves of the current
+market and designing programs to appeal to specific job tracks, but as
+I discovered, what was a lucrative and interesting profession and
+marketplace in the early 1980s became endangered by the middle of the
+1990s. Technology moves very fast, which is why I feel like an
+undergraduate degree in a core STEM major (physics, biology,
+electrical engineering, mechanical engineering, computer science) is
+better than a degree in something targeting a sexy-at-this-moment
+career track (video games, data science, AI)."
+
+This confirms Ch49's advice to avoid a degree named after a
+fashionable field, and replaces the unconfirmed "real science" and
+neuroscience wording with his list of core STEM majors. Still
+unconfirmed in Ch49: when to do a PhD.
