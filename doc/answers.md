@@ -354,3 +354,9 @@ This confirms Ch49's advice to avoid a degree named after a
 fashionable field, and replaces the unconfirmed "real science" and
 neuroscience wording with his list of core STEM majors. Still
 unconfirmed in Ch49: when to do a PhD.
+
+## Confirmations (2026-12-22)
+
+The author confirmed Ch49's advice on when to do a PhD as written, and
+that Chapters 4 (44 pages) and 6 (54 pages) are fine at their current
+length.
