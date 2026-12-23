@@ -146,6 +146,10 @@ def latex_to_markdown(text: str) -> str:
         line = re.sub(r"\\\]", "$$", line)
         line = re.sub(r"\\emph\{(.+?)\}", r"*\1*", line)
         line = re.sub(r"\\textbf\{(.+?)\}", r"**\1**", line)
+        # \textbackslash is a backslash; TeX drops the spaces after a
+        # command word, so they go too.
+        line = re.sub(r"\\textbackslash(?:\{\})?[ \t]*", r"\\", line)
+        line = line.replace("\\{", "{").replace("\\}", "}")
         line = re.sub(r"\\texttt\{(.+?)\}", r"`\1`", line)
         line = re.sub(r"\\textsf\{(.+?)\}", r"\1", line)
         line = re.sub(r"\\url\{(.+?)\}", r"\1", line)
