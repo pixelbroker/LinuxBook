@@ -129,7 +129,7 @@ Part A collects design decisions still open. Part B is per chapter.
 - **Ch14.3** Which parts of modern C++ you actually use, and which you
   avoid.
 
-### Ch15–Ch16. Python, Python and Excel
+### Ch15–Ch16. Python, Scripting with spreadsheets
 - **Ch15.1** When Python became your go-to, and for what.
 - **Ch16.1** A time a spreadsheet had to be generated or read by a
   program.

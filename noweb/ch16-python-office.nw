@@ -1,4 +1,4 @@
-@ \chapter{Python and Microsoft Excel}
+@ \chapter{Scripting with spreadsheets}
 \label{ch:office}
 
 \presentationlink{16}
@@ -1179,7 +1179,7 @@ and Chapter~\ref{ch:sheets} is where they came from.
 \paragraph{Serial number (date).} How a spreadsheet stores a date: the count of days since December~30, 1899, with the time of day as a fraction.
 \paragraph{User profile (LibreOffice).} The folder where LibreOffice keeps its settings. \texttt{-env:UserInstallation} names a different one.
 <<beamer:ch16>>=
-\title{Python and Microsoft Excel}
+\title{Scripting with spreadsheets}
 \subtitle{Workbooks and documents from a program}
 \author{A Young Person's Guide To Development In Linux}
 \begin{document}
