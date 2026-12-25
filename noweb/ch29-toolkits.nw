@@ -33,6 +33,8 @@ and because the problem is the same, every difference you see comes
 from the toolkit. Chapter~\ref{ch:desktops} then installs the finished program as a
 real application on the GNOME and KDE Plasma desktops.
 
+\marginphoto{gtk-founders.jpg}{Spencer Kimball (left) and Peter Mattis (right), who wrote GTK for the GIMP. Photographs from 2015.}{Cockroach Labs, Wikimedia Commons, CC BY-SA 4.0. Credit in images/photos/CREDITS.md.}
+
 GTK began as the widget library for the GIMP, the GNU Image
 Manipulation Program. Spencer Kimball and Peter Mattis wrote it in
 the middle of the 1990s so the GIMP could have buttons on X, the
@@ -41,7 +43,7 @@ program. The GNOME desktop is built with it. The name was GTK+ for a
 long time; the plus was dropped in 2019, while GTK 4 was being
 written. GTK is written in C.
 
-\marginphoto{tbl.jpg}{Tim Berners-Lee's web made documents portable. Qt, begun by Haavard Nord and Eirik Chambe-Eng in 1991, was one answer to the same hope for applications.}{Wikimedia Commons. Credit in images/photos/CREDITS.md.}
+\marginphoto{nord.jpg}{Haavard Nord, who began Qt with Eirik Chambe-Eng in 1991, at the KDE 4.0 release event in 2008.}{Eugene Zelenko, Wikimedia Commons, CC BY-SA 4.0 (cropped). Credit in images/photos/CREDITS.md.}
 
 Qt began in 1991 in Norway, with Haavard Nord and Eirik
 Chambe-Eng, at the company that became Trolltech. They wanted one

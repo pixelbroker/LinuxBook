@@ -63,6 +63,13 @@
     "page": "https://commons.wikimedia.org/wiki/File:Gentoo-grub-openrc-booting--thinkpad-t430.webm"
   },
   {
+    "file": "gtk-founders.jpg",
+    "commons": "Spencer Kimball.png (left) and Peter Mattis.png (right), set side by side",
+    "artist": "Cockroach Labs",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Spencer_Kimball.png and https://commons.wikimedia.org/wiki/File:Peter_Mattis.png"
+  },
+  {
     "file": "guido.jpg",
     "commons": "Guido van Rossum at Google IO 2008.jpg",
     "artist": "Alessio Bragadini",
@@ -110,6 +117,13 @@
     "artist": "Unknown author Unknown author",
     "license": "CC BY-SA 3.0",
     "page": "https://commons.wikimedia.org/wiki/File:Linus_Torvalds.jpeg"
+  },
+  {
+    "file": "nord.jpg",
+    "commons": "KDE 4.0 Release Event-Haavard Nord-1.jpg (cropped)",
+    "artist": "Eugene Zelenko",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:KDE_4.0_Release_Event-Haavard_Nord-1.jpg"
   },
   {
     "file": "pdp11.jpg",

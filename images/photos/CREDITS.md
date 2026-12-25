@@ -14,6 +14,7 @@ Only public-domain, CC0, CC BY, and CC BY-SA files are kept.
 | `eniac.jpg` | [Two women operating ENIAC.gif](https://commons.wikimedia.org/wiki/File:Two_women_operating_ENIAC.gif) | United States Army | Public domain |
 | `grace-hopper.jpg` | [Commodore Grace M. Hopper, USN (covered).jpg](https://commons.wikimedia.org/wiki/File:Commodore_Grace_M._Hopper%2C_USN_%28covered%29.jpg) | James S. Davis | Public domain |
 | `grub.jpg` | [Gentoo-grub-openrc-booting--thinkpad-t430.webm](https://commons.wikimedia.org/wiki/File:Gentoo-grub-openrc-booting--thinkpad-t430.webm) | Vitaly Zdanevich | CC BY-SA 4.0 |
+| `gtk-founders.jpg` | [Spencer Kimball.png](https://commons.wikimedia.org/wiki/File:Spencer_Kimball.png) (left) and [Peter Mattis.png](https://commons.wikimedia.org/wiki/File:Peter_Mattis.png) (right), set side by side | Cockroach Labs | CC BY-SA 4.0 |
 | `guido.jpg` | [Guido van Rossum at Google IO 2008.jpg](https://commons.wikimedia.org/wiki/File:Guido_van_Rossum_at_Google_IO_2008.jpg) | Alessio Bragadini | CC BY-SA 2.0 |
 | `hamilton.jpg` | [Margaret Hamilton - restoration.jpg](https://commons.wikimedia.org/wiki/File:Margaret_Hamilton_-_restoration.jpg) | Adam Cuerden | Public domain |
 | `ken-dennis.jpg` | [Ken Thompson and Dennis Ritchie.jpg](https://commons.wikimedia.org/wiki/File:Ken_Thompson_and_Dennis_Ritchie.jpg) | Unknown author Unknown author | Public domain |
@@ -21,6 +22,7 @@ Only public-domain, CC0, CC BY, and CC BY-SA files are kept.
 | `knuth.jpg` | [Donald Ervin Knuth (cropped).jpg](https://commons.wikimedia.org/wiki/File:Donald_Ervin_Knuth_%28cropped%29.jpg) | Alex Handy | CC BY-SA 2.0 |
 | `library.jpg` | [Schlagwortkatalog.jpg](https://commons.wikimedia.org/wiki/File:Schlagwortkatalog.jpg) | Dr. Marcus Gossler | CC BY-SA 3.0 |
 | `linus.jpg` | [Linus Torvalds.jpeg](https://commons.wikimedia.org/wiki/File:Linus_Torvalds.jpeg) | Unknown author Unknown author | CC BY-SA 3.0 |
+| `nord.jpg` | [KDE 4.0 Release Event-Haavard Nord-1.jpg (cropped)](https://commons.wikimedia.org/wiki/File:KDE_4.0_Release_Event-Haavard_Nord-1.jpg) | Eugene Zelenko | CC BY-SA 4.0 |
 | `pdp11.jpg` | [DEC PDP-11-40 Minicomputer, 1973, Technisches Museum Wien (edited, white background).jpg](https://commons.wikimedia.org/wiki/File:DEC_PDP-11-40_Minicomputer%2C_1973%2C_Technisches_Museum_Wien_%28edited%2C_white_background%29.jpg) | Jeff Keyzer | CC BY-SA 2.0 |
 | `punchcard.jpg` | [IBM card box closed.agr.jpg](https://commons.wikimedia.org/wiki/File:IBM_card_box_closed.agr.jpg) | ArnoldReinhold | CC BY 4.0 |
 | `sgi.jpg` | [Silicon Graphics Ball-IMG 4193.jpg](https://commons.wikimedia.org/wiki/File:Silicon_Graphics_Ball-IMG_4193.jpg) | Rama &amp; Musée Bolo | CC BY-SA 2.0 fr |
