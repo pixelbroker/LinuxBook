@@ -558,6 +558,35 @@ endmodule
 }
 @
 
+The testbench above is a \emph{directed test}: a person chose the
+inputs, here two of the four rows, and wrote down what should come
+out. Real chips are checked in several other ways too. A
+\emph{test generator} is a program that writes tests, often with
+random inputs, so a \emph{random test} reaches cases nobody thought
+to choose; its answers are compared with a \emph{model}, a C++ or
+Python program that computes what the chip should compute. (This
+chapter's lab does a small version: Python checks the multiplier on
+every input.) \emph{Formal verification} goes further: a tool proves
+that a property holds for every possible input, instead of trying
+inputs one at a time.
+
+Who writes the tests matters as much as how many there are. The
+author spent his career around this work, and here is the rule he
+learned at its start:
+
+<<workbench:hw-verify>>=
+{
+  "title": "who should test the logic",
+  "body": "In startups and even in large companies one often has to do the work which needs doing. While I wasn't a hardware engineer I often had to create or adapt test generators, testbenches, and tests which would be run either on C++ functional or performance models or Verilog or VHDL simulators.\n\nAt the start of my career we had a rule that generally the person who designs or implements functionality should not be the same person verifying that functionality. Human nature being what it is, people have misunderstandings and blind spots, so you don't want the person who designs the logic to bring the same misunderstandings and blind spots to the testplan, test generator, or tests themselves.\n\nI still think that is a good rule, however, modern computer hardware companies employ additional layers of verification like unit random tests and formal verification which provide an additional level of security and sometimes the same person who designs and implements logic writes directed tests for it, as wrong as that still feels to me."
+}
+@
+
+You can try his rule on yourself. Write the next module in this
+chapter, then trade with a classmate: each of you writes the
+testbench for the other's circuit. A test written by someone who
+read only the description, not your code, is more likely to try the
+case you never thought about.
+
 <<quiz:hw-assign>>=
 {
   "question": "What does a continuous assign describe?",
@@ -1790,6 +1819,11 @@ is too many. Chapter~\ref{ch:arch} is what the cores counted by
 \paragraph{Non-blocking assignment.} The \texttt{<=} update in a clocked block. Every right-hand side is read before any left-hand side changes, so a row of flip-flops shifts by one stage per clock.
 \paragraph{Moore machine.} A state machine whose outputs depend only on its state.
 \paragraph{UART.} Universal asynchronous receiver-transmitter. Sends a byte one bit at a time on one wire, at an agreed baud rate.
+\paragraph{Directed test.} A test whose inputs a person chose by hand, with the expected outputs written down.
+\paragraph{Test generator.} A program that writes tests, often with random inputs, for a simulator to run.
+\paragraph{Random test.} A test whose inputs are generated at random, checked against a model of what the design should do.
+\paragraph{Model (verification).} A program, often in C++, that computes what a chip should compute, or how fast, so its answers can be compared with the design's.
+\paragraph{Formal verification.} Proving, with a tool, that a property of a design holds for every possible input, instead of testing inputs one at a time.
 
 <<beamer:ch44>>=
 \title{Hardware engineering in Verilog}

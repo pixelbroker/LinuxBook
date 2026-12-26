@@ -88,8 +88,8 @@ snapshot, newscript, report, and plan; `.redact`/`.nolog` (shared
 Claude Code sessions, or llama.cpp through Chapter 39's `kv.py`); and
 an optional aliases block (`SCRIM_ALIASES=1`) that includes Chapter 2's
 `ftog`/`ffwg` and Chapter 4's `shazam`/`shazamf` chunks, with `rm` to
-the trash and `blam`. The choices made for these await the author's
-review ("Choices made while building the agent commands and
+the trash and `blam`. The author approved the choices made for these on
+2026-12-26 ("Choices made while building the agent commands and
 redaction" in the spec). Tests use made-up Claude Code transcripts in
 a fake home, never the real `~/.claude` or the `claude` CLI.
 

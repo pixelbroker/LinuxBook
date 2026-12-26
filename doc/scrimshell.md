@@ -272,8 +272,8 @@ argument list before it calls `/bin/rm`. That is its only guard; GNU
 ## Choices made while building the agent commands and redaction
 
 Built in Chapter 13 (2026-12-22). These fill gaps the spec left
-open. **Awaiting the author's review**; none of them changes a
-decision above.
+open. **Approved by the author on 2026-12-26**, all ten as written;
+none of them changes a decision above.
 
 - **One redaction rule, in Chapter 13.** `redact.py` (Chapter 13)
   holds the `.redact` rules: Python regular expressions, one a

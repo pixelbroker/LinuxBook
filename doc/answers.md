@@ -360,3 +360,25 @@ unconfirmed in Ch49: when to do a PhD.
 The author confirmed Ch49's advice on when to do a PhD as written, and
 that Chapters 4 (44 pages) and 6 (54 pages) are fine at their current
 length.
+
+## Ch44.1 Hardware description languages and testbenches (2026-12-26)
+
+In the author's words (spelling tidied: Verilog, themselves): "In
+startups and even in large companies one often has to do the work
+which needs doing. While I wasn't a hardware engineer I often had to
+create or adapt test generators, testbenches, and tests which would be
+run either on C++ functional or performance models or Verilog or VHDL
+simulators. At the start of my career we had a rule that generally the
+person who designs or implements functionality should not be the same
+person verifying that functionality. Human nature being what it is,
+people have misunderstandings and blind spots, so you don't want the
+person who designs the logic to bring the same misunderstandings and
+blind spots to the testplan, test generator, or tests themselves. I
+still think that is a good rule, however, modern computer hardware
+companies employ additional layers of verification like unit random
+tests and formal verification which provide an additional level of
+security and sometimes the same person who designs and implements
+logic writes directed tests for it, as wrong as that still feels to
+me."
+
+Note: he was not a hardware engineer; do not describe him as one.
