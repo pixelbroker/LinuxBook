@@ -382,3 +382,34 @@ logic writes directed tests for it, as wrong as that still feels to
 me."
 
 Note: he was not a hardware engineer; do not describe him as one.
+
+## Ch1.2 Wiping something you meant to keep (2026-12-26)
+
+In the author's words (light tidying of spelling and punctuation):
+"I think everyone at some point makes a mistake with cp where they
+transpose the source and destination file (especially if they are
+working with other operating systems which have different conventions
+for specifying the source and destination), and more than once I've
+made mistakes with the dd tool where I got devices mixed up and
+'backed up' the contents of a blank partition onto the partition I was
+hoping to back up. Everyone makes one of these mistakes at least once
+in your career. The trick is to make it early when the stakes are low
+and in a manner that teaches you to zealously use revision control
+systems and automatic online backups from then on."
+
+## Ch2.2 A runaway process (2026-12-26)
+
+In the author's words ("everyone who makes such jokes" supplies a
+missing word): "At NVIDIA we used a system called LSF (Load Sharing
+Facility) for launching large numbers of jobs on a managed array of
+servers. We had lots of scripts for doing things like running
+regressions in parallel or using a binary search through a set of
+changelists, running a build and test to find the changelist which
+broke a feature. One of my friends (who will remain nameless) wrote a
+script which recursively launched versions of itself on the LSF array
+but lacked the one thing all recursive functions should have:
+termination criteria. Everyone makes mistakes like this as well, which
+produce lots of funny memes and remarks, but everyone who makes such
+jokes thinks the same thing: 'There, but for the grace of God, go I.'"
+
+Ch2.3 (dotfiles) is still unanswered.

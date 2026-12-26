@@ -1200,6 +1200,28 @@ Look before you kill.
 }
 @
 
+A runaway process is usually one program that will not stop. The
+worse kind is a program that starts copies of itself, each of which
+starts more; the count doubles until the machine, or a whole room of
+machines, is full. A recursive function needs a \emph{termination
+condition}, a case where it stops calling itself, and so does a
+script that launches itself. The author saw what happens without one
+on a cluster of servers shared by a whole company, run by a job
+scheduler called LSF:
+
+<<workbench:files-runaway>>=
+{
+  "title": "the job that launched itself",
+  "body": "At NVIDIA we used a system called LSF (Load Sharing Facility) for launching large numbers of jobs on a managed array of servers. We had lots of scripts for doing things like running regressions in parallel or using a binary search through a set of changelists, running a build and test to find the changelist which broke a feature.\n\nOne of my friends (who will remain nameless) wrote a script which recursively launched versions of itself on the LSF array but lacked the one thing all recursive functions should have: termination criteria. Everyone makes mistakes like this as well, which produce lots of funny memes and remarks, but everyone who makes such jokes thinks the same thing: 'There, but for the grace of God, go I.'"
+}
+@
+
+On your own machine the same mistake fills the process table. Two
+habits help: give anything that starts copies of itself a depth or
+count limit, and know how to stop a whole family of processes at
+once (\texttt{pkill -f NAME} matches the command line; check what it
+matches first with \texttt{pgrep -af NAME}).
+
 % ===================================================================
 \section{Daemons and cron}
 % ===================================================================

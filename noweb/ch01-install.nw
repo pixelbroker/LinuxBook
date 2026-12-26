@@ -566,6 +566,25 @@ appears is the stick.
 }
 @
 
+The warning is not there for show. \texttt{if=} and \texttt{of=}
+look alike, and a tired hand swaps them; \texttt{cp} has the same
+trap, since it takes the source first and the destination second,
+and some other systems' commands take them the other way round.
+Experienced people make these mistakes too:
+
+<<workbench:install-swapped>>=
+{
+  "title": "the backup that went the wrong way",
+  "body": "I think everyone at some point makes a mistake with cp where they transpose the source and destination file (especially if they are working with other operating systems which have different conventions for specifying the source and destination), and more than once I've made mistakes with the dd tool where I got devices mixed up and 'backed up' the contents of a blank partition onto the partition I was hoping to back up.\n\nEveryone makes one of these mistakes at least once in your career. The trick is to make it early when the stakes are low and in a manner that teaches you to zealously use revision control systems and automatic online backups from then on."
+}
+@
+
+Before any command that overwrites, read it once more, out loud if
+it helps, and ask which name is being written. The real protection
+is the one he names: keep your work in Git (Chapter~\ref{ch:git})
+and keep an automatic backup (Appendix~\ref{app:backups}), so the
+mistake costs an afternoon instead of your files.
+
 % ===================================================================
 \section{Starting the installer}
 % ===================================================================
