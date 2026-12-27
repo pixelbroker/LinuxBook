@@ -1158,10 +1158,9 @@ of that job: \texttt{spec}, \texttt{testplan}, \texttt{verif},
 \texttt{debug}, and \texttt{regression}, the run of every old test
 after every change.
 
-% WORKBENCH: Ch44.1 (the author's experience with hardware description
-% languages or hardware teams) is not answered yet. A box on writing
-% testbenches, or on a bug a testbench caught, would go here, from
-% doc/answers.md only.
+% WORKBENCH: the author's Ch44.1 answer (who should test the logic) is
+% used in Chapter 44. A different story, such as a bug a testbench
+% caught, would fit here, from doc/answers.md only.
 
 % ===================================================================
 \section{Lab}

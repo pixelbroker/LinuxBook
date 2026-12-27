@@ -22,9 +22,8 @@ memory.
 
 Before you write a circuit, look at the ones you already own.
 
-% WORKBENCH: Ch44.1 in doc/questionnaire.md (the author's experience
-% with hardware description languages or hardware teams) is not yet
-% answered. Add a workbench box here when doc/answers.md has it.
+% The author's Ch44.1 answer is the workbench box "who should test the
+% logic", after the first testbench.
 
 % ===================================================================
 \section{The circuits in your own machine}
