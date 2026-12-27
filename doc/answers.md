@@ -465,3 +465,35 @@ throughput and lower latency general-purpose level one cache, and
 (most of all) replacing the fixed-function graphics pipeline with a
 software-configurable general-purpose compute scheduler were all
 enormously expensive big bets that paid enormous dividends."
+
+## Ch12 Shell scripting: script habits and the genroot (2026-12-26)
+
+The author's rules, in his words (light tidying of spelling:
+"structure", "individual", "specify"; names as he gave them):
+
+"Some more things to add to the scripting chapter: 1) every script
+should log the command line it was run with 2) every script should
+have a --help option which describes how to use it 3) For scripts that
+do large amounts of computation and analysis using multiple tools and
+traces I prefer the pattern I learned from Mark Wood Patrick and John
+Danskin at 3dfx and NVIDIA which breaks the task of generating,
+running, analyzing, and reporting large amounts of work into phases
+that write to an output directory called a "genroot". In large
+projects with large numbers of tools and programs that are evolving it
+is important (especially for studies that are consequential) for the
+genroot to document the changelists of these versions and capture
+within the genroot all of the tools and scripts used and all of the
+generated traces as well as all of the logs and outputs of all the
+runs so that studies can be trivially reproduced or debugged at a much
+later date if necessary. Each of those phases should be able to be run
+independently across all of the traces/tests in the trace/testlist or
+across a subset with individual commands or one right after the other.
+The pattern is to specify configurations to run, x tests to run, and
+for the script to elaborate the cross-product of
+configuration/feature/test/trace/run into the directory structure of
+the genroot with each individual run command captured as a run.sh in
+the run directory."
+
+Note: "x tests" is kept as he wrote it (read: "the tests to run");
+ask before naming Mark Wood Patrick or John Danskin beyond this
+credit.
