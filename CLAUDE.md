@@ -12,7 +12,7 @@ William P. Newhall, Jr. (initials WPN), Digital Antiquities, LLC.
 - `/Volumes/MicroSD/ThingADay/LinuxBook` is a backup on a card that
   sometimes unmounts. Never edit it; after pushing, bring it up to date
   with `git pull --ff-only` if `/Volumes/MicroSD` is mounted.
-- Sibling repos: `~/playpen/nnw` (private, `pixelbroker/nnw`) and
+- Sibling repos: `~/playpen/nnw` (public, `pixelbroker/nnw`) and
   `~/playpen/GameTheoryBook` (private, "Hidden State", same tooling).
 
 ## Build and test

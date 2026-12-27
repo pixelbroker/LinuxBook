@@ -30,7 +30,8 @@ You need Python 3 and a TeX installation that can build a
 [kaobook](https://github.com/fmarotta/kaobook). `make` uses `noweave`
 (the `noweb` package) when it is installed, and `tools/nnw.py` when it
 is not; the two write the same LaTeX, and `make check-weave` compares
-them. `tools/nnw.py` is a copy of `nnw.py` from the nnw repository.
+them. `tools/nnw.py` is a copy of `nnw.py` from the
+[nnw repository](https://github.com/pixelbroker/nnw).
 
 ```bash
 make            # PDF, notebooks, and labs
