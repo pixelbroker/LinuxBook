@@ -413,3 +413,55 @@ produce lots of funny memes and remarks, but everyone who makes such
 jokes thinks the same thing: 'There, but for the grace of God, go I.'"
 
 Ch2.3 (dotfiles) is still unanswered.
+
+## Ch34 Graphics hardware: 3dfx, NVIDIA, and big bets (2026-12-26)
+
+In the author's words (spelling tidied: 3dfx, Unreal, monolithic,
+software-configurable, "the drivers were"; "SLI technology (SLI)"
+shortened to "SLI technology"):
+
+"At the beginning of my career there were roughly 50 companies making
+graphics hardware. Many were UNIX CAD workstation companies trying to
+differentiate their designs by the number of fixed-function lights or
+clip planes they could support in a single rendering pass. 3dfx
+developed a scalable architecture which supported multiple texture
+chips per board and multiple boards per machine through their SLI
+technology, which proved to be a kind of mass-extinction event for the
+other graphics hardware companies when the Unreal engine showed up,
+which required two texture passes per frame (one for diffuse albedo
+and one for the lighting). Unreal players who had the 3dfx Voodoo2
+could run those Unreal shaders at full speed while everyone else was
+running at half speed. Unreal players who could afford to could put
+two or four Voodoo2 cards in a single machine and have a ridiculous
+frame rate. The things the Voodoo2 lacked were a Windows GUI
+accelerator, twenty-four bit color, and hardware transform and
+lighting, and those three features (in that order) were the three
+things NVIDIA used to differentiate themselves from 3dfx, along with a
+relentless design cycle which always shipped on time and never
+slipped.
+
+One of the things I learned the hard way at 3dfx was that the thing
+which makes a company enormously successful (in the case of 3dfx this
+was scalability) can create an enormous blind spot hiding an
+Achilles' heel. When 3dfx designed a multi-chip architecture that
+featured 1-4 geometry chips and 1-4 raster/shader/texture chips, the
+large number of design permutations was difficult to verify and (it
+turned out) was expensive and time consuming for our customers, who
+could not ship a board until Windows Hardware Quality Labs certified
+the drivers (about a month per SKU). When NVIDIA shipped a single-chip
+GeForce, the geometry processor was a small fraction of the total die
+area and there was only one SKU, and the drivers were backwards
+compatible with the previous generation's drivers, so the customers
+could start selling boards right away.
+
+What set NVIDIA apart from the other companies I had worked for was a
+willingness to replace an older design with one which improved
+utilization, saved area, burned less power, or opened up a new market.
+Decisions like replacing dedicated vertex and pixel processors with a
+unified streaming processor, eliminating choke points like replacing a
+monolithic triangle-setup and rasterization unit with parallel setup
+and rasterization, replacing a texture cache with a much higher
+throughput and lower latency general-purpose level one cache, and
+(most of all) replacing the fixed-function graphics pipeline with a
+software-configurable general-purpose compute scheduler were all
+enormously expensive big bets that paid enormous dividends."

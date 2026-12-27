@@ -1069,10 +1069,24 @@ a blend of its neighbors. The pixels of a texture are often called
 an image the renderer keeps on the GPU, and \texttt{SDL\_RenderCopy}
 draws it.
 
-% WORKBENCH: the author's GPU and graphics-architecture career (3dfx,
-% NVIDIA) is a natural box here, e.g. what one frame of the pipeline
-% looked like from the hardware side. Ask him; nothing in
-% doc/answers.md covers it yet.
+Texturing is where the history of graphics cards turned. In the
+1990s a game that wanted two textures on one surface, say a wall's
+paint and the light falling on it, could draw the surface twice, one
+\emph{texture pass} each, and blend the second over the first; a card
+with two texture units could do both in one pass. \emph{SLI}, in
+3dfx's Voodoo2 of 1998, was scan-line interleave: two cards in one
+machine, each drawing every other line of the picture. \emph{Hardware
+transform and lighting}, which NVIDIA's GeForce 256 brought to PC
+cards in 1999, moved the vertex stage of this chapter's pipeline
+from the CPU onto the graphics chip. The author was in the middle of
+it:
+
+<<workbench:gfx-extinction>>=
+{
+  "title": "fifty companies, and a mass extinction",
+  "body": "At the beginning of my career there were roughly 50 companies making graphics hardware. Many were UNIX CAD workstation companies trying to differentiate their designs by the number of fixed-function lights or clip planes they could support in a single rendering pass. 3dfx developed a scalable architecture which supported multiple texture chips per board and multiple boards per machine through their SLI technology, which proved to be a kind of mass-extinction event for the other graphics hardware companies when the Unreal engine showed up, which required two texture passes per frame (one for diffuse albedo and one for the lighting). Unreal players who had the 3dfx Voodoo2 could run those Unreal shaders at full speed while everyone else was running at half speed. Unreal players who could afford to could put two or four Voodoo2 cards in a single machine and have a ridiculous frame rate. The things the Voodoo2 lacked were a Windows GUI accelerator, twenty-four bit color, and hardware transform and lighting, and those three features (in that order) were the three things NVIDIA used to differentiate themselves from 3dfx, along with a relentless design cycle which always shipped on time and never slipped."
+}
+@
 
 % ===================================================================
 \section{Compute shaders}
@@ -1159,6 +1173,31 @@ for this book: afterward \texttt{values[3]} is 9 and
 \texttt{values[999]} is 998001. The Python cell above does not touch
 a GPU. It checks the part people most often get wrong on paper: the
 group count rounds up, and the shader refuses the extra lanes.
+
+A compute shader exists because GPU makers bet that the graphics
+pipeline itself should become a program. The fixed stages of the
+early chips were replaced, one decision at a time, by general
+processors that a scheduler hands work to; Chapter~\ref{ch:ai} tells
+how that bet made GPUs the engine of modern AI. Two terms first: a
+\emph{SKU}, stock-keeping unit, is one distinct product a company
+sells, such as one board with one set of chips; \emph{die area} is
+how much of the silicon wafer a chip uses, and so roughly what it
+costs to make. Before a graphics board could be sold with Windows,
+its driver had to pass Microsoft's certification tests, run then by
+the Windows Hardware Quality Labs (WHQL). The author learned what
+those facts mean for a company at 3dfx, and saw the other side at
+NVIDIA:
+
+<<workbench:gfx-big-bets>>=
+{
+  "title": "the strength that hides the weakness",
+  "body": "One of the things I learned the hard way at 3dfx was that the thing which makes a company enormously successful (in the case of 3dfx this was scalability) can create an enormous blind spot hiding an Achilles' heel. When 3dfx designed a multi-chip architecture that featured 1-4 geometry chips and 1-4 raster/shader/texture chips, the large number of design permutations was difficult to verify and (it turned out) was expensive and time consuming for our customers, who could not ship a board until Windows Hardware Quality Labs certified the drivers (about a month per SKU). When NVIDIA shipped a single-chip GeForce, the geometry processor was a small fraction of the total die area and there was only one SKU, and the drivers were backwards compatible with the previous generation's drivers, so the customers could start selling boards right away.\n\nWhat set NVIDIA apart from the other companies I had worked for was a willingness to replace an older design with one which improved utilization, saved area, burned less power, or opened up a new market. Decisions like replacing dedicated vertex and pixel processors with a unified streaming processor, eliminating choke points like replacing a monolithic triangle-setup and rasterization unit with parallel setup and rasterization, replacing a texture cache with a much higher throughput and lower latency general-purpose level one cache, and (most of all) replacing the fixed-function graphics pipeline with a software-configurable general-purpose compute scheduler were all enormously expensive big bets that paid enormous dividends."
+}
+@
+
+Notice that every bet in his list replaced something that already
+worked. That is the hard part: the old design was paid for and
+shipping, and the new one was a cost with a promise attached.
 
 % ===================================================================
 \section{Vulkan, Direct3D, QRhi, and Metal}
@@ -1650,6 +1689,12 @@ is no longer the hard part: \url{https://vulkan-tutorial.com/}.
 
 \subsection{Glossary}
 
+\paragraph{Texture pass.} Drawing a surface once to apply one texture. Older cards drew a surface twice, and blended, to apply two.
+\paragraph{SLI.} Scan-line interleave: 3dfx's way of linking two Voodoo2 cards, each drawing every other line of the picture.
+\paragraph{Hardware transform and lighting.} Doing the vertex stage, moving points and computing their lighting, on the graphics chip instead of the CPU.
+\paragraph{SKU.} Stock-keeping unit: one distinct product a company sells, such as one board with one set of chips.
+\paragraph{Die area.} How much of a silicon wafer one chip uses; a large part of what the chip costs to make.
+\paragraph{WHQL.} Windows Hardware Quality Labs, Microsoft's certification of drivers for hardware sold with Windows.
 \paragraph{Alpha.} A fourth channel saying how opaque a color is, 0 for invisible and 255 (or 1.0) for solid. It matters only when blending is on.
 \paragraph{Clip space.} The coordinates a vertex shader writes: \(-1\) to \(1\) across and up, y-up, before OpenGL stretches them over the window's pixels.
 \paragraph{Color channel.} One of the numbers in a color, usually red, green, and blue, each 0 to 255 in a byte or 0.0 to 1.0 in a shader.
