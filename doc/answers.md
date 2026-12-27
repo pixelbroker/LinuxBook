@@ -494,6 +494,9 @@ configuration/feature/test/trace/run into the directory structure of
 the genroot with each individual run command captured as a run.sh in
 the run directory."
 
-Note: "x tests" is kept as he wrote it (read: "the tests to run");
-ask before naming Mark Wood Patrick or John Danskin beyond this
-credit.
+Note (2026-12-26): his point with "x tests" is that the cross-product
+of tests TIMES configurations gets elaborated; he is happy for it to
+be expressed however reads best, and Ch12's box says "every
+configuration times every test". He also confirmed Ch12's length (46
+pages) is good. Ask before naming Mark Wood Patrick or John Danskin
+beyond this credit.
