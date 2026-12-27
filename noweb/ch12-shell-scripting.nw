@@ -29,6 +29,9 @@ tools are built. Then the rules for quoting, globs, and loops, where
 most shell bugs live; tests and \texttt{case}; cleaning up with
 \texttt{trap}; the differences between bash, zsh, and tcsh; and how
 to watch a script run when it does something you did not expect.
+Then two habits for every script, logging the command line it was
+run with and printing help, and a way to organize a study that runs
+many tools on many inputs, so that its results can be made again.
 The next chapter puts all of it together into one real tool.
 
 % ===================================================================
@@ -731,6 +734,1398 @@ about.
 @
 
 % ===================================================================
+\section{Two habits for every script}
+\label{sec:shell-habits}
+% ===================================================================
+
+A week after you ran a script, you find its output in a folder: a
+table of numbers, say. Which options made it? Which input files?
+Was that before or after you fixed the bug in the script? If the
+script did not write any of that down, nobody knows, including you.
+And if someone else wants to use your script, the first thing they
+need is how to run it, without reading every line.
+
+The author has two rules for this, and they apply to every script:
+it logs the command line it was run with, and it has a
+\texttt{--help} option that says how to use it. The \emph{command
+line} is the whole line you typed to run the script: the name of the
+script and every argument after it.
+
+\subsection{Log the command line}
+
+The obvious way to write the command line down is \texttt{\$0},
+the name the script was run by, followed by \texttt{\$*}, all of
+its arguments joined into one string. It is wrong, and an argument
+with a space in it shows why. This experiment writes a small script
+that records its command line two ways, and runs it with a file name
+that contains a space and an argument that contains a dollar sign:
+
+<<bash:cmdline-quoting>>=
+#!/bin/bash
+cd "$(mktemp -d)"
+cat > cmdline.sh @<<'END'
+#!/bin/bash
+# cmdline.sh: two ways to record how it was run.
+echo "with \$*:  $0 $*"
+printf -v line '%q ' "$0" "$@"
+echo "with %q:  ${line% }"
+END
+bash cmdline.sh -n 3 "beach day.jpg" '$HOME'
+@
+
+<<text:cmdline-quoting-output>>=
+with $*:  cmdline.sh -n 3 beach day.jpg $HOME
+with %q:  cmdline.sh -n 3 beach\ day.jpg \$HOME
+@
+
+The first line looks right and is not. The quotes you typed were
+used up by the shell before the script started, so \texttt{\$*}
+cannot know that \texttt{beach day.jpg} was one argument. Paste that
+line back into a shell and the script gets two files,
+\texttt{beach} and \texttt{day.jpg}, and a \texttt{\$HOME} that the
+shell replaces with your home directory. The second line is the
+command line as a shell must read it to rebuild the same arguments.
+Pasted back, it runs the script exactly as before.
+
+Three pieces of bash do that. \texttt{"\$@"} is every argument, each
+kept as a separate word, the way the loops in
+Section~\ref{sec:shell-loops} kept file names whole. \texttt{printf
+'\%q '} prints each argument quoted for the shell, with a backslash
+in front of each space and each dollar sign, and a space after it;
+the format is applied once per argument. \texttt{printf -v line}
+saves what \texttt{printf} would have printed in the variable
+\texttt{line} instead. \texttt{\$\{line\% \}} is that line with its
+last space cut off: \texttt{\$\{NAME\%PATTERN\}} is the value of
+\texttt{NAME} with the shortest ending that matches the glob
+\texttt{PATTERN} removed, and \texttt{\$\{NAME\#PATTERN\}} removes
+the shortest beginning instead. Doubled, \texttt{\%\%} and
+\texttt{\#\#} remove the longest. \texttt{\%q} and \texttt{-v} are bash
+features, so a script that uses them starts with
+\texttt{\#!/bin/bash}.
+
+The command line alone is not quite enough to run a script again.
+The same line typed in another directory reads other files, and the
+same line a month later runs a script that has changed since. So a
+good record has four more facts: the date, the directory the script
+was run in, the user who ran it, and which version of the script it
+was. If the script lives in a Git repository, its version is a
+commit. Chapter~\ref{ch:git} printed one with \texttt{git rev-parse
+--short HEAD}. \texttt{git describe --always --dirty} is a cousin
+that suits a log better: it prints the commit's short hash (or the
+name of a tag on it, if there is one), and adds \texttt{-dirty} when
+files in the repository have changed since that commit, which is
+exactly the case where the hash alone would mislead you.
+
+Here are the two functions that the study script later in this
+chapter uses. \texttt{git -C DIR} runs Git as if it had been started
+in \texttt{DIR}, here the directory the script lives in, so the
+commit is the script's own, wherever you run it from.
+
+<<shfrag:study.sh: log the command line>>=
+# commit_of DIR: the git commit DIR is checked out
+# at, with -dirty if files have changed, or none.
+commit_of() {
+  git -C "$1" describe --always --dirty \
+    2>/dev/null || echo none
+}
+
+# log_cmdline ARGS...: append to $LOG how this
+# script was run, quoted so that the line can be
+# pasted back into a shell to run it again.
+log_cmdline() {
+  local line
+  printf -v line '%q ' bash "$0" "$@"
+  {
+    echo "# $(date '+%Y-%m-%d %H:%M:%S')" \
+      "user $(id -un)" \
+      "commit $(commit_of "$(dirname "$0")")"
+    echo "# dir $PWD"
+    echo "${line% }"
+  } >> "$LOG"
+}
+@
+
+The command line goes to a log file next to the script's output, not
+only to the screen, because the point is to find it again later,
+beside the results it explains. \texttt{>>} appends, as it did for
+\texttt{note} earlier in this chapter, so each run adds a block and
+the file becomes a history of every way the output was made. The
+braces group the three \texttt{echo} commands so that one
+redirection serves them all. A script with no output folder of its own can print the
+same two lines on standard error instead, where they reach the screen
+without mixing into the results. Here is the block that one run of the
+study script wrote. Its last line starts with \texttt{bash}, so it
+works whether or not the script file is executable:
+
+<<text:study-log-sample>>=
+# 2026-12-27 01:22:10 user tester commit 9047b78
+# dir /home/tester/LinuxBook
+bash labs/ch12-shell-scripting/projects/complete/study.sh all /tmp/ch12-study
+@
+
+\maxim{Write down how you ran it, in a form you could paste to run it again.}
+
+\subsection{Give every script --help}
+
+A script's \emph{usage message} is a short text that says how to run
+it: what arguments it takes, what each option does, and what it
+prints. The habit is to print it in two cases. When the user asks,
+with \texttt{-h} or \texttt{--help}, the message goes to standard
+output, so that \texttt{script --help | less} works, and the script
+exits with status 0, because it did what it was asked. When the user
+gets the command line wrong, the script says what was wrong and
+prints the usage message on standard error, and exits with status 2.
+
+That is a convention, and a widespread one. Exit status 0 means
+success, 1 means the job failed, and 2 means the job was never
+started because the command line was wrong. \texttt{grep} uses 1 for
+``no line matched'' and 2 for trouble such as a missing file; bash's
+own built-in commands return 2 when you misuse them; and Python's
+\texttt{argparse} exits with 2 on a usage error. Not every program
+agrees (\texttt{ls} uses 2 for a missing file, as you saw at the
+start of this chapter), but a script that follows the convention
+lets whoever calls it tell ``it did not work'' from ``I called it
+wrong''.
+
+Here is a small script with both. \texttt{topwords.sh} prints the
+most common words in some files, and takes one option, the number of
+words to print:
+
+<<shfrag:topwords.sh>>=
+#!/bin/bash
+# topwords.sh: print the most common words in files.
+set -euo pipefail
+
+usage() {
+  cat @<<'END'
+Usage: topwords.sh [OPTIONS] FILE...
+Print the most common words in the FILEs, with how
+many times each appears, most common first.
+
+  -n N, --count N  print N words (default 5)
+  -h, --help       print this message and exit
+END
+}
+
+# A usage error: say what was wrong, and how to use
+# the script, on standard error, and exit with 2.
+misuse() {
+  echo "topwords.sh: $1" >&2
+  usage >&2
+  exit 2
+}
+
+count=5
+while [ $# -gt 0 ]; do
+  case $1 in
+    -h | --help) usage; exit 0 ;;
+    -n | --count)
+      [ $# -ge 2 ] || misuse "$1 needs a number"
+      count=$2
+      shift ;;
+    --count=*) count=${1#--count=} ;;
+    --) shift; break ;;
+    -*) misuse "unknown option: $1" ;;
+    *) break ;;
+  esac
+  shift
+done
+case $count in
+  '' | *[!0-9]*) misuse "not a number: $count" ;;
+esac
+[ $# -gt 0 ] || misuse "no FILE given"
+
+cat -- "$@" | tr -cs 'A-Za-z' '\n' |
+  tr 'A-Z' 'a-z' | grep . | sort | uniq -c |
+  sort -k1,1nr -k2,2 | awk -v n="$count" 'NR <= n'
+@
+
+\texttt{usage} prints the message from a quoted here-document, so
+that nothing in it is changed. \texttt{misuse} is the one way out for
+a usage error. The \texttt{while} loop reads the options, one at a
+time, from the front of the command line. Each turn looks at
+\texttt{\$1}, and the \texttt{shift} at the bottom throws it away
+and moves the next argument up. \texttt{-n} and \texttt{--count}
+need a value, so that branch checks that one is there, takes
+\texttt{\$2}, and shifts one extra time. \texttt{--count=*} is the
+other common spelling, \texttt{--count=4}, and
+\texttt{\$\{1\#--count=\}} cuts the option's name off the front.
+\texttt{--} by itself means ``no more options'': it lets you name a
+file that starts with a dash. Any other word that starts with a dash
+is a mistake, and the first word that does not start with one is the
+first file name, so the loop stops there. The \texttt{case} after
+the loop refuses a count that is empty or contains anything but
+digits; \texttt{[!0-9]} matches one character that is not a digit.
+
+The last three lines do the work.
+\texttt{tr -cs 'A-Za-z' '\textbackslash n'} turns every run of characters that are not letters into one
+newline, so there is one word per line; then the words are lower-cased,
+empty lines dropped, sorted, and counted with \texttt{uniq -c}, as in
+Chapter~\ref{ch:text}. The second \texttt{sort} puts the largest
+count first and breaks ties alphabetically, and \texttt{awk} keeps
+the first \texttt{\$count} lines. Debian keeps the text of the GNU
+General Public License in \texttt{/usr/share/common-licenses}, which
+makes a good long file to try it on:
+
+<<bash:topwords-try>>=
+#!/bin/bash
+tw=labs/ch12-shell-scripting/projects/complete/topwords.sh
+gpl=/usr/share/common-licenses/GPL-3
+bash "$tw" -n 3 "$gpl"
+bash "$tw" --help > /dev/null
+echo "--help: exit status $?"
+bash "$tw" --cuont 3 "$gpl"
+echo "a misspelled option: exit status $?"
+@
+
+<<text:topwords-try-output>>=
+    345 the
+    221 of
+    192 to
+--help: exit status 0
+topwords.sh: unknown option: --cuont
+Usage: topwords.sh [OPTIONS] FILE...
+Print the most common words in the FILEs, with how
+many times each appears, most common first.
+
+  -n N, --count N  print N words (default 5)
+  -h, --help       print this message and exit
+a misspelled option: exit status 2
+@
+
+Success looks like that: three words with their counts, a status of
+0 for \texttt{--help}, and, for the misspelled option, the reason,
+the usage message, and a status of 2.
+
+\subsubsection{Short options with getopts}
+
+For options that are a single letter, the shell has a built-in
+command, \texttt{getopts}, that does the reading for you. Each time
+it is called, it puts the next option's letter in a variable; the
+string \texttt{':hn:'} lists the letters it accepts, and a colon
+after a letter means that option takes a value, which it puts in
+\texttt{OPTARG}. The colon at the very front asks \texttt{getopts}
+to stay quiet about mistakes and report them to you instead: an
+unknown letter comes back as \texttt{?} and a missing value as
+\texttt{:}, with the letter in \texttt{OPTARG}. When the options run
+out, \texttt{OPTIND} is the number of the first argument that is not
+one, so \texttt{shift \$((OPTIND - 1))} leaves only the file names.
+
+<<bash:getopts-demo>>=
+#!/bin/bash
+# parse: read -h and -n N with getopts.
+parse() {
+  local opt count=5 OPTIND=1
+  while getopts ':hn:' opt; do
+    case $opt in
+      h) echo "help: print usage"
+         return 0 ;;
+      n) count=$OPTARG ;;
+      :) echo "-$OPTARG needs a value"
+         return 2 ;;
+      *) echo "unknown option -$OPTARG"
+         return 2 ;;
+    esac
+  done
+  shift $((OPTIND - 1))
+  echo "count $count, files: $*"
+}
+parse -n 3 a.txt b.txt
+parse -n3 a.txt
+parse a.txt -n 3
+parse -x a.txt || echo "  exit status $?"
+parse -n || echo "  exit status $?"
+parse --count 3 a.txt || echo "  exit status $?"
+@
+
+<<text:getopts-demo-output>>=
+count 3, files: a.txt b.txt
+count 3, files: a.txt
+count 5, files: a.txt -n 3
+unknown option -x
+  exit status 2
+-n needs a value
+  exit status 2
+unknown option --
+  exit status 2
+@
+
+\texttt{getopts} handles \texttt{-n3} as well as \texttt{-n 3},
+which a hand-written loop would have to work for. It has two limits, and the last three lines show them. It stops
+at the first argument that is not an option, so in \texttt{parse
+a.txt -n 3}, the \texttt{-n} is taken for a file name. And it knows
+nothing of long options: it reads \texttt{--count} as an option
+named \texttt{-}, which it does not accept, and the message prints a
+dash and then that \texttt{-}. Use \texttt{getopts} for a script with a few one-letter
+options, and the \texttt{while} and \texttt{case} loop when you want
+names a reader can remember.
+
+\subsubsection{Help that stays true}
+
+A usage message goes wrong the same way a comment does: someone adds
+an option to the code and forgets the text. The defence is to keep
+the help next to the code it describes, so that changing one puts the
+other in front of you. The study script in the next section takes that
+literally. Its help is written as comment lines that start with two
+\texttt{\#} signs, at the top of the file and above each part they
+describe, and its \texttt{usage} function prints them:
+
+<<shfrag:usage-from-comments>>=
+usage() {
+  sed -n 's/^## \{0,1\}//p' "$0"
+}
+@
+
+\texttt{sed -n} prints nothing unless told to, and the \texttt{p} at
+the end of the substitution prints each line where it matched: a line
+that starts with \texttt{\#\#} and, perhaps, one space, which are cut
+off. \texttt{\$0} is the script's own file, so this works when you
+run the script and not when you paste the function into a shell.
+
+Python's \texttt{argparse} module, in Chapter~\ref{ch:python}, is
+the same idea done for you: you describe each option once, with its
+help text beside it, and \texttt{argparse} reads the command line,
+writes the \texttt{--help} message, and exits with status 2 on a
+usage error. In a shell script you write those parts yourself, and
+the loop above is how.
+
+<<quiz:shell-cmdline-quoted>>=
+{
+  "question": "A script logs its command line as \"$0 $*\". You ran it as report.sh \"Q3 sales.csv\". Why is the logged line a poor record?",
+  "choices": [
+    "$0 is always empty inside a script",
+    "Pasted back into a shell, it passes two arguments, Q3 and sales.csv, so it does not rerun what you ran",
+    "$* leaves out the first argument",
+    "It is a fine record; quoting only matters on the screen"
+  ],
+  "answer": 1,
+  "hint": "Where did the quotes you typed go before the script started?",
+  "context": "The shell uses up the quotes when it splits the line into arguments, so $* cannot show where one argument ended. printf '%q ' \"$0\" \"$@\" writes each argument quoted, and that line rebuilds the same arguments when it is run again."
+}
+@
+
+<<quiz:shell-help-status>>=
+{
+  "question": "Following the usual convention, what exit statuses should a script return for script --help and for script --hlep?",
+  "choices": [
+    "0 for both, since neither did any harm",
+    "0 for --help, which did what was asked, and 2 for the misspelled option, a usage error",
+    "1 for both, since neither did the script's real job",
+    "2 for --help and 0 for the misspelled option"
+  ],
+  "answer": 1,
+  "hint": "One of them is a successful request for help; the other is a command line the script cannot use.",
+  "context": "0 means success, 1 means the job failed, and 2 means the command line was wrong. --help prints the usage message on standard output and exits 0; a usage error prints the reason and the usage message on standard error and exits 2."
+}
+@
+
+% ===================================================================
+\section{A study in phases: the genroot}
+\label{sec:shell-genroot}
+% ===================================================================
+
+\texttt{gzip} takes a level from \texttt{-1}, fastest, to
+\texttt{-9}, smallest, and its default is \texttt{-6}. Is
+\texttt{-9} worth it? The honest answer is a measurement, and a
+measurement worth trusting has several parts. You need inputs of
+different kinds, because a level that helps one kind of file may do
+nothing for another. You need to try each level on each input. You
+need to repeat each try, because a time measured once is partly
+luck. Then you need to gather all of those numbers into something
+you can read. A job like that, many runs of some tools on some
+inputs followed by an analysis, is a \emph{study}.
+
+You could write one long script that does all of it. Then the
+analysis has a bug, and to fix it you rerun everything; one input
+fails, and you cannot tell which; a month later someone asks how a
+number was made, and the answer is gone with the script you have
+since changed. The author's way of organizing a study avoids all
+three, and it comes from the graphics-chip companies where he
+worked:
+
+<<workbench:genroot>>=
+{
+  "title": "the genroot",
+  "body": "Every script should log the command line it was run with, and every script should have a --help option which describes how to use it.\n\nFor scripts that do large amounts of computation and analysis using multiple tools and traces, I prefer the pattern I learned from Mark Wood Patrick and John Danskin at 3dfx and NVIDIA. It breaks the task of generating, running, analyzing, and reporting large amounts of work into phases that write to an output directory called a \"genroot\". Each of those phases should be able to be run independently, across all of the traces or tests in the trace list or test list, or across a subset, with individual commands or one right after the other.\n\nThe pattern is to specify the configurations to run and the tests to run, and for the script to elaborate the cross-product of configuration, feature, test, trace, and run into the directory structure of the genroot, with each individual run command captured as a run.sh in the run directory.\n\nIn large projects with large numbers of tools and programs that are evolving, it is important, especially for studies that are consequential, for the genroot to document the changelists of these versions, and to capture within the genroot all of the tools and scripts used, all of the generated traces, and all of the logs and outputs of all the runs, so that studies can be trivially reproduced or debugged at a much later date if necessary."
+}
+@
+
+Here are his words, one at a time.
+
+A \emph{phase} is one stage of the study that you can run by itself:
+\emph{generate} the inputs and a directory for each run, \emph{run}
+the tools, \emph{analyze} what each run printed, and \emph{report}
+the results. Because each phase reads what the last one wrote, you
+can fix the analysis and rerun only the analysis, or run one phase
+on a few of the tests while you try something out.
+
+A \emph{configuration} is one setting of the tools: here, a
+compressor and a level, such as \texttt{gzip-6}. A \emph{test} is
+one input. In the author's work many tests were \emph{traces}: a
+trace is a recording of the input a program was given, saved to a
+file so that the same input can be fed again, to the next version of
+the program or to a simulator. In a study of a graphics chip, a
+trace might be every command a game sent to the chip while it drew
+some frames. This study's tests are four files that a script makes,
+which play the same part. A \emph{run} is one try of one
+configuration on one test.
+
+The \emph{cross-product} of two lists is every pairing of an item
+from the first with an item from the second. Three configurations
+and four tests make $3 \times 4 = 12$ pairs, and three runs of each
+make 36 runs. To \emph{elaborate} the cross-product is to write it
+out in full, here as directories: \texttt{gzip-6/shuffled/run2} is
+the second run of \texttt{gzip -6} on the test called
+\texttt{shuffled}. Each run directory holds a file named
+\texttt{run.sh}, the exact commands for that one run, so you can
+rerun any one of the 36 by hand. A study with another dimension,
+such as a feature switched on or off, gets another level of
+directories.
+
+The \emph{genroot} is the directory all of it is generated into, its
+root. It holds more than the results. \emph{Provenance} is the record
+of where something came from; for a study, it is everything you would
+need to make the same results again, or to find out why they are
+wrong: the version of every tool and script, copies of the scripts
+and tools themselves, the inputs, and every log and output. The
+author's word for a version is a \emph{changelist}. That is what
+Perforce, a version-control system used at many large companies,
+calls a commit: a set of changes submitted together, with a number.
+In a Git repository, the commit hash plays the same part.
+
+\subsection{Run a study}
+
+The lab for this chapter has the study driver, \texttt{study.sh},
+which studies how well \texttt{gzip}, \texttt{bzip2}, and
+\texttt{xz} compress four test files. Its first argument is the
+phase and its second the genroot; \texttt{all} runs the four phases
+one after the other. With no other options, a new genroot gets
+three configurations, \texttt{gzip -1}, \texttt{-6}, and
+\texttt{-9}, because every Linux system has \texttt{gzip}. The
+first line below removes the genroot of any earlier try, so that you
+start fresh:
+
+<<bash:study-all>>=
+#!/bin/bash
+study=labs/ch12-shell-scripting/projects/complete/study.sh
+rm -rf /tmp/ch12-study
+bash "$study" all /tmp/ch12-study
+@
+
+<<text:study-all-output>>=
+gen: 36 new run directories
+run: 36 ran, 0 skipped, 0 failed
+analyze: 36 results
+config  test          in     out    ratio  best_s runs
+gzip-1  counting  588895  211686     2.78  0.0047    3
+gzip-1  shuffled  588895  280976     2.10  0.0062    3
+gzip-1  zeros     500000    2214   225.84  0.0015    3
+gzip-1  packed    261906  261348     1.00  0.0049    3
+gzip-6  counting  588895  215157     2.74  0.0141    3
+gzip-6  shuffled  588895  262186     2.25  0.0322    3
+gzip-6  zeros     500000     518   965.25  0.0018    3
+gzip-6  packed    261906  261353     1.00  0.0052    3
+gzip-9  counting  588895  215157     2.74  0.0140    3
+gzip-9  shuffled  588895  261906     2.25  0.0373    3
+gzip-9  zeros     500000     518   965.25  0.0018    3
+gzip-9  packed    261906  261353     1.00  0.0051    3
+report: wrote report.txt and results.csv
+@
+
+It takes about a second. Each phase prints a line, and the report
+phase prints its table: one line for each configuration and test,
+with the size of the test file (\texttt{in}) and of the compressed
+copy (\texttt{out}) in bytes, the \emph{ratio} between them (how many
+times smaller the copy is), the fastest of the three runs in seconds
+(\texttt{best\_s}), and the number of runs. The sizes on your machine
+will be the same, because the four test files are made the same way
+every time, though a different version of \texttt{gzip} could change
+them a little. The times will differ: they depend on your computer
+and on what else it was doing, which is why the table reports the
+fastest of several runs, the one least disturbed.
+
+The four tests are \texttt{counting}, the numbers from 1 to 100,000,
+one per line; \texttt{shuffled}, the same numbers in a scrambled
+order; \texttt{zeros}, half a million zero bytes; and \texttt{packed},
+the shuffled numbers already compressed by \texttt{gzip -9}. The table
+answers the question. On these files \texttt{-9} is no smaller than
+\texttt{-6}, or barely: the same size for \texttt{counting} and
+\texttt{zeros}, 280 bytes (0.1 percent) smaller for
+\texttt{shuffled}, and no faster. \texttt{-1} was three to five times
+faster than \texttt{-6} in this run. Its copy of \texttt{shuffled} is
+7 percent bigger, and its copy of \texttt{counting} is, surprisingly,
+a little smaller: a level is a rule of thumb about how hard to try,
+not a promise about size. Order matters a great deal: the same
+numbers, shuffled, compress less well. And the file that is already
+compressed does not get smaller a second time; its ratio is 1.00.
+(Its size, 261,906 bytes, is the size of \texttt{gzip -9}'s copy of
+\texttt{shuffled}, because that is how it was made.) Photos, music, and videos are compressed already, which
+is why zipping a folder of photos saves almost nothing.
+
+\subsection{What is in the genroot}
+
+<<bash:study-tree>>=
+#!/bin/bash
+cd /tmp/ch12-study
+ls
+echo ---
+find gzip-6/shuffled | sort
+@
+
+<<text:study-tree-output>>=
+bin
+configs
+gzip-1
+gzip-6
+gzip-9
+provenance
+report.txt
+results.csv
+study.log
+tests
+traces
+---
+gzip-6/shuffled
+gzip-6/shuffled/run1
+gzip-6/shuffled/run1/out
+gzip-6/shuffled/run1/result
+gzip-6/shuffled/run1/run.log
+gzip-6/shuffled/run1/run.sh
+gzip-6/shuffled/run1/status
+gzip-6/shuffled/run2
+gzip-6/shuffled/run2/out
+gzip-6/shuffled/run2/result
+gzip-6/shuffled/run2/run.log
+gzip-6/shuffled/run2/run.sh
+gzip-6/shuffled/run2/status
+gzip-6/shuffled/run3
+gzip-6/shuffled/run3/out
+gzip-6/shuffled/run3/result
+gzip-6/shuffled/run3/run.log
+gzip-6/shuffled/run3/run.sh
+gzip-6/shuffled/run3/status
+@
+
+At the top are \texttt{bin}, the copies of the tools; \texttt{traces},
+the test files; \texttt{provenance}; the lists of configurations and
+tests that \texttt{gen} made; the log of every command line,
+\texttt{study.log}; and the results. Then there is one directory per
+configuration, one below it per test, and one below that per run.
+Each run directory holds \texttt{run.sh}; \texttt{run.log}, what it
+printed; \texttt{status}, its exit status; \texttt{out}, the
+compressed file it made; and \texttt{result}, the analysis phase's
+one-line summary. Here is one \texttt{run.sh}, and what it printed:
+
+<<bash:study-run-sh>>=
+#!/bin/bash
+cd /tmp/ch12-study/gzip-6/shuffled/run2
+cat run.sh
+echo ---
+cat run.log
+@
+
+<<text:study-run-sh-output>>=
+#!/bin/bash
+# gzip-6 on shuffled, run 2, written by study.sh gen.
+# To run it again by hand: bash run.sh
+set -euo pipefail
+cd "$(dirname "$0")"
+trace=../../../traces/shuffled
+echo "config gzip-6"
+echo "test shuffled"
+echo "run 2"
+start=$EPOCHREALTIME
+../../../bin/gzip -6 -n -c "$trace" > out
+end=$EPOCHREALTIME
+echo "in_bytes $(wc -c < "$trace")"
+echo "out_bytes $(wc -c < out)"
+awk -v s="$start" -v e="$end" \
+  'BEGIN { printf "seconds %.4f\n", e - s }'
+../../../bin/gzip -dc out | cmp - "$trace"
+echo "roundtrip ok"
+---
+config gzip-6
+test shuffled
+run 2
+in_bytes 588895
+out_bytes 262186
+seconds 0.0326
+roundtrip ok
+@
+
+\texttt{run.sh} names its trace and its tool by relative paths,
+\texttt{../../../bin/gzip}, three levels up from the run directory to
+the top of the genroot. So you can move the whole genroot, or copy it
+to another computer with \texttt{tar}, and every \texttt{run.sh} still
+works. It times the compression with bash's
+\texttt{\$EPOCHREALTIME}, the current time in seconds to the
+microsecond (bash 5 and later), and \texttt{awk} subtracts. Then it
+decompresses the copy and compares it with the original, byte by
+byte, with \texttt{cmp}. A compressor that gives back a different
+file has failed however small its output, and \texttt{set -e} stops
+\texttt{run.sh} before the \texttt{roundtrip ok} line, so the
+failure reaches the report.
+
+The provenance is two files, beside the copy of the script that made
+the genroot:
+
+<<bash:study-provenance>>=
+#!/bin/bash
+cd /tmp/ch12-study
+cat provenance/versions
+echo ---
+sha256sum -c provenance/SHA256SUMS
+@
+
+<<text:study-provenance-output>>=
+study.sh  commit 9047b78
+bash      5.2.37(1)-release
+system    Linux 6.12.54-linuxkit aarch64
+coreutils wc (GNU coreutils) 9.7
+gzip      gzip 1.13
+---
+provenance/study.sh: OK
+bin/gzip: OK
+traces/counting: OK
+traces/packed: OK
+traces/shuffled: OK
+traces/zeros: OK
+@
+
+\texttt{versions} has the commit of the study script's repository,
+and the version of bash, of the system, of the GNU tools such as
+\texttt{wc}, and of each compressor copied into \texttt{bin}. Your
+commit will differ from the one here, and if the line ends in
+\texttt{-dirty}, the script had changes that were never committed,
+which is worth knowing about a result. \texttt{SHA256SUMS} has a
+checksum of the script, each tool, and each trace, and
+\texttt{sha256sum -c} reads the file back and checks that each copy
+is still what it was; \texttt{OK} on every line means nothing has
+been changed since \texttt{gen}.
+
+\subsection{The study driver}
+
+Now the script that made all of that, from the top. It begins with
+its help, written as the \texttt{\#\#} comments from the last
+section, and the two ways out: \texttt{misuse} for a usage error,
+status 2, and \texttt{die} for any other failure, status 1. The
+other \texttt{\#\#} lines, which list the phases, sit above the code
+for each phase.
+
+<<shfrag:study.sh: help>>=
+#!/bin/bash
+## Usage: study.sh PHASE GENROOT [OPTIONS]
+##
+## A study of how well gzip, bzip2, and xz compress
+## some test files. Each PHASE writes into GENROOT.
+##
+## Options:
+##   --configs 'LIST'  configurations, TOOL-LEVEL,
+##                     such as 'gzip-1 xz-6'
+##   --tests 'LIST'    tests, from: counting
+##                     shuffled zeros packed
+##   --runs N          gen: runs of each (default 3)
+##   --force           gen: rewrite each run.sh;
+##                     run: rerun finished runs
+##   -h, --help        print this message and exit
+##
+## Without --configs or --tests, a phase uses the
+## lists gen saved in GENROOT. A new GENROOT gets
+## gzip-1 gzip-6 gzip-9 and all four tests.
+##
+## Phases:
+set -euo pipefail
+
+ALL_TESTS='counting shuffled zeros packed'
+
+# usage: print the ## lines of this file, which sit
+# next to the code they describe.
+usage() {
+  sed -n 's/^## \{0,1\}//p' "$0"
+}
+
+# misuse MESSAGE: a usage error, exit status 2.
+misuse() {
+  echo "study.sh: $1" >&2
+  echo "Try 'study.sh --help' for more." >&2
+  exit 2
+}
+
+# die MESSAGE: any other failure, exit status 1.
+die() {
+  echo "study.sh: $1" >&2
+  exit 1
+}
+@
+
+Here is what \texttt{--help} prints. The phase lines, from further
+down the file, come at the end, in the order of the code:
+
+<<bash:study-help>>=
+#!/bin/bash
+study=labs/ch12-shell-scripting/projects/complete/study.sh
+bash "$study" --help
+@
+
+<<text:study-help-output>>=
+Usage: study.sh PHASE GENROOT [OPTIONS]
+
+A study of how well gzip, bzip2, and xz compress
+some test files. Each PHASE writes into GENROOT.
+
+Options:
+  --configs 'LIST'  configurations, TOOL-LEVEL,
+                    such as 'gzip-1 xz-6'
+  --tests 'LIST'    tests, from: counting
+                    shuffled zeros packed
+  --runs N          gen: runs of each (default 3)
+  --force           gen: rewrite each run.sh;
+                    run: rerun finished runs
+  -h, --help        print this message and exit
+
+Without --configs or --tests, a phase uses the
+lists gen saved in GENROOT. A new GENROOT gets
+gzip-1 gzip-6 gzip-9 and all four tests.
+
+Phases:
+  gen      make the traces, copy the tools and
+           this script into GENROOT, and write
+           a run.sh for each run
+  run      run each run.sh, saving what it
+           prints in run.log and its exit
+           status in status; skip finished runs
+  analyze  read each run.log into one line of
+           comma-separated values, in result
+  report   gather the results into results.csv
+           and a table in report.txt: ratio is
+           in / out, best_s the fastest run
+  all      gen, run, analyze, and report
+@
+
+The command line is read by the same kind of loop as in
+\texttt{topwords.sh}, except that the phase and the genroot are
+words without a dash, and can come anywhere among the options. The
+script saves its arguments in the array \texttt{args} before the
+loop shifts them away, because they are what
+\texttt{log\_cmdline} writes down. Then it checks everything it can
+before it writes a single file: a known phase, a genroot, a count of
+runs that is a whole number above zero, and a directory that is
+either a genroot, empty, or not there yet, so that a mistyped
+\texttt{study.sh gen \textasciitilde} cannot fill your home folder
+with run directories.
+
+<<shfrag:study.sh: options>>=
+# The command line: the phase, the genroot, and the
+# options, in any order.
+phase= genroot= configs= tests= runs=3 force=0
+failed=0
+args=("$@")
+while [ $# -gt 0 ]; do
+  case $1 in
+    -h | --help) usage; exit 0 ;;
+    --configs | --tests | --runs)
+      [ $# -ge 2 ] || misuse "$1 needs a value"
+      case $1 in
+        --configs) configs=$2 ;;
+        --tests) tests=$2 ;;
+        --runs) runs=$2 ;;
+      esac
+      shift ;;
+    --force) force=1 ;;
+    -*) misuse "unknown option: $1" ;;
+    *)
+      if [ -z "$phase" ]; then phase=$1
+      elif [ -z "$genroot" ]; then genroot=$1
+      else misuse "one GENROOT, please: $1"
+      fi ;;
+  esac
+  shift
+done
+
+case $phase in
+  gen | run | analyze | report | all) ;;
+  '') misuse "no phase given" ;;
+  *) misuse "unknown phase: $phase" ;;
+esac
+[ -n "$genroot" ] || misuse "no GENROOT given"
+case $runs in
+  '' | *[!0-9]* | 0) misuse "not a count: $runs" ;;
+esac
+if [ ! -e "$genroot/provenance/study.sh" ]; then
+  case $phase in
+    gen | all)
+      [ -z "$(ls -A "$genroot" 2>/dev/null)" ] ||
+        die "not empty, and not a genroot: $genroot" ;;
+    *) die "no genroot at $genroot; run gen first" ;;
+  esac
+fi
+if [ -z "$configs" ]; then
+  configs=$(cat "$genroot/configs" 2>/dev/null ||
+    echo gzip-1 gzip-6 gzip-9)
+fi
+if [ -z "$tests" ]; then
+  tests=$(cat "$genroot/tests" 2>/dev/null ||
+    echo "$ALL_TESTS")
+fi
+check_names
+@
+
+If you leave out \texttt{--configs} or \texttt{--tests}, a phase uses
+the lists that \texttt{gen} saved in the genroot, and a new genroot
+gets the defaults. The two lists are words separated by spaces, and
+the loops below write \texttt{\$configs} without quotes on purpose,
+to split it into those words. That is safe only because
+\texttt{check\_names} has made sure that every word is one the script
+knows, with no spaces or glob characters in it:
+
+<<shfrag:study.sh: check names>>=
+# check_names: refuse a configuration or test this
+# script does not know, before anything is written.
+check_names() {
+  local c t
+  for c in $configs; do
+    case $c in
+      gzip-[1-9] | bzip2-[1-9] | xz-[0-9]) ;;
+      *) misuse "unknown configuration: $c" ;;
+    esac
+  done
+  for t in $tests; do
+    case " $ALL_TESTS " in
+      *" $t "*) ;;
+      *) misuse "unknown test: $t" ;;
+    esac
+  done
+}
+@
+
+The last lines log the command line and call the phase.
+\texttt{"phase\_\$phase"} builds the name of a function from the
+phase's name and runs it, which is why every phase function is
+called \texttt{phase\_} and the phase. A script's exit status is
+that of its last command, and the last line here is a test that fails,
+with status 1, if any run failed, so that whoever started the study
+can tell.
+
+<<shfrag:study.sh: main>>=
+mkdir -p "$genroot"
+LOG=$genroot/study.log
+log_cmdline "${args[@]}"
+
+##   all      gen, run, analyze, and report
+case $phase in
+  all)
+    phase_gen
+    phase_run
+    phase_analyze
+    phase_report ;;
+  *) "phase_$phase" ;;
+esac
+[ "$failed" = 0 ]
+@
+
+\subsubsection{The generate phase}
+
+\texttt{gen} makes the genroot's directories, records its provenance,
+writes the traces, copies the tools, saves the two lists, writes the
+checksums, and then elaborates the cross-product.
+\texttt{\$\{c\%-*\}} is a configuration's name with the shortest
+ending that matches \texttt{-*} cut off, as in the last section:
+\texttt{gzip-6} becomes \texttt{gzip}.
+
+<<shfrag:study.sh: gen>>=
+##   gen      make the traces, copy the tools and
+##            this script into GENROOT, and write
+##            a run.sh for each run
+phase_gen() {
+  local t c
+  mkdir -p "$genroot/traces" "$genroot/bin" \
+    "$genroot/provenance"
+  copy_self
+  for t in $tests; do make_trace "$t"; done
+  for c in $configs; do copy_tool "${c%-*}"; done
+  remember configs "$configs"
+  remember tests "$tests"
+  ( cd "$genroot" &&
+    sha256sum provenance/study.sh bin/* traces/* ) \
+    > "$genroot/provenance/SHA256SUMS"
+  made=0
+  elaborate
+  echo "gen: $made new run directories"
+}
+@
+
+The provenance functions each do their job once. \texttt{copy\_self}
+copies the script into the genroot the first time, with a
+\texttt{versions} file, and refuses to add to a genroot that a
+different version of the script made: one genroot, one version of
+the script that made it, or the record is a lie. \texttt{make\_trace}
+writes each test file under a temporary name and renames it when it
+is complete, so that a \texttt{gen} interrupted halfway never leaves
+a half-written trace that looks finished. The \texttt{shuffled}
+trace is ``random'' in a repeatable way: \texttt{shuf} shuffles its
+input using the bytes it reads from \texttt{--random-source}, \texttt{yes 2026}
+prints the line \texttt{2026} over and over, forever, so
+\texttt{<(yes 2026)} supplies the same endless bytes every time, and
+the order is the same on every run. \texttt{<(...)}, a bash feature,
+hands a command's output to another program as if it were a file.
+\texttt{copy\_tool} finds a compressor with \texttt{command -v},
+copies it into \texttt{bin}, and records the first line of what it
+prints for \texttt{--version}. \texttt{remember} adds the new names to
+the saved list, keeping each once and in order.
+
+<<shfrag:study.sh: provenance>>=
+# copy_self: keep a copy of this script. A genroot
+# is made by one version of it, never two.
+copy_self() {
+  local copy=$genroot/provenance/study.sh
+  local here
+  here=$(dirname "$0")
+  if [ ! -e "$copy" ]; then
+    cp "$0" "$copy"
+    {
+      echo "study.sh  commit $(commit_of "$here")"
+      echo "bash      $BASH_VERSION"
+      echo "system    $(uname -srm)"
+      echo "coreutils $(wc --version | sed -n 1p)"
+    } > "$genroot/provenance/versions"
+  elif ! cmp -s "$0" "$copy"; then
+    die "$genroot was made by another study.sh"
+  fi
+}
+
+# make_trace NAME: write one test file, the same
+# bytes every time, unless it is there already.
+make_trace() {
+  local f=$genroot/traces/$1
+  [ -e "$f" ] && return 0
+  case $1 in
+    counting) seq 1 100000 ;;
+    shuffled) seq 1 100000 |
+                shuf --random-source=<(yes 2026) ;;
+    zeros)    head -c 500000 /dev/zero ;;
+    packed)   seq 1 100000 |
+                shuf --random-source=<(yes 2026) |
+                gzip -9 -n ;;
+  esac > "$f.part"
+  mv "$f.part" "$f"
+}
+
+# copy_tool NAME: copy a compressor into bin, once,
+# and record its version.
+copy_tool() {
+  local dest=$genroot/bin/$1 path version
+  [ -e "$dest" ] && return 0
+  path=$(command -v "$1") || die "$1 is not installed"
+  cp "$path" "$dest"
+  version=$("$dest" --version < /dev/null 2>&1 |
+    sed -n 1p)
+  printf '%-9s %s\n' "$1" "$version" \
+    >> "$genroot/provenance/versions"
+}
+
+# remember KIND LIST: add LIST to GENROOT/KIND, the
+# list that later phases use by default.
+remember() {
+  local file=$genroot/$1 old=
+  [ -e "$file" ] && old=$(cat "$file")
+  printf '%s\n' $old $2 | awk '!seen[$0]++' |
+    tr '\n' ' ' | sed 's/ $//' > "$file.part"
+  echo >> "$file.part"
+  mv "$file.part" "$file"
+}
+@
+
+\texttt{elaborate} is the cross-product: three loops, one inside the
+next, and a directory and a \texttt{run.sh} at the middle.
+\texttt{for ((r = 1; r <= runs; r++))} is bash's counting loop: start
+\texttt{r} at 1, go round while \texttt{r} is at most \texttt{runs},
+and add 1 each time. A \texttt{run.sh} that is already there is left
+alone, so running \texttt{gen} again adds what is missing and changes
+nothing else, unless you say \texttt{--force}.
+
+<<shfrag:study.sh: elaborate>>=
+# elaborate: one run directory for each
+# configuration, test, and run, each with a run.sh.
+elaborate() {
+  local c t r dir
+  for c in $configs; do
+    for t in $tests; do
+      for ((r = 1; r <= runs; r++)); do
+        dir=$genroot/$c/$t/run$r
+        if [ -e "$dir/run.sh" ] && [ "$force" = 0 ]
+        then
+          continue
+        fi
+        mkdir -p "$dir"
+        write_run_sh "$c" "$t" "$r" > "$dir/run.sh"
+        made=$((made + 1))
+      done
+    done
+  done
+}
+@
+
+\texttt{write\_run\_sh} prints a \texttt{run.sh} from an unquoted
+here-document, so the configuration, the test, and the run number are
+filled in as it is written. Every dollar sign that must reach
+\texttt{run.sh} as typed has a backslash, and so does the backslash
+at the end of the \texttt{awk} line. \texttt{\$\{1\#\#*-\}} cuts off the longest beginning that ends in a
+dash, which leaves the level. Only \texttt{gzip} gets
+\texttt{-n}, which leaves the file's name and date out of the
+compressed copy, so the same input gives the same bytes.
+
+<<shfrag:study.sh: run.sh>>=
+# write_run_sh CONFIG TEST RUN: print the run.sh for
+# one run. Its paths are relative, so the genroot
+# can be moved or copied whole.
+write_run_sh() {
+  local tool=${1%-*} level=${1##*-} flags
+  flags=-$level
+  if [ "$tool" = gzip ]; then flags="$flags -n"; fi
+  cat @<<END
+#!/bin/bash
+# $1 on $2, run $3, written by study.sh gen.
+# To run it again by hand: bash run.sh
+set -euo pipefail
+cd "\$(dirname "\$0")"
+trace=../../../traces/$2
+echo "config $1"
+echo "test $2"
+echo "run $3"
+start=\$EPOCHREALTIME
+../../../bin/$tool $flags -c "\$trace" > out
+end=\$EPOCHREALTIME
+echo "in_bytes \$(wc -c < "\$trace")"
+echo "out_bytes \$(wc -c < out)"
+awk -v s="\$start" -v e="\$end" \\
+  'BEGIN { printf "seconds %.4f\n", e - s }'
+../../../bin/$tool -dc out | cmp - "\$trace"
+echo "roundtrip ok"
+END
+}
+@
+
+\subsubsection{Run, analyze, report}
+
+The other phases visit the run directories that already exist, for
+the chosen configurations and tests. \texttt{each\_run} does the
+visiting, and runs the command it is given on each directory. In
+\texttt{"\$genroot/\$c/\$t"/run*}, the quotes keep a genroot whose
+name has a space in it whole, and the glob \texttt{run*} stays
+outside them, so it still matches the run directories.
+
+<<shfrag:study.sh: each run>>=
+# each_run COMMAND: run COMMAND DIR for each chosen
+# run directory, in order.
+each_run() {
+  local c t dir
+  for c in $configs; do
+    for t in $tests; do
+      for dir in "$genroot/$c/$t"/run*; do
+        [ -f "$dir/run.sh" ] || continue
+        "$@" "$dir"
+      done
+    done
+  done
+}
+@
+
+\texttt{run} starts each \texttt{run.sh} with its output going to
+\texttt{run.log}, standard error included, and saves the exit status
+in \texttt{status}. A run whose status is already 0 is finished and
+is skipped. A failed run is reported and counted, and the phase goes
+on with the others, so that one bad input does not cost you the
+rest of a long study.
+
+<<shfrag:study.sh: run>>=
+##   run      run each run.sh, saving what it
+##            prints in run.log and its exit
+##            status in status; skip finished runs
+phase_run() {
+  ran=0 skipped=0
+  each_run run_one
+  echo "run: $ran ran, $skipped skipped," \
+    "$failed failed"
+}
+
+run_one() {
+  if [ "$force" = 0 ] && [ -f "$1/status" ] &&
+     [ "$(cat "$1/status")" = 0 ]; then
+    skipped=$((skipped + 1))
+    return 0
+  fi
+  ran=$((ran + 1))
+  if bash "$1/run.sh" > "$1/run.log" 2>&1; then
+    echo 0 > "$1/status"
+  else
+    echo $? > "$1/status"
+    failed=$((failed + 1))
+    echo "study.sh: failed: $1/run.sh" >&2
+  fi
+}
+@
+
+\texttt{analyze} turns each \texttt{run.log} into one line of
+\emph{comma-separated values}, the CSV of Chapter~\ref{ch:sheets}.
+The \texttt{awk} program stores each line's second word under its
+first, so \texttt{v["out\_bytes"]} is the compressed size, and prints
+them in a fixed order at the end. A run without \texttt{roundtrip ok}
+is marked \texttt{FAILED}.
+
+<<shfrag:study.sh: analyze>>=
+##   analyze  read each run.log into one line of
+##            comma-separated values, in result
+phase_analyze() {
+  analyzed=0
+  each_run analyze_one
+  echo "analyze: $analyzed results"
+}
+
+analyze_one() {
+  [ -f "$1/run.log" ] || return 0
+  awk '{ v[$1] = $2 }
+    END {
+      ok = (v["roundtrip"] == "ok") ? "ok" : "FAILED"
+      print v["config"] "," v["test"] "," v["run"] \
+        "," v["in_bytes"] "," v["out_bytes"] \
+        "," v["seconds"] "," ok
+    }' "$1/run.log" > "$1/result"
+  analyzed=$((analyzed + 1))
+}
+@
+
+\texttt{report} gathers the chosen runs' result lines into
+\texttt{results.csv}, which a spreadsheet can open, and an
+\texttt{awk} program makes the table. It groups the lines by
+configuration and test, remembers the order in which each group first
+appeared, keeps the smallest time, and marks a group in which any run
+failed.
+
+<<shfrag:study.sh: report>>=
+##   report   gather the results into results.csv
+##            and a table in report.txt: ratio is
+##            in / out, best_s the fastest run
+phase_report() {
+  {
+    echo config,test,run,in_bytes,out_bytes,seconds,ok
+    each_run cat_result
+  } > "$genroot/results.csv"
+  awk -F, '
+    NR == 1 { next }
+    {
+      k = $1 " " $2
+      if (!(k in n)) order[++keys] = k
+      n[k]++
+      inb[k] = $4
+      outb[k] = $5
+      if (!(k in best) || $6 < best[k]) best[k] = $6
+      if ($7 != "ok") bad[k] = " FAILED"
+    }
+    END {
+      f = "%-7s %-8s %7s %7s %8s %7s %4s%s\n"
+      printf f, "config", "test", "in", "out", \
+        "ratio", "best_s", "runs", ""
+      for (i = 1; i <= keys; i++) {
+        k = order[i]
+        split(k, name, " ")
+        printf f, name[1], name[2], inb[k], outb[k], \
+          sprintf("%.2f", inb[k] / outb[k]), \
+          best[k], n[k], bad[k]
+      }
+    }' "$genroot/results.csv" > "$genroot/report.txt"
+  cat "$genroot/report.txt"
+  echo "report: wrote report.txt and results.csv"
+}
+
+cat_result() {
+  if [ -f "$1/result" ]; then cat "$1/result"; fi
+}
+@
+
+\subsection{One phase at a time}
+
+Now the phases on their own. Running \texttt{run} again does nothing,
+because every run has finished. To redo a few runs, choose them with
+\texttt{--configs} and \texttt{--tests} and add \texttt{--force};
+then analyze them again, and report on any subset you like:
+
+<<bash:study-phases>>=
+#!/bin/bash
+study=labs/ch12-shell-scripting/projects/complete/study.sh
+g=/tmp/ch12-study
+bash "$study" run "$g"
+bash "$study" run "$g" --configs gzip-9 \
+  --tests packed --force
+bash "$study" analyze "$g" --configs gzip-9 \
+  --tests packed
+bash "$study" report "$g" --tests 'zeros packed'
+@
+
+<<text:study-phases-output>>=
+run: 0 ran, 36 skipped, 0 failed
+run: 3 ran, 0 skipped, 0 failed
+analyze: 3 results
+config  test          in     out    ratio  best_s runs
+gzip-1  zeros     500000    2214   225.84  0.0015    3
+gzip-1  packed    261906  261348     1.00  0.0049    3
+gzip-6  zeros     500000     518   965.25  0.0018    3
+gzip-6  packed    261906  261353     1.00  0.0052    3
+gzip-9  zeros     500000     518   965.25  0.0018    3
+gzip-9  packed    261906  261353     1.00  0.0053    3
+report: wrote report.txt and results.csv
+@
+
+And any one run can be run by hand, from anywhere, which is what you
+do when one of them fails and you want to watch it.
+\texttt{bash -x run.sh} would show each command as well, as in the
+section on debugging.
+
+<<bash:study-by-hand>>=
+#!/bin/bash
+bash /tmp/ch12-study/gzip-1/zeros/run1/run.sh
+@
+
+<<text:study-by-hand-output>>=
+config gzip-1
+test zeros
+run 1
+in_bytes 500000
+out_bytes 2214
+seconds 0.0016
+roundtrip ok
+@
+
+Each of those commands added a block to \texttt{study.log}. The last
+one shows \texttt{\%q} at work: the list you typed as
+\texttt{'zeros packed'} was logged as
+\texttt{zeros\textbackslash\ packed}, which means the same to the
+shell.
+
+<<bash:study-log>>=
+#!/bin/bash
+tail -n 3 /tmp/ch12-study/study.log
+@
+
+<<text:study-log-output>>=
+# 2026-12-27 01:22:11 user tester commit 9047b78
+# dir /home/tester/LinuxBook
+bash labs/ch12-shell-scripting/projects/complete/study.sh report /tmp/ch12-study --tests zeros\ packed
+@
+
+To add a configuration, run \texttt{gen} again with it, then the
+other phases. If \texttt{command -v bzip2 xz} prints two paths, you
+have both, and otherwise \texttt{sudo apt install bzip2 xz-utils}
+installs them. Here is a study of \texttt{gzip -9}, \texttt{bzip2 -9},
+and \texttt{xz -6} (\texttt{xz}'s default level), with one run of
+each, in a Debian container with both installed:
+
+<<text:study-xz>>=
+$ bash study.sh all /tmp/three --runs 1 \
+    --configs 'gzip-9 bzip2-9 xz-6'
+gen: 12 new run directories
+run: 12 ran, 0 skipped, 0 failed
+analyze: 12 results
+config  test          in     out    ratio  best_s runs
+gzip-9  counting  588895  215157     2.74  0.0141    1
+gzip-9  shuffled  588895  261906     2.25  0.0372    1
+gzip-9  zeros     500000     518   965.25  0.0018    1
+gzip-9  packed    261906  261353     1.00  0.0052    1
+bzip2-9 counting  588895  124009     4.75  0.0218    1
+bzip2-9 shuffled  588895  229670     2.56  0.0293    1
+bzip2-9 zeros     500000      48 10416.67  0.0029    1
+bzip2-9 packed    261906  263251     0.99  0.0185    1
+xz-6    counting  588895   18000    32.72  0.0446    1
+xz-6    shuffled  588895  194804     3.02  0.1100    1
+xz-6    zeros     500000     212  2358.49  0.0036    1
+xz-6    packed    261906  261516     1.00  0.0312    1
+report: wrote report.txt and results.csv
+@
+
+\texttt{xz} makes the counting file 32 times smaller where
+\texttt{gzip} manages under 3, and takes three times as long to do
+it; \texttt{bzip2} is in between. None of them can shrink the packed
+file, and \texttt{bzip2} makes it a little bigger. The record of this study is in \texttt{/tmp/three}, and its
+\texttt{provenance/versions} names all three tools.
+
+\subsection{Why keep all of it}
+
+A genroot is bigger than the answer, and that is on purpose. A study
+is \emph{consequential} when decisions are made on it: which design
+a company builds into a chip, which setting ships to every user,
+which of two programs a team keeps. Months later, someone will ask
+whether a number was right, or why it differs from today's. With
+the genroot, the questions have answers. \texttt{study.log} shows the
+exact command lines that made it, \texttt{provenance/versions} and
+the copies in \texttt{bin} and \texttt{provenance} show what made the
+numbers, \texttt{SHA256SUMS} shows that nothing has changed since,
+and any \texttt{run.sh} runs again. A study can be rerun with new
+versions of the tools, into a new genroot, and the two reports
+compared. When a result that used to be good turns bad, that
+comparison is a regression test (Chapter~\ref{ch:tdd}) on a large
+scale, and the two genroots say which versions to look between.
+
+Be honest about the limits, too. The copy of \texttt{gzip} in
+\texttt{bin} is the program itself, but it still uses the system's
+shared libraries, which \texttt{ldd bin/gzip} lists, and the study
+does not copy \texttt{awk}, \texttt{wc}, or bash; it only records
+their versions. A container image, as in
+Appendix~\ref{app:containers}, captures all of those, and large
+studies are often run in one for that reason.
+
+\maxim{A result is worth trusting when you can make it again.}
+
+\subsection{The genroot and make}
+
+The phases may remind you of \texttt{make}'s targets in
+Chapter~\ref{ch:build}, and they map naturally: a Makefile could have
+targets \texttt{gen}, \texttt{run}, \texttt{analyze}, and
+\texttt{report}, each depending on the one before. \texttt{make} does
+two things this script does not. It knows what is out of date, by
+comparing the times of files, and \texttt{make -j} runs independent
+jobs at the same time. A large study often uses both: the driver
+writes the run directories, and \texttt{make} or a queue of jobs on
+many computers runs them in parallel, each one a \texttt{run.sh}. What
+the genroot adds is the record: the command lines, the versions, the
+copies, and a directory per run that you can open and rerun.
+
+It is also more than many jobs need. Comparing two settings once, on
+one file, takes a command or two, and a genroot would be overkill;
+logging the command line is enough. The pattern earns its keep when
+there are many configurations, tests, or runs; when the tools are
+changing while you work; when a run takes long enough that you do not
+want to repeat it; and when someone will rely on the answer.
+
+<<quiz:shell-genroot-contents>>=
+{
+  "question": "A study's report made a team pick a design. A year later the numbers are questioned. Which genroot lets someone reproduce or debug them?",
+  "choices": [
+    "One holding only report.txt, since the report is the result",
+    "One holding the report and the final version of the driver script in Git",
+    "One holding the command lines that made it, the versions and copies of the scripts and tools, the traces, and every run's run.sh, logs, and outputs",
+    "One holding the traces, since the tools can always be downloaded again"
+  ],
+  "answer": 2,
+  "hint": "A year later, the tools and the script have changed. What would you need to make the same numbers?",
+  "context": "Provenance is everything needed to make the results again or find out why they are wrong. The script and tools change after the study, so the genroot keeps their versions and copies, the inputs, and every run's command and output."
+}
+@
+
+<<quiz:shell-run-sh>>=
+{
+  "question": "Why does the study write a separate run.sh into each run directory, instead of running each command straight from the driver?",
+  "choices": [
+    "Because bash cannot run a command from inside a loop",
+    "So any one run can be rerun or debugged by hand, exactly as the study ran it, without running the rest",
+    "Because run.sh files run faster than functions",
+    "So the run directories are not empty"
+  ],
+  "answer": 1,
+  "hint": "Think of the day one run out of 36 fails.",
+  "context": "Each run.sh is the exact command for one run, with relative paths into the genroot. bash run.sh, or bash -x run.sh, repeats that run alone, and the file is also a record of what was run."
+}
+@
+
+% ===================================================================
 \section{From pieces to a tool}
 % ===================================================================
 
@@ -749,10 +2144,10 @@ something you might use every day.
 \section{Lab}
 % ===================================================================
 
-\notebooklink{ch12-shell-scripting}{Make backup.sh refuse to overwrite an archive, and prove it with the lab's test script.}
+\notebooklink{ch12-shell-scripting}{Make backup.sh refuse to overwrite an archive, and make study.sh elaborate a study into run directories; the lab's test scripts check both.}
 
-The lab has two copies of this chapter's scripts, \texttt{backup.sh}
-and \texttt{datename.sh}, with a small \texttt{sample} directory to
+The lab has two parts. The first is this chapter's
+\texttt{backup.sh} and \texttt{datename.sh}, with a small \texttt{sample} directory to
 back up. \texttt{projects/complete} holds the scripts as they are in
 this chapter. In \texttt{projects/started}, \texttt{backup.sh} is
 missing its refusal to overwrite: given an archive that is already
@@ -838,8 +2233,140 @@ Success is five lines that start with \texttt{ok} and an exit status
 of 0. Then try \texttt{datename.sh} on a copy of some real photos,
 never the only copy, and look at the names it chose.
 
+\subsection{The study driver}
+
+The second part of the lab is the study from
+Section~\ref{sec:shell-genroot}. Both copies hold
+\texttt{study.sh}, \texttt{topwords.sh}, and a test,
+\texttt{check-study.sh}. In \texttt{projects/started},
+\texttt{study.sh} is complete except for \texttt{elaborate}, the
+heart of the pattern: its body is a \texttt{TODO}, so \texttt{gen}
+makes the traces and the provenance and then no run directories at
+all. Your job is to write the loops that elaborate the
+cross-product, using \texttt{write\_run\_sh}, without looking back
+at the section if you can.
+
+\texttt{check-study.sh} runs a tiny study, two configurations, two
+tests, and two runs of each, in a throwaway directory, and then
+checks what it made: eight run directories, a \texttt{run.sh} that
+asks for the right level, a status of 0 for every run, a
+\texttt{run.sh} that works again by hand, the copy of the script and
+the versions in the provenance, checksums that match, the command
+line in \texttt{study.log}, a report with a row for each
+configuration and test, and the two exit statuses of the last
+section. None of its checks looks at a time, because times differ
+from one computer to the next.
+
+<<shfrag:check-study.sh>>=
+#!/bin/bash
+# check-study.sh: run study.sh on a tiny study in a
+# throwaway directory, and check what it made.
+# Usage: bash check-study.sh [path/to/study.sh]
+set -euo pipefail
+study=${1:-$(dirname "$0")/study.sh}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+g=$work/genroot
+failed=0
+
+# check WHAT COMMAND...: ok if COMMAND succeeds.
+check() {
+  local what=$1
+  shift
+  if "$@" > /dev/null 2>&1; then
+    echo "ok    $what"
+  else
+    echo "FAIL  $what"
+    failed=1
+  fi
+}
+
+# status_is N COMMAND...: does COMMAND exit with N?
+status_is() {
+  local want=$1 got=0
+  shift
+  "$@" || got=$?
+  [ "$got" -eq "$want" ]
+}
+
+# rows_ok: four rows in the report, each with two
+# runs and none FAILED.
+rows_ok() {
+  awk 'NR > 1 && NF == 7 && $7 == 2 { n++ }
+       END { exit !(n == 4) }' "$g/report.txt"
+}
+
+# statuses_ok: is every run's status 0?
+statuses_ok() {
+  local all
+  all=$(cat "$g"/*/*/run*/status | sort -u)
+  [ "$all" = 0 ]
+}
+
+# sums_ok: do the copies in the genroot still match
+# the checksums gen wrote?
+sums_ok() {
+  (cd "$g" && sha256sum -c provenance/SHA256SUMS)
+}
+
+bash "$study" all "$g" --configs 'gzip-1 gzip-9' \
+  --tests 'counting zeros' --runs 2 \
+  > "$work/output" 2>&1 || true
+
+check "8 run directories, each with a run.sh" \
+  test "$(find "$g" -name run.sh | wc -l)" -eq 8
+check "gzip-9/zeros/run2/run.sh runs gzip -9" \
+  grep -q 'bin/gzip -9 ' "$g/gzip-9/zeros/run2/run.sh"
+check "every run finished with status 0" \
+  statuses_ok
+check "a run.sh runs again by hand" \
+  bash "$g/gzip-1/counting/run1/run.sh"
+check "the genroot holds a copy of study.sh" \
+  cmp "$study" "$g/provenance/study.sh"
+check "provenance records gzip's version" \
+  grep -q '^gzip ' "$g/provenance/versions"
+check "the tools and traces match SHA256SUMS" \
+  sums_ok
+check "study.log holds the command line" \
+  grep -q '^bash .*study\.sh all ' "$g/study.log"
+check "the report has a row per config and test" \
+  rows_ok
+check "--help exits with status 0" \
+  status_is 0 bash "$study" --help
+check "a usage error exits with status 2" \
+  status_is 2 bash "$study" frob "$g"
+exit $failed
+@
+
+\texttt{status\_is} keeps a command's exit status with
+\texttt{|| got=\$?}: when the command fails, \texttt{||} runs the
+assignment, which succeeds, so \texttt{set -e} does not stop the
+test. In the started copy it prints:
+
+<<text:check-study-started>>=
+$ cd labs/ch12-shell-scripting/projects/started
+$ bash check-study.sh
+FAIL  8 run directories, each with a run.sh
+FAIL  gzip-9/zeros/run2/run.sh runs gzip -9
+FAIL  every run finished with status 0
+FAIL  a run.sh runs again by hand
+ok    the genroot holds a copy of study.sh
+ok    provenance records gzip's version
+ok    the tools and traces match SHA256SUMS
+ok    study.log holds the command line
+FAIL  the report has a row per config and test
+ok    --help exits with status 0
+ok    a usage error exits with status 2
+$ echo $?
+1
+@
+
+Success is eleven lines that start with \texttt{ok} and an exit
+status of 0. Then run the whole study in your copy, look inside its
+genroot, and try a configuration of your own.
+
 <<project:labs/ch12-shell-scripting/README.md>>=
-# Lab: scripts that fail loudly
+# Lab: scripts that fail loudly, and a study in phases
 
 From the top of the repository, after `make labs`:
 
@@ -859,6 +2386,21 @@ Both copies also hold `datename.sh`, the photo renamer, and a
     sh datename.sh DIRECTORY
 
 Try `datename.sh` on a copy of your photos, not the only copy.
+
+The second part is the study driver, `study.sh`, from the genroot
+section. In `projects/started`, its `elaborate` function is a TODO.
+Write it, until
+
+    bash check-study.sh
+
+prints eleven lines that start with `ok` (it already does in
+`projects/complete`). Then run a whole study:
+
+    bash study.sh all /tmp/my-study
+    bash study.sh --help
+
+`topwords.sh` is the `--help` example:
+`bash topwords.sh -n 3 /usr/share/common-licenses/GPL-3`.
 
 Notebook: `notebooks/ch12-shell-scripting.ipynb`.
 @
@@ -912,6 +2454,92 @@ echo "wrote $dest ($(wc -c < "$dest") bytes)"
 
 <<project:labs/ch12-shell-scripting/projects/started/sample/note.txt>>=
 Please archive this file, and do not delete the original.
+@
+
+<<project:labs/ch12-shell-scripting/projects/complete/study.sh>>=
+<<shfrag:study.sh: help>>
+
+<<shfrag:study.sh: log the command line>>
+
+<<shfrag:study.sh: check names>>
+
+<<shfrag:study.sh: gen>>
+
+<<shfrag:study.sh: provenance>>
+
+<<shfrag:study.sh: elaborate>>
+
+<<shfrag:study.sh: run.sh>>
+
+<<shfrag:study.sh: each run>>
+
+<<shfrag:study.sh: run>>
+
+<<shfrag:study.sh: analyze>>
+
+<<shfrag:study.sh: report>>
+
+<<shfrag:study.sh: options>>
+
+<<shfrag:study.sh: main>>
+@
+
+<<project:labs/ch12-shell-scripting/projects/complete/check-study.sh>>=
+<<shfrag:check-study.sh>>
+@
+
+<<project:labs/ch12-shell-scripting/projects/complete/topwords.sh>>=
+<<shfrag:topwords.sh>>
+@
+
+<<shfrag:study.sh: elaborate, started>>=
+# elaborate: one run directory for each
+# configuration, test, and run, each with a run.sh.
+elaborate() {
+  # TODO: for each configuration in $configs, each
+  # test in $tests, and each run from 1 to $runs,
+  # make the directory $genroot/CONFIG/TEST/runN and
+  # write its run.sh there with write_run_sh. Leave
+  # a run.sh that is already there alone, unless
+  # $force is 1, and count the new ones in made.
+  :
+}
+@
+
+<<project:labs/ch12-shell-scripting/projects/started/study.sh>>=
+<<shfrag:study.sh: help>>
+
+<<shfrag:study.sh: log the command line>>
+
+<<shfrag:study.sh: check names>>
+
+<<shfrag:study.sh: gen>>
+
+<<shfrag:study.sh: provenance>>
+
+<<shfrag:study.sh: elaborate, started>>
+
+<<shfrag:study.sh: run.sh>>
+
+<<shfrag:study.sh: each run>>
+
+<<shfrag:study.sh: run>>
+
+<<shfrag:study.sh: analyze>>
+
+<<shfrag:study.sh: report>>
+
+<<shfrag:study.sh: options>>
+
+<<shfrag:study.sh: main>>
+@
+
+<<project:labs/ch12-shell-scripting/projects/started/check-study.sh>>=
+<<shfrag:check-study.sh>>
+@
+
+<<project:labs/ch12-shell-scripting/projects/started/topwords.sh>>=
+<<shfrag:topwords.sh>>
 @
 
 % ===================================================================
@@ -996,24 +2624,35 @@ names the quoting mistakes this chapter warned you about.
 \begin{itemize}
 \item \texttt{man bash}, \texttt{man dash}, \texttt{man zsh}, and \texttt{man tcsh}.
 \item \texttt{man environ} and \texttt{man mktemp}.
+\item \texttt{help printf} and \texttt{help getopts} in bash, and \texttt{man shuf} for \texttt{--random-source}.
 \item Stephen Bourne, the Bourne shell, 1977. The syntax of \texttt{sh} is his.
 \end{itemize}
 
 \subsection{Glossary}
 
 \paragraph{Alias.} A short name that the shell replaces with longer text before it runs the line. tcsh uses aliases where bash and zsh use functions.
+\paragraph{Changelist.} Perforce's word for a commit: a numbered set of changes submitted together. The author's word for the version of a tool.
 \paragraph{Child process.} A process started by another process, its parent. It gets a copy of the parent's environment and cannot change the original.
+\paragraph{Command line.} The whole line typed to run a program: its name and every argument after it. A script should log its own, quoted so that it can be run again.
+\paragraph{Cross-product.} Every pairing of an item from one list with an item from another: three configurations and four tests make twelve pairs.
 \paragraph{Environment.} The list of names and values a process inherits from the process that started it.
+\paragraph{Exit status convention.} 0 for success, 1 for a job that failed, and 2 for a usage error, when the command line was wrong. \texttt{--help} exits with 0.
 \paragraph{Exit status.} The number a command finishes with: 0 for success, anything else for failure. The shell keeps the last one in \texttt{\$?}.
 \paragraph{export.} The shell command that copies a variable into the environment of child processes.
 \paragraph{Function.} A named group of commands that runs inside the shell that defines it.
+\paragraph{Genroot.} The directory a study is generated into: one directory per run, each with its \texttt{run.sh}, and the provenance, traces, logs, and results.
 \paragraph{Glob.} A word with \texttt{*}, \texttt{?}, or \texttt{[...]} in it, which the shell replaces with the file names it matches.
 \paragraph{Here-document.} Lines in a script fed to a command as its input, from two angle brackets and a word to a line holding only that word.
+\paragraph{Phase.} One stage of a study that can be run by itself: generate, run, analyze, or report.
 \paragraph{Process.} One running program, with its own memory and a number from the kernel.
+\paragraph{Provenance.} The record of where a result came from: the command lines, the versions and copies of the tools and scripts, and the inputs.
+\paragraph{Regression.} A bug that comes back after it was fixed. A regression test is written to catch it.
 \paragraph{Script.} A file of commands for a shell. If you will do a task more than twice, write one.
 \paragraph{Shebang.} The \texttt{\#!} line that names the program which should run a script.
 \paragraph{Sourcing.} Reading a file of commands into the current shell with \texttt{.} or \texttt{source}, with no child process.
+\paragraph{Trace.} A recording of the input a program was given, saved to a file so that the same input can be fed again.
 \paragraph{trap.} The shell command that runs a command when the script exits or receives a signal.
+\paragraph{Usage message.} A short text that says how to run a program. It is printed on standard output for \texttt{--help} and on standard error after a usage error.
 
 <<beamer:ch12>>=
 \title{Chapter 12}
@@ -1057,6 +2696,22 @@ names the quoting mistakes this chapter warned you about.
     \item \texttt{[ -e "\$f" ]} is a command; \texttt{[[ ]]} is bash and zsh syntax.
     \item \texttt{case} matches a value against glob patterns.
     \item \texttt{trap '...' EXIT} runs however the script ends.
+  \end{itemize}
+\end{frame}
+\begin{frame}{Two habits}
+  \begin{itemize}
+    \item Log the command line, quoted: \texttt{printf '\%q ' "\$0" "\$@"}.
+    \item Add the date, the directory, the user, and \texttt{git describe --always --dirty}.
+    \item \texttt{--help}: usage on standard output, status 0.
+    \item A usage error: the reason and the usage on standard error, status 2.
+  \end{itemize}
+\end{frame}
+\begin{frame}{The genroot}
+  \begin{itemize}
+    \item Phases: gen, run, analyze, report; each on its own, or all.
+    \item Configurations $\times$ tests $\times$ runs, one directory and one \texttt{run.sh} each.
+    \item Provenance: versions, copies of tools and scripts, traces, every log.
+    \item Worth it when decisions are made on the results.
   \end{itemize}
 \end{frame}
 \begin{frame}{Three shells, and debugging}
