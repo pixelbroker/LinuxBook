@@ -89,3 +89,13 @@ tools/          tangle, weave post-process, notebook converter
 
 The class files `kaobook.cls` and `kao*.sty` are the kaobook class
 (LPPL). `noweb.sty` is the noweb LaTeX style.
+
+## License
+
+Code (programs, scripts, labs, and the code in the noweb sources) is
+under the [MIT License](LICENSES/MIT.txt). The text (the book's prose,
+the PDF, the slides, and the notebooks' prose) is copyright Digital
+Antiquities, LLC, all rights reserved: you may read it here, but
+copying, adapting, or publishing it needs written permission.
+Third-party files keep their own licenses; see [LICENSE](LICENSE),
+[NOTICE](NOTICE), and [images/photos/CREDITS.md](images/photos/CREDITS.md).

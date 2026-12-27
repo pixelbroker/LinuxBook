@@ -58,6 +58,14 @@ Read `CHAPTER-STRUCTURE.md`. In short:
   checksum; the fetch script checks what the answer says instead, and
   tests use made-up records passed in place of the network call.
 
+## Licensing
+
+Code is MIT (`LICENSES/MIT.txt`); the text is all rights reserved,
+because the author may sell his edition and license later editions to
+a publisher. Never add an open license to the text without asking.
+Third-party files keep their own terms (`LICENSE`, `NOTICE`,
+`images/photos/CREDITS.md`).
+
 ## Writing
 
 Read `WRITING.md`, the book's writing guide, before writing or

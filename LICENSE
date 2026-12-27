@@ -1,0 +1,38 @@
+A Young Person's Guide To Development In Linux
+Copyright (c) 2026 Digital Antiquities, LLC
+Written by William P. Newhall, Jr.
+
+This repository is under two licenses, one for code and one for text.
+
+Code: MIT License (LICENSES/MIT.txt)
+  - every program, script, Makefile, configuration file, and test,
+    including the code chunks in noweb/*.nw and the files tangled from
+    them into labs/;
+  - the code cells of the notebooks in notebooks/;
+  - the build tools in tools/ (except tools/nnw.py, below) and
+    tools/linux-test/.
+
+Text: all rights reserved.
+  - the prose of the book: the documentation parts of noweb/*.nw, the
+    sidebars, quizzes, and glossary, and the doc/ folder;
+  - the woven book (main.pdf), the slide decks, and the Markdown cells
+    of the notebooks;
+  - figures drawn for the book, such as the TikZ diagrams.
+  You may read the text here. Copying, adapting, translating,
+  publishing, or selling it requires written permission from
+  Digital Antiquities, LLC.
+
+Where a file holds both, as a noweb source does, its code is under the
+MIT License and its prose is all rights reserved.
+
+Not covered by either license; these keep their own terms:
+  - noweb.sty, from noweb, by Norman Ramsey (BSD 2-Clause; see NOTICE);
+  - kaobook.cls, kao.sty, kaobiblio.sty, kaorefs.sty, and
+    kaotheorems.sty, the kaobook class, unmodified (LaTeX Project
+    Public License 1.3c or later; see NOTICE);
+  - tools/nnw.py, nnw by Digital Antiquities, LLC, with portions from
+    noweb (BSD 2-Clause; both licenses are at the end of the file);
+  - the photographs in images/photos/, each under the license listed in
+    images/photos/CREDITS.md;
+  - third-party datasets, programs, and models that the labs download;
+    none of them is in this repository, and each keeps its own license.

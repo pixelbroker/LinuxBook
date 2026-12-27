@@ -8,6 +8,15 @@ Digital Antiquities, LLC, under the BSD 2-Clause License, with portions
 derived from noweb. Both licenses are reproduced at the end of that
 file. nnw is not noweb and is not endorsed by noweb's author.
 
+kaobook.cls, kao.sty, kaobiblio.sty, kaorefs.sty, and kaotheorems.sty
+are the kaobook LaTeX class (version 0.9.8, 2021/08/23), unmodified,
+by Federico Marotta, based on Ken Arroyo Ohori's doctoral thesis and
+the Tufte-LaTeX class, and adapted for LaTeX Templates by Vel
+(https://github.com/fmarotta/kaobook). They are distributed under the
+LaTeX Project Public License, version 1.3c or (at your option) any
+later version (https://www.latex-project.org/lppl.txt), with the
+maintenance status `maintained'. A changed copy must be renamed.
+
 noweb is copyright 1989-2018 by Norman Ramsey, and is used here under
 its BSD 2-Clause License:
 
